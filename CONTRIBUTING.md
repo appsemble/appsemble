@@ -50,6 +50,14 @@ Review deployments are manual by default in merge request pipelines. Run the `re
 when you need one, or add `deploy-review` to the commit message, merge request title, or merge
 request description to let that pipeline deploy automatically.
 
+App review environments that use the shared GitLab CI template stop after one day by default. Set
+`REVIEW_AUTO_STOP_IN` in the app repository's `.gitlab-ci.yml` to keep them available longer:
+
+```yaml
+variables:
+  REVIEW_AUTO_STOP_IN: 1 week
+```
+
 #### API
 
 Please follow the guidelines and best practices for naming API endpoints described
