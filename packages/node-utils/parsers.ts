@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import { parse } from 'node:querystring';
 import { finished } from 'node:stream/promises';
 
+import { noop } from '@appsemble/utils';
 import busboy from 'busboy';
 import { parse as parseCSV } from 'csv-parse';
 import { type Context } from 'koa';
@@ -102,6 +103,7 @@ const parseMultipart = async (
 
   function addTempFile(fieldName: string, tempFile: Promise<TempFile>): void {
     const propertySchema = resolveRef(properties[fieldName]);
+    let write: Promise<void>;
     if (propertySchema && propertySchema.type === 'array') {
       if (!Object.hasOwnProperty.call(response, fieldName)) {
         response[fieldName] = [];
@@ -113,19 +115,19 @@ const parseMultipart = async (
       const files = tempFiles[fieldName] as TempFile[];
       // Keep the place of the part, because resource bodies refer to files by index.
       const index = files.push(undefined as unknown as TempFile) - 1;
-      fileWrites.push(
-        tempFile.then((file) => {
-          files[index] = file;
-        }),
-      );
+      write = tempFile.then((file) => {
+        files[index] = file;
+      });
     } else {
       response[fieldName] = '';
-      fileWrites.push(
-        tempFile.then((file) => {
-          tempFiles[fieldName] = file;
-        }),
-      );
+      write = tempFile.then((file) => {
+        tempFiles[fieldName] = file;
+      });
     }
+    // The failure surfaces once the whole body is read. Until then it is not unhandled, which
+    // would stop the process.
+    write.catch(noop);
+    fileWrites.push(write);
   }
 
   await new Promise<void>((resolve, reject) => {

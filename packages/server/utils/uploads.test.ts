@@ -225,20 +225,41 @@ describe('uploads', () => {
     expect(await getS3FileBuffer(bucket, key)).toStrictEqual(data);
   });
 
-  it('should remove an upload once it is used', async () => {
+  it('should remove an upload once a request uses it', async () => {
     const location = await uploadInChunks(createVideo(1024), { filetype: 'video/mp4' });
     const form = new FormData();
     form.append('file', getUploadId(location));
     await request.post(`/api/apps/${app.id}/assets`, form);
 
+    await vi.waitFor(async () => {
+      expect(await getStagedObjects(location)).toStrictEqual({ multipartUploads: 0, objects: 0 });
+    });
     const head = await request.head(location, { headers: tus });
     const reuse = new FormData();
     reuse.append('file', getUploadId(location));
     const reused = await request.post(`/api/apps/${app.id}/assets`, reuse);
-
     expect(head.status).toBe(404);
     expect(reused.status).toBe(404);
-    expect(await getStagedObjects(location)).toStrictEqual({ multipartUploads: 0, objects: 0 });
+  });
+
+  it('should keep an upload for another try when a request that uses it fails', async () => {
+    const location = await uploadInChunks(createVideo(1024), { filetype: 'video/mp4' });
+    const existing = new FormData();
+    existing.append('file', Buffer.from('taken'));
+    existing.append('name', 'taken');
+    await request.post(`/api/apps/${app.id}/assets`, existing);
+
+    const conflict = new FormData();
+    conflict.append('file', getUploadId(location));
+    conflict.append('name', 'taken');
+    const refused = await request.post(`/api/apps/${app.id}/assets`, conflict);
+    const retry = new FormData();
+    retry.append('file', getUploadId(location));
+    retry.append('name', 'free');
+    const accepted = await request.post(`/api/apps/${app.id}/assets`, retry);
+
+    expect(refused.status).toBe(409);
+    expect(accepted.status).toBe(201);
   });
 
   it('should refuse an upload that is not finished', async () => {

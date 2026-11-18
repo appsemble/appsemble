@@ -12,6 +12,7 @@ import {
   getS3ClientConfig,
   getUploadsBucket,
   listS3KeysModifiedBefore,
+  logger,
   TempFile,
 } from '@appsemble/node-utils';
 import { type MetadataValue, type Options, S3Store } from '@tus/s3-store';
@@ -142,7 +143,7 @@ export async function handleUploadRequest(ctx: Context): Promise<void> {
  * Move a finished upload, which a request refers to in place of a file, to a temporary file.
  *
  * Only the creator of the upload can use it, for the app it was created for. The upload is removed
- * once it is used.
+ * once a request that uses it succeeds.
  *
  * @param ctx The Koa context of the request that refers to the upload.
  * @param uploadId The ID of the upload.
@@ -155,7 +156,12 @@ export async function resolveUpload(ctx: Context, uploadId: string): Promise<Tem
   const id = `${keyPrefix}${uploadId}`;
   const path = join(tmpdir(), `${Date.now()}-${randomUUID()}`);
   await pipeline(await getStore().read(id), createWriteStream(path));
-  await deleteS3Files(getUploadsBucket(), [id, `${id}.info`, `${id}.part`]);
+  // A refused request can be sent again with the same upload.
+  ctx.res.once('finish', () => {
+    if (ctx.status < 400) {
+      deleteS3Files(getUploadsBucket(), [id, `${id}.info`, `${id}.part`]).catch(logger.error);
+    }
+  });
 
   const { filename, filetype } = upload.metadata!;
   return new TempFile({
