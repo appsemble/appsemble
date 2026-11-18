@@ -1,12 +1,16 @@
 // With jsdom, classes such as ArrayBuffer and Blob behave the same between tests and the tested code,
 // but are not referentially equal, meaning `instanceof` checks in the tested code and in the tests will fail. happy-dom does not have this issue
 // @vitest-environment happy-dom
-import axios, { type AxiosRequestConfig } from 'axios';
+import axios, { type AxiosHeaders, type AxiosRequestConfig } from 'axios';
 import MockAdapter from 'axios-mock-adapter';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { createTestAction } from '../makeActions.js';
 import { apiUrl } from '../settings.js';
+
+// Apps bundle the browser build of tus-js-client.
+// @ts-expect-error 7016 The browser build has no types of its own.
+vi.mock('tus-js-client', () => import('tus-js-client/lib.esm/browser/index.js'));
 
 let mock: MockAdapter;
 let request: AxiosRequestConfig;
@@ -617,5 +621,96 @@ describe('request', () => {
     expect(request.url).toBe('https://example.com/api/0');
     expect(request.params).toBeNull();
     expect(result).toStrictEqual({ hello: 'data' });
+  });
+});
+
+describe('request to the resources of the app', () => {
+  const appDefinition = {
+    name: 'Test App',
+    defaultPage: '',
+    resources: { video: { schema: { type: 'object' as const } } },
+    pages: [],
+  };
+  const chunkSize = 8 * 1024 * 1024;
+  let requests: AxiosRequestConfig[];
+
+  beforeEach(() => {
+    requests = [];
+    let uploadLength = 0;
+    mock.onAny(/.*/).reply((config) => {
+      requests.push(config);
+      const headers = config.headers as AxiosHeaders;
+      if (config.method === 'post' && config.url!.startsWith('/api/apps/42/uploads')) {
+        uploadLength = Number(headers.get('upload-length'));
+        return [201, '', { location: `/api/apps/42/uploads/${'1'.repeat(32)}` }];
+      }
+      if (config.method === 'patch') {
+        const offset = Math.min(Number(headers.get('upload-offset')) + chunkSize, uploadLength);
+        return [204, '', { 'upload-offset': String(offset) }];
+      }
+      return [201, { id: 1 }, {}];
+    });
+  });
+
+  it('should send its largest files in chunks until the rest of the body fits in one', async () => {
+    const action = createTestAction({
+      appDefinition,
+      definition: { type: 'resource.create', resource: 'video' },
+    });
+    const video = new Blob([new Uint8Array(chunkSize + 1)], { type: 'video/mp4' });
+    const poster = new Blob(['poster'], { type: 'image/png' });
+
+    await action({ poster, video });
+
+    const [creation, ...chunks] = requests.slice(0, -1);
+    expect((creation.headers as AxiosHeaders).get('upload-length')).toBe(String(video.size));
+    expect(
+      Object.fromEntries(
+        String((creation.headers as AxiosHeaders).get('upload-metadata'))
+          .split(',')
+          .map((pair) => pair.split(' '))
+          .map(([key, value]) => [key, atob(value)]),
+      ),
+    ).toStrictEqual({
+      filename: 'blob',
+      filetype: 'video/mp4',
+      operation: 'create',
+      resource: 'video',
+    });
+    expect(
+      chunks.map(({ headers }) => (headers as AxiosHeaders).get('upload-offset')),
+    ).toStrictEqual(['0', String(chunkSize)]);
+    const resource = requests.at(-1)!;
+    expect(resource.url).toBe(`${apiUrl}/api/apps/42/resources/video`);
+    expect((resource.data as FormData).getAll('assets')).toStrictEqual([
+      expect.any(File),
+      '1'.repeat(32),
+    ]);
+  });
+
+  it('should send a body that fits in one chunk in one request', async () => {
+    const action = createTestAction({
+      appDefinition,
+      definition: { type: 'resource.create', resource: 'video' },
+    });
+
+    await action({ video: new Blob([new Uint8Array(chunkSize)], { type: 'video/mp4' }) });
+
+    expect(requests.map(({ url }) => url)).toStrictEqual([`${apiUrl}/api/apps/42/resources/video`]);
+  });
+
+  it('should send files to other APIs in one request', async () => {
+    const action = createTestAction({
+      definition: {
+        type: 'request',
+        method: 'post',
+        proxy: false,
+        url: 'https://example.com/upload',
+      },
+    });
+
+    await action({ video: new Blob([new Uint8Array(chunkSize + 1)], { type: 'video/mp4' }) });
+
+    expect(requests.map(({ url }) => url)).toStrictEqual(['https://example.com/upload']);
   });
 });

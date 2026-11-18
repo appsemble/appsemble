@@ -113,3 +113,39 @@ export async function uploadFile(
     upload.start();
   });
 }
+
+/**
+ * Upload the largest assets of a serialized resource in chunks, until the rest of its multipart
+ * body fits in one chunk. Each upload takes the place of its asset.
+ *
+ * @param form The serialized resource.
+ * @param options The options of the uploads. The metadata names the resource type as `resource`
+ *   and the write as `operation`.
+ */
+export async function uploadLargeAssets(form: FormData, options: UploadFileOptions): Promise<void> {
+  const assets = form.getAll('assets') as File[];
+  let size = assets.reduce((total, asset) => total + asset.size, 0);
+  const uploads = new Map<File, string>();
+  for (const asset of assets.toSorted((a, b) => b.size - a.size)) {
+    if (size <= options.chunkSize) {
+      break;
+    }
+    uploads.set(
+      asset,
+      await uploadFile(asset, {
+        ...options,
+        // The same name and type as a multipart part of the file.
+        metadata: {
+          ...options.metadata,
+          filename: asset.name,
+          filetype: asset.type || 'application/octet-stream',
+        },
+      }),
+    );
+    size -= asset.size;
+  }
+  form.delete('assets');
+  for (const asset of assets) {
+    form.append('assets', uploads.get(asset) ?? asset);
+  }
+}
