@@ -101,6 +101,8 @@ import { pathItems as appsAppIdStyleBlockOrganizationIdBLockId } from './apps/ap
 import { pathItems as appsAppIdStyleCore } from './apps/appId/style/core.js';
 import { pathItems as appsAppIdStyleShared } from './apps/appId/style/shared.js';
 import { pathItems as appsAppIdSubscriptions } from './apps/appId/subscriptions.js';
+import { pathItems as appsAppIdUploadsUploadId } from './apps/appId/uploads/uploadId.js';
+import { pathItems as appsAppIdUploads } from './apps/appId/uploads.js';
 import { pathItems as appsAppIdVariablesAppVariableId } from './apps/appId/variables/variableId.js';
 import { pathItems as appsAppIdVariables } from './apps/appId/variables.js';
 import { pathItems as appsAppIdWebhooksWebhookName } from './apps/appId/webhooks/webhookName.js';
@@ -275,6 +277,8 @@ export const paths = {
   '/api/apps/{appId}/style/core': appsAppIdStyleCore,
   '/api/apps/{appId}/style/shared': appsAppIdStyleShared,
   '/api/apps/{appId}/subscriptions': appsAppIdSubscriptions,
+  '/api/apps/{appId}/uploads/{uploadId}': appsAppIdUploadsUploadId,
+  '/api/apps/{appId}/uploads': appsAppIdUploads,
   '/api/apps/{appId}/variables/{appVariableId}': appsAppIdVariablesAppVariableId,
   '/api/apps/{appId}/variables': appsAppIdVariables,
   '/api/apps/{appId}/webhooks/{webhookName}': appsAppIdWebhooksWebhookName,

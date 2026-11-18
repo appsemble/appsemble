@@ -14,9 +14,11 @@ import {
   HeadObjectCommand,
   ListBucketsCommand,
   ListObjectsV2Command,
+  type _Object,
   PutBucketPolicyCommand,
   PutObjectCommand,
   S3Client,
+  type S3ClientConfig,
   S3ServiceException,
 } from '@aws-sdk/client-s3';
 import { Upload } from '@aws-sdk/lib-storage';
@@ -24,10 +26,13 @@ import { Upload } from '@aws-sdk/lib-storage';
 import { logger } from './logger.js';
 
 let s3Client: S3Client;
+let s3ClientConfig: S3ClientConfig;
 let s3Bucket: string | undefined;
 let s3Region: string;
 
 export const blockAssetsBucketName = 'appsemble-block-assets';
+
+const uploadsBucketName = 'appsemble-uploads';
 
 // S3 limits the number of keys in a single DeleteObjects request.
 const deleteBatchSize = 1000;
@@ -76,6 +81,25 @@ export interface InitS3ClientParams {
   socketTimeout?: number;
 }
 
+/**
+ * S3 requires a checksum on DeleteObjects. The SDK sends CRC32, which object stores from before
+ * the flexible checksums reject in favour of Content-MD5.
+ *
+ * @param client The client whose DeleteObjects requests get a Content-MD5 header.
+ */
+export function addDeleteObjectsContentMd5(client: S3Client): void {
+  client.middlewareStack.add(
+    (next, context) => (args) => {
+      const request = args.request as { body?: string; headers: Record<string, string> };
+      if (context.commandName === 'DeleteObjectsCommand' && request.body) {
+        request.headers['content-md5'] = createHash('md5').update(request.body).digest('base64');
+      }
+      return next(args);
+    },
+    { step: 'finalizeRequest', name: 'deleteObjectsContentMd5' },
+  );
+}
+
 export function initS3Client({
   accessKey,
   bucket,
@@ -88,7 +112,7 @@ export function initS3Client({
   useSSL = true,
 }: InitS3ClientParams): void {
   try {
-    s3Client = new S3Client({
+    s3ClientConfig = {
       endpoint: `${useSSL ? 'https' : 'http'}://${endPoint}:${port}`,
       region,
       forcePathStyle: pathStyle,
@@ -100,25 +124,22 @@ export function initS3Client({
       // Without a connection timeout, each attempt to reach an unreachable object store lasts
       // until the operating system gives up on it, which takes minutes.
       requestHandler: { connectionTimeout: 10_000, socketTimeout },
-    });
-    // S3 requires a checksum on DeleteObjects. The SDK sends CRC32, which object stores from
-    // before the flexible checksums reject in favour of Content-MD5.
-    s3Client.middlewareStack.add(
-      (next, context) => (args) => {
-        const request = args.request as { body?: string; headers: Record<string, string> };
-        if (context.commandName === 'DeleteObjectsCommand' && request.body) {
-          request.headers['content-md5'] = createHash('md5').update(request.body).digest('base64');
-        }
-        return next(args);
-      },
-      { step: 'finalizeRequest', name: 'deleteObjectsContentMd5' },
-    );
+    };
+    s3Client = new S3Client(s3ClientConfig);
+    addDeleteObjectsContentMd5(s3Client);
     s3Bucket = bucket || undefined;
     s3Region = region;
   } catch (error) {
     logger.error(error);
     throw error;
   }
+}
+
+/**
+ * @returns The configuration of the shared client, for libraries that create their own client.
+ */
+export function getS3ClientConfig(): S3ClientConfig {
+  return s3ClientConfig;
 }
 
 /**
@@ -153,11 +174,23 @@ export function getAppAssetLocation(app: AssetOwner, assetId: string): S3Locatio
 
 /**
  * @param name The name of a bucket.
- * @returns Whether the server names this bucket itself: the single bucket, the block assets bucket
- *   or an app’s default bucket. No app may name it as its own bucket.
+ * @returns Whether the server names this bucket itself: the single bucket, the block assets bucket,
+ *   the uploads bucket or an app’s default bucket. No app may name it as its own bucket.
  */
 export function isLayoutBucket(name: string): boolean {
-  return name === s3Bucket || name === blockAssetsBucketName || /^app-\d+$/.test(name);
+  return (
+    name === s3Bucket ||
+    name === blockAssetsBucketName ||
+    name === uploadsBucketName ||
+    /^app-\d+$/.test(name)
+  );
+}
+
+/**
+ * @returns The bucket that stages resumable uploads until they are used.
+ */
+export function getUploadsBucket(): string {
+  return s3Bucket ?? uploadsBucketName;
 }
 
 export function getBlockAssetLocation(storageKey: string): S3Location {
@@ -170,7 +203,7 @@ export function isS3ErrorCode(error: unknown, code: string): boolean {
   return error instanceof S3ServiceException && error.name === code;
 }
 
-async function ensureBucket(name: string): Promise<void> {
+export async function ensureBucket(name: string): Promise<void> {
   // An app's own bucket is provisioned by its owner and never created by the server.
   if (s3Bucket || !isLayoutBucket(name)) {
     return;
@@ -319,8 +352,8 @@ export async function getS3FileStats(bucket: string, key: string): Promise<S3Fil
   }
 }
 
-async function listS3Keys(bucket: string, prefix?: string): Promise<string[]> {
-  const keys: string[] = [];
+async function listS3Objects(bucket: string, prefix?: string): Promise<_Object[]> {
+  const objects: _Object[] = [];
   let continuationToken: string | undefined;
   do {
     const { Contents, NextContinuationToken } = await s3Client.send(
@@ -330,14 +363,14 @@ async function listS3Keys(bucket: string, prefix?: string): Promise<string[]> {
         ContinuationToken: continuationToken,
       }),
     );
-    for (const { Key } of Contents ?? []) {
-      if (Key) {
-        keys.push(Key);
-      }
-    }
+    objects.push(...(Contents ?? []));
     continuationToken = NextContinuationToken;
   } while (continuationToken);
-  return keys;
+  return objects;
+}
+
+async function listS3Keys(bucket: string, prefix?: string): Promise<string[]> {
+  return (await listS3Objects(bucket, prefix)).flatMap(({ Key }) => Key ?? []);
 }
 
 export async function listS3Files(bucket: string, prefix?: string): Promise<S3FileReference[]> {
@@ -377,6 +410,29 @@ export async function deleteS3Files(bucket: string, keys: string[]): Promise<voi
     if (isS3ErrorCode(error, 'NoSuchBucket')) {
       logger.warn(`S3 bucket "${bucket}" does not exist; skipping deletion`);
       return;
+    }
+    logger.error(error);
+    throw error;
+  }
+}
+
+/**
+ * @param bucket The bucket to list.
+ * @param prefix The key prefix to list.
+ * @param before The date to compare the last modification of objects to.
+ * @returns The keys of the objects under the prefix that were last modified before the date.
+ */
+export async function listS3KeysModifiedBefore(
+  bucket: string,
+  prefix: string,
+  before: Date,
+): Promise<string[]> {
+  try {
+    const objects = await listS3Objects(bucket, prefix);
+    return objects.filter(({ LastModified }) => LastModified! < before).map(({ Key }) => Key!);
+  } catch (error) {
+    if (isS3ErrorCode(error, 'NoSuchBucket')) {
+      return [];
     }
     logger.error(error);
     throw error;

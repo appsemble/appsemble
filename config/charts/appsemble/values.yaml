@@ -217,6 +217,9 @@ remote: null
 
 securityEmail: security@appsemble.com
 
+uploadChunkSize: 8388608
+uploadMaxSize: 1073741824
+
 rejectBreachedPasswords: false
 
 ssrfAllowIpAddressList: []

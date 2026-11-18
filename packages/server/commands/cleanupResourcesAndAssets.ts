@@ -15,10 +15,11 @@ import { App, getAppDB, initDB, OrganizationSsoSession } from '../models/index.j
 import { argv } from '../utils/argv.js';
 import { reseedResourcesRecursively } from '../utils/resource.js';
 import { handleDBError } from '../utils/sqlUtils.js';
+import { deleteExpiredUploads } from '../utils/uploads.js';
 
 export const command = 'cleanup-resources-and-assets';
 export const description =
-  'Deletes all expired or ephemeral resources and assets, and expired organization SSO sessions, from the database.';
+  'Deletes all expired or ephemeral resources and assets, expired organization SSO sessions, and expired uploads.';
 
 export function builder(yargs: Argv): Argv {
   return databaseBuilder(yargs);
@@ -211,6 +212,9 @@ export async function cleanupResourcesAndAssets(): Promise<void> {
     },
   });
   logger.info(`Removed ${sessionsDeletionResult} expired organization SSO sessions.`);
+
+  await deleteExpiredUploads();
+  logger.info('Removed expired uploads.');
 }
 
 export async function handler(): Promise<void> {

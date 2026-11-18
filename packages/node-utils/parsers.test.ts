@@ -3,11 +3,11 @@ import { Readable } from 'node:stream';
 import FormData from 'form-data';
 import { describe, expect, it } from 'vitest';
 
-import { streamParser } from './parsers.js';
+import { createStreamParser } from './parsers.js';
 import { TempFile } from './server/types.js';
 
 /**
- * Run `streamParser` against real multipart content.
+ * Run the multipart parser against real multipart content.
  *
  * @param form The multipart form data to parse.
  * @returns The parsed body, containing a `TempFile` for every file field.
@@ -16,7 +16,7 @@ function parseMultipart(form: FormData): Promise<Record<string, any>> {
   const req = Readable.from(form.getBuffer()) as any;
   req.headers = form.getHeaders();
 
-  return streamParser(
+  return createStreamParser()(
     req,
     { schema: { type: 'object', properties: { file: { type: 'string', format: 'binary' } } } },
     { resolveRef: (schema: any) => schema } as any,
@@ -24,7 +24,7 @@ function parseMultipart(form: FormData): Promise<Record<string, any>> {
   ) as Promise<Record<string, any>>;
 }
 
-describe('streamParser', () => {
+describe('createStreamParser', () => {
   it('should use the filename of a part that supplies one', async () => {
     const form = new FormData();
     form.append('file', Buffer.from('test'), { filename: 'test.bin' });

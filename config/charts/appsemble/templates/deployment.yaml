@@ -247,6 +247,14 @@ spec:
             - name: SECURITY_EMAIL
               value: {{ . | quote }}
             {{- end }}
+            {{- with .Values.uploadChunkSize }}
+            - name: UPLOAD_CHUNK_SIZE
+              value: {{ . | quote }}
+            {{- end }}
+            {{- with .Values.uploadMaxSize }}
+            - name: UPLOAD_MAX_SIZE
+              value: {{ . | quote }}
+            {{- end }}
             {{- if .Values.rejectBreachedPasswords }}
             - name: REJECT_BREACHED_PASSWORDS
               value: 'true'

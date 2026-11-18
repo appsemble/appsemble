@@ -51,7 +51,8 @@ export const pathItems: OpenAPIV3.PathItemObject = {
                 type: 'string',
                 format: 'binary',
                 writeOnly: true,
-                description: 'The binary data of the asset. This may include a filename.',
+                description:
+                  'The binary data of the asset. This may include a filename. A text part with the ID of a finished upload may take its place.',
               },
               name: {
                 type: 'string',

@@ -41,7 +41,7 @@ export function stripResource({
 }
 
 /**
- * Works on a resource, which has been processed on the server by the streamParser
+ * Works on a resource, which has been processed on the server by the multipart parser
  *
  * @param data The resource to be serialized, optionally containing parsed TempFile instance assets
  * @returns An object containing the resource and an array of the assets referenced

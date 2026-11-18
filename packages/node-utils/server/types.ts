@@ -100,6 +100,7 @@ declare module 'koas-parameters' {
     userId: string;
     memberEmail: string;
     trainingId: number;
+    uploadId: string;
     container: string;
     webhookName: string;
     webhookSecretId: string;

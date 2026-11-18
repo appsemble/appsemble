@@ -139,6 +139,16 @@ export function builder(yargs: Argv): Argv {
       desc: 'The default security contact email for reporting security vulnerabilities.',
       default: 'security@appsemble.com',
     })
+    .option('upload-chunk-size', {
+      desc: 'The size in bytes of the chunks in which clients send large files, and of the parts in which the server stages them in S3.',
+      type: 'number',
+      default: 8 * 1024 * 1024,
+    })
+    .option('upload-max-size', {
+      desc: 'The largest file in bytes a client may send in chunks.',
+      type: 'number',
+      default: 1024 * 1024 * 1024,
+    })
     .option('valkey-host', {
       desc: 'The host of the Valkey server. If not specified, Valkey features will be disabled.',
     })
