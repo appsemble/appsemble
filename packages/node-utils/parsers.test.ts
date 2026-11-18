@@ -51,6 +51,15 @@ describe('createStreamParser', () => {
     expect(body.file.filename).toBeUndefined();
   });
 
+  it('should keep text in place of a file that is not an upload ID', async () => {
+    const form = new FormData();
+    form.append('file', '');
+
+    const body = await parseMultipart(form, vi.fn());
+
+    expect(body.file).toBe('');
+  });
+
   it('should fail with the error of an upload it cannot resolve once the body is read', async () => {
     const form = new FormData();
     form.append('file', 'abc');

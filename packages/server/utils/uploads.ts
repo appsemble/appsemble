@@ -89,13 +89,11 @@ function getCreator({ client, user }: Context): string | null {
 
 async function getOwnUpload(ctx: Context, uploadId: string): Promise<Upload> {
   let upload: Upload | undefined;
-  if (uploadIdPattern.test(uploadId)) {
-    try {
-      upload = await getStore().getUpload(`${keyPrefix}${uploadId}`);
-    } catch (error) {
-      if (error !== ERRORS.FILE_NOT_FOUND) {
-        throw error;
-      }
+  try {
+    upload = await getStore().getUpload(`${keyPrefix}${uploadId}`);
+  } catch (error) {
+    if (error !== ERRORS.FILE_NOT_FOUND) {
+      throw error;
     }
   }
   assertKoaCondition(
@@ -139,17 +137,7 @@ export async function handleUploadRequest(ctx: Context): Promise<void> {
   await server.handle(ctx.req, ctx.res);
 }
 
-/**
- * Move a finished upload, which a request refers to in place of a file, to a temporary file.
- *
- * Only the creator of the upload can use it, for the app it was created for. The upload is removed
- * once a request that uses it succeeds.
- *
- * @param ctx The Koa context of the request that refers to the upload.
- * @param uploadId The ID of the upload.
- * @returns The temporary file holding the content of the upload.
- */
-export async function resolveUpload(ctx: Context, uploadId: string): Promise<TempFile> {
+async function useUpload(ctx: Context, uploadId: string): Promise<TempFile> {
   const upload = await getOwnUpload(ctx, uploadId);
   assertKoaCondition(upload.offset === upload.size, ctx, 400, 'Upload is not finished');
 
@@ -169,6 +157,21 @@ export async function resolveUpload(ctx: Context, uploadId: string): Promise<Tem
     mime: filetype ?? 'application/octet-stream',
     path,
   });
+}
+
+/**
+ * Move a finished upload, which a request refers to in place of a file, to a temporary file.
+ *
+ * Only the creator of the upload can use it, for the app it was created for. The upload is removed
+ * once a request that uses it succeeds.
+ *
+ * @param ctx The Koa context of the request that refers to the upload.
+ * @param value The text sent in place of a file.
+ * @returns The temporary file holding the content of the upload, or `undefined` if the text is
+ *   not an upload ID, such as the empty text that removes a picture.
+ */
+export function resolveUpload(ctx: Context, value: string): Promise<TempFile> | undefined {
+  return uploadIdPattern.test(value) ? useUpload(ctx, value) : undefined;
 }
 
 /**

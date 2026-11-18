@@ -82,10 +82,10 @@ function fromString(schema: OpenAPIV3.SchemaObject, content: string): any {
  * Turn the ID of a finished resumable upload into a temporary file holding its content.
  *
  * @param ctx The request that refers to the upload.
- * @param uploadId The ID of the upload.
- * @returns The temporary file.
+ * @param value The text sent in place of a file.
+ * @returns The temporary file, or `undefined` if the text is not the ID of an upload.
  */
-export type UploadResolver = (ctx: Context, uploadId: string) => Promise<TempFile>;
+export type UploadResolver = (ctx: Context, value: string) => Promise<TempFile> | undefined;
 
 // Taken from https://gitlab.com/remcohaszing/koas/-/blob/main/packages/koas-body-parser/src/parsers/formdata.ts
 // Files are passed as streams rather than buffers
@@ -156,12 +156,13 @@ const parseMultipart = async (
     })
       .on('field', (fieldName, content) => {
         const propertySchema = resolveRef(properties[fieldName]);
-        if (
-          resolveUpload &&
+        const upload =
           resolveRef(propertySchema?.type === 'array' ? propertySchema.items : propertySchema)
             ?.format === 'binary'
-        ) {
-          addTempFile(fieldName, resolveUpload(ctx, content));
+            ? resolveUpload?.(ctx, content)
+            : undefined;
+        if (upload) {
+          addTempFile(fieldName, upload);
         } else if (propertySchema && propertySchema.type === 'array') {
           if (!Object.hasOwnProperty.call(response, fieldName)) {
             response[fieldName] = [];
