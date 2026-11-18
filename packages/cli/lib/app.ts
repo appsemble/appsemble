@@ -553,6 +553,7 @@ export async function publishSeedAssets(
   app: App,
   remote: string,
   assetsClonable: boolean,
+  chunkSize?: number,
 ): Promise<void> {
   const assetsPath = join(path, 'assets');
   logger.info(`Publishing seed assets from ${assetsPath}`);
@@ -597,6 +598,7 @@ export async function publishSeedAssets(
         remote,
         seed: true,
         clonable: assetsClonable,
+        chunkSize,
       });
     }
 
@@ -1227,6 +1229,11 @@ interface PublishAppParams {
   assetsClonable?: boolean;
 
   /**
+   * The largest number of bytes to send in one request. Larger assets are sent in chunks.
+   */
+  chunkSize?: number;
+
+  /**
    * If the app context is specified,
    * modify it for the current context to include the id of the published app.
    */
@@ -1531,7 +1538,14 @@ export async function publishApp({
 
     // After uploading the app, publish seed resources and assets if they are available
     if (assets) {
-      await publishSeedAssets(appVariantPath, seedAssetFiles, data, remote, assetsClonable);
+      await publishSeedAssets(
+        appVariantPath,
+        seedAssetFiles,
+        data,
+        remote,
+        assetsClonable,
+        options.chunkSize,
+      );
     }
 
     if (resources) {
@@ -1663,6 +1677,11 @@ interface UpdateAppParams {
    * Whether published assets should be clonable. Ignored if `assets` equals false.
    */
   assetsClonable?: boolean;
+
+  /**
+   * The largest number of bytes to send in one request. Larger assets are sent in chunks.
+   */
+  chunkSize?: number;
 
   /**
    * Whether the locked property should be ignored.
@@ -1987,7 +2006,14 @@ export async function updateApp({
 
     // After updating the app, publish seed resources and assets if they are available
     if (assets && (data.locked !== 'fullLock' || force)) {
-      await publishSeedAssets(appVariantPath, seedAssetFiles, data, remote, assetsClonable);
+      await publishSeedAssets(
+        appVariantPath,
+        seedAssetFiles,
+        data,
+        remote,
+        assetsClonable,
+        options.chunkSize,
+      );
     }
 
     if (resources && (data.locked !== 'fullLock' || force)) {

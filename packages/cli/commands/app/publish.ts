@@ -8,6 +8,7 @@ import { type Argv } from 'yargs';
 
 import { publishApp } from '../../lib/app.js';
 import { coerceFile } from '../../lib/coercers.js';
+import { defaultChunkSize } from '../../lib/upload.js';
 import { type BaseArguments } from '../../types.js';
 
 interface PublishAppArguments extends BaseArguments {
@@ -24,6 +25,7 @@ interface PublishAppArguments extends BaseArguments {
   resources: boolean;
   assets: boolean;
   assetsClonable: boolean;
+  chunkSize: number;
   modifyContext: boolean;
   visibility: AppVisibility;
   totp: AppTotp;
@@ -114,6 +116,12 @@ export function builder(yargs: Argv): Argv<any> {
       type: 'boolean',
       default: false,
       implies: 'assets',
+    })
+    .option('chunk-size', {
+      describe:
+        'The largest number of bytes to send in one request. Larger assets are sent in chunks.',
+      type: 'number',
+      default: defaultChunkSize,
     })
     .option('modify-context', {
       describe:

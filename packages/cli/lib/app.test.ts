@@ -59,6 +59,7 @@ const argv = { host: 'http://localhost', secret: 'test', aesSecret: 'testSecret'
 let user: models.User;
 let organization: models.Organization;
 let testApp: AxiosTestInstance;
+let requests: { length: number; path: string }[];
 
 const parsedAppMembers = [
   {
@@ -192,7 +193,13 @@ describe('app', () => {
   beforeEach(async () => {
     vi.clearAllTimers();
     vi.setSystemTime(0);
-    const server = await createServer();
+    requests = [];
+    const server = await createServer({
+      middleware(ctx, next) {
+        requests.push({ length: ctx.request.length ?? 0, path: ctx.path });
+        return next();
+      },
+    });
     testApp = await setTestApp(server);
     initAxios({ remote: testApp.defaults.baseURL! });
     user = await createTestUser();
@@ -315,9 +322,16 @@ describe('app', () => {
     let app: models.App;
     let path: string;
 
-    async function publish(assetsClonable = false): Promise<void> {
+    async function publish(assetsClonable = false, chunkSize?: number): Promise<void> {
       const files = await getSeedAssetFiles(join(path, 'assets'));
-      await publishSeedAssets(path, files, app.toJSON(), testApp.defaults.baseURL!, assetsClonable);
+      await publishSeedAssets(
+        path,
+        files,
+        app.toJSON(),
+        testApp.defaults.baseURL!,
+        assetsClonable,
+        chunkSize,
+      );
     }
 
     async function findAssets(): Promise<models.Asset[]> {
@@ -355,6 +369,21 @@ describe('app', () => {
       await publish();
 
       expect((await findAssets()).map((asset) => asset.id)).toStrictEqual([id]);
+    });
+
+    it('sends an asset larger than the chunk size in chunks', async () => {
+      const content = 'x'.repeat(3000);
+      await writeAsset('big.txt', content);
+
+      await publish(false, 1024);
+
+      const [asset] = await findAssets();
+      const { bucket, key } = getAppAssetLocation({ id: app.id }, asset.id);
+      expect(String(await getS3FileBuffer(bucket, key))).toBe(content);
+      expect(requests.map(({ path: requestPath }) => requestPath)).toContain(
+        `/api/apps/${app.id}/uploads`,
+      );
+      expect(Math.max(...requests.map(({ length }) => length))).toBeLessThanOrEqual(1024);
     });
 
     it('replaces the asset of a changed file', async () => {
