@@ -6,7 +6,7 @@ import { logger } from '@appsemble/node-utils';
 import axios from 'axios';
 import FormData from 'form-data';
 
-import { defaultChunkSize, uploadFile } from './upload.js';
+import { defaultChunkSize, uploadAssetFile } from './upload.js';
 
 interface PublishAssetParams {
   /**
@@ -61,7 +61,7 @@ export async function publishAsset({
     formData.append(
       'file',
       size > chunkSize
-        ? await uploadFile({ appId, chunkSize, path, remote })
+        ? await uploadAssetFile({ appId, chunkSize, path, remote })
         : createReadStream(path),
     );
     formData.append('clonable', String(clonable));
