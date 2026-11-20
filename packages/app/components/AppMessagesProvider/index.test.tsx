@@ -127,6 +127,23 @@ describe('AppMessagesProvider', () => {
     expect(screen.getByText('Dutch name')).not.toBeNull();
   });
 
+  it('should load the messages of a new language after the previous language failed', async () => {
+    axiosGet.mockRejectedValueOnce(new Error('Network Error'));
+    renderProvider();
+    await waitFor(() =>
+      expect(screen.getByText('There was a problem loading the app.')).not.toBeNull(),
+    );
+
+    fireEvent.click(screen.getByText('switch to nl'));
+    await waitFor(() =>
+      expect(pending.has('https://appsemble.app/api/apps/42/messages/nl')).toBe(true),
+    );
+
+    await resolveLanguage('nl', 'Dutch name');
+    await waitFor(() => expect(screen.getByText('ready')).not.toBeNull());
+    expect(screen.getByText('Dutch name')).not.toBeNull();
+  });
+
   it('should keep the path when adding the language to a page URL in any language', async () => {
     renderProvider('/available-lots/detail?id=1#top');
     await waitFor(() =>

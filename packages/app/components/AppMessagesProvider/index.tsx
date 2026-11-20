@@ -68,7 +68,6 @@ export function AppMessagesProvider({ children }: IntlMessagesProviderProps): Re
   const [messages, setMessages] = useState<AppMessages['messages']>();
   const [messagesLanguage, setMessagesLanguage] = useState<string>();
   const [messagesError, setMessagesError] = useState(false);
-  const [messagesLoading, setMessagesLoading] = useState(true);
 
   useEffect(() => {
     const defaultLanguage = definition.defaultLanguage || defaultLocale;
@@ -120,11 +119,6 @@ export function AppMessagesProvider({ children }: IntlMessagesProviderProps): Re
         if (active) {
           setMessagesError(true);
         }
-      })
-      .finally(() => {
-        if (active) {
-          setMessagesLoading(false);
-        }
       });
     return () => {
       active = false;
@@ -172,16 +166,16 @@ export function AppMessagesProvider({ children }: IntlMessagesProviderProps): Re
     [getMessage, getAppMessage, getBlockMessage, lang, messagesLanguage],
   );
 
-  if (messagesLoading) {
-    return <Loader />;
-  }
-
   if (messagesError) {
     return (
       <Content>
         <Message color="danger">There was a problem loading the app.</Message>
       </Content>
     );
+  }
+
+  if (!messages) {
+    return <Loader />;
   }
 
   return (
@@ -191,7 +185,6 @@ export function AppMessagesProvider({ children }: IntlMessagesProviderProps): Re
         defaultLocale={defaultLocale}
         // @ts-expect-error 2322 null is not assignable to type (strictNullChecks)
         locale={lang}
-        // @ts-expect-error 18048 variable is possibly undefined (strictNullChecks)
         messages={{ ...messages.core, ...messages.app }}
       >
         {children}
