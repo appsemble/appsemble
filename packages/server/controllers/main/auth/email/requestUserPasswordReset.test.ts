@@ -14,7 +14,7 @@ let server: Koa;
 
 describe('requestUserPasswordReset', () => {
   beforeAll(async () => {
-    setArgv({ host: 'http://localhost', secret: 'test' });
+    setArgv({ host: 'http://localhost', proxy: true, secret: 'test' });
     server = await createServer();
     await setTestApp(server);
   });
@@ -50,6 +50,28 @@ describe('requestUserPasswordReset', () => {
     await expect(token.reload()).rejects.toThrow(
       'Instance could not be reloaded because it does not exist anymore (find call returned null)',
     );
+  });
+
+  it('should limit requests for each email from each IP address', async () => {
+    const requestReset = async (email: string, ip = '192.0.2.1'): Promise<number> => {
+      const response = await request.post(
+        '/api/auth/email/request-password-reset',
+        { email },
+        { headers: { 'x-forwarded-for': ip } },
+      );
+      return response.status;
+    };
+    const statuses: number[] = [];
+    for (let attempt = 0; attempt < 5; attempt += 1) {
+      statuses.push(await requestReset('test@example.com'));
+    }
+
+    expect(statuses).toStrictEqual(Array.from({ length: 5 }, () => 204));
+    expect({
+      limited: await requestReset('test@example.com'),
+      colleagueBehindSameAddress: await requestReset('colleague@example.com'),
+      otherAddress: await requestReset('test@example.com', '192.0.2.2'),
+    }).toStrictEqual({ limited: 429, colleagueBehindSameAddress: 204, otherAddress: 204 });
   });
 
   it('should not reveal existing emails', async () => {

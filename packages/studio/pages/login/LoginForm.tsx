@@ -122,10 +122,14 @@ export function LoginForm({
       ) : (
         <SimpleForm defaultValues={{ email, password: '' }} key={step} onSubmit={submit}>
           <SimpleFormError>
-            {() => (
+            {({ error }) => (
               <span role="alert">
                 <FormattedMessage
-                  {...(passwordStep ? messages.loginFailed : messages.discoveryFailed)}
+                  {...(axios.isAxiosError(error) && error.response?.status === 429
+                    ? messages.tooManyAttempts
+                    : passwordStep
+                      ? messages.loginFailed
+                      : messages.discoveryFailed)}
                 />
               </span>
             )}

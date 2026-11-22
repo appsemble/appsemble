@@ -18,6 +18,10 @@ import {
 import { argv } from '../utils/argv.js';
 import { decrypt } from '../utils/crypto.js';
 import { validateOrganizationSsoCredential } from '../utils/organizationSsoSession.js';
+import {
+  assertSlidingWindowRateLimit,
+  resetSlidingWindowRateLimit,
+} from '../utils/ratelimit/assertSlidingWindowRateLimit.js';
 
 async function authenticateAppAccessToken(
   accessToken: string,
@@ -64,6 +68,19 @@ export function authentication(): SecurityOptions {
   return {
     // @ts-expect-error Messed up
     async basic(email: string, password: string, ctx: Context) {
+      // 10 attempts per 15 minutes for each email from each IP address keep a password from being
+      // guessed, while colleagues behind one shared IP address keep their own attempts.
+      const rateLimitOptions = {
+        identifierFunction: (context: Context) => `${context.ip}:${email.toLowerCase()}`,
+      };
+      await assertSlidingWindowRateLimit(
+        ctx,
+        'passwordLogin',
+        10,
+        15 * 60 * 1000,
+        rateLimitOptions,
+      );
+
       const emailAuthorization = await EmailAuthorization.findOne({
         include: [
           {
@@ -83,6 +100,8 @@ export function authentication(): SecurityOptions {
       const isValidPassword = await compare(password, user.password);
 
       if (isValidPassword) {
+        // Only failed attempts add up, so a user who signs in often is never limited.
+        await resetSlidingWindowRateLimit(ctx, 'passwordLogin', rateLimitOptions);
         ctx.state.loginMethod = 'password';
         ctx.state.authTime = Math.floor(Date.now() / 1000);
         return user;

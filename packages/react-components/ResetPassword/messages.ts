@@ -9,6 +9,10 @@ export const messages = defineMessages({
     id: 'react-components.iMGl03',
     defaultMessage: 'Request failed',
   },
+  tooManyAttempts: {
+    id: 'react-components.rfKqXP',
+    defaultMessage: 'Too many attempts. Try again later.',
+  },
   requestSuccess: {
     id: 'react-components.s3FXF9',
     defaultMessage:

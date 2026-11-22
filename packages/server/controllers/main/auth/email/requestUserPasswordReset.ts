@@ -5,6 +5,7 @@ import { type Context } from 'koa';
 
 import { EmailAuthorization, ResetPasswordToken, User } from '../../../../models/index.js';
 import { argv } from '../../../../utils/argv.js';
+import { assertSlidingWindowRateLimit } from '../../../../utils/ratelimit/assertSlidingWindowRateLimit.js';
 
 export async function requestUserPasswordReset(ctx: Context): Promise<void> {
   const { mailer, request } = ctx;
@@ -20,6 +21,11 @@ export async function requestUserPasswordReset(ctx: Context): Promise<void> {
   );
 
   const email = request.body.email.toLowerCase();
+  // 5 requests per hour for each email from each IP address limit the emails sent to one person,
+  // while colleagues behind one shared IP address keep their own requests.
+  await assertSlidingWindowRateLimit(ctx, 'requestUserPasswordReset', 5, 60 * 60 * 1000, {
+    identifierFunction: (context) => `${context.ip}:${email}`,
+  });
   const emailRecord = await EmailAuthorization.findByPk(email);
 
   if (emailRecord) {

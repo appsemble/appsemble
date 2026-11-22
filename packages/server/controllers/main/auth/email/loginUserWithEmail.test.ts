@@ -18,9 +18,9 @@ import { createTestUser } from '../../../../utils/test/authorization.js';
 
 let user: User;
 
-function login(email: string): Promise<AxiosResponse> {
+function login(email: string, password = 'testpassword', ip = '192.0.2.1'): Promise<AxiosResponse> {
   return request.post('/api/auth/email/login', undefined, {
-    headers: { authorization: basicAuth(email, 'testpassword') },
+    headers: { authorization: basicAuth(email, password), 'x-forwarded-for': ip },
   });
 }
 
@@ -31,6 +31,7 @@ describe('loginUserWithEmail', () => {
       secret: 'test',
       aesSecret: 'test-encryption',
       organizationSsoIssuers: 'https://identity.example.com',
+      proxy: true,
     });
     const server = await createServer();
     await setTestApp(server);
@@ -68,6 +69,30 @@ describe('loginUserWithEmail', () => {
     const response = await login('unknown@example.com');
 
     expect(response.status).toBe(401);
+  });
+
+  it('should limit failed logins for each email from each IP address', async () => {
+    await createTestUser('colleague@example.com');
+    const failures: number[] = [];
+    for (let attempt = 0; attempt < 10; attempt += 1) {
+      failures.push((await login('test@example.com', 'wrong')).status);
+    }
+
+    expect(failures).toStrictEqual(Array.from({ length: 10 }, () => 401));
+    expect({
+      limited: (await login('test@example.com')).status,
+      colleagueBehindSameAddress: (await login('colleague@example.com')).status,
+      otherAddress: (await login('test@example.com', 'testpassword', '192.0.2.2')).status,
+    }).toStrictEqual({ limited: 429, colleagueBehindSameAddress: 200, otherAddress: 200 });
+  });
+
+  it('should not limit a user who logs in successfully often', async () => {
+    const statuses: number[] = [];
+    for (let attempt = 0; attempt < 15; attempt += 1) {
+      statuses.push((await login('test@example.com')).status);
+    }
+
+    expect(statuses).toStrictEqual(Array.from({ length: 15 }, () => 200));
   });
 
   it('refreshes a password session without renewing interactive authentication', async () => {

@@ -46,6 +46,10 @@ export const messages = defineMessages({
     id: 'studio.nuWwea',
     defaultMessage: 'Login failed',
   },
+  tooManyAttempts: {
+    id: 'studio.rfKqXP',
+    defaultMessage: 'Too many attempts. Try again later.',
+  },
   emailLabel: {
     id: 'studio.sy+pv5',
     defaultMessage: 'Email',

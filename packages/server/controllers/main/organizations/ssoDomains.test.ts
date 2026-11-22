@@ -90,6 +90,7 @@ beforeAll(async () => {
     secret: 'test',
     aesSecret: 'test-encryption',
     organizationSsoIssuers: configuration.issuer,
+    proxy: true,
   });
   await setTestApp(await createServer());
 });
@@ -340,6 +341,27 @@ describe('organization single sign-on discovery', () => {
       expect(await discover(email)).toStrictEqual([]);
     },
   );
+
+  it('limits each IP address to 1000 lookups', async () => {
+    const lookup = async (ip: string): Promise<number> => {
+      const response = await request.post(
+        '/api/auth/email/discover',
+        { email: 'new@example.com' },
+        { headers: { 'x-forwarded-for': ip } },
+      );
+      return response.status;
+    };
+    const statuses: number[] = [];
+    for (let attempt = 0; attempt < 1000; attempt += 1) {
+      statuses.push(await lookup('192.0.2.1'));
+    }
+
+    expect(statuses).toStrictEqual(Array.from({ length: 1000 }, () => 200));
+    expect({
+      limited: await lookup('192.0.2.1'),
+      otherAddress: await lookup('192.0.2.2'),
+    }).toStrictEqual({ limited: 429, otherAddress: 200 });
+  });
 
   it('does not accept an organization context', async () => {
     await OrganizationSsoDomain.create({ OrganizationId: 'staff', domain: 'example.com' });
