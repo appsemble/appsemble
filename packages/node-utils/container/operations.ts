@@ -161,6 +161,20 @@ export async function updateCompanionContainers(
   // Update or create deployment and service
   for (const def of definitions) {
     const serviceName = formatServiceName(def.name, appName, appId);
+    const { deployment, service } = generateDeploymentAndServiceSpecs(
+      def,
+      serviceName,
+      appName,
+      appId,
+      registry,
+    );
+    const podSpec = deployment.spec!.template.spec!;
+    const { image } = podSpec.containers[0];
+
+    if (!isWhitelisted(image!)) {
+      logger.error(`Image ${image} is not in the repository whitelist!`);
+      continue;
+    }
 
     const existing = services?.items?.find((s) => s.metadata?.name === serviceName);
 
@@ -216,6 +230,11 @@ export async function updateCompanionContainers(
           op: 'replace',
           path: '/metadata',
           value: { ...def.metadata, name: existingServiceName },
+        },
+        {
+          op: 'replace',
+          path: '/spec/template/spec/containers/0/image',
+          value: image,
         },
         {
           op: 'replace',
@@ -304,38 +323,23 @@ export async function updateCompanionContainers(
 
     // Create
     else {
-      const { deployment, service } = generateDeploymentAndServiceSpecs(
-        def,
-        serviceName,
-        appName,
-        appId,
-        registry,
-      );
-      // @ts-expect-error 2345 argument of type is not assignable to parameter of type
-      // (strictNullChecks)
-      if (isWhitelisted(deployment.spec?.template.spec?.containers[0].image)) {
-        logger.verbose(`Creating resources in namespace ${namespace} ...`);
+      logger.verbose(`Creating resources in namespace ${namespace} ...`);
 
-        try {
-          const deploymentObj = await appsApi.createNamespacedDeployment({
-            namespace,
-            body: deployment,
-          });
-          logger.info(`Deployment created: ${deploymentObj.metadata?.name}`);
-        } catch (error: unknown) {
-          handleKubernetesError(error);
-          return;
-        }
-        try {
-          const serviceObj = await coreApi.createNamespacedService({ namespace, body: service });
-          logger.info(`Service created: ${serviceObj.metadata?.name}`);
-        } catch (error: unknown) {
-          handleKubernetesError(error);
-        }
-      } else {
-        logger.error(
-          `Image ${deployment.spec?.template.spec?.containers[0].image} is not in the repository whitelist!`,
-        );
+      try {
+        const deploymentObj = await appsApi.createNamespacedDeployment({
+          namespace,
+          body: deployment,
+        });
+        logger.info(`Deployment created: ${deploymentObj.metadata?.name}`);
+      } catch (error: unknown) {
+        handleKubernetesError(error);
+        return;
+      }
+      try {
+        const serviceObj = await coreApi.createNamespacedService({ namespace, body: service });
+        logger.info(`Service created: ${serviceObj.metadata?.name}`);
+      } catch (error: unknown) {
+        handleKubernetesError(error);
       }
     }
   }
