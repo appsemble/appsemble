@@ -95,7 +95,7 @@ export function SecretsPage(): ReactNode {
     async (values: EmailFormParameters) => {
       const formData = new FormData();
       for (const [key, value] of Object.entries(values)) {
-        formData.set(key, value);
+        formData.set(key, value ?? '');
       }
       await axios.patch(`/api/apps/${app.id}`, formData);
       push({ color: 'success', body: formatMessage(messages.emailUpdateSuccess) });
