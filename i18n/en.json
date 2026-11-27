@@ -835,6 +835,7 @@
   "studio.KN7zKn": "Error",
   "studio.KNWBbl": "There was a problem loading the history for this resource",
   "studio.KPt+Jz": "Something went wrong when trying to change the locked status of the app.",
+  "studio.KPwARF": "The app does not use its own OAuth2 secrets below.",
   "studio.KQc7BF": "Missing redirect URI parameter",
   "studio.KQyGdZ": "Are you sure you want to remove this email address?",
   "studio.KQzcqr": "Manager",

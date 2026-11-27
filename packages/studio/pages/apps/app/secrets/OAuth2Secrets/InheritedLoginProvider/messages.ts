@@ -20,6 +20,10 @@ export const messages = defineMessages({
       'The system administrator requires this app to log users in through the login provider of this Appsemble installation.',
     id: 'studio.Av+BSv',
   },
+  unused: {
+    defaultMessage: 'The app does not use its own OAuth2 secrets below.',
+    id: 'studio.KPwARF',
+  },
   own: {
     defaultMessage: 'This app logs users in through its own OAuth2 secrets below.',
     id: 'studio.OYpb6B',

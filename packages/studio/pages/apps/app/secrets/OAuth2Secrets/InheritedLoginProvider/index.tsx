@@ -104,6 +104,11 @@ export function InheritedLoginProvider({
               : messages.server)}
         />
       </p>
+      {inherited.locked && hasOwnSecrets ? (
+        <p>
+          <FormattedMessage {...messages.unused} />
+        </p>
+      ) : null}
       <table className="table is-narrow my-2">
         <tbody>
           {(

@@ -71,6 +71,7 @@ it('should save the app’s role mappings for a provider the administrator fixed
       'The system administrator requires this app to log users in through the login provider of its organization.',
     ),
   ).toBeDefined();
+  expect(screen.getByText('The app does not use its own OAuth2 secrets below.')).toBeDefined();
   fireEvent.change(screen.getByLabelText(/Role mappings/), {
     target: { value: '[{"group":"officers","role":"Officer"}]' },
   });
