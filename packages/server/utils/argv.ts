@@ -406,22 +406,6 @@ export interface Argv {
    */
   sentryAllowedDomains?: string;
 
-  /**
-   * The Sentry DSN to which apps report unless their organization or the app sets another.
-   */
-  appSentryDsn?: string;
-
-  /**
-   * The Sentry environment of the default app Sentry DSN.
-   */
-  appSentryEnvironment?: string;
-
-  /**
-   * Whether all apps report to the default app Sentry DSN, even when their organization or the app
-   * has its own.
-   */
-  appSentryLocked?: boolean;
-
   // //////////////////////////////////////////////////////////////////////////////////////////// //
   // OAuth2                                                                                       //
   // //////////////////////////////////////////////////////////////////////////////////////////// //
@@ -808,9 +792,6 @@ const defaults: Argv = {
   sentryDsn: undefined,
   // @ts-expect-error 2322 undefined is not assignable to type (strictNullChecks)
   sentryEnvironment: undefined,
-  appSentryDsn: undefined,
-  appSentryEnvironment: undefined,
-  appSentryLocked: false,
   // @ts-expect-error 2322 undefined is not assignable to type (strictNullChecks)
   githubClientId: undefined,
   // @ts-expect-error 2322 undefined is not assignable to type (strictNullChecks)

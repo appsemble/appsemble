@@ -163,10 +163,9 @@ export async function patchApp(ctx: Context): Promise<void> {
     );
   }
 
-  if (sentryDsn || sentryEnvironment) {
-    const inherited = await getInheritedAppSetting('sentry', dbApp.OrganizationId);
+  if ([sentryDsn, sentryEnvironment].some((value) => value !== undefined)) {
     assertKoaCondition(
-      !inherited?.locked,
+      !(await resolveAppSetting('sentry', dbApp))?.locked,
       ctx,
       403,
       'The Sentry DSN of this app is fixed by the system administrator',

@@ -1,5 +1,5 @@
 import { AsyncButton, Message, useMessages, useSimpleForm } from '@appsemble/react-components';
-import { type App, type InheritedAppSetting } from '@appsemble/types';
+import { type App, type AppSetting } from '@appsemble/types';
 import axios from 'axios';
 import { type ReactNode, useCallback } from 'react';
 import { FormattedMessage, useIntl } from 'react-intl';
@@ -9,23 +9,27 @@ import { messages } from '../messages.js';
 
 interface InheritedSentryProps {
   /**
-   * The Sentry DSN which the app inherits.
+   * The Sentry DSN which the app uses, or `null` if it has none.
    */
-  readonly inherited: InheritedAppSetting<'sentry'> | null;
+  readonly setting: AppSetting<'sentry'> | null;
+
+  /**
+   * Called when the app's own Sentry DSN has been removed.
+   */
+  readonly onRemoved: () => void;
 }
 
 /**
  * Show to which Sentry DSN an app reports errors and where the DSN comes from.
  */
-export function InheritedSentry({ inherited }: InheritedSentryProps): ReactNode {
+export function InheritedSentry({ onRemoved, setting }: InheritedSentryProps): ReactNode {
   const { app, setApp } = useApp();
   const { setValue } = useSimpleForm();
   const push = useMessages();
   const { formatMessage } = useIntl();
-  const ownDsn = Boolean(app.sentryDsn);
-  const fromOrganization = inherited?.source === 'organization';
+  const inherited = setting && setting.source !== 'app' ? setting : null;
 
-  const revert = useCallback(async () => {
+  const remove = useCallback(async () => {
     const form = new FormData();
     form.set('sentryDsn', '');
     form.set('sentryEnvironment', '');
@@ -33,27 +37,28 @@ export function InheritedSentry({ inherited }: InheritedSentryProps): ReactNode 
     setApp(data);
     setValue('sentryDsn', '');
     setValue('sentryEnvironment', '');
-    push({ color: 'success', body: formatMessage(messages.sentryRevertSuccess) });
-  }, [app.id, formatMessage, push, setApp, setValue]);
+    push({ color: 'success', body: formatMessage(messages.sentryRemoveSuccess) });
+    onRemoved();
+  }, [app.id, formatMessage, onRemoved, push, setApp, setValue]);
 
   return (
     <Message>
       <p>
         <FormattedMessage
-          {...(inherited?.locked
-            ? fromOrganization
+          {...(setting?.locked
+            ? setting.source === 'organization'
               ? messages.sentryLockedOrganization
               : messages.sentryLockedServer
-            : ownDsn
-              ? messages.sentryApp
-              : inherited
-                ? fromOrganization
-                  ? messages.sentryOrganization
-                  : messages.sentryServer
-                : messages.sentryNone)}
+            : setting
+              ? {
+                  app: messages.sentryApp,
+                  organization: messages.sentryOrganization,
+                  server: messages.sentryServer,
+                }[setting.source]
+              : messages.sentryNone)}
         />
       </p>
-      {inherited && (inherited.locked || !ownDsn) ? (
+      {inherited ? (
         <table className="table is-narrow mt-2">
           <tbody>
             {(
@@ -74,20 +79,16 @@ export function InheritedSentry({ inherited }: InheritedSentryProps): ReactNode 
           </tbody>
         </table>
       ) : null}
-      {inherited && ownDsn && !inherited.locked ? (
-        <AsyncButton className="mt-2" disabled={app.locked !== 'unlocked'} onClick={revert}>
-          <FormattedMessage
-            {...(fromOrganization
-              ? messages.sentryRevertOrganization
-              : messages.sentryRevertServer)}
-          />
+      {setting?.source === 'app' ? (
+        <AsyncButton className="mt-2" disabled={app.locked !== 'unlocked'} onClick={remove}>
+          <FormattedMessage {...messages.sentryRemove} />
         </AsyncButton>
       ) : null}
-      {inherited?.locked || ownDsn ? null : (
+      {inherited && !inherited.locked ? (
         <p>
           <FormattedMessage {...messages.sentryOverride} />
         </p>
-      )}
+      ) : null}
     </Message>
   );
 }

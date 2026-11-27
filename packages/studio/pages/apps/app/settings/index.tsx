@@ -22,7 +22,7 @@ import {
   useMessages,
   useMeta,
 } from '@appsemble/react-components';
-import { type App, type InheritedAppSetting, type SSLStatus } from '@appsemble/types';
+import { type App, type AppSetting, type SSLStatus } from '@appsemble/types';
 import { getLanguageDisplayName } from '@appsemble/utils';
 import axios from 'axios';
 import { type ReactNode, useMemo } from 'react';
@@ -82,10 +82,10 @@ export function SettingsPage(): ReactNode {
 
   const sslStatus = useSSLStatus(...domains);
   const languageIds = useData<string[]>(`/api/apps/${app.id}/messages`);
-  const sentrySettings = useData<{ inherited: InheritedAppSetting<'sentry'> | null }>(
+  const sentrySettings = useData<{ setting: AppSetting<'sentry'> | null }>(
     `/api/apps/${app.id}/sentry`,
   );
-  const sentryLocked = Boolean(sentrySettings.data?.inherited?.locked);
+  const sentryLocked = Boolean(sentrySettings.data?.setting?.locked);
 
   // This is needed, because the app domain may be null.
   const defaultValues = useMemo<FormValues>(
@@ -149,6 +149,7 @@ export function SettingsPage(): ReactNode {
     const { data } = await axios.patch<App>(`/api/apps/${app.id}`, form);
     push({ color: 'success', body: formatMessage(messages.updateSuccess) });
     setApp(data);
+    sentrySettings.refresh();
   };
 
   const onDelete = useConfirmation({
@@ -438,7 +439,10 @@ export function SettingsPage(): ReactNode {
             }}
           />
           {sentrySettings.data ? (
-            <InheritedSentry inherited={sentrySettings.data.inherited} />
+            <InheritedSentry
+              onRemoved={sentrySettings.refresh}
+              setting={sentrySettings.data.setting}
+            />
           ) : null}
           <SimpleFormField
             disabled={app.locked !== 'unlocked' || sentryLocked}

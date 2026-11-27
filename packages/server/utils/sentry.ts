@@ -4,9 +4,10 @@ import { version } from '@appsemble/node-utils';
 import * as Sentry from '@sentry/node';
 import { matcher } from 'matcher';
 
-import { getInheritedAppSetting } from './appSettings.js';
+import { resolveAppSetting } from './appSettings.js';
 import { argv } from './argv.js';
 import { pwnedPasswordsApiUrl } from './breachedPassword.js';
+import { type App } from '../models/index.js';
 
 const require = createRequire(import.meta.url);
 
@@ -123,32 +124,27 @@ export function getSentryClientSettings(domain: string): SentrySettings {
 /**
  * Get the client-side Sentry settings of an app.
  *
- * The app's own DSN wins unless the inherited DSN is locked. An inherited DSN applies only on the
- * domains which `sentryAllowedDomains` allows. Apps never report to the server's own DSN.
+ * An inherited DSN applies only on the domains which `sentryAllowedDomains` allows. Apps never
+ * report to the server's own DSN.
  *
- * @param app The app whose Sentry settings to get.
+ * @param app The app, loaded with its `OrganizationId`, `sentryDsn` and `sentryEnvironment`.
  * @param domain The domain name on which the app is served.
  * @returns Sentry DSN/origin/report URI when the app reports to Sentry.
  */
 export async function getAppSentryClientSettings(
-  {
-    OrganizationId,
-    sentryDsn,
-    sentryEnvironment,
-  }: { OrganizationId: string; sentryDsn?: string; sentryEnvironment?: string },
+  app: App,
   domain: string,
 ): Promise<SentrySettings> {
-  const inherited = await getInheritedAppSetting('sentry', OrganizationId);
-
-  if (sentryDsn && !inherited?.locked) {
-    return isValidSentryDsn(sentryDsn) ? getDsnClientSettings(sentryDsn, sentryEnvironment) : {};
-  }
-
-  if (!inherited || !isSentryAllowedDomain(domain) || !isValidSentryDsn(inherited.value.dsn)) {
+  const setting = await resolveAppSetting('sentry', app);
+  if (
+    !setting ||
+    (setting.source !== 'app' && !isSentryAllowedDomain(domain)) ||
+    !isValidSentryDsn(setting.value.dsn)
+  ) {
     return {};
   }
 
-  return getDsnClientSettings(inherited.value.dsn, inherited.value.environment);
+  return getDsnClientSettings(setting.value.dsn, setting.value.environment);
 }
 
 /**

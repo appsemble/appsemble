@@ -1,5 +1,5 @@
 import { MessagesProvider } from '@appsemble/react-components';
-import { type InheritedAppSetting } from '@appsemble/types';
+import { type AppSetting } from '@appsemble/types';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import axios, { type InternalAxiosRequestConfig } from 'axios';
 import { IntlProvider } from 'react-intl';
@@ -17,7 +17,7 @@ const defaultApp = {
   supportedLanguages: ['en'],
 };
 let app: typeof defaultApp & { sentryDsn?: string };
-let inheritedSentry: InheritedAppSetting<'sentry'> | null;
+let sentrySetting: AppSetting<'sentry'> | null;
 let requests: InternalAxiosRequestConfig[];
 const transport = axios.defaults.adapter;
 
@@ -28,7 +28,7 @@ vi.mock('../../../../components/UserProvider/index.js', () => ({
 
 beforeEach(() => {
   app = defaultApp;
-  inheritedSentry = null;
+  sentrySetting = null;
   requests = [];
   axios.defaults.adapter = (config) => {
     requests.push(config);
@@ -37,7 +37,7 @@ beforeEach(() => {
         config.url === '/api/apps/1/messages'
           ? ['ang', 'en']
           : config.url === '/api/apps/1/sentry'
-            ? { inherited: inheritedSentry }
+            ? { setting: sentrySetting }
             : config.method === 'patch'
               ? app
               : [],
@@ -75,7 +75,7 @@ it('should offer every translated language as a supported language', async () =>
 });
 
 it('should show the Sentry DSN which the app inherits from its organization', async () => {
-  inheritedSentry = {
+  sentrySetting = {
     source: 'organization',
     locked: false,
     value: { dsn: 'https://example@sentry.example.com/2', environment: 'production' },
@@ -89,20 +89,16 @@ it('should show the Sentry DSN which the app inherits from its organization', as
   expect(screen.getByText('production')).toBeDefined();
 });
 
-it('should return from the app’s own Sentry DSN to the inherited one', async () => {
+it('should remove the app’s own Sentry DSN', async () => {
   app = { ...defaultApp, sentryDsn: 'https://app@sentry.example.net/4' };
-  inheritedSentry = {
-    source: 'server',
+  sentrySetting = {
+    source: 'app',
     locked: false,
-    value: { dsn: 'https://apps@sentry.example.com/2' },
+    value: { dsn: 'https://app@sentry.example.net/4' },
   };
   renderPage();
 
-  fireEvent.click(
-    await screen.findByRole('button', {
-      name: 'Use the Sentry DSN of this Appsemble installation',
-    }),
-  );
+  fireEvent.click(await screen.findByRole('button', { name: 'Remove the Sentry DSN of this app' }));
 
   await waitFor(() => expect(requests.some(({ method }) => method === 'patch')).toBe(true));
   const patch = requests.find(({ method }) => method === 'patch')!;
@@ -114,7 +110,7 @@ it('should return from the app’s own Sentry DSN to the inherited one', async (
 
 it('should save the settings without the Sentry DSN which the administrator fixed', async () => {
   app = { ...defaultApp, sentryDsn: 'https://app@sentry.example.net/4' };
-  inheritedSentry = {
+  sentrySetting = {
     source: 'organization',
     locked: true,
     value: { dsn: 'https://example@sentry.example.com/2' },

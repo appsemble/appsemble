@@ -37,7 +37,7 @@ import {
   setAppPath,
 } from '../../../utils/app.js';
 import { argv } from '../../../utils/argv.js';
-import { getInheritedAppSetting } from '../../../utils/appSettings.js';
+import { resolveAppSetting } from '../../../utils/appSettings.js';
 import { checkUserOrganizationPermissions } from '../../../utils/authorization.js';
 import { getBlockVersions } from '../../../utils/block.js';
 import { checkAppLimit } from '../../../utils/checkAppLimit.js';
@@ -142,9 +142,8 @@ export async function createApp(ctx: Context): Promise<void> {
     }
 
     if (sentryDsn || sentryEnvironment) {
-      const inherited = await getInheritedAppSetting('sentry', OrganizationId);
       assertKoaCondition(
-        !inherited?.locked,
+        !(await resolveAppSetting('sentry', App.build({ OrganizationId })))?.locked,
         ctx,
         403,
         'The Sentry DSN of this app is fixed by the system administrator',

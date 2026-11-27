@@ -277,17 +277,13 @@ export const messages = defineMessages({
       'Fill in a Sentry DSN below to report errors to a Sentry project of the app instead.',
     id: 'studio.8v/yud',
   },
-  sentryRevertOrganization: {
-    defaultMessage: 'Use the Sentry DSN of the organization',
-    id: 'studio.bulZ8T',
+  sentryRemove: {
+    defaultMessage: 'Remove the Sentry DSN of this app',
+    id: 'studio.Zi+IPc',
   },
-  sentryRevertServer: {
-    defaultMessage: 'Use the Sentry DSN of this Appsemble installation',
-    id: 'studio.z7PCPJ',
-  },
-  sentryRevertSuccess: {
-    defaultMessage: 'The app reports errors to the inherited Sentry DSN',
-    id: 'studio.uywuGE',
+  sentryRemoveSuccess: {
+    defaultMessage: 'Removed the Sentry DSN of this app',
+    id: 'studio.IbkrUd',
   },
   sslError: {
     id: 'studio.0gbG2D',

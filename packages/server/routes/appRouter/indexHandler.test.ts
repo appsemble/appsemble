@@ -1,5 +1,8 @@
 // eslint-disable-next-line unicorn/import-style
 import crypto from 'node:crypto';
+import { mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 
 import { type AppDefinition, type Theme } from '@appsemble/lang-sdk';
 import {
@@ -10,7 +13,7 @@ import {
 } from '@appsemble/node-utils';
 import { request, setTestApp } from 'axios-test-instance';
 import Koa from 'koa';
-import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import {
   App,
@@ -25,6 +28,7 @@ import {
 } from '../../models/index.js';
 import { options } from '../../options/options.js';
 import { appRouter } from './index.js';
+import { loadServerAppSettings } from '../../utils/appSettings.js';
 import { setArgv, updateArgv } from '../../utils/argv.js';
 import { appServingCache } from '../../utils/serverCache.js';
 
@@ -1847,7 +1851,18 @@ describe('indexHandler', () => {
       connectSrc: ['*', 'blob:', 'data:', 'https://sentry.example.com'],
     };
 
-    beforeEach(() => {
+    let directory: string;
+
+    async function setServerSentry(locked: boolean): Promise<void> {
+      const path = join(directory, 'app-settings.yaml');
+      await writeFile(
+        path,
+        JSON.stringify({ sentry: { value: { dsn: serverDsn, environment: 'apps' }, locked } }),
+      );
+      await loadServerAppSettings(path);
+    }
+
+    beforeEach(async () => {
       setArgv({
         host: 'http://host.example',
         secret: 'test',
@@ -1855,6 +1870,12 @@ describe('indexHandler', () => {
         sentryEnvironment: 'platform',
         sentryAllowedDomains: '*',
       });
+      directory = await mkdtemp(join(tmpdir(), 'appsemble-app-settings-'));
+    });
+
+    afterEach(async () => {
+      await loadServerAppSettings();
+      await rm(directory, { recursive: true, force: true });
     });
 
     it('should not report to the Sentry DSN of the server itself', async () => {
@@ -1868,15 +1889,15 @@ describe('indexHandler', () => {
       });
     });
 
-    it('should report to the server default for apps', async () => {
-      updateArgv({ appSentryDsn: serverDsn, appSentryEnvironment: 'apps' });
+    it('should report to the server value of the app settings file', async () => {
+      await setServerSentry(false);
       await createApp();
 
       expect(await getSentry()).toStrictEqual(serverSentry);
     });
 
-    it('should report to the organization DSN instead of the server default', async () => {
-      updateArgv({ appSentryDsn: serverDsn, appSentryEnvironment: 'apps' });
+    it('should report to the organization DSN instead of the server value', async () => {
+      await setServerSentry(false);
       await OrganizationAppSetting.create({
         OrganizationId: 'test',
         group: 'sentry',
@@ -1915,12 +1936,8 @@ describe('indexHandler', () => {
       expect(await getSentry()).toStrictEqual(organizationSentry);
     });
 
-    it('should report to a locked server default from every app', async () => {
-      updateArgv({
-        appSentryDsn: serverDsn,
-        appSentryEnvironment: 'apps',
-        appSentryLocked: true,
-      });
+    it('should report to a locked server value from every app', async () => {
+      await setServerSentry(true);
       await OrganizationAppSetting.create({
         OrganizationId: 'test',
         group: 'sentry',

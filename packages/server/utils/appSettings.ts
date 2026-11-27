@@ -134,15 +134,14 @@ export const appSettingGroups: {
       },
     },
     secrets: [],
-    server: () =>
-      argv.appSentryDsn
+    app: ({ sentryDsn, sentryEnvironment }) =>
+      sentryDsn
         ? {
             value: {
-              dsn: argv.appSentryDsn,
-              ...(argv.appSentryEnvironment ? { environment: argv.appSentryEnvironment } : {}),
+              dsn: sentryDsn,
+              ...(sentryEnvironment ? { environment: sentryEnvironment } : {}),
             },
             secrets: {},
-            locked: Boolean(argv.appSentryLocked),
           }
         : null,
   },

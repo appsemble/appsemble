@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import { setArgv } from './argv.js';
 import { getAppSentryClientSettings, getSentryClientSettings } from './sentry.js';
+import { App } from '../models/index.js';
 
 describe('getSentryClientSettings', () => {
   it('should be able to convert hosted sentry DSNs', () => {
@@ -91,11 +92,11 @@ describe('getSentryClientSettings', () => {
       sentryEnvironment: 'test',
     });
     const result = await getAppSentryClientSettings(
-      {
+      App.build({
         OrganizationId: 'test',
         sentryDsn: 'https://0123456789abcdef@sentry.io/43',
         sentryEnvironment: 'test-2',
-      },
+      }),
       'foo.bar.example',
     );
     expect(result).toStrictEqual({
@@ -113,7 +114,7 @@ describe('getSentryClientSettings', () => {
       sentryEnvironment: 'test',
     });
     const result = await getAppSentryClientSettings(
-      { OrganizationId: 'test', sentryDsn: 'https://0123456789abcdef@sentry.io/43' },
+      App.build({ OrganizationId: 'test', sentryDsn: 'https://0123456789abcdef@sentry.io/43' }),
       'foo.bar.example',
     );
     expect(result).toStrictEqual({
@@ -143,11 +144,11 @@ describe('getSentryClientSettings', () => {
     });
 
     const result = await getAppSentryClientSettings(
-      {
+      App.build({
         OrganizationId: 'test',
         sentryDsn: 'https://0123456789abcdef@sentry.io/%',
         sentryEnvironment: 'test-2',
-      },
+      }),
       'foo.bar.example',
     );
 

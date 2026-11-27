@@ -38,9 +38,10 @@ secrets of an inherited value.
 
 ## Setting groups
 
-| Group   | Server value                        | Organization value | App value                                     |
-| ------- | ----------------------------------- | ------------------ | --------------------------------------------- |
-| `email` | The SMTP server of the installation | An SMTP server     | [Email settings](../guides/smtp.md) of an app |
+| Group    | Server value                        | Organization value | App value                                      |
+| -------- | ----------------------------------- | ------------------ | ---------------------------------------------- |
+| `email`  | The SMTP server of the installation | An SMTP server     | [Email settings](../guides/smtp.md) of an app  |
+| `sentry` | A Sentry DSN in the file            | A Sentry DSN       | [Settings](../app/index.md#settings) of an app |
 
 The `email` group of an organization has these fields.
 
@@ -55,6 +56,19 @@ The `email` group of an organization has these fields.
 | `name`     | No       | The sender name of emails which neither the app nor the email action names. |
 
 An organization SMTP server may use a private address.
+
+The `sentry` group is the Sentry project to which apps report client-side errors.
+
+| Field         | Required | Description                                                      |
+| ------------- | -------- | ---------------------------------------------------------------- |
+| `dsn`         | Yes      | The Sentry DSN, such as `https://<key>@sentry.example.com/<id>`. |
+| `environment` | No       | The Sentry environment of the events.                            |
+
+It is separate from the Sentry DSN of the installation itself, to which the server and Studio report
+errors. Apps never report to that DSN: an app without a DSN at any level reports nowhere. An app
+reports to an inherited DSN only on the domains in `sentry.allowedDomains` of the Helm chart
+(`SENTRY_ALLOWED_DOMAINS`), and to a DSN of its own on any domain. A DSN is not a secret, because
+every browser which opens an app receives it, so Studio shows the inherited DSN in full.
 
 ## App settings files
 
@@ -95,6 +109,16 @@ email:
 ```
 
 Locking `email` without an SMTP server stops the server from starting.
+
+The server value of `sentry` comes from the file:
+
+```yaml
+sentry:
+  value:
+    dsn: https://0123456789abcdef@sentry.example.com/2
+    environment: production
+  locked: true
+```
 
 ## Organization values
 

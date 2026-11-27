@@ -68,20 +68,6 @@ export function builder(yargs: Argv): Argv {
       desc: 'Domains on which Studio and apps without a Sentry DSN of their own report to Sentry. Comma separated domains and wildcards are allowed.',
       default: '*',
     })
-    .option('app-sentry-dsn', {
-      desc: 'The Sentry DSN to which apps report unless their organization or the app sets another.',
-      type: 'string',
-    })
-    .option('app-sentry-environment', {
-      desc: 'The Sentry environment of the default app Sentry DSN.',
-      type: 'string',
-      implies: ['app-sentry-dsn'],
-    })
-    .option('app-sentry-locked', {
-      desc: 'Let all apps report to the default app Sentry DSN, even apps whose organization or app has its own.',
-      type: 'boolean',
-      default: false,
-    })
     .option('disable-registration', {
       desc: 'If specified, user registration will be disabled on the server',
       type: 'boolean',
