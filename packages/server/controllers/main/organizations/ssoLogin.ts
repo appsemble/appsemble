@@ -38,6 +38,7 @@ import {
   type OrganizationSsoFlow,
   organizationSsoFlowCookie,
   startOrganizationSsoAuthorization,
+  takeOidcFlow,
 } from '../../../utils/organizationOidc.js';
 import {
   applyOrganizationSsoConfiguration,
@@ -181,20 +182,8 @@ export async function startOrganizationSsoLogin(ctx: Context): Promise<void> {
 export async function completeOrganizationSsoLogin(ctx: Context): Promise<void> {
   assertSameOrigin(ctx);
   const { organizationId } = ctx.pathParams;
-  const cookie = ctx.cookies.get(organizationSsoFlowCookie, { signed: false });
-  ctx.cookies.set(organizationSsoFlowCookie, null, {
-    signed: false,
-    path: `/api/organizations/${organizationId}/sso`,
-    overwrite: true,
-  });
-  let flow: OrganizationSsoFlow;
-  try {
-    flow = JSON.parse(
-      decrypt(Buffer.from(cookie!, 'base64url'), argv.aesSecret),
-    ) as OrganizationSsoFlow;
-  } catch {
-    throwKoaError(ctx, 401, 'The organization SSO login has expired');
-  }
+  const flow = takeOidcFlow<OrganizationSsoFlow>(ctx, organizationSsoFlowCookie(organizationId));
+  assertKoaCondition(flow != null, ctx, 401, 'The organization SSO login has expired');
   assertKoaCondition(
     flow.organizationId === organizationId &&
       flow.expires > Date.now() &&
