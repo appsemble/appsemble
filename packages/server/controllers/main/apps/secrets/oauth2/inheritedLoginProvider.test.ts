@@ -272,6 +272,27 @@ describe('inherited login provider', () => {
     );
   });
 
+  it('should keep the account of a user when the app returns to the inherited provider', async () => {
+    await setOrganizationProvider();
+    const id = await createOwnSecret();
+    mockProvider(organizationIssuer, {
+      email: 'resident@amsterdam.example',
+
+      email_verified: true,
+      sub: 'resident',
+    });
+    const first = await verify(id);
+    authorizeStudio(user);
+    await request.delete(`/api/apps/${app.id}/secrets/oauth2`);
+
+    const second = await verify(await getInheritedRowId());
+
+    expect(second.status).toBe(200);
+    expect(await getLoggedInMember(second.data.code)).toStrictEqual(
+      await getLoggedInMember(first.data.code),
+    );
+  });
+
   it('should not match a subject of another issuer', async () => {
     setArgv({ ...baseArgv, ...serverDefault });
     mockProvider(serverDefault.appLoginIssuer!, {

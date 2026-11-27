@@ -97,7 +97,6 @@ export async function verifyAppOAuth2SecretCode(ctx: Context): Promise<void> {
   if (connection.provider) {
     await adoptInheritedAppOAuth2Authorization(
       { AppOAuth2Authorization, AppOAuth2Secret },
-      secret,
       connection,
       sub!,
     );

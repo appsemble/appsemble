@@ -1,5 +1,5 @@
 import { type Remapper } from '@appsemble/lang-sdk';
-import { type AppLoginRoleMapping } from '@appsemble/types';
+import { type AppLoginProvider, type AppLoginRoleMapping } from '@appsemble/types';
 import { type ServerMetadata } from 'openid-client';
 
 import { getInheritedAppSetting, type InheritedAppSettingWithSecrets } from './appSettings.js';
@@ -104,46 +104,114 @@ export async function getAppOAuth2Connection(
 }
 
 /**
- * Prepare the authorizations of an app's row for the inherited provider for a login of a subject.
+ * Move authorizations of the app's OAuth2 secrets to the app's row for the inherited provider.
  *
- * Subjects are unique per issuer, so the authorizations of another issuer are removed. A user who
- * signed in through an OAuth2 secret of the app for the same client at the same token endpoint keeps
- * the app account: the authorization moves to the row of the inherited provider.
+ * Subjects are unique per issuer, so the row's authorizations are removed when the issuer of the
+ * inherited provider changes. A user who logged in through an OAuth2 secret of the app for the same
+ * client at the same token endpoint has the same subject at the inherited provider, so the
+ * authorization moves and the user keeps the app account.
  *
  * @param models The models of the app database.
- * @param secret The app's row for the inherited provider.
- * @param connection The connection of the inherited provider.
- * @param sub The subject which logs in.
+ * @param provider The inherited provider.
+ * @param tokenUrl The token endpoint of the inherited provider.
+ * @param from Which authorizations of the app's OAuth2 secrets may move.
  */
-export async function adoptInheritedAppOAuth2Authorization(
+async function moveToInheritedAppOAuth2Secret(
   {
     AppOAuth2Authorization,
     AppOAuth2Secret,
   }: Pick<AppModels, 'AppOAuth2Authorization' | 'AppOAuth2Secret'>,
-  secret: AppOAuth2Secret,
+  { clientId, issuer }: AppLoginProvider,
+  tokenUrl: string,
+  from: { secretIds?: number[]; sub?: string },
+): Promise<void> {
+  await AppOAuth2Secret.sequelize!.transaction(async (transaction) => {
+    const secret = (await AppOAuth2Secret.findOne({
+      attributes: ['id', 'issuer'],
+      where: { inherited: true },
+      lock: transaction.LOCK.UPDATE,
+      transaction,
+    }))!;
+    if (secret.issuer !== issuer) {
+      await AppOAuth2Authorization.destroy({
+        where: { AppOAuth2SecretId: secret.id },
+        transaction,
+      });
+      await secret.update({ issuer }, { transaction });
+    }
+    const sameClient = await AppOAuth2Secret.findAll({
+      attributes: ['id'],
+      where: {
+        inherited: false,
+        clientId,
+        tokenUrl,
+        ...(from.secretIds ? { id: from.secretIds } : {}),
+      },
+      transaction,
+    });
+    const subs = new Set(
+      (
+        await AppOAuth2Authorization.findAll({
+          attributes: ['sub'],
+          where: { AppOAuth2SecretId: secret.id },
+          transaction,
+        })
+      ).map(({ sub }) => sub),
+    );
+    const authorizations = await AppOAuth2Authorization.findAll({
+      attributes: ['sub', 'AppOAuth2SecretId'],
+      where: {
+        AppOAuth2SecretId: sameClient.map(({ id }) => id),
+        ...(from.sub ? { sub: from.sub } : {}),
+      },
+      transaction,
+    });
+    for (const { AppOAuth2SecretId, sub } of authorizations) {
+      if (!subs.has(sub)) {
+        subs.add(sub);
+        await AppOAuth2Authorization.update(
+          { AppOAuth2SecretId: secret.id },
+          { where: { sub, AppOAuth2SecretId }, transaction },
+        );
+      }
+    }
+  });
+}
+
+/**
+ * Prepare the app's row for the inherited provider for a login of a subject.
+ *
+ * @param models The models of the app database.
+ * @param connection The connection of the inherited provider.
+ * @param sub The subject which logs in.
+ */
+export async function adoptInheritedAppOAuth2Authorization(
+  models: Pick<AppModels, 'AppOAuth2Authorization' | 'AppOAuth2Secret'>,
   connection: AppOAuth2Connection,
   sub: string,
 ): Promise<void> {
-  const { issuer } = connection.provider!.value;
-  if (secret.issuer !== issuer) {
-    await AppOAuth2Authorization.destroy({ where: { AppOAuth2SecretId: secret.id } });
-    await secret.update({ issuer });
-  }
-  if (await AppOAuth2Authorization.count({ where: { sub, AppOAuth2SecretId: secret.id } })) {
-    return;
-  }
-  const sameClient = await AppOAuth2Secret.findAll({
-    attributes: ['id'],
-    where: { inherited: false, clientId: connection.clientId, tokenUrl: connection.tokenUrl },
+  await moveToInheritedAppOAuth2Secret(models, connection.provider!.value, connection.tokenUrl, {
+    sub,
   });
-  const authorization = await AppOAuth2Authorization.findOne({
-    attributes: ['AppOAuth2SecretId'],
-    where: { sub, AppOAuth2SecretId: sameClient.map(({ id }) => id) },
-  });
-  if (authorization) {
-    await AppOAuth2Authorization.update(
-      { AppOAuth2SecretId: secret.id },
-      { where: { sub, AppOAuth2SecretId: authorization.AppOAuth2SecretId } },
-    );
+}
+
+/**
+ * Keep the app accounts of users of OAuth2 secrets which are about to be deleted.
+ *
+ * @param app The app of the secrets.
+ * @param models The models of the app database.
+ * @param secretIds The IDs of the secrets which are about to be deleted.
+ */
+export async function keepInheritedAppOAuth2Authorizations(
+  app: Pick<App, 'OrganizationId'>,
+  models: Pick<AppModels, 'AppOAuth2Authorization' | 'AppOAuth2Secret'>,
+  secretIds: number[],
+): Promise<void> {
+  const provider = await getInheritedAppSetting('login', app.OrganizationId);
+  if (provider) {
+    const endpoints = await getIssuerMetadata(provider);
+    await moveToInheritedAppOAuth2Secret(models, provider.value, endpoints.token_endpoint!, {
+      secretIds,
+    });
   }
 }

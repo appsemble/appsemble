@@ -4,6 +4,7 @@ import { type Context } from 'koa';
 
 import { App, getAppDB } from '../../../../../models/index.js';
 import { touchApp } from '../../../../../utils/app.js';
+import { keepInheritedAppOAuth2Authorizations } from '../../../../../utils/appLogin.js';
 import { checkUserOrganizationPermissions } from '../../../../../utils/authorization.js';
 
 export async function deleteAppOAuth2Secret(ctx: Context): Promise<void> {
@@ -13,7 +14,7 @@ export async function deleteAppOAuth2Secret(ctx: Context): Promise<void> {
   const app = await App.findByPk(appId, { attributes: ['OrganizationId'] });
   assertKoaCondition(app != null, ctx, 404, 'App not found');
 
-  const { AppOAuth2Secret } = await getAppDB(appId);
+  const { AppOAuth2Authorization, AppOAuth2Secret } = await getAppDB(appId);
   const appOAuth2Secret = await AppOAuth2Secret.findOne({
     where: { id: appOAuth2SecretId, inherited: false },
   });
@@ -25,6 +26,9 @@ export async function deleteAppOAuth2Secret(ctx: Context): Promise<void> {
     requiredPermissions: [OrganizationPermission.DeleteAppSecrets],
   });
 
+  await keepInheritedAppOAuth2Authorizations(app, { AppOAuth2Authorization, AppOAuth2Secret }, [
+    appOAuth2Secret.id,
+  ]);
   await appOAuth2Secret.destroy();
   await touchApp(appId);
 }
