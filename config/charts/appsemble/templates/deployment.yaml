@@ -271,35 +271,6 @@ spec:
             - name: ORGANIZATION_SSO_ISSUERS
               value: {{ join "," . | quote }}
             {{- end }}
-            {{- with .Values.appSettings.login }}
-            - name: APP_LOGIN_ISSUER
-              value: {{ .issuer | quote }}
-            - name: APP_LOGIN_CLIENT_ID
-              value: {{ .clientId | quote }}
-            - name: APP_LOGIN_CLIENT_SECRET
-              valueFrom:
-                secretKeyRef:
-                  name: {{ .clientSecretRef.name | quote }}
-                  key: {{ .clientSecretRef.key | quote }}
-            - name: APP_LOGIN_NAME
-              value: {{ .name | quote }}
-            {{- with .icon }}
-            - name: APP_LOGIN_ICON
-              value: {{ . | quote }}
-            {{- end }}
-            {{- with .scope }}
-            - name: APP_LOGIN_SCOPE
-              value: {{ . | quote }}
-            {{- end }}
-            {{- with .groupClaim }}
-            - name: APP_LOGIN_GROUP_CLAIM
-              value: {{ . | quote }}
-            {{- end }}
-            {{- if .locked }}
-            - name: APP_LOGIN_LOCKED
-              value: 'true'
-            {{- end }}
-            {{- end }}
             {{- with .Values.ingress.issuer }}
             - name: ISSUER
               value: {{ . | quote }}

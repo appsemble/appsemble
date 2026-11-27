@@ -30,6 +30,8 @@ import { pathItems as appsAppIdDemoGroups } from './apps/appId/demo-groups.js';
 import { pathItems as appsAppIdDemoMembers } from './apps/appId/demo-members.js';
 import { pathItems as appsAppIdEmail } from './apps/appId/email.js';
 import { pathItems as appsAppIdLoginProvider } from './apps/appId/loginProvider.js';
+import { pathItems as appsAppIdLoginProviderLogin } from './apps/appId/loginProvider/login.js';
+import { pathItems as appsAppIdLoginProviderVerify } from './apps/appId/loginProvider/verify.js';
 import { pathItems as appsAppIdExport } from './apps/appId/export.js';
 import { pathItems as groupInvitesTokenRespond } from './apps/appId/group-invites/token/respond.js';
 import { pathItems as groupInvitesToken } from './apps/appId/group-invites/token.js';
@@ -216,6 +218,8 @@ export const paths = {
   '/api/apps/{appId}/demo-groups': appsAppIdDemoGroups,
   '/api/apps/{appId}/demo-members': appsAppIdDemoMembers,
   '/api/apps/{appId}/email': appsAppIdEmail,
+  '/api/apps/{appId}/login-provider/login': appsAppIdLoginProviderLogin,
+  '/api/apps/{appId}/login-provider/verify': appsAppIdLoginProviderVerify,
   '/api/apps/{appId}/login-provider': appsAppIdLoginProvider,
   '/api/undelivered-emails': undeliveredEmails,
   '/api/apps/{appId}/payment': appsAppIdPayments,

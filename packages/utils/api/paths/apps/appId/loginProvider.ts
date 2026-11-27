@@ -18,25 +18,41 @@ export const pathItems: OpenAPIV3.PathItemObject = {
   parameters: [{ $ref: '#/components/parameters/appId' }],
   get: {
     tags: ['main', 'app', 'secret', 'oauth2'],
-    description: 'Get the OpenID Connect login provider which the app inherits.',
+    description: 'Get the login provider which the app uses and the one it inherits.',
     operationId: 'getAppLoginProvider',
     responses: {
       200: {
-        description: 'The inherited login provider, without its client secret.',
+        description: 'The login providers and the role mappings of the inherited one.',
         content: {
           'application/json': {
             schema: {
               type: 'object',
               properties: {
-                inherited: {
+                setting: {
                   nullable: true,
                   type: 'object',
+                  description: 'The login provider the app uses, without its client secret.',
                   properties: {
-                    source: { type: 'string', enum: ['organization', 'server'] },
+                    source: {
+                      type: 'string',
+                      enum: ['app', 'organization', 'server'],
+                      description:
+                        'Where the provider comes from. `app` means its own OAuth2 secrets.',
+                    },
                     locked: {
                       type: 'boolean',
                       description: 'Whether the app is refused login providers of its own.',
                     },
+                    value: {},
+                  },
+                },
+                inherited: {
+                  nullable: true,
+                  type: 'object',
+                  description: 'The login provider the app inherits, without its client secret.',
+                  properties: {
+                    source: { type: 'string', enum: ['organization', 'server'] },
+                    locked: { type: 'boolean' },
                     value: {
                       type: 'object',
                       properties: {

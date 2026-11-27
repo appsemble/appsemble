@@ -2857,12 +2857,12 @@ describe('patchApp', () => {
                   "asset": "microsoft-logo",
                 },
               },
-              "message": "is missing the icon key “google”, which is used by the OAuth2 secret “Google” (id 2)",
+              "message": "is missing the icon key “google”, which is used by the OAuth2 secret “Google” (id 1)",
               "path": [
                 "icons",
               ],
               "property": "instance.icons",
-              "stack": "instance.icons is missing the icon key “google”, which is used by the OAuth2 secret “Google” (id 2)",
+              "stack": "instance.icons is missing the icon key “google”, which is used by the OAuth2 secret “Google” (id 1)",
             },
             {
               "instance": {

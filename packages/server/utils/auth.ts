@@ -5,10 +5,11 @@ import { type Context } from 'koa';
 import { Op, type Transaction, UniqueConstraintError } from 'sequelize';
 import { type Promisable } from 'type-fest';
 
+import { resolveInheritedAppSetting } from './appSettings.js';
 import { argv } from './argv.js';
 import { type Mailer } from './email/Mailer.js';
 import { getOrganizationMemberAccess } from './organizationSso.js';
-import { type App, EmailAuthorization, getAppDB, User } from '../models/index.js';
+import { App, EmailAuthorization, getAppDB, User } from '../models/index.js';
 
 export async function processEmailAuthorization(
   mailer: Mailer,
@@ -82,6 +83,7 @@ export async function handleUniqueAppMemberEmailIndex(
   const {
     AppMember,
     AppOAuth2Authorization,
+    AppOAuth2Identity,
     AppOAuth2Secret,
     AppSamlAuthorization,
     AppSamlSecret,
@@ -114,8 +116,11 @@ export async function handleUniqueAppMemberEmailIndex(
           attributes: ['AppSamlSecretId'],
           required: false,
         },
+        { model: AppOAuth2Identity, attributes: ['issuer'], required: false },
       ],
     });
+    const app = await App.findByPk(ctx.pathParams.appId, { attributes: ['OrganizationId'] });
+    const provider = await resolveInheritedAppSetting('login', app!);
     // TODO: assert memberToLink is not null??
     const hasPassword = await AppMember.count({
       where: { id: memberToLink?.id, password: { [Op.ne]: null } },
@@ -131,6 +136,11 @@ export async function handleUniqueAppMemberEmailIndex(
         ...(memberToLink?.AppSamlAuthorizations.map(
           ({ AppSamlSecret: secret }) => `saml:${secret!.id}`,
         ) ?? []),
+        ...(memberToLink?.AppOAuth2Identities.some(
+          ({ issuer }) => issuer === provider?.value.issuer,
+        )
+          ? ['oauth2:inherited']
+          : []),
       ].join(','),
     };
     await handleAuthorization(data);

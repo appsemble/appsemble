@@ -3,7 +3,7 @@ import { assertKoaCondition } from '@appsemble/node-utils';
 import { OrganizationPermission } from '@appsemble/types';
 import { type Context } from 'koa';
 
-import { App, getAppDB } from '../../../../../models/index.js';
+import { App } from '../../../../../models/index.js';
 import { touchApp } from '../../../../../utils/app.js';
 import { checkUserOrganizationPermissions } from '../../../../../utils/authorization.js';
 import { checkAppLock } from '../../../../../utils/checkAppLock.js';
@@ -20,7 +20,9 @@ export async function updateAppLoginProvider(ctx: Context): Promise<void> {
     },
   } = ctx;
 
-  const app = await App.findByPk(appId, { attributes: ['OrganizationId', 'definition', 'locked'] });
+  const app = await App.findByPk(appId, {
+    attributes: ['id', 'OrganizationId', 'definition', 'locked'],
+  });
   assertKoaCondition(app != null, ctx, 404, 'App not found');
 
   checkAppLock(ctx, app);
@@ -42,11 +44,9 @@ export async function updateAppLoginProvider(ctx: Context): Promise<void> {
     roleMappingsError || 'Invalid role mappings',
   );
 
-  const { AppOAuth2Secret } = await getAppDB(appId);
-  await AppOAuth2Secret.update(
-    { roleMappings: normalizeLoginRoleMappings(roleMappings) ?? null },
-    { where: { inherited: true } },
-  );
+  await app.update({
+    inheritedLoginRoleMappings: normalizeLoginRoleMappings(roleMappings) ?? null,
+  });
   await touchApp(appId);
 
   ctx.status = 204;

@@ -7,7 +7,11 @@ import { promisify } from 'node:util';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { App, getDB, Organization } from '../models/index.js';
-import { type AppSettingWithSecrets, resolveAppSetting } from '../utils/appSettings.js';
+import {
+  type AppSettingWithSecrets,
+  resolveAppSetting,
+  resolveInheritedAppSetting,
+} from '../utils/appSettings.js';
 import { setArgv } from '../utils/argv.js';
 
 const aesSecret = 'organization-app-settings-test-key';
@@ -117,15 +121,19 @@ describe('deployment-managed organization app settings', () => {
     await configure({
       amsterdam: {
         login: {
-          issuer: 'https://login.amsterdam.example/realms/apps',
-          clientId: 'amsterdam-apps',
-          clientSecretFile: passwordFile,
-          name: 'Amsterdam account',
+          value: {
+            issuer: 'https://login.amsterdam.example/realms/apps',
+            clientId: 'amsterdam-apps',
+            clientSecretFile: passwordFile,
+            name: 'Amsterdam account',
+          },
         },
       },
     });
 
-    expect(await getInheritedAppSetting('login', 'amsterdam')).toStrictEqual({
+    expect(
+      await resolveInheritedAppSetting('login', { OrganizationId: 'amsterdam' } as App),
+    ).toStrictEqual({
       source: 'organization',
       locked: false,
       value: {

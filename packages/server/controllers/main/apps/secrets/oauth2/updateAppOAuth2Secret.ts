@@ -5,7 +5,7 @@ import { type Context } from 'koa';
 
 import { App, getAppDB } from '../../../../../models/index.js';
 import { touchApp } from '../../../../../utils/app.js';
-import { getInheritedAppSetting } from '../../../../../utils/appSettings.js';
+import { resolveAppSetting } from '../../../../../utils/appSettings.js';
 import { checkUserOrganizationPermissions } from '../../../../../utils/authorization.js';
 import { getSsoIconError } from '../../../../../utils/icons.js';
 import {
@@ -21,13 +21,11 @@ export async function updateAppOAuth2Secret(ctx: Context): Promise<void> {
       body: { id, ...body },
     },
   } = ctx;
-  const app = await App.findByPk(appId, { attributes: ['OrganizationId', 'definition'] });
+  const app = await App.findByPk(appId, { attributes: ['id', 'OrganizationId', 'definition'] });
   assertKoaCondition(app != null, ctx, 404, 'App not found');
 
   const { AppOAuth2Secret } = await getAppDB(appId);
-  const appOAuth2Secret = await AppOAuth2Secret.findOne({
-    where: { id: appOAuth2SecretId, inherited: false },
-  });
+  const appOAuth2Secret = await AppOAuth2Secret.findByPk(appOAuth2SecretId);
 
   await checkUserOrganizationPermissions({
     context: ctx,
@@ -36,9 +34,8 @@ export async function updateAppOAuth2Secret(ctx: Context): Promise<void> {
   });
 
   assertKoaCondition(appOAuth2Secret != null, ctx, 404, 'OAuth2 secret not found');
-  const inheritedLogin = await getInheritedAppSetting('login', app.OrganizationId);
   assertKoaCondition(
-    !inheritedLogin?.locked,
+    !(await resolveAppSetting('login', app))?.locked,
     ctx,
     403,
     'The login provider of this app is fixed by the system administrator',

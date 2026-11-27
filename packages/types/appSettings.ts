@@ -1,3 +1,5 @@
+import { type IconReference } from '@appsemble/lang-sdk';
+
 /**
  * Where the active value of an app setting group comes from.
  *
@@ -87,10 +89,20 @@ export interface InheritedAppSettings {
 export type InheritedAppSettingGroup = keyof InheritedAppSettings;
 
 /**
- * The value an app uses for a setting group, without its secrets.
+ * The values of the app setting groups which an app sets itself, without their secrets.
  */
-export interface AppSetting<G extends InheritedAppSettingGroup> {
-  source: AppSettingSource;
+export interface OwnAppSettings extends Pick<InheritedAppSettings, 'email'> {
+  /**
+   * The login buttons of the app's own OAuth2 secrets which have a client secret.
+   */
+  login: { icon: IconReference; id: number; name: string }[];
+}
+
+/**
+ * The value an app inherits for a setting group, without its secrets.
+ */
+export interface InheritedAppSetting<G extends InheritedAppSettingGroup> {
+  source: Exclude<AppSettingSource, 'app'>;
   value: InheritedAppSettings[G];
 
   /**
@@ -98,3 +110,9 @@ export interface AppSetting<G extends InheritedAppSettingGroup> {
    */
   locked: boolean;
 }
+
+/**
+ * The value an app uses for a setting group, without its secrets.
+ */
+export type AppSetting<G extends InheritedAppSettingGroup> =
+  InheritedAppSetting<G> | { source: 'app'; value: OwnAppSettings[G]; locked: false };

@@ -131,6 +131,35 @@ describe('resolveAppSetting', () => {
     expect(await resolveAppSetting('email', app)).toMatchObject({ source: 'server', locked: true });
   });
 
+  it('should use the login provider of the server app settings file with its defaults', async () => {
+    const clientSecretFile = join(directory, 'client-secret');
+    await writeFile(clientSecretFile, 'server-client-secret\n');
+    await loadServerAppSettings(
+      await writeServerAppSettings(`login:
+  value:
+    issuer: https://login.appsemble.example
+    clientId: appsemble-apps
+    clientSecretFile: ${clientSecretFile}
+    name: Appsemble account
+  locked: true
+`),
+    );
+
+    expect(await resolveAppSetting('login', app)).toStrictEqual({
+      source: 'server',
+      value: {
+        issuer: 'https://login.appsemble.example',
+        clientId: 'appsemble-apps',
+        name: 'Appsemble account',
+        icon: 'user',
+        scope: 'openid email profile',
+        groupClaim: 'groups',
+      },
+      secrets: { clientSecret: 'server-client-secret' },
+      locked: true,
+    });
+  });
+
   it('should use the app’s own value again once its organization unlocks', async () => {
     const organization = await setOrganizationConnection(true);
     await setAppConnection();

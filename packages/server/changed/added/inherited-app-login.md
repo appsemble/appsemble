@@ -1,1 +1,1 @@
-Let apps inherit an OpenID Connect login provider set in the Helm chart
+Let apps inherit an OpenID Connect login provider from the server or organization app settings

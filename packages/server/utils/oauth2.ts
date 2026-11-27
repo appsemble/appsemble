@@ -136,7 +136,6 @@ export async function getAccessToken(
  * @param userInfoUrl The URL from which to request userinfo, if needed.
  * @param remapper An optional remapper to apply onto the response from the user info endpoint.
  * @param userEmailsUrl The URL from which to request user emails, if needed.
- * @param groupClaim The claim which holds the groups of the user.
  * @returns A user info object constructed from the access token, id token, and userinfo endpoint.
  */
 export async function getUserInfo(
@@ -145,7 +144,6 @@ export async function getUserInfo(
   userInfoUrl?: string,
   remapper?: Remapper,
   userEmailsUrl?: string,
-  groupClaim = 'groups',
 ): Promise<Partial<UserInfo>> {
   let email: string | undefined;
   let emailVerified: boolean | undefined;
@@ -167,11 +165,8 @@ export async function getUserInfo(
     zoneinfo ??= info.zoneinfo;
     // The returned subject may be a number for non OpenID compliant services, e.g. GitHub.
     sub ??= typeof info.sub === 'number' ? String(info.sub) : info.sub;
-    const claimedGroups = (info as unknown as Record<string, string[] | string | undefined>)[
-      groupClaim
-    ];
-    if (!groups?.length && claimedGroups != null) {
-      const normalizedGroups = normalizeLoginGroups(claimedGroups);
+    if (!groups?.length && info.groups != null) {
+      const normalizedGroups = normalizeLoginGroups(info.groups);
       if (normalizedGroups.length) {
         groups = normalizedGroups;
       }

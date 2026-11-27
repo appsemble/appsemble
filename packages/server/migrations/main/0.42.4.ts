@@ -26,6 +26,11 @@ export async function up(transaction: Transaction, db: Sequelize): Promise<void>
     { transaction },
   );
 
+  logger.info('Add column `App.inheritedLoginRoleMappings`');
+  await db
+    .getQueryInterface()
+    .addColumn('App', 'inheritedLoginRoleMappings', { type: DataTypes.JSONB }, { transaction });
+
   logger.info('Clear the app email names which Studio stored as the text `null`');
   await db.query('UPDATE "App" SET "emailName" = NULL WHERE "emailName" = \'null\'', {
     transaction,
@@ -33,6 +38,9 @@ export async function up(transaction: Transaction, db: Sequelize): Promise<void>
 }
 
 export async function down(transaction: Transaction, db: Sequelize): Promise<void> {
+  logger.info('Remove column `App.inheritedLoginRoleMappings`');
+  await db.getQueryInterface().removeColumn('App', 'inheritedLoginRoleMappings', { transaction });
+
   logger.info('Remove table `OrganizationAppSetting`');
   await db.getQueryInterface().dropTable('OrganizationAppSetting', { transaction });
 }

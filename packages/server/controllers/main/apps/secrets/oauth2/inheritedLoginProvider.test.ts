@@ -1,5 +1,7 @@
-import { type LoginCodeResponse, PredefinedOrganizationRole } from '@appsemble/types';
-import axios from 'axios';
+import { createHash, generateKeyPairSync } from 'node:crypto';
+
+import { PredefinedOrganizationRole, type TokenResponse } from '@appsemble/types';
+import axios, { type AxiosResponse } from 'axios';
 import MockAdapter from 'axios-mock-adapter';
 import { request, setTestApp } from 'axios-test-instance';
 import jwt from 'jsonwebtoken';
@@ -13,31 +15,44 @@ import {
   OrganizationMember,
   type User,
 } from '../../../../../models/index.js';
-import { type Argv, setArgv } from '../../../../../utils/argv.js';
+import { setArgv } from '../../../../../utils/argv.js';
 import { createServer } from '../../../../../utils/createServer.js';
 import { encrypt } from '../../../../../utils/crypto.js';
-import { authorizeStudio, createTestUser } from '../../../../../utils/test/authorization.js';
+import {
+  authorizeAppMember,
+  authorizeStudio,
+  createTestAppMember,
+  createTestUser,
+  unauthorize,
+} from '../../../../../utils/test/authorization.js';
 
-const baseArgv: Partial<Argv> = {
+const argv = {
   host: 'http://localhost',
   secret: 'test',
   aesSecret: 'testSecret',
+  // Changed organization app settings reach cached app settings only when these expire.
+  appServingCacheTtl: 0,
 };
-
-const serverDefault: Partial<Argv> = {
-  appLoginIssuer: 'https://login.appsemble.example',
-  appLoginClientId: 'appsemble-apps',
-  appLoginClientSecret: 'server-client-secret',
-  appLoginName: 'Appsemble ID',
-};
-
-const organizationIssuer = 'https://login.amsterdam.example/realms/apps';
+const amsterdam = 'https://login.amsterdam.example/realms/apps';
+const redirectUri = 'http://parking.amsterdam.localhost';
+const { privateKey, publicKey } = generateKeyPairSync('rsa', { modulusLength: 2048 });
+const headers = { 'content-type': 'application/json' };
 
 let app: App;
 let mock: MockAdapter;
 let user: User;
+let account: { sub: string; email: string; groups: string[] };
+let idTokenClaims: Record<string, unknown>;
+let challenges: Map<string, { challenge: string; nonce: string }>;
 
-function mockProvider(issuer: string, claims: Record<string, unknown>): void {
+/**
+ * Serve an OpenID Connect provider at an issuer.
+ *
+ * The provider signs in `account`. The authorization code of a login is its state.
+ *
+ * @param issuer The issuer of the provider.
+ */
+function mockProvider(issuer: string): void {
   mock.onGet(`${issuer}/.well-known/openid-configuration`).reply(
     200,
     JSON.stringify({
@@ -47,45 +62,85 @@ function mockProvider(issuer: string, claims: Record<string, unknown>): void {
       // eslint-disable-next-line @typescript-eslint/naming-convention
       token_endpoint: `${issuer}/token`,
       // eslint-disable-next-line @typescript-eslint/naming-convention
-      userinfo_endpoint: `${issuer}/userinfo`,
+      jwks_uri: `${issuer}/jwks`,
+      // eslint-disable-next-line @typescript-eslint/naming-convention
+      response_types_supported: ['code'],
+      // eslint-disable-next-line @typescript-eslint/naming-convention
+      id_token_signing_alg_values_supported: ['RS256'],
     }),
-    { 'content-type': 'application/json' },
+    headers,
   );
-  mock.onGet(`${issuer}/userinfo`).reply(200, claims);
-  mock.onPost(`${issuer}/token`).reply(200, {
-    access_token: jwt.sign(claims, 'random'),
-
-    token_type: 'bearer',
+  mock
+    .onGet(`${issuer}/jwks`)
+    .reply(
+      200,
+      JSON.stringify({ keys: [{ ...publicKey.export({ format: 'jwk' }), kid: 'signing-key' }] }),
+      headers,
+    );
+  mock.onPost(`${issuer}/token`).reply((config) => {
+    const parameters = new URLSearchParams(config.data);
+    const claims = { ...account, email_verified: true, name: 'Jane Doe' };
+    const verifier = parameters.get('code_verifier');
+    if (!verifier) {
+      // An OAuth2 secret of the app, which reads the unverified claims of its token.
+      return [200, JSON.stringify({ access_token: jwt.sign(claims, 'own') }), headers];
+    }
+    const authorization = challenges.get(parameters.get('code')!);
+    if (authorization?.challenge !== createHash('sha256').update(verifier).digest('base64url')) {
+      return [400, JSON.stringify({ error: 'invalid_grant' }), headers];
+    }
+    return [
+      200,
+      JSON.stringify({
+        access_token: 'provider-access-token',
+        token_type: 'Bearer',
+        expires_in: 300,
+        id_token: jwt.sign(
+          {
+            ...claims,
+            iss: issuer,
+            aud: 'amsterdam-apps',
+            nonce: authorization.nonce,
+            exp: Math.floor(Date.now() / 1000) + 300,
+            ...idTokenClaims,
+          },
+          privateKey,
+          { algorithm: 'RS256', keyid: 'signing-key' },
+        ),
+      }),
+      headers,
+    ];
   });
 }
 
-async function setOrganizationProvider(locked = false): Promise<void> {
-  await OrganizationAppSetting.create({
+async function setProvider({ issuer = amsterdam, locked = false } = {}): Promise<void> {
+  await OrganizationAppSetting.upsert({
     OrganizationId: 'amsterdam',
     group: 'login',
     value: {
-      issuer: organizationIssuer,
+      issuer,
       clientId: 'amsterdam-apps',
       name: 'Amsterdam account',
       icon: 'building',
       scope: 'openid email profile',
-      groupClaim: 'roles',
+      groupClaim: 'groups',
     },
-    secrets: encrypt(JSON.stringify({ clientSecret: 'organization-client-secret' }), 'testSecret'),
+    secrets: encrypt(JSON.stringify({ clientSecret: 'amsterdam-secret' }), argv.aesSecret),
     locked,
   });
 }
 
-async function createOwnSecret(): Promise<number> {
+async function createOwnSecret(values: Record<string, unknown> = {}): Promise<number> {
   const { AppOAuth2Secret } = await getAppDB(app.id);
   const { id } = await AppOAuth2Secret.create({
-    authorizationUrl: `${organizationIssuer}/authorize`,
-    tokenUrl: `${organizationIssuer}/token`,
-    clientId: 'amsterdam-apps',
-    clientSecret: 'own-client-secret',
-    icon: 'user',
-    name: 'Own login',
+    authorizationUrl: `${amsterdam}/authorize`,
+    tokenUrl: `${amsterdam}/token`,
+    clientId: 'parking',
+    clientSecret: 'parking-secret',
+    icon: 'car',
+    name: 'Parking account',
     scope: 'openid email profile',
+    ...values,
   });
   return id;
 }
@@ -98,40 +153,88 @@ async function getLogins(): Promise<unknown[]> {
   return (JSON.parse(json) as { logins: unknown[] }).logins;
 }
 
-async function getInheritedRowId(): Promise<number> {
-  const { AppOAuth2Secret } = await getAppDB(app.id);
-  return (await AppOAuth2Secret.findOne({ attributes: ['id'], where: { inherited: true } }))!.id;
+/**
+ * Start a login through the inherited provider and authorize it at the provider.
+ *
+ * @returns The code and state for the Studio callback, and the flow cookie.
+ */
+async function authorize(): Promise<{ code: string; cookie: string; state: string }> {
+  const response = await request.post<{ authorizationUrl: string }>(
+    `/api/apps/${app.id}/login-provider/login`,
+  );
+  const url = new URL(response.data.authorizationUrl);
+  const state = url.searchParams.get('state')!;
+  challenges.set(state, {
+    challenge: url.searchParams.get('code_challenge')!,
+    nonce: url.searchParams.get('nonce')!,
+  });
+  const cookie = response.headers['set-cookie']!.map((value: string) => value.split(';')[0]);
+  return { code: state, cookie: cookie.join('; '), state };
 }
 
-function verify(secretId: number): Promise<{ data: LoginCodeResponse; status: number }> {
-  return request.post<LoginCodeResponse>(
-    `/api/apps/${app.id}/secrets/oauth2/${secretId}/verify`,
-    {
-      code: 'authorization_code',
-      redirectUri: 'http://parking.amsterdam.localhost',
-      scope: 'resources:manage',
-      timezone: 'Europe/Amsterdam',
-    },
+function verify({
+  code,
+  cookie,
+  state,
+}: {
+  code: string;
+  cookie?: string;
+  state: string;
+}): Promise<AxiosResponse<any>> {
+  return request.post(
+    `/api/apps/${app.id}/login-provider/verify`,
+    { code, state, redirectUri, scope: 'openid', timezone: 'Europe/Amsterdam' },
+    { headers: cookie ? { cookie } : {} },
+  );
+}
+
+async function login(): Promise<AxiosResponse<any>> {
+  return verify(await authorize());
+}
+
+function loginWithOwnSecret(id: number): Promise<AxiosResponse<any>> {
+  return request.post(
+    `/api/apps/${app.id}/secrets/oauth2/${id}/verify`,
+    { code: 'own-code', redirectUri, scope: 'openid', timezone: 'Europe/Amsterdam' },
     { headers: { referer: 'http://localhost' } },
   );
 }
 
-async function getLoggedInMember(code: string): Promise<{ email: string; roles: string[] }> {
-  const { AppMember, OAuth2AuthorizationCode } = await getAppDB(app.id);
-  const authorizationCode = await OAuth2AuthorizationCode.findOne({ where: { code } });
-  const member = (await AppMember.findByPk(authorizationCode!.AppMemberId))!;
-  return { email: member.email, roles: member.roles };
+/**
+ * Exchange an app authorization code the way the app does.
+ *
+ * @param response The response of a login which succeeded.
+ * @returns The ID of the app member who logged in.
+ */
+async function getMemberId(response: AxiosResponse<{ code: string }>): Promise<string> {
+  expect(response.status).toBe(200);
+  const { data } = await request.post<TokenResponse>(
+    `/apps/${app.id}/auth/oauth2/token`,
+    new URLSearchParams({
+      client_id: `app:${app.id}`,
+      code: response.data.code,
+      grant_type: 'authorization_code',
+      redirect_uri: redirectUri,
+      scope: 'openid',
+    }),
+    { headers: { referer: redirectUri } },
+  );
+  return (jwt.decode(data.access_token) as { sub: string }).sub;
 }
 
 describe('inherited login provider', () => {
   beforeAll(async () => {
-    setArgv(baseArgv);
+    setArgv(argv);
     await setTestApp(await createServer());
   });
 
   beforeEach(async () => {
-    setArgv(baseArgv);
+    setArgv(argv);
     mock = new MockAdapter(axios as ConstructorParameters<typeof MockAdapter>[0]);
+    mockProvider(amsterdam);
+    account = { sub: 'jane', email: 'jane@example.com', groups: [] };
+    idTokenClaims = {};
+    challenges = new Map();
     user = await createTestUser();
     await Organization.create({ id: 'amsterdam', name: 'Amsterdam' });
     await OrganizationMember.create({
@@ -153,194 +256,188 @@ describe('inherited login provider', () => {
         },
       },
     });
+    await setProvider();
   });
 
   afterEach(() => {
     mock.restore();
   });
 
-  it('should show the server default on the login page of an app without its own', async () => {
-    setArgv({ ...baseArgv, ...serverDefault });
+  it('should show the inherited login while the own OAuth2 secret has no client secret', async () => {
+    const id = await createOwnSecret({ clientSecret: '' });
+    const inherited = await getLogins();
+    const { AppOAuth2Secret } = await getAppDB(app.id);
+    await AppOAuth2Secret.update({ clientSecret: 'parking-secret' }, { where: { id } });
 
-    expect(await getLogins()).toStrictEqual([
-      { icon: 'user', id: await getInheritedRowId(), name: 'Appsemble ID', type: 'oauth2' },
-    ]);
+    expect({ inherited, own: await getLogins() }).toStrictEqual({
+      inherited: [{ icon: 'building', id: 'inherited', name: 'Amsterdam account', type: 'oauth2' }],
+      own: [{ icon: 'car', id, name: 'Parking account', type: 'oauth2' }],
+    });
   });
 
-  it('should replace the server default with the organization’s provider', async () => {
-    setArgv({ ...baseArgv, ...serverDefault });
-    await setOrganizationProvider();
+  it('should log in the same member again', async () => {
+    const memberId = await getMemberId(await login());
 
-    expect(await getLogins()).toStrictEqual([
-      {
-        icon: 'building',
-        id: await getInheritedRowId(),
-        name: 'Amsterdam account',
-        type: 'oauth2',
+    expect(await getMemberId(await login())).toBe(memberId);
+  });
+
+  it('should refuse the code without the flow cookie', async () => {
+    const { code, state } = await authorize();
+
+    expect((await verify({ code, state })).status).toBe(401);
+  });
+
+  it('should refuse an ID token with the nonce of another login', async () => {
+    idTokenClaims = { nonce: 'another-login' };
+
+    expect((await login()).status).toBe(401);
+  });
+
+  it('should refuse an ID token for another client', async () => {
+    idTokenClaims = { aud: 'another-client' };
+
+    expect((await login()).status).toBe(401);
+  });
+
+  it('should refuse a new member of an invite-only app', async () => {
+    await app.update({
+      definition: {
+        ...app.definition,
+        security: { ...app.definition.security, default: { role: 'Resident', policy: 'invite' } },
       },
-    ]);
+    });
+
+    const response = await login();
+
+    expect([response.status, response.data.data]).toStrictEqual([403, { error: 'access_denied' }]);
   });
 
-  it('should replace the inherited provider with the app’s own', async () => {
-    await setOrganizationProvider();
-    const id = await createOwnSecret();
+  it('should let an invited member of an invite-only app link the login', async () => {
+    await app.update({
+      definition: {
+        ...app.definition,
+        security: { ...app.definition.security, default: { role: 'Resident', policy: 'invite' } },
+      },
+    });
+    // The member accepted an invite and set a password.
+    const invited = await createTestAppMember(app.id, 'jane@example.com');
 
-    expect(await getLogins()).toStrictEqual([
-      { icon: 'user', id, name: 'Own login', type: 'oauth2' },
+    const conflict = await login();
+    authorizeAppMember(app, invited);
+    const link = await request.post(`/api/apps/${app.id}/members/current/link`, {
+      email: conflict.data.data.email,
+      externalId: conflict.data.data.externalId,
+      secret: conflict.data.data.secret,
+    });
+    unauthorize();
+
+    expect([conflict.status, conflict.data.data.password, link.status]).toStrictEqual([
+      409,
+      true,
+      200,
     ]);
+    expect(await getMemberId(await login())).toBe(invited.id);
   });
 
-  it('should use a locked provider instead of the app’s own and refuse new ones', async () => {
-    await setOrganizationProvider(true);
-    await createOwnSecret();
-
+  it('should offer the inherited login to link an account of a member who used it', async () => {
+    account.email = 'test@example.com';
+    await login();
     authorizeStudio(user);
-    const response = await request.post(`/api/apps/${app.id}/secrets/oauth2`, {
-      authorizationUrl: 'https://example.com/authorize',
-      tokenUrl: 'https://example.com/token',
-      clientId: 'other',
-      clientSecret: 'other',
-      icon: 'user',
-      name: 'Other',
+
+    const response = await request.post(
+      `/api/users/current/auth/oauth2/apps/${app.id}/consent/agree`,
+      { redirectUri, scope: 'openid' },
+    );
+
+    expect([response.status, response.data.data.logins]).toStrictEqual([409, 'oauth2:inherited']);
+  });
+
+  it('should ignore the own OAuth2 secrets under a lock and use them again after it', async () => {
+    const id = await createOwnSecret();
+    await setProvider({ locked: true });
+    const locked = { logins: await getLogins(), own: (await loginWithOwnSecret(id)).status };
+    await setProvider();
+
+    expect({ locked, unlocked: await getLogins() }).toStrictEqual({
+      locked: {
+        logins: [{ icon: 'building', id: 'inherited', name: 'Amsterdam account', type: 'oauth2' }],
+        own: 403,
+      },
+      unlocked: [{ icon: 'car', id, name: 'Parking account', type: 'oauth2' }],
+    });
+  });
+
+  it('should refuse creating and updating own OAuth2 secrets under a lock', async () => {
+    const id = await createOwnSecret();
+    await setProvider({ locked: true });
+    authorizeStudio(user);
+    const secret = {
+      authorizationUrl: 'https://login.example/authorize',
+      tokenUrl: 'https://login.example/token',
+      clientId: 'parking',
+      clientSecret: 'parking-secret',
+      icon: 'car',
+      name: 'Parking account',
       scope: 'openid',
-    });
+    };
 
-    expect(response.status).toBe(403);
-    expect(await getLogins()).toStrictEqual([
-      {
-        icon: 'building',
-        id: await getInheritedRowId(),
-        name: 'Amsterdam account',
-        type: 'oauth2',
-      },
-    ]);
+    const created = await request.post(`/api/apps/${app.id}/secrets/oauth2`, secret);
+    const updated = await request.put(`/api/apps/${app.id}/secrets/oauth2/${id}`, secret);
+
+    expect([created.status, updated.status]).toStrictEqual([403, 403]);
   });
 
-  it('should start a login at the discovered endpoint without the client secret', async () => {
-    await setOrganizationProvider();
-    mockProvider(organizationIssuer, {});
-
-    const response = await request.get(
-      `/api/apps/${app.id}/secrets/oauth2/${await getInheritedRowId()}`,
-    );
-
-    expect(response.data).toStrictEqual({
-      authorizationUrl: `${organizationIssuer}/authorize`,
-      clientId: 'amsterdam-apps',
-      scope: 'openid email profile',
-    });
-  });
-
-  it('should log a user in through the inherited provider with the app’s role mappings', async () => {
-    await setOrganizationProvider();
-    mockProvider(organizationIssuer, {
-      email: 'officer@amsterdam.example',
-
-      email_verified: true,
-      roles: ['parking-officers'],
-      sub: 'officer',
-    });
+  it('should refuse logins under a lock until the app maps groups of the provider', async () => {
+    await createOwnSecret({ roleMappings: [{ group: 'officers', role: 'Officer' }] });
+    await setProvider({ locked: true });
+    account.groups = ['officers'];
+    const refused = await login();
     authorizeStudio(user);
     await request.patch(`/api/apps/${app.id}/login-provider`, {
-      roleMappings: [{ group: 'parking-officers', role: 'Officer' }],
+      roleMappings: [{ group: 'officers', role: 'Officer' }],
     });
+    unauthorize();
 
-    const response = await verify(await getInheritedRowId());
-
-    expect(await getLoggedInMember(response.data.code)).toStrictEqual({
-      email: 'officer@amsterdam.example',
-      roles: ['Officer'],
-    });
+    expect([refused.status, refused.data.data]).toStrictEqual([403, { error: 'access_denied' }]);
+    expect((await login()).status).toBe(200);
   });
 
-  it('should keep the account of a user who logged in through the app’s own secret', async () => {
+  it('should keep a member of an own OAuth2 secret at the first login under a lock', async () => {
+    const memberId = await getMemberId(await loginWithOwnSecret(await createOwnSecret()));
+    await setProvider({ locked: true });
+
+    expect(await getMemberId(await login())).toBe(memberId);
+  });
+
+  it('should keep a member of the last own OAuth2 secret after deleting it', async () => {
     const id = await createOwnSecret();
-    mockProvider(organizationIssuer, {
-      email: 'resident@amsterdam.example',
-
-      email_verified: true,
-      sub: 'resident',
-    });
-    const first = await verify(id);
-    await setOrganizationProvider(true);
-
-    const second = await verify(await getInheritedRowId());
-
-    expect(second.status).toBe(200);
-    expect(await getLoggedInMember(second.data.code)).toStrictEqual(
-      await getLoggedInMember(first.data.code),
-    );
-  });
-
-  it('should keep the account of a user when the app returns to the inherited provider', async () => {
-    await setOrganizationProvider();
-    const id = await createOwnSecret();
-    mockProvider(organizationIssuer, {
-      email: 'resident@amsterdam.example',
-
-      email_verified: true,
-      sub: 'resident',
-    });
-    const first = await verify(id);
+    const memberId = await getMemberId(await loginWithOwnSecret(id));
     authorizeStudio(user);
-    await request.delete(`/api/apps/${app.id}/secrets/oauth2`);
+    await request.delete(`/api/apps/${app.id}/secrets/oauth2/${id}`);
+    unauthorize();
 
-    const second = await verify(await getInheritedRowId());
-
-    expect(second.status).toBe(200);
-    expect(await getLoggedInMember(second.data.code)).toStrictEqual(
-      await getLoggedInMember(first.data.code),
-    );
+    expect(await getMemberId(await login())).toBe(memberId);
   });
 
-  it('should not match a subject of another issuer', async () => {
-    setArgv({ ...baseArgv, ...serverDefault });
-    mockProvider(serverDefault.appLoginIssuer!, {
-      email: 'first@appsemble.example',
-      sub: 'same-subject',
+  it('should keep the members of a former issuer', async () => {
+    const memberId = await getMemberId(await login());
+    const other = 'https://login.amsterdam.example/realms/residents';
+    mockProvider(other);
+    await setProvider({ issuer: other });
+
+    const conflict = await login();
+    const { AppMember } = await getAppDB(app.id);
+    authorizeAppMember(app, (await AppMember.findByPk(memberId))!);
+    await request.post(`/api/apps/${app.id}/members/current/link`, {
+      email: conflict.data.data.email,
+      externalId: conflict.data.data.externalId,
+      secret: conflict.data.data.secret,
     });
-    const first = await verify(await getInheritedRowId());
-    await setOrganizationProvider();
-    mockProvider(organizationIssuer, { email: 'second@amsterdam.example', sub: 'same-subject' });
+    unauthorize();
+    const linked = await getMemberId(await login());
+    await setProvider();
 
-    const second = await verify(await getInheritedRowId());
-
-    expect((await getLoggedInMember(second.data.code)).email).toBe('second@amsterdam.example');
-    expect((await getLoggedInMember(first.data.code)).email).toBe('first@appsemble.example');
-  });
-
-  it('should show the inherited provider and the app’s role mappings without secrets', async () => {
-    await setOrganizationProvider(true);
-    authorizeStudio(user);
-    await request.patch(`/api/apps/${app.id}/login-provider`, {
-      roleMappings: [{ group: 'parking-officers', role: 'Officer' }],
-    });
-
-    const response = await request.get(`/api/apps/${app.id}/login-provider`);
-
-    expect(response.data).toStrictEqual({
-      inherited: {
-        source: 'organization',
-        locked: true,
-        value: {
-          issuer: organizationIssuer,
-          clientId: 'amsterdam-apps',
-          name: 'Amsterdam account',
-          icon: 'building',
-          scope: 'openid email profile',
-          groupClaim: 'roles',
-        },
-      },
-      roleMappings: [{ group: 'parking-officers', role: 'Officer' }],
-    });
-  });
-
-  it('should refuse role mappings to roles the app does not define', async () => {
-    authorizeStudio(user);
-    const response = await request.patch(`/api/apps/${app.id}/login-provider`, {
-      roleMappings: [{ group: 'parking-officers', role: 'Mayor' }],
-    });
-
-    expect(response.status).toBe(400);
+    expect([conflict.status, linked]).toStrictEqual([409, memberId]);
+    expect(await getMemberId(await login())).toBe(memberId);
   });
 });

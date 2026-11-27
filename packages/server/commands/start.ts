@@ -51,43 +51,6 @@ export function builder(yargs: Argv): Argv {
       desc: 'The secret key to be used for GitLab OAuth2.',
       implies: ['gitlab-client-id'],
     })
-    .option('app-login-issuer', {
-      desc: 'The OpenID Connect issuer through which apps log in unless their organization or the app sets another.',
-      type: 'string',
-      implies: ['app-login-client-id', 'app-login-client-secret', 'app-login-name'],
-    })
-    .option('app-login-client-id', {
-      desc: 'The client ID of apps at the default app login provider.',
-      type: 'string',
-      implies: ['app-login-issuer'],
-    })
-    .option('app-login-client-secret', {
-      desc: 'The client secret of apps at the default app login provider.',
-      type: 'string',
-      implies: ['app-login-issuer'],
-    })
-    .option('app-login-name', {
-      desc: 'The login button label of the default app login provider.',
-      type: 'string',
-      implies: ['app-login-issuer'],
-    })
-    .option('app-login-icon', {
-      desc: 'The login button icon of the default app login provider.',
-      type: 'string',
-    })
-    .option('app-login-scope', {
-      desc: 'The scope apps request from the default app login provider.',
-      type: 'string',
-    })
-    .option('app-login-group-claim', {
-      desc: 'The claim of the default app login provider which holds the groups of a user.',
-      type: 'string',
-    })
-    .option('app-login-locked', {
-      desc: 'Log in to all apps through the default app login provider, even apps whose organization or app has its own.',
-      type: 'boolean',
-      default: false,
-    })
     .option('organization-sso-issuers', {
       desc: 'Comma separated OpenID Connect issuers which organization owners may configure for single sign-on in Studio.',
     })

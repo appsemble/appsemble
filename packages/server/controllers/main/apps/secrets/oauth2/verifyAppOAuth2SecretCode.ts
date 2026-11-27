@@ -7,10 +7,7 @@ import {
   type AppOAuth2Authorization,
   getAppDB,
 } from '../../../../../models/index.js';
-import {
-  adoptInheritedAppOAuth2Authorization,
-  getAppOAuth2Connection,
-} from '../../../../../utils/appLogin.js';
+import { resolveAppSetting } from '../../../../../utils/appSettings.js';
 import { argv } from '../../../../../utils/argv.js';
 import { handleUniqueAppMemberEmailIndex } from '../../../../../utils/auth.js';
 import {
@@ -55,27 +52,44 @@ export async function verifyAppOAuth2SecretCode(ctx: Context): Promise<void> {
 
   const { AppMember, AppMemberAssignedRole, AppOAuth2Authorization, AppOAuth2Secret } =
     await getAppDB(appId);
-  const secret = await AppOAuth2Secret.unscoped().findByPk(appOAuth2SecretId);
-  assertKoaCondition(secret != null, ctx, 404, 'OAuth2 secret not found');
-  const connection = await getAppOAuth2Connection(app, secret);
-  assertKoaCondition(connection != null, ctx, 404, 'OAuth2 secret not found');
+  const appOAuth2Secrets = await AppOAuth2Secret.findAll({
+    attributes: [
+      'id',
+      'tokenUrl',
+      'clientId',
+      'clientSecret',
+      'remapper',
+      'roleMappings',
+      'userInfoUrl',
+    ],
+    where: { id: appOAuth2SecretId },
+  });
 
+  assertKoaCondition(appOAuth2Secrets.length > 0, ctx, 404, 'OAuth2 secret not found');
+
+  const [secret] = appOAuth2Secrets;
   assertKoaCondition(
-    !isSecretIncomplete(connection.clientSecret),
+    !isSecretIncomplete(secret.clientSecret),
     ctx,
     503,
     'OAuth2 secret is incomplete',
+  );
+  assertKoaCondition(
+    (await resolveAppSetting('login', app))?.source === 'app',
+    ctx,
+    403,
+    'The login provider of this app is fixed by the system administrator',
   );
   const {
     access_token: accessToken,
     id_token: idToken,
     refresh_token: refreshToken,
   } = await getAccessToken(
-    connection.tokenUrl,
+    secret.tokenUrl,
     code,
     String(new URL('/callback', argv.host)),
-    connection.clientId,
-    connection.clientSecret,
+    secret.clientId,
+    secret.clientSecret,
   );
 
   const {
@@ -84,23 +98,9 @@ export async function verifyAppOAuth2SecretCode(ctx: Context): Promise<void> {
     groups,
     name,
     sub,
-  } = await getUserInfo(
-    accessToken,
-    idToken,
-    connection.userInfoUrl,
-    connection.remapper,
-    undefined,
-    connection.groupClaim,
-  );
-  const resolvedRoleMappings = resolveLoginRoleMappings(groups, connection.roleMappings);
-  const shouldSyncRoleMappings = hasLoginRoleMappings(connection.roleMappings);
-  if (connection.provider) {
-    await adoptInheritedAppOAuth2Authorization(
-      { AppOAuth2Authorization, AppOAuth2Secret },
-      connection,
-      sub!,
-    );
-  }
+  } = await getUserInfo(accessToken, idToken, secret.userInfoUrl, secret.remapper);
+  const resolvedRoleMappings = resolveLoginRoleMappings(groups, secret.roleMappings);
+  const shouldSyncRoleMappings = hasLoginRoleMappings(secret.roleMappings);
   const authorization = await AppOAuth2Authorization.findOne({
     where: { sub, AppOAuth2SecretId: secret.id },
     include: [{ model: AppMember, attributes: ['id'] }],
@@ -117,7 +117,7 @@ export async function verifyAppOAuth2SecretCode(ctx: Context): Promise<void> {
         })
       : AppOAuth2Authorization.create({
           accessToken,
-          AppOAuth2SecretId: secret!.id,
+          AppOAuth2SecretId: secret.id,
           refreshToken,
           sub,
           email,

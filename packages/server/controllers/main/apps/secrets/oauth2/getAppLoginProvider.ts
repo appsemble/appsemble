@@ -2,14 +2,16 @@ import { assertKoaCondition } from '@appsemble/node-utils';
 import { OrganizationPermission } from '@appsemble/types';
 import { type Context } from 'koa';
 
-import { App, getAppDB } from '../../../../../models/index.js';
-import { getInheritedAppSetting } from '../../../../../utils/appSettings.js';
+import { App } from '../../../../../models/index.js';
+import { resolveAppSetting, resolveInheritedAppSetting } from '../../../../../utils/appSettings.js';
 import { checkUserOrganizationPermissions } from '../../../../../utils/authorization.js';
 
 export async function getAppLoginProvider(ctx: Context): Promise<void> {
   const { appId } = ctx.pathParams;
 
-  const app = await App.findByPk(appId, { attributes: ['OrganizationId'] });
+  const app = await App.findByPk(appId, {
+    attributes: ['id', 'inheritedLoginRoleMappings', 'OrganizationId'],
+  });
   assertKoaCondition(app != null, ctx, 404, 'App not found');
 
   await checkUserOrganizationPermissions({
@@ -18,19 +20,16 @@ export async function getAppLoginProvider(ctx: Context): Promise<void> {
     requiredPermissions: [OrganizationPermission.QueryAppSecrets],
   });
 
-  const { AppOAuth2Secret } = await getAppDB(appId);
-  const secret = await AppOAuth2Secret.findOne({
-    attributes: ['roleMappings'],
-    where: { inherited: true },
-  });
-  const inherited = await getInheritedAppSetting('login', app.OrganizationId);
+  const setting = await resolveAppSetting('login', app);
+  const inherited = await resolveInheritedAppSetting('login', app);
 
   ctx.body = {
+    setting: setting && { source: setting.source, value: setting.value, locked: setting.locked },
     inherited: inherited && {
       source: inherited.source,
       value: inherited.value,
       locked: inherited.locked,
     },
-    roleMappings: secret!.roleMappings ?? [],
+    roleMappings: app.inheritedLoginRoleMappings ?? [],
   };
 }

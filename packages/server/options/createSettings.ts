@@ -10,7 +10,7 @@ import { parse } from 'yaml';
 
 import { App, AppBuildSnapshot, AppSnapshot, getAppDB, transactional } from '../models/index.js';
 import { getAppPasswordToken } from '../utils/app.js';
-import { getActiveInheritedAppLogin } from '../utils/appLogin.js';
+import { resolveAppSetting } from '../utils/appSettings.js';
 import {
   createAppBuildManifest,
   getMissingBlockManifestIdentifiers,
@@ -19,7 +19,6 @@ import {
 } from '../utils/appBuildManifest.js';
 import { getSettingsBlockFileUrls } from '../utils/blockAssets.js';
 import { createGtagCode, createMetaPixelCode, createMSClarityCode } from '../utils/render.js';
-import { isSecretIncomplete } from '../utils/secrets.js';
 import { getSentryClientSettings } from '../utils/sentry.js';
 
 function sanitizeAppDefinitionForPublicSettings(
@@ -112,7 +111,7 @@ export async function createSettings({
   languages,
   nonce,
 }: CreateSettingsParams): Promise<[digest: string, script: string]> {
-  const { AppOAuth2Secret, AppSamlSecret, Asset } = await getAppDB(app.id!);
+  const { AppSamlSecret, Asset } = await getAppDB(app.id!);
 
   const persistedApp = (await App.findOne({
     attributes: [
@@ -209,21 +208,13 @@ export async function createSettings({
   // Public URLs embed deployment configuration, so derive them from stable storage keys per request.
   const blockFileUrls = await getSettingsBlockFileUrls(blockManifests ?? []);
 
-  const inheritedLogin = await getActiveInheritedAppLogin(persistedApp);
-  const appOAuth2Secrets = inheritedLogin
-    ? (await AppOAuth2Secret.findAll({ attributes: ['id'], where: { inherited: true } })).map(
-        ({ id }) => ({
-          icon: inheritedLogin.value.icon as IconReference,
-          id,
-          name: inheritedLogin.value.name,
-        }),
-      )
-    : (
-        await AppOAuth2Secret.findAll({
-          attributes: ['clientSecret', 'icon', 'id', 'name'],
-          where: { inherited: false },
-        })
-      ).filter(({ clientSecret }) => !isSecretIncomplete(clientSecret));
+  const login = await resolveAppSetting('login', persistedApp);
+  const appOAuth2Secrets =
+    login?.source === 'app'
+      ? login.value
+      : login
+        ? [{ icon: login.value.icon as IconReference, id: 'inherited', name: login.value.name }]
+        : [];
   const appSamlSecrets = await AppSamlSecret.findAll({ attributes: ['icon', 'id', 'name'] });
 
   // The assets the app shell addresses by name are also offered by id, which addresses fixed bytes

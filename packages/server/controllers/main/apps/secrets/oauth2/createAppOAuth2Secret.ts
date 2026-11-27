@@ -5,7 +5,7 @@ import { type Context } from 'koa';
 
 import { App, getAppDB } from '../../../../../models/index.js';
 import { touchApp } from '../../../../../utils/app.js';
-import { getInheritedAppSetting } from '../../../../../utils/appSettings.js';
+import { resolveAppSetting } from '../../../../../utils/appSettings.js';
 import { checkUserOrganizationPermissions } from '../../../../../utils/authorization.js';
 import { checkAppLock } from '../../../../../utils/checkAppLock.js';
 import { getSsoIconError } from '../../../../../utils/icons.js';
@@ -21,7 +21,7 @@ export async function createAppOAuth2Secret(ctx: Context): Promise<void> {
     request: { body },
   } = ctx;
   const app = await App.findByPk(appId, {
-    attributes: ['OrganizationId', 'definition'],
+    attributes: ['id', 'OrganizationId', 'definition'],
   });
   assertKoaCondition(app != null, ctx, 404, 'App not found');
 
@@ -32,9 +32,8 @@ export async function createAppOAuth2Secret(ctx: Context): Promise<void> {
     organizationId: app.OrganizationId,
     requiredPermissions: [OrganizationPermission.CreateAppSecrets],
   });
-  const inheritedLogin = await getInheritedAppSetting('login', app.OrganizationId);
   assertKoaCondition(
-    !inheritedLogin?.locked,
+    !(await resolveAppSetting('login', app))?.locked,
     ctx,
     403,
     'The login provider of this app is fixed by the system administrator',

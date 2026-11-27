@@ -81,7 +81,7 @@ describe('getAppOAuth2Secrets', () => {
           "clientId": "example_client_id",
           "created": "1970-01-01T00:00:00.000Z",
           "icon": "example",
-          "id": 2,
+          "id": 1,
           "incomplete": false,
           "name": "Example",
           "remapper": null,
