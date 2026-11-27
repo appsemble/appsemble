@@ -1066,10 +1066,12 @@ e2e studio oidc:
   services:
     - *keycloak-database
     - *keycloak-object-storage
-    - name: valkey/valkey:9.1.3
+    - &keycloak-valkey
+      name: valkey/valkey:9.1.3
       alias: valkey
       command: ['valkey-server', '--requirepass', 'password']
-    - name: quay.io/keycloak/keycloak:26.6.1
+    - &keycloak-https
+      name: quay.io/keycloak/keycloak:26.6.1
       alias: keycloak
       entrypoint: ['/bin/bash', '-c']
       command:
@@ -1085,7 +1087,8 @@ e2e studio oidc:
         KC_BOOTSTRAP_ADMIN_PASSWORD: password
         KC_BOOTSTRAP_ADMIN_USERNAME: admin
         KC_HEALTH_ENABLED: 'true'
-    - <<: *keycloak-appsemble
+    - &keycloak-https-appsemble
+      <<: *keycloak-appsemble
       command:
         - |
           set -eu
@@ -1118,6 +1121,42 @@ e2e studio oidc:
       done
     - printf '%s' "$APPSEMBLE_SSL_CRT_E2E" | base64 -d >> /tmp/keycloak.crt
     - export NODE_EXTRA_CA_CERTS=/tmp/keycloak.crt
+
+e2e inherited oidc:
+  extends: e2e studio oidc
+  variables:
+    KEYCLOAK_PROTOCOL: inherited-oidc
+  services:
+    - *keycloak-database
+    - *keycloak-object-storage
+    - *keycloak-valkey
+    - *keycloak-https
+    - <<: *keycloak-https-appsemble
+      command:
+        - |
+          set -eu
+          until pg_isready -h database -p 5432 -U admin; do
+            sleep 1
+          done
+          until openssl s_client -connect keycloak:8443 -servername keycloak </dev/null 2>/dev/null \
+            | openssl x509 -out /tmp/keycloak.crt 2>/dev/null; do
+            sleep 1
+          done
+          : "${APPSEMBLE_SSL_KEY_E2E_SERVICE:?Missing APPSEMBLE_SSL_KEY_E2E}"
+          : "${APPSEMBLE_SSL_CRT_E2E_SERVICE:?Missing APPSEMBLE_SSL_CRT_E2E}"
+          printf '%s' "$APPSEMBLE_SSL_KEY_E2E_SERVICE" | base64 -d > /tmp/appsemble.key
+          printf '%s' "$APPSEMBLE_SSL_CRT_E2E_SERVICE" | base64 -d > /tmp/appsemble.crt
+          cat > /tmp/app-settings.yaml <<'YAML'
+          login:
+            value:
+              issuer: https://keycloak:8443/realms/appsemble-e2e
+              clientId: appsemble-inherited
+              clientSecret: inherited-e2e-secret
+              name: Keycloak account
+          YAML
+          export NODE_EXTRA_CA_CERTS=/tmp/keycloak.crt
+          exec appsemble-server start --ssl --ssl-key /tmp/appsemble.key --ssl-cert /tmp/appsemble.crt \
+            --app-settings /tmp/app-settings.yaml
 
 # Apps under SLA are supported through Appsemble core changes
 e2e SLA apps:
