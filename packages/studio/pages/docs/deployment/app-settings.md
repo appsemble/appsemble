@@ -25,6 +25,10 @@ A setting is resolved at three levels. The most specific level that has a value 
 A level always replaces a whole setting group, never single fields. For example, an SMTP password
 always comes from the same level as its user and host.
 
+A system administrator can lock a group at the server or organization level. Lower levels then
+cannot replace it: an app cannot get a value of its own, and the server ignores app values stored
+before the lock. A locked server default also replaces organization values.
+
 System administrators manage the server and organization levels as code. App developers see in
 Studio which value an app uses and where it comes from, read-only. They can give the app its own
 value, or remove it so that the app inherits again. Studio never shows the secrets of an inherited
@@ -40,7 +44,8 @@ value.
 
 The SMTP server of the installation is the server default for app emails. Configure it with the
 `smtpSecret` of the [Helm chart](helm.md), or with the `SMTP_*` variables of
-[Docker Compose](docker-compose.md).
+[Docker Compose](docker-compose.md). Lock it with the chart value `appSettings.email.locked`, or the
+variable `APP_EMAIL_LOCKED=true`.
 
 ## Organization values
 
@@ -59,10 +64,11 @@ organizationAppSettings:
         name: example-smtp
         key: password
       name: Example
+      locked: true
 ```
 
-The chart applies the values after each install and upgrade. An organization or group which is
-missing from the map has no value, so its apps inherit the server default. The
+`locked` is optional. The chart applies the values after each install and upgrade. An organization
+or group which is missing from the map has no value, so its apps inherit the server default. The
 [chart README](https://gitlab.com/appsemble/appsemble/-/tree/main/config/charts/appsemble#organization-app-settings)
 describes each field.
 

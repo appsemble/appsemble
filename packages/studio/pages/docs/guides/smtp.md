@@ -52,6 +52,10 @@ password. Fill in the settings to give the app its own SMTP server. To go back t
 server, click the button that names it, such as **Use the SMTP server of the organization**. This
 removes the app's own host, username and password.
 
+The system administrator can fix the SMTP server for every app of an organization or installation.
+The segment then says so and its settings cannot be changed, and the app sends through the fixed
+server even when it has settings of its own.
+
 The sender name of an email is the name the email action sets, else the app's **Email name**, else
 the sender name of the inherited server.
 
