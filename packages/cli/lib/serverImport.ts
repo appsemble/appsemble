@@ -29,6 +29,7 @@ export async function serverImport<
     | 'cleanupResourcesAndAssets'
     | 'cleanupSoftDeletedRecords'
     | 'fuzzMigrations'
+    | 'loadServerAppSettings'
     | 'migrate'
     | 'migrateAppDefinitions'
     | 'reencryptSecrets'

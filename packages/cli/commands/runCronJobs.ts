@@ -13,6 +13,10 @@ export function builder(yargs: Argv): Argv<any> {
       type: 'number',
       default: 5,
     })
+    .option('app-settings', {
+      desc: 'A YAML file with the server values and locks of the settings which apps inherit.',
+      type: 'string',
+    })
     .option('database-host', {
       desc: 'The host of the database to connect to. This defaults to the connected database container.',
     })
@@ -63,8 +67,13 @@ export function builder(yargs: Argv): Argv<any> {
     });
 }
 
-export async function handler(argv: BaseArguments): Promise<void> {
-  const { runCronJobs, setArgv } = await serverImport('setArgv', 'runCronJobs');
+export async function handler(argv: BaseArguments & { appSettings?: string }): Promise<void> {
+  const { loadServerAppSettings, runCronJobs, setArgv } = await serverImport(
+    'loadServerAppSettings',
+    'runCronJobs',
+    'setArgv',
+  );
   setArgv(argv);
+  await loadServerAppSettings(argv.appSettings);
   return runCronJobs();
 }
