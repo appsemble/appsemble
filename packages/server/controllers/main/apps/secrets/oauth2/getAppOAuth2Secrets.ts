@@ -13,7 +13,7 @@ export async function getAppOAuth2Secrets(ctx: Context): Promise<void> {
   assertKoaCondition(app != null, ctx, 404, 'App not found');
 
   const { AppOAuth2Secret } = await getAppDB(appId);
-  const appOAuth2Secrets = await AppOAuth2Secret.findAll();
+  const appOAuth2Secrets = await AppOAuth2Secret.findAll({ where: { inherited: false } });
 
   await checkUserOrganizationPermissions({
     context: ctx,

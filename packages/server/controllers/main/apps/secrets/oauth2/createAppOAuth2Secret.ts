@@ -5,6 +5,7 @@ import { type Context } from 'koa';
 
 import { App, getAppDB } from '../../../../../models/index.js';
 import { touchApp } from '../../../../../utils/app.js';
+import { getInheritedAppSetting } from '../../../../../utils/appSettings.js';
 import { checkUserOrganizationPermissions } from '../../../../../utils/authorization.js';
 import { checkAppLock } from '../../../../../utils/checkAppLock.js';
 import { getSsoIconError } from '../../../../../utils/icons.js';
@@ -30,6 +31,13 @@ export async function createAppOAuth2Secret(ctx: Context): Promise<void> {
     organizationId: app.OrganizationId,
     requiredPermissions: [OrganizationPermission.CreateAppSecrets],
   });
+  const inheritedLogin = await getInheritedAppSetting('login', app.OrganizationId);
+  assertKoaCondition(
+    !inheritedLogin?.locked,
+    ctx,
+    403,
+    'The login provider of this app is fixed by the system administrator',
+  );
 
   const iconError = getSsoIconError(body.icon, app.definition);
   assertKoaCondition(iconError == null, ctx, 400, iconError ?? 'Invalid icon');

@@ -37,10 +37,46 @@ export interface AppEmailConnection {
 }
 
 /**
+ * The OpenID Connect provider through which app members log in, without its client secret.
+ */
+export interface AppLoginProvider {
+  /**
+   * The issuer, from which the endpoints are discovered.
+   */
+  issuer: string;
+
+  /**
+   * The client ID of the apps at the provider.
+   */
+  clientId: string;
+
+  /**
+   * The label of the login button.
+   */
+  name: string;
+
+  /**
+   * The icon of the login button.
+   */
+  icon: string;
+
+  /**
+   * The scope to request.
+   */
+  scope: string;
+
+  /**
+   * The claim which holds the groups of the user, which role mappings match.
+   */
+  groupClaim: string;
+}
+
+/**
  * The values of the app setting groups which apps inherit, without their secrets.
  */
 export interface InheritedAppSettings {
   email: AppEmailConnection;
+  login: AppLoginProvider;
 }
 
 export type InheritedAppSettingGroup = keyof InheritedAppSettings;

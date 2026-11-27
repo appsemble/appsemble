@@ -6,6 +6,7 @@ import {
   Column,
   CreatedAt,
   DataType,
+  Default,
   DefaultScope,
   Model,
   PrimaryKey,
@@ -16,8 +17,19 @@ import {
 
 import { type AppModels, type AppOAuth2Authorization } from '../index.js';
 
+/**
+ * An OAuth2 login provider of an app.
+ *
+ * Every app database holds one row with `inherited` set. It stands for the login provider which the
+ * app inherits from its organization or the server: it holds the app's role mappings for that
+ * provider and the authorizations of its users, but none of its connection values.
+ */
 export class AppOAuth2SecretGlobal extends Model {
   declare id: number;
+
+  declare inherited: boolean;
+
+  declare issuer?: string;
 
   declare authorizationUrl: string;
 
@@ -72,10 +84,19 @@ export function createAppOAuth2SecretModel(sequelize: Sequelize): typeof AppOAut
     declare id: number;
 
     @AllowNull(false)
+    @Default(false)
+    @Column(DataType.BOOLEAN)
+    declare inherited: boolean;
+
+    /**
+     * The issuer of the inherited provider whose subjects the authorizations belong to.
+     */
+    @Column(DataType.STRING)
+    declare issuer?: string;
+
     @Column(DataType.STRING)
     declare authorizationUrl: string;
 
-    @AllowNull(false)
     @Column(DataType.STRING)
     declare tokenUrl: string;
 
@@ -88,23 +109,18 @@ export function createAppOAuth2SecretModel(sequelize: Sequelize): typeof AppOAut
     @Column(DataType.JSON)
     declare roleMappings?: AppLoginRoleMapping[];
 
-    @AllowNull(false)
     @Column(DataType.STRING)
     declare clientId: string;
 
-    @AllowNull(false)
     @Column(DataType.STRING)
     declare clientSecret: string;
 
-    @AllowNull(false)
     @Column(DataType.STRING)
     declare icon: IconReference;
 
-    @AllowNull(false)
     @Column(DataType.STRING)
     declare name: string;
 
-    @AllowNull(false)
     @Column(DataType.STRING)
     declare scope: string;
 

@@ -82,7 +82,7 @@ describe('getAppOAuth2Secrets', () => {
           "clientSecret": "example_client_secret",
           "created": "1970-01-01T00:00:00.000Z",
           "icon": "example",
-          "id": 1,
+          "id": 2,
           "incomplete": false,
           "name": "Example",
           "remapper": null,

@@ -91,6 +91,33 @@ describe('deployment-managed organization app settings', () => {
     });
   });
 
+  it('gives the apps of an organization its login provider with default claims', async () => {
+    await configure({
+      amsterdam: {
+        login: {
+          issuer: 'https://login.amsterdam.example/realms/apps',
+          clientId: 'amsterdam-apps',
+          clientSecretFile: passwordFile,
+          name: 'Amsterdam account',
+        },
+      },
+    });
+
+    expect(await getInheritedAppSetting('login', 'amsterdam')).toStrictEqual({
+      source: 'organization',
+      locked: false,
+      value: {
+        issuer: 'https://login.amsterdam.example/realms/apps',
+        clientId: 'amsterdam-apps',
+        name: 'Amsterdam account',
+        icon: 'user',
+        scope: 'openid email profile',
+        groupClaim: 'groups',
+      },
+      secrets: { clientSecret: 'smtp-password' },
+    });
+  });
+
   it('locks a connection for the apps of an organization', async () => {
     await configure({ amsterdam: { email: { ...email(), locked: true } } });
 

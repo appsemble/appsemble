@@ -63,13 +63,25 @@ export function isOrganizationSsoIssuerAllowed(
   );
 }
 
-function discover(sso: OrganizationSso): Promise<Configuration> {
-  const issuer = new URL(sso.issuer);
+/**
+ * Discover an OpenID Connect provider using the shared outbound request policy.
+ *
+ * @param issuerUrl The issuer of the provider.
+ * @param clientId The client ID at the provider.
+ * @param clientSecret The client secret at the provider.
+ * @returns The discovered OpenID Connect client configuration.
+ */
+export function discoverOidcProvider(
+  issuerUrl: string,
+  clientId: string,
+  clientSecret: string,
+): Promise<Configuration> {
+  const issuer = new URL(issuerUrl);
   const localDevelopmentIssuer =
     process.env.NODE_ENV !== 'production' &&
     issuer.protocol === 'http:' &&
     ['localhost', '127.0.0.1', '[::1]'].includes(issuer.hostname);
-  return discovery(issuer, sso.clientId, decrypt(sso.clientSecret, argv.aesSecret), undefined, {
+  return discovery(issuer, clientId, clientSecret, undefined, {
     async [customFetch](url, options) {
       const response = await axios.request({
         url,
@@ -92,6 +104,10 @@ function discover(sso: OrganizationSso): Promise<Configuration> {
       ...(localDevelopmentIssuer ? [allowInsecureRequests] : []),
     ],
   });
+}
+
+function discover(sso: OrganizationSso): Promise<Configuration> {
+  return discoverOidcProvider(sso.issuer, sso.clientId, decrypt(sso.clientSecret, argv.aesSecret));
 }
 
 /**

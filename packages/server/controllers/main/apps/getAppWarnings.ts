@@ -27,6 +27,7 @@ export async function getAppWarnings(ctx: Context): Promise<void> {
     }),
     AppOAuth2Secret.findAll({
       attributes: ['clientSecret', 'id', 'name'],
+      where: { inherited: false },
       order: [['id', 'ASC']],
     }),
   ]);

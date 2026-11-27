@@ -460,6 +460,60 @@
       "type": "object",
       "additionalProperties": false,
       "properties": {
+        "login": {
+          "description": "The OpenID Connect provider through which app members log in.",
+          "type": ["object", "null"],
+          "additionalProperties": false,
+          "required": ["issuer", "clientId", "clientSecretRef", "name"],
+          "properties": {
+            "issuer": {
+              "type": "string",
+              "format": "uri"
+            },
+            "clientId": {
+              "type": "string",
+              "minLength": 1
+            },
+            "clientSecretRef": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["name", "key"],
+              "properties": {
+                "name": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "key": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              }
+            },
+            "name": {
+              "description": "The label of the login button.",
+              "type": "string",
+              "minLength": 1
+            },
+            "icon": {
+              "description": "The Font Awesome icon of the login button.",
+              "type": "string",
+              "minLength": 1
+            },
+            "scope": {
+              "type": "string",
+              "minLength": 1
+            },
+            "groupClaim": {
+              "description": "The claim which holds the groups that role mappings match.",
+              "type": "string",
+              "minLength": 1
+            },
+            "locked": {
+              "description": "Refuse apps a login provider of their own.",
+              "type": "boolean"
+            }
+          }
+        },
         "email": {
           "description": "The SMTP connection of `smtpSecret` serves app emails.",
           "type": "object",
@@ -484,6 +538,60 @@
         "type": "object",
         "additionalProperties": false,
         "properties": {
+          "login": {
+            "description": "The OpenID Connect provider through which app members log in.",
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["issuer", "clientId", "clientSecretRef", "name"],
+            "properties": {
+              "issuer": {
+                "type": "string",
+                "format": "uri"
+              },
+              "clientId": {
+                "type": "string",
+                "minLength": 1
+              },
+              "clientSecretRef": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["name", "key"],
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "key": {
+                    "type": "string",
+                    "minLength": 1
+                  }
+                }
+              },
+              "name": {
+                "description": "The label of the login button.",
+                "type": "string",
+                "minLength": 1
+              },
+              "icon": {
+                "description": "The Font Awesome icon of the login button.",
+                "type": "string",
+                "minLength": 1
+              },
+              "scope": {
+                "type": "string",
+                "minLength": 1
+              },
+              "groupClaim": {
+                "description": "The claim which holds the groups that role mappings match.",
+                "type": "string",
+                "minLength": 1
+              },
+              "locked": {
+                "description": "Refuse apps a login provider of their own.",
+                "type": "boolean"
+              }
+            }
+          },
           "email": {
             "description": "The SMTP connection for app emails.",
             "type": "object",

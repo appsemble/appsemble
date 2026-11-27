@@ -14,6 +14,7 @@ import { OrganizationAppSetting } from '../models/index.js';
  */
 export interface AppSettingSecrets {
   email: { password?: string };
+  login: { clientSecret: string };
 }
 
 /**
@@ -37,10 +38,17 @@ interface AppSettingGroupDefinition<G extends InheritedAppSettingGroup> {
   secrets: (keyof AppSettingSecrets[G])[];
 
   /**
+   * The values of the optional properties which a level leaves out.
+   */
+  defaults?: Partial<InheritedAppSettings[G]>;
+
+  /**
    * The server default, if the server has one.
    */
   server: () => Omit<InheritedAppSettingWithSecrets<G>, 'source'> | null;
 }
+
+const loginDefaults = { icon: 'user', scope: 'openid email profile', groupClaim: 'groups' };
 
 export const appSettingGroups: {
   [G in InheritedAppSettingGroup]: AppSettingGroupDefinition<G>;
@@ -71,6 +79,39 @@ export const appSettingGroups: {
             },
             secrets: argv.smtpPass ? { password: argv.smtpPass } : {},
             locked: Boolean(argv.appEmailLocked),
+          }
+        : null,
+  },
+  login: {
+    schema: {
+      type: 'object',
+      required: ['issuer', 'clientId', 'clientSecret', 'name'],
+      additionalProperties: false,
+      properties: {
+        issuer: { type: 'string', format: 'uri' },
+        clientId: { type: 'string', minLength: 1 },
+        clientSecret: { type: 'string', minLength: 1 },
+        name: { type: 'string', minLength: 1 },
+        icon: { type: 'string', minLength: 1 },
+        scope: { type: 'string', pattern: '(^|\\s)openid(\\s|$)' },
+        groupClaim: { type: 'string', minLength: 1 },
+      },
+    },
+    secrets: ['clientSecret'],
+    defaults: loginDefaults,
+    server: () =>
+      argv.appLoginIssuer
+        ? {
+            value: {
+              issuer: argv.appLoginIssuer,
+              clientId: argv.appLoginClientId!,
+              name: argv.appLoginName!,
+              icon: argv.appLoginIcon || loginDefaults.icon,
+              scope: argv.appLoginScope || loginDefaults.scope,
+              groupClaim: argv.appLoginGroupClaim || loginDefaults.groupClaim,
+            },
+            secrets: { clientSecret: argv.appLoginClientSecret! },
+            locked: Boolean(argv.appLoginLocked),
           }
         : null,
   },

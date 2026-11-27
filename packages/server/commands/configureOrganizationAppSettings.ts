@@ -46,17 +46,18 @@ export async function handler({ config }: { config: string }): Promise<void> {
         if (!Object.hasOwn(appSettingGroups, group)) {
           throw new Error(`Unknown app setting group ${group} for ${organizationId}.`);
         }
-        const { schema, secrets } = appSettingGroups[group as InheritedAppSettingGroup];
+        const { defaults, schema, secrets } = appSettingGroups[group as InheritedAppSettingGroup];
         // A property whose name ends in `File` names the file which holds the property's value.
-        const setting = Object.fromEntries(
-          await Promise.all(
+        const setting = Object.fromEntries([
+          ...Object.entries(defaults ?? {}),
+          ...(await Promise.all(
             Object.entries(definition).map(async ([key, value]) =>
               key.endsWith('File')
                 ? [key.slice(0, -'File'.length), (await readFile(String(value), 'utf8')).trim()]
                 : [key, value],
             ),
-          ),
-        );
+          )),
+        ]);
         const { locked = false, ...values } = setting;
         const result = validator.validate(values, schema, { throwError: false });
         if (!result.valid) {

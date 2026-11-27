@@ -14,7 +14,9 @@ export async function deleteAppOAuth2Secret(ctx: Context): Promise<void> {
   assertKoaCondition(app != null, ctx, 404, 'App not found');
 
   const { AppOAuth2Secret } = await getAppDB(appId);
-  const appOAuth2Secret = await AppOAuth2Secret.findByPk(appOAuth2SecretId);
+  const appOAuth2Secret = await AppOAuth2Secret.findOne({
+    where: { id: appOAuth2SecretId, inherited: false },
+  });
   assertKoaCondition(appOAuth2Secret != null, ctx, 404, 'OAuth2 secret not found');
 
   await checkUserOrganizationPermissions({

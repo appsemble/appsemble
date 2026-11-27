@@ -116,6 +116,7 @@ organizationSsoIssuers: []
 appSettings:
   email:
     locked: false
+  login: null
 
 organizationAppSettings: {}
 

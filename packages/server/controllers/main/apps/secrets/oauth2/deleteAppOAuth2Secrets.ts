@@ -23,7 +23,7 @@ export async function deleteAppOAuth2Secrets(ctx: Context): Promise<void> {
   });
 
   const { AppOAuth2Secret } = await getAppDB(appId);
-  const appOAuth2Secrets = await AppOAuth2Secret.findAll();
+  const appOAuth2Secrets = await AppOAuth2Secret.findAll({ where: { inherited: false } });
   for (const appOAuth2Secret of appOAuth2Secrets) {
     await appOAuth2Secret.destroy();
   }

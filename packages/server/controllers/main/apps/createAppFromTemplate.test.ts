@@ -681,6 +681,7 @@ describe('createAppFromTemplate', () => {
         'clientId',
         'clientSecret',
       ],
+      where: { inherited: false },
     });
 
     expect(appOAuth2Secret).toMatchObject({

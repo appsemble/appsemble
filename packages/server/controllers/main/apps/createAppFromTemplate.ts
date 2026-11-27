@@ -251,7 +251,9 @@ export async function createAppFromTemplate(ctx: Context): Promise<void> {
     }
 
     if (secrets) {
-      const templateAppOAuth2Secrets = await TemplateAppOAuth2Secret.findAll();
+      const templateAppOAuth2Secrets = await TemplateAppOAuth2Secret.findAll({
+        where: { inherited: false },
+      });
       await RecordAppOAuth2Secret.bulkCreate(
         templateAppOAuth2Secrets.map(
           ({

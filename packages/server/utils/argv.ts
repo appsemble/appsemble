@@ -447,6 +447,48 @@ export interface Argv {
    */
   organizationSsoIssuers?: string;
 
+  /**
+   * The OpenID Connect issuer through which apps log in unless their organization or the app sets
+   * another login provider.
+   */
+  appLoginIssuer?: string;
+
+  /**
+   * The client ID of apps at the default app login provider.
+   */
+  appLoginClientId?: string;
+
+  /**
+   * The client secret of apps at the default app login provider.
+   */
+  appLoginClientSecret?: string;
+
+  /**
+   * The login button label of the default app login provider.
+   */
+  appLoginName?: string;
+
+  /**
+   * The login button icon of the default app login provider.
+   */
+  appLoginIcon?: string;
+
+  /**
+   * The scope apps request from the default app login provider.
+   */
+  appLoginScope?: string;
+
+  /**
+   * The claim of the default app login provider which holds the groups of a user.
+   */
+  appLoginGroupClaim?: string;
+
+  /**
+   * Whether all apps log in through the default app login provider, even when their organization or
+   * the app has its own.
+   */
+  appLoginLocked?: boolean;
+
   // //////////////////////////////////////////////////////////////////////////////////////////// //
   // Miscellaneous                                                                                //
   // //////////////////////////////////////////////////////////////////////////////////////////// //
@@ -807,6 +849,14 @@ const defaults: Argv = {
   // @ts-expect-error 2322 undefined is not assignable to type (strictNullChecks)
   googleClientSecret: undefined,
   organizationSsoIssuers: undefined,
+  appLoginIssuer: undefined,
+  appLoginClientId: undefined,
+  appLoginClientSecret: undefined,
+  appLoginName: undefined,
+  appLoginIcon: undefined,
+  appLoginScope: undefined,
+  appLoginGroupClaim: undefined,
+  appLoginLocked: false,
   disableRegistration: false,
   rejectBreachedPasswords: false,
   // @ts-expect-error 2322 undefined is not assignable to type (strictNullChecks)

@@ -1,4 +1,4 @@
-import { type AppDefinition } from '@appsemble/lang-sdk';
+import { type AppDefinition, type IconReference } from '@appsemble/lang-sdk';
 import {
   type CreateSettingsParams,
   createSettings as createUtilsSettings,
@@ -10,6 +10,7 @@ import { parse } from 'yaml';
 
 import { App, AppBuildSnapshot, AppSnapshot, getAppDB, transactional } from '../models/index.js';
 import { getAppPasswordToken } from '../utils/app.js';
+import { getActiveInheritedAppLogin } from '../utils/appLogin.js';
 import {
   createAppBuildManifest,
   getMissingBlockManifestIdentifiers,
@@ -208,9 +209,21 @@ export async function createSettings({
   // Public URLs embed deployment configuration, so derive them from stable storage keys per request.
   const blockFileUrls = await getSettingsBlockFileUrls(blockManifests ?? []);
 
-  const appOAuth2Secrets = (
-    await AppOAuth2Secret.findAll({ attributes: ['clientSecret', 'icon', 'id', 'name'] })
-  ).filter(({ clientSecret }) => !isSecretIncomplete(clientSecret));
+  const inheritedLogin = await getActiveInheritedAppLogin(persistedApp);
+  const appOAuth2Secrets = inheritedLogin
+    ? (await AppOAuth2Secret.findAll({ attributes: ['id'], where: { inherited: true } })).map(
+        ({ id }) => ({
+          icon: inheritedLogin.value.icon as IconReference,
+          id,
+          name: inheritedLogin.value.name,
+        }),
+      )
+    : (
+        await AppOAuth2Secret.findAll({
+          attributes: ['clientSecret', 'icon', 'id', 'name'],
+          where: { inherited: false },
+        })
+      ).filter(({ clientSecret }) => !isSecretIncomplete(clientSecret));
   const appSamlSecrets = await AppSamlSecret.findAll({ attributes: ['icon', 'id', 'name'] });
 
   // The assets the app shell addresses by name are also offered by id, which addresses fixed bytes

@@ -192,7 +192,23 @@ organizationAppSettings:
         key: password
       name: Example
       locked: true
+    login:
+      issuer: https://login.example.com/realms/example
+      clientId: example-apps
+      clientSecretRef:
+        name: example-login
+        key: client-secret
+      name: Example account
+      icon: building
+      scope: openid email profile
+      groupClaim: groups
 ```
+
+`login` is the OpenID Connect provider through which app members log in. Apps find its endpoints
+through discovery. `name` and `icon` label the login button, `scope` defaults to
+`openid email profile`, and role mappings of each app match the groups in `groupClaim` (default
+`groups`). Register `https://<studio-host>/callback` as the redirect URI of the client.
+`appSettings.login` sets the same values as the server default for all apps.
 
 `email` is the SMTP connection for app emails. Its `user` is the sender address, and `name` is the
 sender name of emails which neither the app nor the email action names. The connection may use a
@@ -201,7 +217,9 @@ private address.
 Set `locked: true` on a group to fix it for the organization's apps: Studio then refuses an app
 value of their own, and the server ignores app values stored earlier. `appSettings.<group>.locked`
 fixes the server default for all apps, which then also replaces organization values. The server
-default of `email` is the connection in `smtpSecret`, so `appSettings.email` only takes `locked`.
+default of `email` is the connection in `smtpSecret`, so `appSettings.email` only takes `locked`. A
+locked login provider does not turn off the other login methods of an app, such as Appsemble login
+and SAML.
 
 The organization must exist. The chart reads the secrets from the referenced Kubernetes Secrets and
 applies the settings after migrations. A level always replaces a whole group, so a password and its
@@ -805,6 +823,7 @@ upgrade; it needs network access to `remote`, and the install or upgrade fails w
 | `oauthSecret`                               | `nil`                          | The secret which holds client ids and client secrets for OAuth2 providers.                                                                |
 | `organizationSso`                           | `{}`                           | Deployment-managed organization SSO settings and Kubernetes client-secret references.                                                     |
 | `organizationSsoIssuers`                    | `[]`                           | OpenID Connect issuers which organization Owners may configure for single sign-on in Studio.                                              |
+| `appSettings.login`                         | `nil`                          | The OpenID Connect provider of all apps. See [Organization app settings](#organization-app-settings).                                     |
 | `appSettings.email.locked`                  | `false`                        | Send all app emails through the connection of `smtpSecret`. See [Organization app settings](#organization-app-settings).                  |
 | `organizationAppSettings`                   | `{}`                           | Settings which the apps of an organization inherit. See [Organization app settings](#organization-app-settings).                          |
 | `provision`                                 | `nil`                          | The organization, service account and user to provision. See [Provisioning](#provisioning).                                               |

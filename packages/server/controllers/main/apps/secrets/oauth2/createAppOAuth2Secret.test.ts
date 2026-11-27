@@ -106,7 +106,7 @@ describe('createAppOAuth2Secret', () => {
         "clientId": "example_client_id",
         "clientSecret": "example_client_secret",
         "icon": "example",
-        "id": 1,
+        "id": 2,
         "name": "Example",
         "scope": "email openid profile",
         "tokenUrl": "https://example.com/oauth/token",
@@ -128,7 +128,7 @@ describe('createAppOAuth2Secret', () => {
     expect(parseSettingsLogins(secondResponse.data.data.settings)).toStrictEqual([]);
 
     vi.setSystemTime(1000);
-    await request.post(`/api/apps/${app.id}/secrets/oauth2`, {
+    const { data: secret } = await request.post(`/api/apps/${app.id}/secrets/oauth2`, {
       authorizationUrl: 'https://example.com/oauth/authorize',
       clientId: 'example_client_id',
       clientSecret: 'example_client_secret',
@@ -143,7 +143,7 @@ describe('createAppOAuth2Secret', () => {
 
     expect(thirdResponse.headers['x-appsemble-settings-cache']).toBe('miss');
     expect(parseSettingsLogins(thirdResponse.data.data.settings)).toStrictEqual([
-      { icon: 'example', id: 1, name: 'Example', type: 'oauth2' },
+      { icon: 'example', id: secret.id, name: 'Example', type: 'oauth2' },
     ]);
   });
 
