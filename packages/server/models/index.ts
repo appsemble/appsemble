@@ -86,6 +86,7 @@ import { AppCollection } from './main/AppCollection.js';
 import { AppCollectionApp } from './main/AppCollectionApp.js';
 import { AppEmailQuotaLog } from './main/AppEmailQuotaLog.js';
 import { AppMessages } from './main/AppMessages.js';
+import { AppPathSetting } from './main/AppPathSetting.js';
 import { AppRating } from './main/AppRating.js';
 import { AppReadme } from './main/AppReadme.js';
 import { AppScreenshot } from './main/AppScreenshot.js';
@@ -159,6 +160,7 @@ export {
   type AppSubscription,
   type AppVariable,
   AppMessages,
+  AppPathSetting,
   type AppWebhookSecret,
   type Asset,
   BlockAsset,
@@ -228,6 +230,7 @@ export function initDB({
       AppSnapshot,
       AppBuildSnapshot,
       AppMessages,
+      AppPathSetting,
       BlockAsset,
       BlockMessages,
       BlockVersion,
@@ -427,6 +430,30 @@ function closeWhenIdle(appId: number, sequelize: Sequelize): void {
   interval.unref();
 }
 
+/**
+ * Connect to the database server of an app whose database lives on the database server of its
+ * organization or of the app itself.
+ *
+ * @param app The app, with its database connection.
+ * @param aesSecret The key which encrypts the database password of the app.
+ * @returns A connection to the `postgres` database of the server, as the user of the app.
+ */
+export function connectAppDatabaseServer(app: App, aesSecret?: string): Sequelize {
+  return new Sequelize({
+    database: 'postgres',
+    host: app.dbHost,
+    port: app.dbPort,
+    username: app.dbUser,
+    password: decrypt(
+      app.dbPassword,
+      aesSecret || argv.aesSecret || 'Local Appsemble development AES secret',
+    ),
+    logging: logSQL,
+    dialect: 'postgres',
+    dialectOptions: { ssl: app.dbSsl && { rejectUnauthorized: false } },
+  });
+}
+
 export async function initAppDB(
   appId: number,
   rootDB?: RootSequelize,
@@ -455,6 +482,8 @@ export async function initAppDB(
       'dbPort',
       'dbUser',
       'dbPassword',
+      'dbSource',
+      'dbSsl',
       'definition',
       'demoMode',
     ],
@@ -468,25 +497,31 @@ export async function initAppDB(
   }
 
   const appDBName = app.dbName || `app-${app.id}`;
+  const ownServer = app.dbSource != null && app.dbSource !== 'server';
 
-  if (app.dbHost === (argv.databaseHost || process.env.DATABASE_HOST || 'localhost')) {
+  if (ownServer || app.dbHost === (argv.databaseHost || process.env.DATABASE_HOST || 'localhost')) {
     // The database should be dynamically created and managed by appsemble
+    const server = ownServer ? connectAppDatabaseServer(app, aesSecret) : mainDB;
     try {
-      const [[{ exists }]] = (await mainDB.query(
+      const [[{ exists }]] = (await server.query(
         `SELECT EXISTS (SELECT FROM pg_database WHERE datname = '${appDBName}');`,
       )) as { exists: boolean }[][];
 
       if (!exists) {
-        const [[{ exists: templateExists }]] = (await mainDB.query(
+        const [[{ exists: templateExists }]] = (await server.query(
           "SELECT EXISTS (SELECT FROM pg_database WHERE datname = 'app_template');",
         )) as { exists: boolean }[][];
 
-        await mainDB.query(
+        await server.query(
           `CREATE DATABASE "${appDBName}" ${templateExists ? 'WITH TEMPLATE app_template' : ''}`,
         );
       }
     } catch (err) {
       logger.error(err);
+    } finally {
+      if (ownServer) {
+        await server.close();
+      }
     }
   }
 
@@ -505,7 +540,7 @@ export async function initAppDB(
       benchmark: argv.databaseBenchmark,
       dialect: 'postgres',
       dialectOptions: {
-        ssl: argv.databaseSsl && { rejectUnauthorized: false },
+        ssl: (app.dbSsl ?? argv.databaseSsl) && { rejectUnauthorized: false },
       },
     });
 

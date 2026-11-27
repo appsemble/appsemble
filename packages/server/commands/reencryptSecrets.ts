@@ -4,6 +4,7 @@ import { type Argv } from 'yargs';
 import { databaseBuilder } from './builder/database.js';
 import {
   App,
+  AppPathSetting,
   getAppDB,
   initDB,
   OrganizationAppSetting,
@@ -286,6 +287,30 @@ export async function reencryptSecrets({
         attributes: ['OrganizationId', 'group', 'secrets'],
         order: [
           ['OrganizationId', 'ASC'],
+          ['group', 'ASC'],
+        ],
+        limit: batch,
+        offset,
+        transaction,
+      });
+      for (const setting of settings) {
+        if (setting.secrets) {
+          await setting.update(
+            { secrets: encrypt(decrypt(setting.secrets, oldAesSecret), newAesSecret) },
+            { transaction },
+          );
+        }
+      }
+      if (settings.length < batch) {
+        break;
+      }
+    }
+    for (let offset = 0; ; offset += batch) {
+      const settings = await AppPathSetting.findAll({
+        attributes: ['OrganizationId', 'path', 'group', 'secrets'],
+        order: [
+          ['OrganizationId', 'ASC'],
+          ['path', 'ASC'],
           ['group', 'ASC'],
         ],
         limit: batch,

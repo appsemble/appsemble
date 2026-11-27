@@ -157,6 +157,10 @@ spec:
                   name: {{ . | quote }}
                   key: from
             {{- end }}
+            {{- if .Values.appSettings.database.locked }}
+            - name: APP_DATABASE_LOCKED
+              value: 'true'
+            {{- end }}
             {{- if .Values.appSettings.email.locked }}
             - name: APP_EMAIL_LOCKED
               value: 'true'

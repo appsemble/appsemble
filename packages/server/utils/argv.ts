@@ -166,6 +166,12 @@ export interface Argv {
   databaseUrl: string;
 
   /**
+   * Whether new apps must get their database on the database server above, even when their
+   * organization or the app has its own.
+   */
+  appDatabaseLocked?: boolean;
+
+  /**
    * The version to migrate to.
    */
   migrateTo: string;
@@ -739,6 +745,7 @@ const defaults: Argv = {
   databaseSsl: false,
   // @ts-expect-error 2322 undefined is not assignable to type (strictNullChecks)
   databaseUrl: undefined,
+  appDatabaseLocked: false,
   interval: 5,
   // @ts-expect-error 2322 undefined is not assignable to type (strictNullChecks)
   migrateTo: undefined,

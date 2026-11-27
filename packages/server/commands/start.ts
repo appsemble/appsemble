@@ -78,6 +78,11 @@ export function builder(yargs: Argv): Argv {
       type: 'boolean',
       default: false,
     })
+    .option('app-database-locked', {
+      desc: 'Create the databases of new apps on the database server above, even for apps whose organization or app has its own.',
+      type: 'boolean',
+      default: false,
+    })
     .option('app-domain-strategy', {
       desc: 'How to link app domain names to apps',
       choices: ['kubernetes-ingress'],

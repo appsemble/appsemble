@@ -1,7 +1,9 @@
 import { type AppDefinition, type CompanionContainerDefinition } from '@appsemble/lang-sdk';
 import { AppsembleError, logger } from '@appsemble/node-utils';
 import {
+  type AppDatabaseServer,
   type AppLock,
+  type AppSettingSource,
   type AppsembleMessages,
   type App as AppType,
   type AppTotp,
@@ -34,15 +36,18 @@ import {
 import { stringify } from 'yaml';
 
 import { resolveIconUrl } from '../../utils/app.js';
+import { type AppSettingSecrets, getInheritedAppSetting } from '../../utils/appSettings.js';
 import { argv } from '../../utils/argv.js';
-import { encrypt } from '../../utils/crypto.js';
+import { decrypt, encrypt } from '../../utils/crypto.js';
 import {
   AppMessages,
+  AppPathSetting,
   AppRating,
   AppReadme,
   AppScreenshot,
   AppSnapshot,
   closeAppDB,
+  connectAppDatabaseServer,
   Organization,
 } from '../index.js';
 
@@ -258,6 +263,21 @@ export class App extends Model {
   @Column(DataType.BLOB)
   declare dbPassword: Buffer;
 
+  /**
+   * Whether the connection to the app database uses TLS. Without a value, it uses TLS when the
+   * connection of the server does.
+   */
+  @Column(DataType.BOOLEAN)
+  declare dbSsl?: boolean | null;
+
+  /**
+   * The level whose database server got the app database when the app was created.
+   *
+   * Apps which name a database server of their own through the API have none.
+   */
+  @Column(DataType.STRING)
+  declare dbSource?: AppSettingSource | null;
+
   @Index({ name: 'App_s3Bucket_key', unique: true })
   @Column(DataType.STRING)
   declare s3Bucket: string;
@@ -307,7 +327,47 @@ export class App extends Model {
   declare messages?: AppsembleMessages;
 
   @BeforeCreate
-  static beforeCreateHook(instance: App): void {
+  static async beforeCreateHook(instance: App): Promise<void> {
+    if (!instance.dbHost && !instance.dbPort && !instance.dbUser && !instance.dbPassword) {
+      const inherited = (await getInheritedAppSetting('database', instance.OrganizationId))!;
+      const own =
+        inherited.locked || !instance.path
+          ? null
+          : await AppPathSetting.findOne({
+              attributes: ['value', 'secrets'],
+              where: {
+                OrganizationId: instance.OrganizationId,
+                path: instance.path,
+                group: 'database',
+              },
+            });
+      const { secrets, source, value } = own
+        ? {
+            source: 'app' as const,
+            value: own.value as unknown as AppDatabaseServer,
+            secrets: JSON.parse(
+              decrypt(own.secrets!, argv.aesSecret),
+            ) as AppSettingSecrets['database'],
+          }
+        : inherited;
+      // The server's own database server comes from the defaults below.
+      instance.set(
+        source === 'server'
+          ? { dbSource: source }
+          : {
+              dbHost: value.host,
+              dbPort: value.port,
+              dbUser: value.user,
+              dbPassword: encrypt(
+                secrets.password,
+                argv.aesSecret || 'Local Appsemble development AES secret',
+              ),
+              dbSsl: value.ssl,
+              dbSource: source,
+            },
+      );
+    }
+
     if (!instance.dbHost) {
       let dbHost;
       if (argv.databaseHost) {
@@ -396,8 +456,9 @@ export class App extends Model {
     }
 
     const mainDatabaseHost = argv.databaseHost || process.env.DATABASE_HOST || 'localhost';
+    const ownServer = instance.dbSource != null && instance.dbSource !== 'server';
 
-    if (!instance.dbHost || instance.dbHost !== mainDatabaseHost) {
+    if (!ownServer && (!instance.dbHost || instance.dbHost !== mainDatabaseHost)) {
       logger.info(
         `Skipping app database cleanup for app ${instance.id}. App database host is external.`,
       );
@@ -408,7 +469,7 @@ export class App extends Model {
     const escapedAppDatabaseName = appDatabaseName.replaceAll('"', '""');
 
     const dropDatabase = async (): Promise<void> => {
-      const { sequelize } = instance;
+      const sequelize = ownServer ? connectAppDatabaseServer(instance) : instance.sequelize;
 
       if (!sequelize) {
         logger.warn(
@@ -434,6 +495,10 @@ export class App extends Model {
       } catch (error) {
         logger.error(`Failed to drop app database ${appDatabaseName} for app ${instance.id}.`);
         logger.error(error);
+      } finally {
+        if (ownServer) {
+          await sequelize.close();
+        }
       }
     };
 

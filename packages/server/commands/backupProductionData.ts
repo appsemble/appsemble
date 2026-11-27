@@ -182,7 +182,7 @@ export async function handler(): Promise<void> {
   // Backup app databases
   // Soft-deleted apps keep their database, which a restore must be able to bring back.
   const apps = await App.findAll({
-    attributes: ['id', 'dbName', 'dbUser', 'dbPassword', 'dbHost', 'dbPort'],
+    attributes: ['id', 'dbName', 'dbUser', 'dbPassword', 'dbHost', 'dbPort', 'dbSsl'],
     paranoid: false,
   });
 
@@ -197,7 +197,7 @@ export async function handler(): Promise<void> {
         dbName: app.dbName ?? `app-${app.id}`,
         dbPassword: decrypt(app.dbPassword, argv.aesSecret),
         dbUser: app.dbUser,
-        ssl: argv.databaseSsl,
+        ssl: app.dbSsl ?? argv.databaseSsl,
       });
 
       const key = `sql/apps/${app.id}/${argv.backupsFilename}_${timestamp}.sql.gz`;

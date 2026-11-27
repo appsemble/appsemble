@@ -164,6 +164,16 @@ export async function patchApp(ctx: Context): Promise<void> {
     );
   }
 
+  if ([dbHost, dbName, dbPassword, dbPort, dbUser].some(Boolean)) {
+    const inherited = await getInheritedAppSetting('database', dbApp.OrganizationId);
+    assertKoaCondition(
+      !inherited?.locked,
+      ctx,
+      403,
+      'The database server of this app is fixed by the system administrator',
+    );
+  }
+
   try {
     if (sentryDsn !== undefined) {
       assertKoaCondition(!sentryDsn || isValidSentryDsn(sentryDsn), ctx, 400, 'Invalid Sentry DSN');
@@ -387,6 +397,12 @@ export async function patchApp(ctx: Context): Promise<void> {
 
     if (dbPort) {
       result.dbPort = dbPort;
+    }
+
+    if (dbHost || dbPort) {
+      // The app names a database server of its own.
+      result.dbSource = null;
+      result.dbSsl = null;
     }
 
     if (dbUser) {

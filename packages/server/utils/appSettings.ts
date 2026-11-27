@@ -13,6 +13,7 @@ import { OrganizationAppSetting } from '../models/index.js';
  * The secret values of the app setting groups. They never leave the server.
  */
 export interface AppSettingSecrets {
+  database: { password: string };
   email: { password?: string };
 }
 
@@ -45,6 +46,31 @@ interface AppSettingGroupDefinition<G extends InheritedAppSettingGroup> {
 export const appSettingGroups: {
   [G in InheritedAppSettingGroup]: AppSettingGroupDefinition<G>;
 } = {
+  database: {
+    schema: {
+      type: 'object',
+      required: ['host', 'port', 'user', 'password', 'ssl'],
+      additionalProperties: false,
+      properties: {
+        host: { type: 'string', minLength: 1 },
+        port: { type: 'integer', minimum: 1, maximum: 65_535 },
+        user: { type: 'string', minLength: 1 },
+        password: { type: 'string', minLength: 1 },
+        ssl: { type: 'boolean' },
+      },
+    },
+    secrets: ['password'],
+    server: () => ({
+      value: {
+        host: argv.databaseHost,
+        port: argv.databasePort,
+        user: argv.databaseUser,
+        ssl: Boolean(argv.databaseSsl),
+      },
+      secrets: { password: argv.databasePassword },
+      locked: Boolean(argv.appDatabaseLocked),
+    }),
+  },
   email: {
     schema: {
       type: 'object',

@@ -230,12 +230,15 @@ export async function restoreDataFromBackup({
 
   for (const app of apps) {
     try {
-      // Migrating to a new database hence the settings from the new DB should be used.
+      // Migrating to a new database hence the settings from the new DB should be used. This moves
+      // apps whose database was on the database server of their organization or the app as well.
       await app.update({
         dbHost: databaseHost,
         dbPort: databasePort,
         dbUser: databaseUser,
         dbPassword: encrypt(dbPassword, effectiveAesSecret),
+        dbSsl: null,
+        dbSource: 'server',
       });
       const dbName = app.dbName ?? `app-${app.id}`;
 

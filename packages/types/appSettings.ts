@@ -7,6 +7,31 @@
 export type AppSettingSource = 'app' | 'organization' | 'server';
 
 /**
+ * The PostgreSQL server on which the server creates app databases, without the password.
+ */
+export interface AppDatabaseServer {
+  /**
+   * The host of the database server.
+   */
+  host: string;
+
+  /**
+   * The port of the database server.
+   */
+  port: number;
+
+  /**
+   * The user which creates the app databases, and as which apps connect to them.
+   */
+  user: string;
+
+  /**
+   * Whether the connection uses TLS.
+   */
+  ssl: boolean;
+}
+
+/**
  * The outgoing email connection of an app, without its password.
  */
 export interface AppEmailConnection {
@@ -40,6 +65,7 @@ export interface AppEmailConnection {
  * The values of the app setting groups which apps inherit, without their secrets.
  */
 export interface InheritedAppSettings {
+  database: AppDatabaseServer;
   email: AppEmailConnection;
 }
 

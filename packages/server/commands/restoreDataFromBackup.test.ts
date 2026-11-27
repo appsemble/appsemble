@@ -214,6 +214,8 @@ describe('restoreDataFromBackup', () => {
       dbPassword: 'encrypted:database-password:test-aes-secret',
       dbPort: baseOptions.databasePort,
       dbUser: baseOptions.databaseUser,
+      dbSsl: null,
+      dbSource: 'server',
     });
     expect(encrypt).toHaveBeenCalledWith(baseOptions.databasePassword, baseOptions.aesSecret);
   });

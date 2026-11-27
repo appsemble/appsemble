@@ -6,9 +6,10 @@ import { promisify } from 'node:util';
 
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
-import { getDB, Organization } from '../models/index.js';
+import { AppPathSetting, getDB, Organization } from '../models/index.js';
 import { getInheritedAppSetting } from '../utils/appSettings.js';
 import { setArgv } from '../utils/argv.js';
+import { decrypt } from '../utils/crypto.js';
 
 const aesSecret = 'organization-app-settings-test-key';
 let directory: string;
@@ -60,6 +61,10 @@ function email(port = 587): Record<string, unknown> {
   };
 }
 
+function database(host: string): Record<string, unknown> {
+  return { host, port: 5432, user: 'apps', passwordFile, ssl: true };
+}
+
 describe('deployment-managed organization app settings', () => {
   beforeEach(async () => {
     setArgv({ aesSecret });
@@ -108,14 +113,56 @@ describe('deployment-managed organization app settings', () => {
     }).toStrictEqual({ amsterdam: 465, appsemble: null });
   });
 
+  it('gives an organization and a single app their own database servers', async () => {
+    await configure({
+      amsterdam: { database: database('db.amsterdam.example') },
+      'amsterdam/payroll': { database: database('payroll-db.amsterdam.example') },
+    });
+
+    expect(await getInheritedAppSetting('database', 'amsterdam')).toStrictEqual({
+      source: 'organization',
+      locked: false,
+      value: { host: 'db.amsterdam.example', port: 5432, user: 'apps', ssl: true },
+      secrets: { password: 'smtp-password' },
+    });
+    const [app] = await AppPathSetting.findAll({ raw: true });
+    expect({
+      ...app,
+      secrets: JSON.parse(decrypt(app.secrets!, aesSecret)),
+    }).toStrictEqual({
+      OrganizationId: 'amsterdam',
+      path: 'payroll',
+      group: 'database',
+      value: { host: 'payroll-db.amsterdam.example', port: 5432, user: 'apps', ssl: true },
+      secrets: { password: 'smtp-password' },
+      created: expect.any(Date),
+      updated: expect.any(Date),
+    });
+  });
+
+  it('removes the database server of an app no longer declared', async () => {
+    await configure({ 'amsterdam/payroll': { database: database('db.amsterdam.example') } });
+    await configure({ amsterdam: { email: email() } });
+
+    expect(await AppPathSetting.count()).toBe(0);
+  });
+
+  // The settings are built in the test, after `beforeEach` has created the password file.
   it.each([
-    ['an unknown organization', { unknown: { email: email() } }],
-    ['an unknown setting group', { amsterdam: { storage: email() } }],
-    ['an incomplete setting', { amsterdam: { email: { ...email(), host: undefined } } }],
+    ['an unknown organization', () => ({ unknown: { email: email() } })],
+    ['an unknown setting group', () => ({ amsterdam: { storage: email() } })],
+    ['an incomplete setting', () => ({ amsterdam: { email: { ...email(), host: undefined } } })],
+    ['an app setting other than the database', () => ({ 'amsterdam/payroll': { email: email() } })],
+    [
+      'a locked app setting',
+      () => ({
+        'amsterdam/payroll': { database: { ...database('db.amsterdam.example'), locked: true } },
+      }),
+    ],
   ])('rejects %s without changing the settings', async (name, configuration) => {
     await configure({ amsterdam: { email: email() } });
 
-    await expect(configure(configuration)).rejects.toThrow(/Command failed/);
+    await expect(configure(configuration())).rejects.toThrow(/Command failed/);
     expect((await getInheritedAppSetting('email', 'amsterdam'))?.source).toBe('organization');
   });
 });
