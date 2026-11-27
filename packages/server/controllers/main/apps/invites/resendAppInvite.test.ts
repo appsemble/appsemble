@@ -105,7 +105,9 @@ describe('resendAppInvite', () => {
 
   it('should count a resent invitation against the email quota of the app', async () => {
     setArgv({ host: 'http://localhost', secret: 'test', enableAppEmailQuota: true });
-    onTestFinished(() => setArgv({ host: 'http://localhost', secret: 'test' }));
+    onTestFinished(() => {
+      setArgv({ host: 'http://localhost', secret: 'test' });
+    });
     const { AppInvite } = await getAppDB(app.id);
     await AppInvite.create({ email: 'test@example.com', key: 'test-key', roles: ['User'] });
 
