@@ -14,7 +14,7 @@ import {
   useMessages,
   useMeta,
 } from '@appsemble/react-components';
-import { type InheritedAppSetting } from '@appsemble/types';
+import { type AppSetting } from '@appsemble/types';
 import axios from 'axios';
 import { type ReactNode, useCallback, useEffect, useState } from 'react';
 import { FormattedMessage, useIntl } from 'react-intl';
@@ -57,7 +57,7 @@ export function SecretsPage(): ReactNode {
   const emailSettingsResult = useData<
     Omit<EmailFormParameters, 'emailPassword'> & {
       emailPassword: boolean;
-      inherited: InheritedAppSetting<'email'> | null;
+      setting: AppSetting<'email'> | null;
     }
   >(`/api/apps/${app.id}/email`);
   const paymentSettingsResult = useData<
@@ -95,7 +95,11 @@ export function SecretsPage(): ReactNode {
   const onSaveEmailSettings = useCallback(
     async (values: EmailFormParameters) => {
       const formData = new FormData();
-      for (const [key, value] of Object.entries(values)) {
+      // A lock fixes the SMTP connection, not the sender name of the app.
+      const fields = emailSettingsResult.data?.setting?.locked
+        ? { emailName: values.emailName }
+        : values;
+      for (const [key, value] of Object.entries(fields)) {
         formData.set(key, value ?? '');
       }
       await axios.patch(`/api/apps/${app.id}`, formData);
@@ -182,30 +186,27 @@ export function SecretsPage(): ReactNode {
           loadingMessage={<FormattedMessage {...messages.emailLoading} />}
           result={emailSettingsResult}
         >
-          {({ inherited, ...emailSettings }) => {
-            const ownConnection = Boolean(
-              emailSettings.emailHost && emailSettings.emailUser && emailSettings.emailPassword,
-            );
-            const fromOrganization = inherited?.source === 'organization';
+          {({ setting, ...emailSettings }) => {
+            const inherited = setting && setting.source !== 'app' ? setting : null;
             return (
               <>
                 <Message>
                   <p>
                     <FormattedMessage
-                      {...(inherited?.locked
-                        ? fromOrganization
+                      {...(setting?.locked
+                        ? setting.source === 'organization'
                           ? messages.emailConnectionLockedOrganization
                           : messages.emailConnectionLockedServer
-                        : ownConnection
-                          ? messages.emailConnectionApp
-                          : inherited
-                            ? fromOrganization
-                              ? messages.emailConnectionOrganization
-                              : messages.emailConnectionServer
-                            : messages.emailConnectionNone)}
+                        : setting
+                          ? {
+                              app: messages.emailConnectionApp,
+                              organization: messages.emailConnectionOrganization,
+                              server: messages.emailConnectionServer,
+                            }[setting.source]
+                          : messages.emailConnectionNone)}
                     />
                   </p>
-                  {inherited && (inherited.locked || !ownConnection) ? (
+                  {inherited ? (
                     <table className="table is-narrow mt-2">
                       <tbody>
                         {(
@@ -214,6 +215,7 @@ export function SecretsPage(): ReactNode {
                             [messages.emailPort, inherited.value.port],
                             [messages.emailSecure, inherited.value.secure],
                             [messages.emailUser, inherited.value.user],
+                            [messages.emailFrom, inherited.value.from],
                             [messages.emailName, inherited.value.name],
                           ] as const
                         )
@@ -235,24 +237,20 @@ export function SecretsPage(): ReactNode {
                       </tbody>
                     </table>
                   ) : null}
-                  {inherited && ownConnection && !inherited.locked ? (
+                  {setting?.source === 'app' ? (
                     <AsyncButton
                       className="mt-2"
                       disabled={app.locked !== 'unlocked'}
                       onClick={onRevertEmailSettings}
                     >
-                      <FormattedMessage
-                        {...(fromOrganization
-                          ? messages.emailRevertOrganization
-                          : messages.emailRevertServer)}
-                      />
+                      <FormattedMessage {...messages.emailRevert} />
                     </AsyncButton>
                   ) : null}
-                  {inherited?.locked || ownConnection ? null : (
+                  {inherited && !inherited.locked ? (
                     <p>
                       <FormattedMessage {...messages.emailOverride} />
                     </p>
-                  )}
+                  ) : null}
                 </Message>
                 <SimpleForm
                   defaultValues={{
@@ -261,13 +259,13 @@ export function SecretsPage(): ReactNode {
                   }}
                   onSubmit={onSaveEmailSettings}
                 >
-                  <fieldset disabled={inherited?.locked}>
-                    <SimpleFormField
-                      autoComplete="off"
-                      help={<FormattedMessage {...messages.emailNameDescription} />}
-                      label={<FormattedMessage {...messages.emailName} />}
-                      name="emailName"
-                    />
+                  <SimpleFormField
+                    autoComplete="off"
+                    help={<FormattedMessage {...messages.emailNameDescription} />}
+                    label={<FormattedMessage {...messages.emailName} />}
+                    name="emailName"
+                  />
+                  <fieldset disabled={setting?.locked}>
                     <SimpleFormField
                       autoComplete="off"
                       help={<FormattedMessage {...messages.emailHostDescription} />}
@@ -311,13 +309,13 @@ export function SecretsPage(): ReactNode {
                         emailSettings.emailPassword,
                       )}
                     />
-                    <SimpleFormError>
-                      {() => <FormattedMessage {...messages.submitError} />}
-                    </SimpleFormError>
-                    <SimpleSubmit>
-                      <FormattedMessage {...messages.submit} />
-                    </SimpleSubmit>
                   </fieldset>
+                  <SimpleFormError>
+                    {() => <FormattedMessage {...messages.submitError} />}
+                  </SimpleFormError>
+                  <SimpleSubmit>
+                    <FormattedMessage {...messages.submit} />
+                  </SimpleSubmit>
                 </SimpleForm>
               </>
             );

@@ -174,75 +174,86 @@ matching group have no organization access.
 
 ### Organization app settings
 
-Apps inherit some settings unless they set their own. The server default comes from the chart values
-of the whole installation, such as the SMTP connection in `smtpSecret`. An organization's value in
-`organizationAppSettings` replaces the server default for the apps of that organization. An app
-developer can still give an app its own value in Studio, which replaces both.
+Apps inherit some settings unless they set their own. A setting has three levels: the server, the
+organization and the app. `appSettings` holds the server level of the whole installation, and
+`organizationAppSettings` holds the organization level, keyed by organization ID. Each level holds
+setting groups, each with a `value` and an optional `locked`. A secret in a value is a reference to
+a Kubernetes Secret, such as `passwordRef` for `password`.
 
 ```yaml
+appSettings:
+  email:
+    locked: false
+
 organizationAppSettings:
   example:
     email:
-      host: smtp.example.com
-      port: 587
-      secure: false
-      user: apps@example.com
-      passwordRef:
-        name: example-smtp
-        key: password
-      name: Example
+      value:
+        host: smtp.example.com
+        port: 587
+        secure: false
+        user: apps@example.com
+        passwordRef:
+          name: example-smtp
+          key: password
+        from: noreply@example.com
+        name: Example
       locked: true
 ```
 
-`email` is the SMTP connection for app emails. Its `user` is the sender address, and `name` is the
-sender name of emails which neither the app nor the email action names. The connection may use a
-private address.
+An app uses its own value, else its organization's, else the server's. A locked level wins over the
+levels below it: Studio then refuses an app value of its own, and the server ignores app values
+stored earlier until the level is unlocked. A level always replaces a whole group, so a password and
+its user come from the same level.
 
-Set `locked: true` on a group to fix it for the organization's apps: Studio then refuses an app
-value of their own, and the server ignores app values stored earlier. `appSettings.<group>.locked`
-fixes the server default for all apps, which then also replaces organization values. The server
-default of `email` is the connection in `smtpSecret`, so `appSettings.email` only takes `locked`.
+`email` is the SMTP connection for app emails. `from` is the sender address and defaults to `user`.
+`user` and `passwordRef` are optional together, for a relay without authentication; such a relay
+needs `from`. `name` is the sender name of emails which neither the app nor the email action names.
+An organization connection may use a private address. The server value of `email` is the connection
+in `smtpSecret`, so `appSettings.email` only takes `locked`, and locking it without `smtpSecret`
+stops the server from starting.
 
-`database` is the PostgreSQL server on which the server creates the databases of new apps. A key
-`<organization>/<app path>` gives the app which gets that path in that organization a database
-server of its own. It takes only `database`, without `locked`, and app developers cannot set it in
-Studio.
+`database` is the PostgreSQL server on which the server creates the databases of new apps. Its
+server value is the connection of `postgresql`, so `appSettings.database` only takes `locked`. A key
+`<organization>/<app path>` in `organizationAppSettings` gives the app which gets that path in that
+organization a database server of its own. It takes only `database`, without `locked`, and app
+developers cannot set it in Studio.
 
 ```yaml
 organizationAppSettings:
   example:
     database:
-      host: postgresql.example.com
-      port: 5432
-      user: example-apps
-      passwordRef:
-        name: example-postgresql
-        key: password
-      ssl: true
+      value:
+        host: postgresql.example.com
+        port: 5432
+        user: example-apps
+        passwordRef:
+          name: example-postgresql
+          key: password
+        ssl: true
   example/payroll:
     database:
-      host: payroll-postgresql.example.com
-      port: 5432
-      user: payroll
-      passwordRef:
-        name: payroll-postgresql
-        key: password
-      ssl: true
+      value:
+        host: payroll-postgresql.example.com
+        port: 5432
+        user: payroll
+        passwordRef:
+          name: payroll-postgresql
+          key: password
+        ssl: true
 ```
 
 The `user` needs the `CREATEDB` attribute and no other rights: the server connects to the `postgres`
 database as this user to create and drop app databases, and apps connect to their database as the
 same user. The server picks the database server when it creates an app, and the app keeps that
-connection, password included, so a changed value moves no existing database. A lock fixes the
-database server for new apps and makes the API refuse the database values of apps.
-`appSettings.database.locked` creates the databases of all new apps on the server of `postgresql`.
+connection, password included, so a changed or locked value moves no existing database. A lock
+makes the API refuse the database values of apps.
 
-The organization must exist. The chart reads the secrets from the referenced Kubernetes Secrets and
-applies the settings after migrations. A level always replaces a whole group, so a password and its
-user come from the same level. Studio shows app developers which value an app uses and where it
-comes from, never a secret. Removing an organization or a group from the map makes its apps inherit
-the server default again. See
-[Inherited app settings](https://appsemble.app/docs/deployment/app-settings).
+The chart renders `appSettings` into the app settings file of the server and restarts the server
+when it changes. It applies `organizationAppSettings` after migrations; each organization must
+exist. Removing an organization or a group from the map makes its apps inherit the server value
+again. Studio shows app developers which value an app uses and where it comes from, never a secret.
+See [Inherited app settings](https://appsemble.app/docs/deployment/app-settings).
 
 ### Upgrading
 
@@ -839,8 +850,7 @@ upgrade; it needs network access to `remote`, and the install or upgrade fails w
 | `oauthSecret`                               | `nil`                          | The secret which holds client ids and client secrets for OAuth2 providers.                                                                |
 | `organizationSso`                           | `{}`                           | Deployment-managed organization SSO settings and Kubernetes client-secret references.                                                     |
 | `organizationSsoIssuers`                    | `[]`                           | OpenID Connect issuers which organization Owners may configure for single sign-on in Studio.                                              |
-| `appSettings.database.locked`               | `false`                        | Create the databases of all new apps on the server of `postgresql`. See [Organization app settings](#organization-app-settings).          |
-| `appSettings.email.locked`                  | `false`                        | Send all app emails through the connection of `smtpSecret`. See [Organization app settings](#organization-app-settings).                  |
+| `appSettings`                               | `{}`                           | The server values and locks of the settings which apps inherit. See [Organization app settings](#organization-app-settings).              |
 | `organizationAppSettings`                   | `{}`                           | Settings which the apps of an organization, or a single app, inherit. See [Organization app settings](#organization-app-settings).        |
 | `provision`                                 | `nil`                          | The organization, service account and user to provision. See [Provisioning](#provisioning).                                               |
 | `sentry.allowedDomains`                     | `[]`                           | A list of domains on which Sentry integration will be enabled. Wildcards are supported.                                                   |

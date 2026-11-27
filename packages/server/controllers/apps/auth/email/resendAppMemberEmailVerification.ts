@@ -14,10 +14,12 @@ export async function resendAppMemberEmailVerification(ctx: Context): Promise<vo
 
   const app = await App.findByPk(appId, {
     attributes: [
+      'id',
       'definition',
       'domain',
       'path',
       'OrganizationId',
+      'emailName',
       'emailHost',
       'emailUser',
       'emailPassword',

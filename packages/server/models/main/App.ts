@@ -36,7 +36,7 @@ import {
 import { stringify } from 'yaml';
 
 import { resolveIconUrl } from '../../utils/app.js';
-import { type AppSettingSecrets, getInheritedAppSetting } from '../../utils/appSettings.js';
+import { type AppSettingSecrets, resolveAppSetting } from '../../utils/appSettings.js';
 import { argv } from '../../utils/argv.js';
 import { decrypt, encrypt } from '../../utils/crypto.js';
 import {
@@ -205,7 +205,7 @@ export class App extends Model {
   declare scimEnabled: boolean;
 
   @Column(DataType.BLOB)
-  declare scimToken?: Buffer;
+  declare scimToken?: Buffer | null;
 
   @Column(DataType.TEXT)
   declare controllerCode?: string;
@@ -331,32 +331,33 @@ export class App extends Model {
     if (!instance.dbHost && !instance.dbPort && !instance.dbUser && !instance.dbPassword) {
       // The queries join the transaction which creates the app, so concurrent app creations never
       // wait for each other's connections.
-      const inherited = (await getInheritedAppSetting(
+      const own = instance.path
+        ? await AppPathSetting.findOne({
+            attributes: ['value', 'secrets'],
+            where: { OrganizationId: instance.OrganizationId, path: instance.path, group: 'database' },
+            transaction,
+          })
+        : null;
+      const ownServer = own && {
+        ...(own.value as unknown as AppDatabaseServer),
+        ...(JSON.parse(decrypt(own.secrets!, argv.aesSecret)) as AppSettingSecrets['database']),
+      };
+      // The database server which the deployment configuration gives the app's path is the app's
+      // own value.
+      const { secrets, source, value } = (await resolveAppSetting(
         'database',
-        instance.OrganizationId,
+        ownServer
+          ? App.build({
+              OrganizationId: instance.OrganizationId,
+              dbHost: ownServer.host,
+              dbPort: ownServer.port,
+              dbUser: ownServer.user,
+              dbPassword: encrypt(ownServer.password, argv.aesSecret),
+              dbSsl: ownServer.ssl,
+            })
+          : instance,
         transaction,
       ))!;
-      const own =
-        inherited.locked || !instance.path
-          ? null
-          : await AppPathSetting.findOne({
-              attributes: ['value', 'secrets'],
-              where: {
-                OrganizationId: instance.OrganizationId,
-                path: instance.path,
-                group: 'database',
-              },
-              transaction,
-            });
-      const { secrets, source, value } = own
-        ? {
-            source: 'app' as const,
-            value: own.value as unknown as AppDatabaseServer,
-            secrets: JSON.parse(
-              decrypt(own.secrets!, argv.aesSecret),
-            ) as AppSettingSecrets['database'],
-          }
-        : inherited;
       // The server's own database server comes from the defaults below.
       instance.set(
         source === 'server'

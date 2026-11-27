@@ -113,11 +113,7 @@ organizationSso: {}
 
 organizationSsoIssuers: []
 
-appSettings:
-  database:
-    locked: false
-  email:
-    locked: false
+appSettings: {}
 
 organizationAppSettings: {}
 

@@ -8,116 +8,145 @@ all apps.
 
 - [Levels](#levels)
 - [Setting groups](#setting-groups)
-- [Server defaults](#server-defaults)
+- [App settings files](#app-settings-files)
+- [Server values](#server-values)
 - [Organization values](#organization-values)
 - [App values](#app-values)
 - [Database servers](#database-servers)
 
 ## Levels
 
-A setting is resolved at three levels. The most specific level that has a value wins.
+A setting is resolved at three levels.
 
-| Level        | Set by               | Where                                       |
-| ------------ | -------------------- | ------------------------------------------- |
-| Server       | System administrator | The configuration of the whole installation |
-| Organization | System administrator | The Helm chart, per organization            |
-| App          | App developer        | Studio, per app                             |
+| Level        | Set by               | Where                                                  |
+| ------------ | -------------------- | ------------------------------------------------------ |
+| Server       | System administrator | The app settings file of the server, or the Helm chart |
+| Organization | System administrator | The organization app settings file, or the Helm chart  |
+| App          | App developer        | Studio, per app                                        |
 
-The database server is the exception: the system administrator also sets its app level, in the Helm
-chart. See [Database servers](#database-servers).
+The database server is the exception: the system administrator also sets its app level, in the
+organization app settings file. See [Database servers](#database-servers).
+
+An app uses its own value, else the value of its organization, else the value of the server. A
+system administrator can lock a group at the server or organization level, and a locked level wins
+over the levels below it: an app cannot get a value of its own, and the server ignores app values
+stored before the lock. Once the level is unlocked, the app uses its stored value again.
 
 A level always replaces a whole setting group, never single fields. For example, an SMTP password
 always comes from the same level as its user and host.
 
-A system administrator can lock a group at the server or organization level. Lower levels then
-cannot replace it: an app cannot get a value of its own, and the server ignores app values stored
-before the lock. A locked server default also replaces organization values.
-
 System administrators manage the server and organization levels as code. App developers see in
-Studio which value an app uses and where it comes from, read-only. They can give the app its own
-value, or remove it so that the app inherits again. Studio never shows the secrets of an inherited
-value.
+Studio which value an app uses, where it comes from and whether it is locked, read-only. They can
+give the app its own value, or remove it so that the app inherits again. Studio never shows the
+secrets of an inherited value.
 
 ## Setting groups
 
-| Group    | Server default                            | Organization value                 | App value                                                    |
-| -------- | ----------------------------------------- | ---------------------------------- | ------------------------------------------------------------ |
-| Database | The PostgreSQL server of the installation | `organizationAppSettings.database` | `organizationAppSettings.<organization>/<app path>.database` |
-| Email    | The SMTP server of the installation       | `organizationAppSettings.email`    | [Email settings](../guides/smtp.md) of an app                |
+| Group      | Server value                              | Organization value | App value                                           |
+| ---------- | ----------------------------------------- | ------------------ | --------------------------------------------------- |
+| `database` | The PostgreSQL server of the installation | A PostgreSQL server | A PostgreSQL server, see [Database servers](#database-servers) |
+| `email`    | The SMTP server of the installation       | An SMTP server     | [Email settings](../guides/smtp.md) of an app       |
 
-## Server defaults
+The `email` group of an organization has these fields.
 
-The SMTP server of the installation is the server default for app emails. Configure it with the
-`smtpSecret` of the [Helm chart](helm.md), or with the `SMTP_*` variables of
-[Docker Compose](docker-compose.md). Lock it with the chart value `appSettings.email.locked`, or the
-variable `APP_EMAIL_LOCKED=true`.
+| Field      | Required | Description                                                                 |
+| ---------- | -------- | --------------------------------------------------------------------------- |
+| `host`     | Yes      | The host of the SMTP server.                                                |
+| `port`     | Yes      | The port of the SMTP server.                                                |
+| `secure`   | Yes      | Whether the connection uses implicit TLS.                                   |
+| `user`     | No       | The user to authenticate with. Requires `password`.                         |
+| `password` | No       | The password to authenticate with. Requires `user`.                         |
+| `from`     | No       | The sender address. Defaults to `user`, so a relay without `user` needs it. |
+| `name`     | No       | The sender name of emails which neither the app nor the email action names. |
 
-The [PostgreSQL server](postgresql.md) of the installation is the server default for app databases.
-Lock it with the chart value `appSettings.database.locked`, or the variable
-`APP_DATABASE_LOCKED=true`.
+An organization SMTP server may use a private address.
+
+## App settings files
+
+The server and organization levels are YAML files of setting groups. Each group has a `value` and an
+optional `locked`. A secret in a value is a file: `passwordFile` holds the path of a file with the
+`password`.
+
+```yaml
+email:
+  value:
+    host: smtp.example.com
+    port: 587
+    secure: false
+    user: apps@example.com
+    passwordFile: /run/secrets/smtp-password
+    from: noreply@example.com
+    name: Example
+  locked: true
+```
+
+The [Helm chart](helm.md) writes these files from its values `appSettings` and
+`organizationAppSettings`, with a Kubernetes Secret reference in place of each secret file:
+`passwordRef` in place of `passwordFile`. The
+[chart README](https://gitlab.com/appsemble/appsemble/-/tree/main/config/charts/appsemble#organization-app-settings)
+describes the values.
+
+## Server values
+
+The server reads its app settings file at startup from `--app-settings`, or the variable
+`APP_SETTINGS`, and refuses to start when the file is invalid. A group whose server value is part of
+the server configuration only takes `locked` from the file. The server value of `email` is the SMTP
+server of the installation, configured with the `smtpSecret` of the [Helm chart](helm.md), or with
+the `SMTP_*` variables of [Docker Compose](docker-compose.md). To send all app emails through it:
+
+```yaml
+email:
+  locked: true
+```
+
+Locking `email` without an SMTP server stops the server from starting.
+
+The server value of `database` is the [PostgreSQL server](postgresql.md) of the installation. To
+create the databases of all new apps on it:
+
+```yaml
+database:
+  locked: true
+```
 
 ## Organization values
 
-Set organization values in the `organizationAppSettings` value of the Helm chart, keyed by
-organization ID. Secrets come from Kubernetes Secret references.
-
-```yaml
-organizationAppSettings:
-  example:
-    email:
-      host: smtp.example.com
-      port: 587
-      secure: false
-      user: apps@example.com
-      passwordRef:
-        name: example-smtp
-        key: password
-      name: Example
-      locked: true
-```
-
-`locked` is optional. The chart applies the values after each install and upgrade. An organization
-or group which is missing from the map has no value, so its apps inherit the server default. The
-[chart README](https://gitlab.com/appsemble/appsemble/-/tree/main/config/charts/appsemble#organization-app-settings)
-describes each field.
-
-Without Helm, apply the same mapping with the server command `configure-organization-app-settings`.
-It takes the mapping as a YAML file in `--config`, with a file path in place of each secret
-reference: `passwordFile` in place of `passwordRef`.
+The organization app settings file maps organization IDs to their setting groups, where each group
+requires a `value`. Apply it with the server command `configure-organization-app-settings`, which
+takes the file in `--config`. The Helm chart runs it after each install and upgrade. The command
+replaces all organization values, so an organization or group which is missing from the file has no
+value, and its apps inherit the server value.
 
 ## App values
 
 App developers set an app's own value in Studio. It replaces the organization value and the server
-default.
+value, unless one of them is locked.
 
 ## Database servers
 
 Each app has a database of its own. The server creates it when it creates the app, on the database
-server of the most specific level: a value for the app, else the value of its organization, else the
-PostgreSQL server of the installation. A key `<organization>/<app path>` in
-`organizationAppSettings` holds the value for a single app, which takes only `database`. It applies
-to the app which gets that path in that organization when it is created, so an app that already
-exists keeps its database where it is.
+server which the app resolves then: a locked server or organization value, else the value for the
+app, else the value of its organization, else the PostgreSQL server of the installation. A key
+`<organization>/<app path>` in the organization app settings file holds the value for a single app,
+which takes only `database`, without `locked`. It applies to the app which gets that path in that
+organization when it is created.
 
 ```yaml
-organizationAppSettings:
-  example:
-    database:
+example:
+  database:
+    value:
       host: postgresql.example.com
       port: 5432
       user: example-apps
-      passwordRef:
-        name: example-postgresql
-        key: password
+      passwordFile: /run/secrets/example-postgresql-password
       ssl: true
-  example/payroll:
-    database:
+example/payroll:
+  database:
+    value:
       host: payroll-postgresql.example.com
       port: 5432
       user: payroll
-      passwordRef:
-        name: payroll-postgresql
-        key: password
+      passwordFile: /run/secrets/payroll-postgresql-password
       ssl: true
 ```
 
@@ -126,14 +155,12 @@ server connects to the `postgres` database as this user to create the app databa
 then owns, and to drop it when the app is deleted for good. The app connects to its database as the
 same user. `ssl` makes these connections use TLS.
 
-Each app records the connection of its database, password included, when it is created. Changing or
-removing a value therefore moves no database, and a new password of the user does not reach the apps
-which already use it. Moving a database to another server is a task for the system administrator.
-
-A locked organization value or server default fixes the database server for new apps: the server
-ignores the values of single apps, and the API refuses the `db*` values of an app, such as the
-`--db-host` option of `appsemble app publish`. Studio shows app developers where the database of an
-app lives and which level put it there, never the user or its password.
+Each app records the connection of its database, password included, when it is created. Changing,
+locking or removing a value therefore moves no database, and a new password of the user does not
+reach the apps which already use it. Moving a database to another server is a task for the system
+administrator. A lock makes the API refuse the `db*` values of an app, such as the `--db-host`
+option of `appsemble app publish`. Studio shows app developers where the database of an app lives
+and which level put it there, never the user or its password.
 
 The commands which work on app databases connect to each database with the connection the app
 records: `migrate`, `backup-production-data` and the cleanup jobs cover the databases on every

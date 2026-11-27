@@ -37,7 +37,7 @@ import {
   setAppPath,
 } from '../../../utils/app.js';
 import { argv } from '../../../utils/argv.js';
-import { getInheritedAppSetting } from '../../../utils/appSettings.js';
+import { resolveAppSetting } from '../../../utils/appSettings.js';
 import { checkUserOrganizationPermissions } from '../../../utils/authorization.js';
 import { getBlockVersions } from '../../../utils/block.js';
 import { checkAppLimit } from '../../../utils/checkAppLimit.js';
@@ -103,9 +103,8 @@ export async function createApp(ctx: Context): Promise<void> {
   });
 
   if ([dbHost, dbName, dbPassword, dbPort, dbUser].some(Boolean)) {
-    const inherited = await getInheritedAppSetting('database', OrganizationId);
     assertKoaCondition(
-      !inherited?.locked,
+      !(await resolveAppSetting('database', App.build({ OrganizationId })))?.locked,
       ctx,
       403,
       'The database server of this app is fixed by the system administrator',

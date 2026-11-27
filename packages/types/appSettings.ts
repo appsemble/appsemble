@@ -1,8 +1,8 @@
 /**
  * Where the active value of an app setting group comes from.
  *
- * The most specific level wins: the app's own value, else its organization's, else the server
- * default.
+ * A locked server value wins, then a locked organization value, then the app's own value, then the
+ * organization's, then the server's.
  */
 export type AppSettingSource = 'app' | 'organization' | 'server';
 
@@ -56,6 +56,11 @@ export interface AppEmailConnection {
   user?: string;
 
   /**
+   * The sender address, if it is not the user.
+   */
+  from?: string;
+
+  /**
    * The sender name of emails which the app does not name itself.
    */
   name?: string;
@@ -72,10 +77,10 @@ export interface InheritedAppSettings {
 export type InheritedAppSettingGroup = keyof InheritedAppSettings;
 
 /**
- * The value an app inherits for a setting group, without its secrets.
+ * The value an app uses for a setting group, without its secrets.
  */
-export interface InheritedAppSetting<G extends InheritedAppSettingGroup> {
-  source: Exclude<AppSettingSource, 'app'>;
+export interface AppSetting<G extends InheritedAppSettingGroup> {
+  source: AppSettingSource;
   value: InheritedAppSettings[G];
 
   /**

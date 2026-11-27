@@ -6,23 +6,12 @@ metadata:
     {{ include "appsemble.labels" . }}
 data:
   configuration.yaml: |
-    {{- if .Values.organizationAppSettings }}
+    {{- $organizations := dict }}
     {{- range $organizationId, $groups := .Values.organizationAppSettings }}
-    {{ $organizationId | quote }}:{{ if not $groups }} {}{{ end }}
-      {{- range $group, $setting := $groups }}
-      {{ $group }}:
-        {{- range $key, $value := $setting }}
-        {{- if hasSuffix "Ref" $key }}
-        {{ printf "%sFile" (trimSuffix "Ref" $key) }}: {{ printf "/run/appsemble-app-settings/%s/%s/%s/value" $organizationId $group (trimSuffix "Ref" $key) | quote }}
-        {{- else }}
-        {{ $key }}: {{ $value | toJson }}
-        {{- end }}
-        {{- end }}
-      {{- end }}
+    {{- $file := include "appsemble.appSettings.file" (dict "groups" $groups "directory" (printf "/run/appsemble-app-settings/%s" $organizationId)) }}
+    {{- $_ := set $organizations $organizationId (fromYaml $file) }}
     {{- end }}
-    {{- else }}
-    {}
-    {{- end }}
+    {{- toYaml $organizations | nindent 4 }}
 ---
 apiVersion: batch/v1
 kind: Job
@@ -37,6 +26,8 @@ metadata:
     argocd.argoproj.io/hook: PostSync
     argocd.argoproj.io/hook-delete-policy: BeforeHookCreation,HookSucceeded
 spec:
+  # A Job that cannot reach the database must not block the release forever.
+  activeDeadlineSeconds: 300
   template:
     spec:
       restartPolicy: Never
@@ -67,14 +58,8 @@ spec:
               readOnly: true
 {{ include "appsemble.trustedCaBundle.volumeMount" . | indent 12 }}
             {{- range $organizationId, $groups := .Values.organizationAppSettings }}
-            {{- range $group, $setting := $groups }}
-            {{- range $key, $value := $setting }}
-            {{- if hasSuffix "Ref" $key }}
-            - name: {{ printf "setting-%s" (printf "%s/%s/%s" $organizationId $group $key | sha256sum | trunc 12) }}
-              mountPath: {{ printf "/run/appsemble-app-settings/%s/%s/%s" $organizationId $group (trimSuffix "Ref" $key) | quote }}
-              readOnly: true
-            {{- end }}
-            {{- end }}
+            {{- with include "appsemble.appSettings.volumeMounts" (dict "groups" $groups "directory" (printf "/run/appsemble-app-settings/%s" $organizationId)) }}
+            {{- . | trim | nindent 12 }}
             {{- end }}
             {{- end }}
       volumes:
@@ -83,16 +68,7 @@ spec:
             name: {{ include "appsemble.fullname" . }}-organization-app-settings
 {{ include "appsemble.trustedCaBundle.volume" . | indent 8 }}
         {{- range $organizationId, $groups := .Values.organizationAppSettings }}
-        {{- range $group, $setting := $groups }}
-        {{- range $key, $value := $setting }}
-        {{- if hasSuffix "Ref" $key }}
-        - name: {{ printf "setting-%s" (printf "%s/%s/%s" $organizationId $group $key | sha256sum | trunc 12) }}
-          secret:
-            secretName: {{ $value.name | quote }}
-            items:
-              - key: {{ $value.key | quote }}
-                path: value
-        {{- end }}
-        {{- end }}
+        {{- with include "appsemble.appSettings.volumes" (dict "groups" $groups "directory" (printf "/run/appsemble-app-settings/%s" $organizationId)) }}
+        {{- . | trim | nindent 8 }}
         {{- end }}
         {{- end }}
