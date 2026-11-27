@@ -246,8 +246,8 @@ organizationAppSettings:
 The `user` needs the `CREATEDB` attribute and no other rights: the server connects to the `postgres`
 database as this user to create and drop app databases, and apps connect to their database as the
 same user. The server picks the database server when it creates an app, and the app keeps that
-connection, password included, so a changed or locked value moves no existing database. A lock
-makes the API refuse the database values of apps.
+connection, password included, so a changed or locked value moves no existing database. A lock makes
+the API refuse the database values of apps.
 
 The chart renders `appSettings` into the app settings file of the server and restarts the server
 when it changes. It applies `organizationAppSettings` after migrations; each organization must

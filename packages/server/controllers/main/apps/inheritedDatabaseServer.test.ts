@@ -319,7 +319,7 @@ describe('inherited database server', () => {
 
   it('should validate many new apps at once', async () => {
     const responses = await Promise.all(
-      Array.from({ length: 8 }, (unused, index) =>
+      Array.from({ length: 16 }, (unused, index) =>
         request.post('/api/apps', appForm('testorganization', `App ${index}`), {
           params: { dryRun: true },
         }),
@@ -327,7 +327,7 @@ describe('inherited database server', () => {
     );
 
     expect(responses.map(({ status }) => status)).toStrictEqual(
-      Array.from({ length: 8 }, () => 204),
+      Array.from({ length: 16 }, () => 204),
     );
   });
 
