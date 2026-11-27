@@ -81,7 +81,7 @@ export const appSettingGroups: {
       required: ['dsn'],
       additionalProperties: false,
       properties: {
-        dsn: { type: 'string', format: 'uri' },
+        dsn: { type: 'string', pattern: String.raw`^https?://[^\s/@]+@[^\s/]+/([^\s?#]*/)?\d+/?$` },
         environment: { type: 'string', minLength: 1 },
       },
     },

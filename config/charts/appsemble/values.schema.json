@@ -478,8 +478,9 @@
           "required": ["dsn"],
           "properties": {
             "dsn": {
+              "description": "A Sentry DSN, such as `https://<key>@sentry.example.com/<project>`.",
               "type": "string",
-              "format": "uri"
+              "pattern": "^https?://[^\\s/@]+@[^\\s/]+/([^\\s?#]*/)?\\d+/?$"
             },
             "environment": {
               "type": "string",
@@ -558,8 +559,9 @@
             "required": ["dsn"],
             "properties": {
               "dsn": {
+                "description": "A Sentry DSN, such as `https://<key>@sentry.example.com/<project>`.",
                 "type": "string",
-                "format": "uri"
+                "pattern": "^https?://[^\\s/@]+@[^\\s/]+/([^\\s?#]*/)?\\d+/?$"
               },
               "environment": {
                 "type": "string",

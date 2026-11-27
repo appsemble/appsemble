@@ -127,7 +127,10 @@ describe('deployment-managed organization app settings', () => {
     ['an unknown organization', { unknown: { email: email() } }],
     ['an unknown setting group', { amsterdam: { storage: email() } }],
     ['an incomplete setting', { amsterdam: { email: { ...email(), host: undefined } } }],
-    ['an invalid Sentry DSN', { amsterdam: { sentry: { dsn: 'not a DSN' } } }],
+    [
+      'a Sentry DSN without a key',
+      { amsterdam: { sentry: { dsn: 'https://sentry.example.com/2' } } },
+    ],
   ])('rejects %s without changing the settings', async (name, configuration) => {
     await configure({ amsterdam: { email: email() } });
 
