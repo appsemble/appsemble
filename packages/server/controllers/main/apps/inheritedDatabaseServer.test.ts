@@ -1,8 +1,12 @@
+import { mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+
 import { createFormData } from '@appsemble/node-utils';
 import { type App as AppType, PredefinedOrganizationRole } from '@appsemble/types';
 import { request, setTestApp } from 'axios-test-instance';
 import { QueryTypes, type Sequelize } from 'sequelize';
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
 import {
   App,
@@ -14,6 +18,7 @@ import {
   OrganizationMember,
   type User,
 } from '../../../models/index.js';
+import { loadServerAppSettings } from '../../../utils/appSettings.js';
 import { setArgv } from '../../../utils/argv.js';
 import { createServer } from '../../../utils/createServer.js';
 import { encrypt } from '../../../utils/crypto.js';
@@ -120,6 +125,10 @@ describe('inherited database server', () => {
       })),
     );
     authorizeStudio(user);
+  });
+
+  afterEach(async () => {
+    await loadServerAppSettings();
   });
 
   afterAll(async () => {
@@ -283,7 +292,13 @@ describe('inherited database server', () => {
   });
 
   it('should create the databases of new apps on its own server when the server fixed it', async () => {
-    setArgv({ ...argv, appDatabaseLocked: true });
+    const directory = await mkdtemp(join(tmpdir(), 'appsemble-app-settings-'));
+    try {
+      await writeFile(join(directory, 'app-settings.yaml'), 'database:\n  locked: true\n');
+      await loadServerAppSettings(join(directory, 'app-settings.yaml'));
+    } finally {
+      await rm(directory, { recursive: true, force: true });
+    }
     await OrganizationAppSetting.create({
       OrganizationId: 'testorganization',
       ...databaseServer(organizationUser),
