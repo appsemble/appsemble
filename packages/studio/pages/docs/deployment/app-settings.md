@@ -36,9 +36,10 @@ value.
 
 ## Setting groups
 
-| Group | Server default                      | Organization value              | App value                                     |
-| ----- | ----------------------------------- | ------------------------------- | --------------------------------------------- |
-| Email | The SMTP server of the installation | `organizationAppSettings.email` | [Email settings](../guides/smtp.md) of an app |
+| Group  | Server default                      | Organization value               | App value                                      |
+| ------ | ----------------------------------- | -------------------------------- | ---------------------------------------------- |
+| Email  | The SMTP server of the installation | `organizationAppSettings.email`  | [Email settings](../guides/smtp.md) of an app  |
+| Sentry | `appSettings.sentry`                | `organizationAppSettings.sentry` | [Settings](../app/index.md#settings) of an app |
 
 ## Server defaults
 
@@ -46,6 +47,23 @@ The SMTP server of the installation is the server default for app emails. Config
 `smtpSecret` of the [Helm chart](helm.md), or with the `SMTP_*` variables of
 [Docker Compose](docker-compose.md). Lock it with the chart value `appSettings.email.locked`, or the
 variable `APP_EMAIL_LOCKED=true`.
+
+The server default Sentry DSN of apps is `appSettings.sentry` of the Helm chart, or the variables
+`APP_SENTRY_DSN`, `APP_SENTRY_ENVIRONMENT` and `APP_SENTRY_LOCKED` of the server.
+
+```yaml
+appSettings:
+  sentry:
+    dsn: https://0123456789abcdef@sentry.example.com/2
+    environment: production
+    locked: true
+```
+
+It is separate from the Sentry DSN of the installation itself, to which the server and Studio report
+errors. Apps never report to that DSN: an app without a DSN at any level reports nowhere. An app
+reports to an inherited DSN only on the domains in `sentry.allowedDomains`
+(`SENTRY_ALLOWED_DOMAINS`), and to a DSN of its own on any domain. A DSN is not a secret, because
+every browser which opens an app receives it, so Studio shows the inherited DSN in full.
 
 ## Organization values
 
@@ -55,6 +73,9 @@ organization ID. Secrets come from Kubernetes Secret references.
 ```yaml
 organizationAppSettings:
   example:
+    sentry:
+      dsn: https://0123456789abcdef@sentry.example.com/3
+      environment: production
     email:
       host: smtp.example.com
       port: 587
