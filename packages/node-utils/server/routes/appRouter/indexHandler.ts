@@ -170,7 +170,7 @@ export function createIndexHandler(options: Options): Middleware {
     );
     ctx.set('X-Appsemble-Settings-Cache', settingsCacheStatus);
 
-    const csp = getCsp({ app, settingsHash, hostname, host, nonce });
+    const csp = await getCsp({ app, settingsHash, hostname, host, nonce });
     ctx.set('Content-Security-Policy', makeCSP(csp));
 
     const updated = app.$updated ? new Date(app.$updated) : new Date();

@@ -91,6 +91,21 @@ describe('deployment-managed organization app settings', () => {
     });
   });
 
+  it('gives the apps of an organization its Sentry DSN', async () => {
+    await configure({
+      amsterdam: {
+        sentry: { dsn: 'https://apps@sentry.amsterdam.example/2', environment: 'production' },
+      },
+    });
+
+    expect(await getInheritedAppSetting('sentry', 'amsterdam')).toStrictEqual({
+      source: 'organization',
+      locked: false,
+      value: { dsn: 'https://apps@sentry.amsterdam.example/2', environment: 'production' },
+      secrets: {},
+    });
+  });
+
   it('locks a connection for the apps of an organization', async () => {
     await configure({ amsterdam: { email: { ...email(), locked: true } } });
 
@@ -112,6 +127,7 @@ describe('deployment-managed organization app settings', () => {
     ['an unknown organization', { unknown: { email: email() } }],
     ['an unknown setting group', { amsterdam: { storage: email() } }],
     ['an incomplete setting', { amsterdam: { email: { ...email(), host: undefined } } }],
+    ['an invalid Sentry DSN', { amsterdam: { sentry: { dsn: 'not a DSN' } } }],
   ])('rejects %s without changing the settings', async (name, configuration) => {
     await configure({ amsterdam: { email: email() } });
 

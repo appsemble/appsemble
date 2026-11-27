@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { setArgv } from './argv.js';
-import { getSentryClientSettings } from './sentry.js';
+import { getAppSentryClientSettings, getSentryClientSettings } from './sentry.js';
 
 describe('getSentryClientSettings', () => {
   it('should be able to convert hosted sentry DSNs', () => {
@@ -84,16 +84,19 @@ describe('getSentryClientSettings', () => {
     expect(result).toStrictEqual({});
   });
 
-  it('should ignore domain checks if a custom sentry DSN is used', () => {
+  it('should ignore domain checks if a custom sentry DSN is used', async () => {
     setArgv({
       sentryAllowedDomains: '*.foo.example',
       sentryDsn: 'https://0123456789abcdef@sentry.io/42',
       sentryEnvironment: 'test',
     });
-    const result = getSentryClientSettings(
+    const result = await getAppSentryClientSettings(
+      {
+        OrganizationId: 'test',
+        sentryDsn: 'https://0123456789abcdef@sentry.io/43',
+        sentryEnvironment: 'test-2',
+      },
       'foo.bar.example',
-      'https://0123456789abcdef@sentry.io/43',
-      'test-2',
     );
     expect(result).toStrictEqual({
       reportUri: 'https://sentry.io/api/43/security/?sentry_key=0123456789abcdef',
@@ -103,15 +106,15 @@ describe('getSentryClientSettings', () => {
     });
   });
 
-  it('should set the environment to undefined if a custom sentry DSN is used without a custom environment', () => {
+  it('should set the environment to undefined if a custom sentry DSN is used without a custom environment', async () => {
     setArgv({
       sentryAllowedDomains: '*.foo.example',
       sentryDsn: 'https://0123456789abcdef@sentry.io/42',
       sentryEnvironment: 'test',
     });
-    const result = getSentryClientSettings(
+    const result = await getAppSentryClientSettings(
+      { OrganizationId: 'test', sentryDsn: 'https://0123456789abcdef@sentry.io/43' },
       'foo.bar.example',
-      'https://0123456789abcdef@sentry.io/43',
     );
     expect(result).toStrictEqual({
       reportUri: 'https://sentry.io/api/43/security/?sentry_key=0123456789abcdef',
@@ -132,17 +135,20 @@ describe('getSentryClientSettings', () => {
     }).toThrow('Invalid Sentry DSN');
   });
 
-  it('should return an empty object if a custom sentry DSN is malformed', () => {
+  it('should return an empty object if a custom sentry DSN is malformed', async () => {
     setArgv({
       sentryAllowedDomains: '*.foo.example',
       sentryDsn: 'https://0123456789abcdef@sentry.io/42',
       sentryEnvironment: 'test',
     });
 
-    const result = getSentryClientSettings(
+    const result = await getAppSentryClientSettings(
+      {
+        OrganizationId: 'test',
+        sentryDsn: 'https://0123456789abcdef@sentry.io/%',
+        sentryEnvironment: 'test-2',
+      },
       'foo.bar.example',
-      'https://0123456789abcdef@sentry.io/%',
-      'test-2',
     );
 
     expect(result).toStrictEqual({});

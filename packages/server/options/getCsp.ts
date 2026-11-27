@@ -2,7 +2,7 @@ import { baseTheme, iterApp, type Theme } from '@appsemble/lang-sdk';
 import { type ContentSecurityPolicy, type GetCspParams } from '@appsemble/node-utils';
 
 import { getBlockAssetPublicOrigin } from '../utils/blockAssets.js';
-import { getSentryClientSettings } from '../utils/sentry.js';
+import { getAppSentryClientSettings } from '../utils/sentry.js';
 
 function usesGoogleFont(theme: Partial<Theme> | undefined): boolean {
   return [theme?.font, theme?.displayFont].some(
@@ -14,18 +14,14 @@ function getCustomDirectiveSources(app: GetCspParams['app'], directive: string):
   return app.definition.contentSecurityPolicy?.[directive] ?? [];
 }
 
-export function getCsp({
+export async function getCsp({
   app,
   host,
   hostname,
   nonce,
   settingsHash,
-}: GetCspParams): ContentSecurityPolicy {
-  const { reportUri, sentryOrigin } = getSentryClientSettings(
-    hostname,
-    app.sentryDsn,
-    app.sentryEnvironment,
-  );
+}: GetCspParams): Promise<ContentSecurityPolicy> {
+  const { reportUri, sentryOrigin } = await getAppSentryClientSettings(app, hostname);
 
   const hasStrictContentSecurityPolicy = Boolean(app.definition.contentSecurityPolicy);
   // Page and block themes are merged over the app theme, so each of them can load a google font.

@@ -55,10 +55,13 @@ passed as a command line parameter instead, if desired.
 | `VALKEY_PASSWORD`               |              | The password to use to login to the Valkey server.                                                                     |
 | `VALKEY_TLS`                    | `false`      | Use TLS when connecting to the Valkey server.                                                                          |
 | `APP_SERVING_CACHE_TTL`         | `300`        | The TTL in seconds for cached app-serving metadata. Set to `0` to disable the cache.                                   |
-| `SENTRY_DSN`                    |              | The Sentry DSN to use for error reporting. See [Sentry](https://sentry.io) for details.                                |
+| `SENTRY_DSN`                    |              | The Sentry DSN to which the server and Studio report errors. See [Sentry](https://sentry.io) for details.              |
 | `SENTRY_ENVIRONMENT`            |              | The Sentry environment to send with captured events.                                                                   |
 | `SENTRY_TRACES_SAMPLE_RATE`     | `0.2`        | The Sentry trace sampling rate between 0 and 1.                                                                        |
 | `SENTRY_PROFILE_SAMPLE_RATE`    | `0.25`       | The Sentry profile sampling rate between 0 and 1.                                                                      |
+| `APP_SENTRY_DSN`                |              | The Sentry DSN to which apps report unless their organization or the app sets another.                                 |
+| `APP_SENTRY_ENVIRONMENT`        |              | The Sentry environment of `APP_SENTRY_DSN`.                                                                            |
+| `APP_SENTRY_LOCKED`             | `false`      | Let all apps report to `APP_SENTRY_DSN`, also apps whose organization or app has its own.                              |
 | `GITHUB_CLIENT_ID`              |              | The OAuth2 client ID used for logging in with GitHub in Appsemble Studio.                                              |
 | `GITHUB_CLIENT_SECRET`          |              | The OAuth2 client secret used for logging in with GitHub in Appsemble Studio.                                          |
 | `GITLAB_CLIENT_ID`              |              | The OAuth2 client ID used for logging in with GitLab in Appsemble Studio.                                              |

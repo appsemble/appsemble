@@ -14,6 +14,7 @@ import { OrganizationAppSetting } from '../models/index.js';
  */
 export interface AppSettingSecrets {
   email: { password?: string };
+  sentry: Record<never, never>;
 }
 
 /**
@@ -71,6 +72,29 @@ export const appSettingGroups: {
             },
             secrets: argv.smtpPass ? { password: argv.smtpPass } : {},
             locked: Boolean(argv.appEmailLocked),
+          }
+        : null,
+  },
+  sentry: {
+    schema: {
+      type: 'object',
+      required: ['dsn'],
+      additionalProperties: false,
+      properties: {
+        dsn: { type: 'string', format: 'uri' },
+        environment: { type: 'string', minLength: 1 },
+      },
+    },
+    secrets: [],
+    server: () =>
+      argv.appSentryDsn
+        ? {
+            value: {
+              dsn: argv.appSentryDsn,
+              ...(argv.appSentryEnvironment ? { environment: argv.appSentryEnvironment } : {}),
+            },
+            secrets: {},
+            locked: Boolean(argv.appSentryLocked),
           }
         : null,
   },

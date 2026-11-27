@@ -21,10 +21,11 @@ import {
   BlockVersion,
   getAppDB,
   Organization,
+  OrganizationAppSetting,
 } from '../../models/index.js';
 import { options } from '../../options/options.js';
 import { appRouter } from './index.js';
-import { setArgv } from '../../utils/argv.js';
+import { setArgv, updateArgv } from '../../utils/argv.js';
 import { appServingCache } from '../../utils/serverCache.js';
 
 let requestURL: URL;
@@ -43,6 +44,8 @@ function parseSettingsScript(settings: string): {
   definition: AppDefinition & Record<string, unknown>;
   assetIds: Record<string, string>;
   logins: unknown[];
+  sentryDsn?: string;
+  sentryEnvironment?: string;
   staticAssets: string[];
 } {
   return JSON.parse(settings.slice('<script>window.settings='.length, -'</script>'.length)) as {
@@ -50,6 +53,8 @@ function parseSettingsScript(settings: string): {
     definition: AppDefinition & Record<string, unknown>;
     assetIds: Record<string, string>;
     logins: unknown[];
+    sentryDsn?: string;
+    sentryEnvironment?: string;
     staticAssets: string[];
   };
 }
@@ -1786,5 +1791,156 @@ describe('indexHandler', () => {
     );
     expect(loggerErrorSpy).toHaveBeenCalledWith(persistenceError);
     expect(await AppBuildSnapshot.findByPk(snapshot.id)).toBeNull();
+  });
+
+  describe('Sentry', () => {
+    const platformDsn = 'https://platform@sentry.example.com/1';
+    const serverDsn = 'https://server@sentry.example.com/2';
+    const organizationDsn = 'https://organization@sentry.example.org/3';
+    const appDsn = 'https://app@sentry.example.net/4';
+
+    function createApp(values: Partial<App> = {}): Promise<App> {
+      return App.create({
+        OrganizationId: 'test',
+        definition: {
+          name: 'Test App',
+          defaultPage: 'Home',
+          pages: [{ name: 'Home', blocks: [] }],
+        },
+        path: 'app',
+        vapidPublicKey: '',
+        vapidPrivateKey: '',
+        coreStyle: '',
+        sharedStyle: '',
+        ...values,
+      });
+    }
+
+    async function getSentry(): Promise<{
+      sentryDsn?: string;
+      sentryEnvironment?: string;
+      reportUri?: string[];
+      connectSrc: string[];
+    }> {
+      const response = await request.get('/');
+      const { sentryDsn, sentryEnvironment } = parseSettingsScript(response.data.data.settings);
+      const csp = parseCsp(response.headers['content-security-policy'] as string);
+      return {
+        sentryDsn,
+        sentryEnvironment,
+        reportUri: csp['report-uri'],
+        connectSrc: csp['connect-src'],
+      };
+    }
+
+    const organizationSentry = {
+      sentryDsn: organizationDsn,
+      sentryEnvironment: 'organization',
+      reportUri: ['https://sentry.example.org/api/3/security/?sentry_key=organization'],
+      connectSrc: ['*', 'blob:', 'data:', 'https://sentry.example.org'],
+    };
+
+    const serverSentry = {
+      sentryDsn: serverDsn,
+      sentryEnvironment: 'apps',
+      reportUri: ['https://sentry.example.com/api/2/security/?sentry_key=server'],
+      connectSrc: ['*', 'blob:', 'data:', 'https://sentry.example.com'],
+    };
+
+    beforeEach(() => {
+      setArgv({
+        host: 'http://host.example',
+        secret: 'test',
+        sentryDsn: platformDsn,
+        sentryEnvironment: 'platform',
+        sentryAllowedDomains: '*',
+      });
+    });
+
+    it('should not report to the Sentry DSN of the server itself', async () => {
+      await createApp();
+
+      expect(await getSentry()).toStrictEqual({
+        sentryDsn: undefined,
+        sentryEnvironment: undefined,
+        reportUri: undefined,
+        connectSrc: ['*', 'blob:', 'data:'],
+      });
+    });
+
+    it('should report to the server default for apps', async () => {
+      updateArgv({ appSentryDsn: serverDsn, appSentryEnvironment: 'apps' });
+      await createApp();
+
+      expect(await getSentry()).toStrictEqual(serverSentry);
+    });
+
+    it('should report to the organization DSN instead of the server default', async () => {
+      updateArgv({ appSentryDsn: serverDsn, appSentryEnvironment: 'apps' });
+      await OrganizationAppSetting.create({
+        OrganizationId: 'test',
+        group: 'sentry',
+        value: { dsn: organizationDsn, environment: 'organization' },
+      });
+      await createApp();
+
+      expect(await getSentry()).toStrictEqual(organizationSentry);
+    });
+
+    it('should report to the app’s own DSN with its own environment', async () => {
+      await OrganizationAppSetting.create({
+        OrganizationId: 'test',
+        group: 'sentry',
+        value: { dsn: organizationDsn, environment: 'organization' },
+      });
+      await createApp({ sentryDsn: appDsn });
+
+      expect(await getSentry()).toStrictEqual({
+        sentryDsn: appDsn,
+        sentryEnvironment: undefined,
+        reportUri: ['https://sentry.example.net/api/4/security/?sentry_key=app'],
+        connectSrc: ['*', 'blob:', 'data:', 'https://sentry.example.net'],
+      });
+    });
+
+    it('should ignore the app’s own DSN when the organization locks its DSN', async () => {
+      await OrganizationAppSetting.create({
+        OrganizationId: 'test',
+        group: 'sentry',
+        value: { dsn: organizationDsn, environment: 'organization' },
+        locked: true,
+      });
+      await createApp({ sentryDsn: appDsn, sentryEnvironment: 'app' });
+
+      expect(await getSentry()).toStrictEqual(organizationSentry);
+    });
+
+    it('should report to a locked server default from every app', async () => {
+      updateArgv({
+        appSentryDsn: serverDsn,
+        appSentryEnvironment: 'apps',
+        appSentryLocked: true,
+      });
+      await OrganizationAppSetting.create({
+        OrganizationId: 'test',
+        group: 'sentry',
+        value: { dsn: organizationDsn },
+      });
+      await createApp({ sentryDsn: appDsn, sentryEnvironment: 'app' });
+
+      expect(await getSentry()).toStrictEqual(serverSentry);
+    });
+
+    it('should report to an inherited DSN only on the allowed domains', async () => {
+      updateArgv({ sentryAllowedDomains: '*.appsemble.example' });
+      await OrganizationAppSetting.create({
+        OrganizationId: 'test',
+        group: 'sentry',
+        value: { dsn: organizationDsn, environment: 'organization' },
+      });
+      await createApp();
+
+      expect((await getSentry()).sentryDsn).toBeUndefined();
+    });
   });
 });

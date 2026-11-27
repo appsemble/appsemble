@@ -1501,6 +1501,32 @@ describe('patchApp', () => {
     expect(app.emailHost).toBeNull();
   });
 
+  it('should refuse a Sentry DSN of the app when its organization locks its own', async () => {
+    const app = await App.create({
+      definition: { name: 'Test App', defaultPage: 'Test Page' },
+      path: 'test-app',
+      vapidPublicKey: 'a',
+      vapidPrivateKey: 'b',
+      OrganizationId: organization.id,
+    });
+    await OrganizationAppSetting.create({
+      OrganizationId: organization.id,
+      group: 'sentry',
+      value: { dsn: 'https://example@sentry.example.com/2' },
+      locked: true,
+    });
+
+    authorizeStudio(user);
+    const response = await request.patch(
+      `/api/apps/${app.id}`,
+      createFormData({ sentryDsn: 'https://app@sentry.example.net/4', sentryEnvironment: 'app' }),
+    );
+    await app.reload();
+
+    expect(response.status).toBe(403);
+    expect([app.sentryDsn, app.sentryEnvironment]).toStrictEqual([null, null]);
+  });
+
   it('should not update a non-existent app', async () => {
     authorizeStudio();
     const response = await request.patch(

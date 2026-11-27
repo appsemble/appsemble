@@ -19,7 +19,7 @@ import {
 import { getSettingsBlockFileUrls } from '../utils/blockAssets.js';
 import { createGtagCode, createMetaPixelCode, createMSClarityCode } from '../utils/render.js';
 import { isSecretIncomplete } from '../utils/secrets.js';
-import { getSentryClientSettings } from '../utils/sentry.js';
+import { getAppSentryClientSettings } from '../utils/sentry.js';
 
 function sanitizeAppDefinitionForPublicSettings(
   definition: AppDefinition,
@@ -231,11 +231,7 @@ export async function createSettings({
       })
     : [];
 
-  const { sentryDsn, sentryEnvironment } = getSentryClientSettings(
-    hostname,
-    persistedApp.sentryDsn,
-    persistedApp.sentryEnvironment,
-  );
+  const { sentryDsn, sentryEnvironment } = await getAppSentryClientSettings(persistedApp, hostname);
 
   const staticAssets = await Asset.findAll({
     attributes: ['name'],

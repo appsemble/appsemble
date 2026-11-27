@@ -164,6 +164,16 @@ export async function patchApp(ctx: Context): Promise<void> {
     );
   }
 
+  if (sentryDsn || sentryEnvironment) {
+    const inherited = await getInheritedAppSetting('sentry', dbApp.OrganizationId);
+    assertKoaCondition(
+      !inherited?.locked,
+      ctx,
+      403,
+      'The Sentry DSN of this app is fixed by the system administrator',
+    );
+  }
+
   try {
     if (sentryDsn !== undefined) {
       assertKoaCondition(!sentryDsn || isValidSentryDsn(sentryDsn), ctx, 400, 'Invalid Sentry DSN');

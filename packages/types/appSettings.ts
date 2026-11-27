@@ -37,10 +37,26 @@ export interface AppEmailConnection {
 }
 
 /**
+ * The Sentry project to which the app reports client-side errors.
+ */
+export interface AppSentrySettings {
+  /**
+   * The Sentry DSN.
+   */
+  dsn: string;
+
+  /**
+   * The Sentry environment to attach to events.
+   */
+  environment?: string;
+}
+
+/**
  * The values of the app setting groups which apps inherit, without their secrets.
  */
 export interface InheritedAppSettings {
   email: AppEmailConnection;
+  sentry: AppSentrySettings;
 }
 
 export type InheritedAppSettingGroup = keyof InheritedAppSettings;

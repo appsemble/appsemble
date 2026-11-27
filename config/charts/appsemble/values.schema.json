@@ -470,6 +470,26 @@
               "type": "boolean"
             }
           }
+        },
+        "sentry": {
+          "description": "The Sentry DSN to which apps report client-side errors.",
+          "type": ["object", "null"],
+          "additionalProperties": false,
+          "required": ["dsn"],
+          "properties": {
+            "dsn": {
+              "type": "string",
+              "format": "uri"
+            },
+            "environment": {
+              "type": "string",
+              "minLength": 1
+            },
+            "locked": {
+              "description": "Refuse apps a Sentry DSN of their own.",
+              "type": "boolean"
+            }
+          }
         }
       }
     },
@@ -530,6 +550,26 @@
                 "type": "boolean"
               }
             }
+          },
+          "sentry": {
+            "description": "The Sentry DSN to which apps report client-side errors.",
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["dsn"],
+            "properties": {
+              "dsn": {
+                "type": "string",
+                "format": "uri"
+              },
+              "environment": {
+                "type": "string",
+                "minLength": 1
+              },
+              "locked": {
+                "description": "Refuse the apps of the organization a Sentry DSN of their own.",
+                "type": "boolean"
+              }
+            }
           }
         }
       }
@@ -554,7 +594,7 @@
       "properties": {
         "allowedDomains": {
           "type": "array",
-          "description": "A list of domains on which Sentry integration will be enabled. Wildcards are supported.",
+          "description": "Domains on which Studio and apps without a Sentry DSN of their own report to Sentry. Wildcards are supported.",
           "items": {
             "type": "string"
           }

@@ -114,6 +114,7 @@ organizationSso: {}
 organizationSsoIssuers: []
 
 appSettings:
+  sentry: null
   email:
     locked: false
 

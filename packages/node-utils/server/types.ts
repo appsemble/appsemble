@@ -546,7 +546,7 @@ export interface Options {
   getTheme: (params: GetThemeParams) => Promise<Theme | null>;
   createTheme: (params: CreateThemeParams) => Promise<Theme>;
   getHost: (params: GetHostParams) => string;
-  getCsp: (params: GetCspParams) => ContentSecurityPolicy;
+  getCsp: (params: GetCspParams) => Promise<ContentSecurityPolicy>;
   createSettings: (params: CreateSettingsParams) => Promise<[digest: string, script: string]>;
   appServingCache?: AppServingCache;
   applyAppServiceSecrets: (

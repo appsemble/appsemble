@@ -161,6 +161,18 @@ spec:
             - name: APP_EMAIL_LOCKED
               value: 'true'
             {{- end }}
+            {{- with .Values.appSettings.sentry }}
+            - name: APP_SENTRY_DSN
+              value: {{ .dsn | quote }}
+            {{- with .environment }}
+            - name: APP_SENTRY_ENVIRONMENT
+              value: {{ . | quote }}
+            {{- end }}
+            {{- if .locked }}
+            - name: APP_SENTRY_LOCKED
+              value: 'true'
+            {{- end }}
+            {{- end }}
             {{- with .Values.imapSecret }}
             - name: IMAP_HOST
               valueFrom:

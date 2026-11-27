@@ -4,6 +4,7 @@ import { version } from '@appsemble/node-utils';
 import * as Sentry from '@sentry/node';
 import { matcher } from 'matcher';
 
+import { getInheritedAppSetting } from './appSettings.js';
 import { argv } from './argv.js';
 import { pwnedPasswordsApiUrl } from './breachedPassword.js';
 
@@ -83,47 +84,71 @@ export function isValidSentryDsn(dsn: string): boolean {
   }
 }
 
-/**
- * Get client-side Sentry settings for the given domain.
- *
- * @param domain The domain name to check.
- * @param sentryDsn An optional app-specific Sentry DSN override.
- * @param sentryEnvironment An optional app-specific Sentry environment override.
- * @returns Sentry DSN/origin/report URI when Sentry should be enabled for this domain.
- */
-export function getSentryClientSettings(
-  domain: string,
-  sentryDsn?: string,
-  sentryEnvironment?: string,
-): SentrySettings {
-  if (
-    !sentryDsn &&
-    (!argv.sentryDsn ||
-      !argv.sentryAllowedDomains ||
-      !matcher(domain, argv.sentryAllowedDomains.split(',')).length)
-  ) {
-    return {};
-  }
-
-  const dsn = sentryDsn || argv.sentryDsn;
-  if (!isValidSentryDsn(dsn)) {
-    if (sentryDsn) {
-      return {};
-    }
-
-    throw new Error('Invalid Sentry DSN');
-  }
-
+function getDsnClientSettings(dsn: string, environment?: string): SentrySettings {
   const { origin, pathname, username } = new URL(dsn);
 
   return {
     sentryDsn: dsn,
-    sentryEnvironment: sentryDsn
-      ? sentryEnvironment || undefined
-      : argv.sentryEnvironment || undefined,
+    sentryEnvironment: environment || undefined,
     sentryOrigin: origin,
     reportUri: `${origin}/api${pathname}/security/?sentry_key=${username}`,
   };
+}
+
+function isSentryAllowedDomain(domain: string): boolean {
+  return Boolean(
+    argv.sentryAllowedDomains && matcher(domain, argv.sentryAllowedDomains.split(',')).length,
+  );
+}
+
+/**
+ * Get the client-side Sentry settings of Appsemble Studio for the given domain.
+ *
+ * @param domain The domain name to check.
+ * @returns Sentry DSN/origin/report URI of the server's own DSN when Sentry should be enabled for
+ *   this domain.
+ */
+export function getSentryClientSettings(domain: string): SentrySettings {
+  if (!argv.sentryDsn || !isSentryAllowedDomain(domain)) {
+    return {};
+  }
+
+  if (!isValidSentryDsn(argv.sentryDsn)) {
+    throw new Error('Invalid Sentry DSN');
+  }
+
+  return getDsnClientSettings(argv.sentryDsn, argv.sentryEnvironment);
+}
+
+/**
+ * Get the client-side Sentry settings of an app.
+ *
+ * The app's own DSN wins unless the inherited DSN is locked. An inherited DSN applies only on the
+ * domains which `sentryAllowedDomains` allows. Apps never report to the server's own DSN.
+ *
+ * @param app The app whose Sentry settings to get.
+ * @param domain The domain name on which the app is served.
+ * @returns Sentry DSN/origin/report URI when the app reports to Sentry.
+ */
+export async function getAppSentryClientSettings(
+  {
+    OrganizationId,
+    sentryDsn,
+    sentryEnvironment,
+  }: { OrganizationId: string; sentryDsn?: string; sentryEnvironment?: string },
+  domain: string,
+): Promise<SentrySettings> {
+  const inherited = await getInheritedAppSetting('sentry', OrganizationId);
+
+  if (sentryDsn && !inherited?.locked) {
+    return isValidSentryDsn(sentryDsn) ? getDsnClientSettings(sentryDsn, sentryEnvironment) : {};
+  }
+
+  if (!inherited || !isSentryAllowedDomain(domain) || !isValidSentryDsn(inherited.value.dsn)) {
+    return {};
+  }
+
+  return getDsnClientSettings(inherited.value.dsn, inherited.value.environment);
 }
 
 /**
