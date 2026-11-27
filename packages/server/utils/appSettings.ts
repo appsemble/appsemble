@@ -103,7 +103,12 @@ export const appSettingGroups: {
     app: ({ dbHost, dbPassword, dbPort, dbSsl, dbUser }) =>
       dbHost
         ? {
-            value: { host: dbHost, port: dbPort, user: dbUser, ssl: dbSsl ?? Boolean(argv.databaseSsl) },
+            value: {
+              host: dbHost,
+              port: dbPort,
+              user: dbUser,
+              ssl: dbSsl ?? Boolean(argv.databaseSsl),
+            },
             secrets: { password: decrypt(dbPassword, argv.aesSecret) },
           }
         : null,

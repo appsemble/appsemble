@@ -49,7 +49,9 @@ export async function handler({ config }: { config: string }): Promise<void> {
             throw new Error(`The app ${owner} takes only a database setting, not ${group}.`);
           }
           if (path && locked) {
-            throw new Error(`Nothing comes below the app ${owner}, so its setting cannot be locked.`);
+            throw new Error(
+              `Nothing comes below the app ${owner}, so its setting cannot be locked.`,
+            );
           }
           return {
             OrganizationId: organizationId,

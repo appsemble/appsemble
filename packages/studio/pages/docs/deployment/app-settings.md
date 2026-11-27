@@ -42,10 +42,10 @@ secrets of an inherited value.
 
 ## Setting groups
 
-| Group      | Server value                              | Organization value | App value                                           |
-| ---------- | ----------------------------------------- | ------------------ | --------------------------------------------------- |
+| Group      | Server value                              | Organization value  | App value                                                      |
+| ---------- | ----------------------------------------- | ------------------- | -------------------------------------------------------------- |
 | `database` | The PostgreSQL server of the installation | A PostgreSQL server | A PostgreSQL server, see [Database servers](#database-servers) |
-| `email`    | The SMTP server of the installation       | An SMTP server     | [Email settings](../guides/smtp.md) of an app       |
+| `email`    | The SMTP server of the installation       | An SMTP server      | [Email settings](../guides/smtp.md) of an app                  |
 
 The `email` group of an organization has these fields.
 

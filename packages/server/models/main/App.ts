@@ -334,7 +334,11 @@ export class App extends Model {
       const own = instance.path
         ? await AppPathSetting.findOne({
             attributes: ['value', 'secrets'],
-            where: { OrganizationId: instance.OrganizationId, path: instance.path, group: 'database' },
+            where: {
+              OrganizationId: instance.OrganizationId,
+              path: instance.path,
+              group: 'database',
+            },
             transaction,
           })
         : null;

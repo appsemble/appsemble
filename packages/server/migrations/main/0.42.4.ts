@@ -54,8 +54,12 @@ export async function up(transaction: Transaction, db: Sequelize): Promise<void>
   );
 
   logger.info('Add columns `dbSource` and `dbSsl` to table `App`');
-  await db.getQueryInterface().addColumn('App', 'dbSource', { type: DataTypes.STRING }, { transaction });
-  await db.getQueryInterface().addColumn('App', 'dbSsl', { type: DataTypes.BOOLEAN }, { transaction });
+  await db
+    .getQueryInterface()
+    .addColumn('App', 'dbSource', { type: DataTypes.STRING }, { transaction });
+  await db
+    .getQueryInterface()
+    .addColumn('App', 'dbSsl', { type: DataTypes.BOOLEAN }, { transaction });
 }
 
 export async function down(transaction: Transaction, db: Sequelize): Promise<void> {
