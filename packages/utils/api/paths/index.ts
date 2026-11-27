@@ -76,6 +76,7 @@ import { pathItems as appsAppIdResources } from './apps/appId/resources.js';
 import { pathItems as appsAppIdSamlSecretIdAcs } from './apps/appId/saml/secretId/acs.js';
 import { pathItems as appsAppIdSamlSecretIdAuthn } from './apps/appId/saml/secretId/authn.js';
 import { pathItems as appsAppIdSamlAppSamlSecretIdMetadataXml } from './apps/appId/saml/secretId/metadata.js';
+import { pathItems as appsAppIdSentry } from './apps/appId/sentry.js';
 import { pathItems as appsAppIdScimResourceTypesResourceTypeId } from './apps/appId/scim/resource-types/resourceTypeId.js';
 import { pathItems as appsAppIdScimResourceTypes } from './apps/appId/scim/resource-types.js';
 import { pathItems as appsAppIdScimSchemasSchemaId } from './apps/appId/scim/schemas/schemaId.js';
@@ -234,6 +235,7 @@ export const paths = {
   '/api/apps/{appId}/ratings': appsAppIdRatings,
   '/api/apps/{appId}/readmes/{readmeId}': appsAppIdReadmesReadmeId,
   '/api/apps/{appId}/reseed': appsAppIdReseed,
+  '/api/apps/{appId}/sentry': appsAppIdSentry,
   // XXX: Temporary workaround until this is fixed in Koas
   // See https://gitlab.com/remcohaszing/koas/-/issues/2
   '/api/apps/{appId}/resources/{resourceType}/\\$count': appsAppIdResourcesResourceType$Count,
