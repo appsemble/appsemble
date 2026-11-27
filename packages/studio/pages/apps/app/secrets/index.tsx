@@ -20,6 +20,7 @@ import { type ReactNode, useCallback, useEffect, useState } from 'react';
 import { FormattedMessage, useIntl } from 'react-intl';
 import { Link } from 'react-router-dom';
 
+import { DatabaseServer } from './DatabaseServer/index.js';
 import { messages } from './messages.js';
 import { OAuth2Secrets } from './OAuth2Secrets/index.js';
 import { SamlSecrets } from './SamlSecrets/index.js';
@@ -390,6 +391,7 @@ export function SecretsPage(): ReactNode {
           )}
         </AsyncDataView>
       </Collapsible>
+      <DatabaseServer />
       <ServiceSecrets onClickServiceCheckbox={onClickServiceCheckbox} />
       <OAuth2Secrets />
       <SamlSecrets />
