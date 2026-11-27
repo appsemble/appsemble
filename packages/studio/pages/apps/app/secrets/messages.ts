@@ -89,6 +89,16 @@ export const messages = defineMessages({
     defaultMessage: 'This app sends email through the SMTP server of this Appsemble installation.',
     id: 'studio.h3PKup',
   },
+  emailConnectionLockedOrganization: {
+    defaultMessage:
+      'The system administrator requires this app to send email through the SMTP server of its organization.',
+    id: 'studio.7zJ3OL',
+  },
+  emailConnectionLockedServer: {
+    defaultMessage:
+      'The system administrator requires this app to send email through the SMTP server of this Appsemble installation.',
+    id: 'studio.qaJYTE',
+  },
   emailConnectionNone: {
     defaultMessage:
       'This Appsemble installation has no SMTP server, so the app sends email only through an SMTP server of its own.',
