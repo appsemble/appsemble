@@ -399,7 +399,7 @@ export async function patchApp(ctx: Context): Promise<void> {
       result.dbPort = dbPort;
     }
 
-    if (dbHost || dbPort) {
+    if ((dbHost && dbHost !== dbApp.dbHost) || (dbPort && Number(dbPort) !== dbApp.dbPort)) {
       // The app names a database server of its own.
       result.dbSource = null;
       result.dbSsl = null;

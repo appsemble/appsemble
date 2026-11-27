@@ -227,12 +227,15 @@ describe('inherited database server', () => {
       dbPassword: password,
     });
 
+    await request.patch(`/api/apps/${app.id}`, createFormData({ dbHost: otherHost, dbPort: port }));
+    const { data: unchanged } = await request.get(`/api/apps/${app.id}/database`);
     await request.patch(
       `/api/apps/${app.id}`,
       createFormData({ ...external, dbPassword: password }),
     );
     const { data } = await request.get(`/api/apps/${app.id}/database`);
 
+    expect(unchanged).toMatchObject({ source: 'organization', host: otherHost });
     expect(data).toStrictEqual({
       source: 'app',
       host,
