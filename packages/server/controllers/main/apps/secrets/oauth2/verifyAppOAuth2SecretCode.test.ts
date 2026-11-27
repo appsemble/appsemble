@@ -1,5 +1,5 @@
 import { type LoginCodeResponse, PredefinedOrganizationRole } from '@appsemble/types';
-import axios from 'axios';
+import axios, { type AxiosResponse } from 'axios';
 import MockAdapter from 'axios-mock-adapter';
 import { request, setTestApp } from 'axios-test-instance';
 import jwt from 'jsonwebtoken';
@@ -510,6 +510,94 @@ describe('verifyAppOAuth2SecretCode', () => {
       timezone: 'Europe/Amsterdam',
       updated: expect.any(Date),
     });
+  });
+
+  /**
+   * Log in through the OAuth2 secret as `user@example.com` with subject `42`.
+   *
+   * @param policy The security policy of the app.
+   * @returns The response of the code verification.
+   */
+  async function verifyWithPolicy(
+    policy: 'invite' | 'organization',
+  ): Promise<AxiosResponse<LoginCodeResponse>> {
+    await app.update({
+      definition: {
+        security: {
+          default: { role: 'Test', policy },
+          roles: { Test: {} },
+        },
+      },
+    });
+    const accessToken = jwt.sign(
+      { email: 'user@example.com', sub: '42' },
+      // Test secret for mocking OAuth2 token
+      // nosemgrep: nodejs_scan.javascript-jwt-rule-hardcoded_jwt_secret
+      'random',
+    );
+    mock.onPost('https://example.com/oauth/token').reply(200, {
+      access_token: accessToken,
+      id_token: '',
+      refresh_token: '',
+      token_type: 'bearer',
+    });
+    mock.onGet('https://example.com/oauth/userinfo').reply(200, {
+      email: 'user@example.com',
+      email_verified: true,
+      sub: '42',
+    });
+
+    return request.post<LoginCodeResponse>(
+      `/api/apps/${app.id}/secrets/oauth2/${secret.id}/verify`,
+      {
+        code: 'authorization_code',
+        redirectUri: 'http://test-app.testorganization.localhost',
+        scope: 'resources:manage',
+        timezone: 'Europe/Amsterdam',
+      },
+      { headers: { referer: 'http://localhost' } },
+    );
+  }
+
+  it.each(['invite', 'organization'] as const)(
+    'should not admit a new user of the OAuth2 provider to an app with policy %s',
+    async (policy) => {
+      const response = await verifyWithPolicy(policy);
+
+      expect(response.status).toBe(403);
+      const { AppMember, OAuth2AuthorizationCode } = await getAppDB(app.id);
+      expect(await AppMember.count()).toBe(0);
+      expect(await OAuth2AuthorizationCode.count()).toBe(0);
+    },
+  );
+
+  it('should log in a member of an invite-only app who logged in through the secret before', async () => {
+    const { AppMember, AppOAuth2Authorization, OAuth2AuthorizationCode } = await getAppDB(app.id);
+    const member = await AppMember.create({ email: 'user@example.com', role: 'Test' });
+    await AppOAuth2Authorization.create({
+      accessToken: 'previous',
+      AppMemberId: member.id,
+      AppOAuth2SecretId: secret.id,
+      email: 'user@example.com',
+      emailVerified: false,
+      sub: '42',
+    });
+
+    const response = await verifyWithPolicy('invite');
+
+    expect(response.status).toBe(200);
+    expect(
+      await OAuth2AuthorizationCode.findOne({ where: { code: response.data.code } }),
+    ).toMatchObject({ AppMemberId: member.id });
+  });
+
+  it('should let an invited member of an invite-only app link the OAuth2 login', async () => {
+    const { AppMember } = await getAppDB(app.id);
+    await AppMember.create({ email: 'user@example.com', role: 'Test' });
+
+    const response = await verifyWithPolicy('invite');
+
+    expect(response.status).toBe(409);
   });
 
   it('should synchronize app member roles from mapped OAuth2 groups', async () => {

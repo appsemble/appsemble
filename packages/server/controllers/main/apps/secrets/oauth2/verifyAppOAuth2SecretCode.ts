@@ -9,7 +9,11 @@ import {
 } from '../../../../../models/index.js';
 import { resolveAppSetting } from '../../../../../utils/appSettings.js';
 import { argv } from '../../../../../utils/argv.js';
-import { assertSameOrigin, handleUniqueAppMemberEmailIndex } from '../../../../../utils/auth.js';
+import {
+  assertSameOrigin,
+  handleUniqueAppMemberEmailIndex,
+  mayJoinApp,
+} from '../../../../../utils/auth.js';
 import {
   createAppOAuth2AuthorizationCode,
   getAccessToken,
@@ -28,6 +32,7 @@ export async function verifyAppOAuth2SecretCode(ctx: Context): Promise<void> {
     request: {
       body: { code, redirectUri, scope, timezone },
     },
+    user: authSubject,
   } = ctx;
   assertSameOrigin(ctx);
 
@@ -134,6 +139,13 @@ export async function verifyAppOAuth2SecretCode(ctx: Context): Promise<void> {
       await syncLoginRoleMappings(AppMemberAssignedRole, appMember, resolvedRoleMappings);
     }
   } else {
+    assertKoaCondition(
+      await mayJoinApp(app, email, authSubject?.id, ctx),
+      ctx,
+      403,
+      "User is not allowed to login due to the app's security policy",
+      { error: 'access_denied' },
+    );
     const role = app.definition.security?.default?.role;
     try {
       appMember = await AppMember.create({
