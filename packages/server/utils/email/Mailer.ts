@@ -549,7 +549,7 @@ export class Mailer {
 
     const parsed = addrs.parseOneAddress(sender) as ParsedMailbox;
     const headers: Record<string, string> = {};
-    headers.from = `${from || senderName || 'Appsemble'} <${parsed?.address}>`;
+    headers.from = `${from || app?.emailName || senderName || 'Appsemble'} <${parsed?.address}>`;
     headers.replyTo = replyTo ?? headers.from;
 
     const loggingMessage = ['Sending email:', `To: ${to}`];

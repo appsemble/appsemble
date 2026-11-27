@@ -1230,6 +1230,22 @@ _Test App_
       expect(smtp.message).toContain('From: Parking permits <apps@amsterdam.example>');
     });
 
+    it('should name built-in emails after the app when the app has an email name', async () => {
+      const smtp = await receiveEmail();
+      await setOrganizationConnection(smtp.port);
+      await app.update({ emailName: 'Parking permits' });
+
+      await mailer.sendTranslatedEmail({
+        to: { email: 'resident@example.com' },
+        emailName: 'appInvite',
+        app,
+        appId: app.id,
+        values: { link: (text) => text, name: 'Resident', appName: 'Parking permits' },
+      });
+
+      expect(smtp.message).toContain('From: Parking permits <apps@amsterdam.example>');
+    });
+
     it('should prefer the app’s own connection over its organization’s', async () => {
       vi.stubEnv('SSRF_ALLOW_IP_ADDRESS_LIST', '127.0.0.1');
       const organizationSmtp = await receiveEmail();
