@@ -597,6 +597,11 @@ export class Mailer {
             emailErrorMessages[error.code] ||
             'Something went wrong when sending the email.',
         );
+      } finally {
+        // The connection of an app or organization serves this email only.
+        if (transport !== this.transport) {
+          transport.close();
+        }
       }
     }
     logger.verbose('Email sent successfully.');
