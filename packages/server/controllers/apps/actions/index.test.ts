@@ -517,7 +517,7 @@ describe('actions', () => {
       expect(response).toMatchInlineSnapshot('HTTP/1.1 204 No Content');
       expect(spy).toHaveBeenCalledWith({
         to: 'test@example.com',
-        from: 'Appsemble',
+        from: null,
         subject: 'Test title',
         html: `<!doctype html>
 <html lang="en">
@@ -554,7 +554,7 @@ describe('actions', () => {
 
       expect(response).toMatchInlineSnapshot('HTTP/1.1 204 No Content');
       expect(spy).toHaveBeenCalledWith({
-        from: 'Appsemble',
+        from: null,
         cc: ['test@example.com', 'John Doe <test2@example.com>'],
         subject: 'Test title',
         html: `<!doctype html>
@@ -592,7 +592,7 @@ describe('actions', () => {
 
       expect(response).toMatchInlineSnapshot('HTTP/1.1 204 No Content');
       expect(spy).toHaveBeenCalledWith({
-        from: 'Appsemble',
+        from: null,
         bcc: ['test@example.com', 'John Doe <test2@example.com>'],
         subject: 'Test title',
         html: `<!doctype html>
@@ -659,7 +659,7 @@ describe('actions', () => {
       expect(response).toMatchInlineSnapshot('HTTP/1.1 204 No Content');
       expect(spy).toHaveBeenCalledWith({
         to: 'test@example.com',
-        from: 'Appsemble',
+        from: null,
         subject: 'Test title',
         html: `<!doctype html>
 <html lang="en">
@@ -726,7 +726,7 @@ describe('actions', () => {
       expect(response).toMatchInlineSnapshot('HTTP/1.1 204 No Content');
       expect(spy).toHaveBeenCalledWith({
         to: 'test@example.com',
-        from: 'Appsemble',
+        from: null,
         subject: 'Test title',
         html: `<!doctype html>
 <html lang="en">
@@ -801,7 +801,7 @@ describe('actions', () => {
       expect(response).toMatchInlineSnapshot('HTTP/1.1 204 No Content');
       expect(spy).toHaveBeenCalledWith({
         to: 'test@example.com',
-        from: 'Appsemble',
+        from: null,
         subject: 'Test title',
         html: `<!doctype html>
 <html lang="en">
@@ -847,7 +847,7 @@ describe('actions', () => {
       expect(response).toMatchInlineSnapshot('HTTP/1.1 204 No Content');
       expect(spy).toHaveBeenCalledWith({
         to: 'test@example.com',
-        from: 'Appsemble',
+        from: null,
         subject: 'Test title',
         html: `<!doctype html>
 <html lang="en">
@@ -918,7 +918,7 @@ describe('actions', () => {
       expect(response).toMatchInlineSnapshot('HTTP/1.1 204 No Content');
       expect(spy).toHaveBeenCalledWith({
         to: 'test@example.com',
-        from: 'Appsemble',
+        from: null,
         subject: 'Test title',
         html: `<!doctype html>
 <html lang="en">
@@ -981,7 +981,7 @@ describe('actions', () => {
       expect(response).toMatchInlineSnapshot('HTTP/1.1 204 No Content');
       expect(spy).toHaveBeenCalledWith({
         to: 'test@example.com',
-        from: 'Appsemble',
+        from: null,
         subject: 'Test title',
         html: `<!doctype html>
 <html lang="en">

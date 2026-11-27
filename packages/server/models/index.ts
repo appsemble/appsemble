@@ -101,6 +101,7 @@ import { Meta } from './main/Meta.js';
 import { OAuth2ClientCredentials } from './main/OAuth2ClientCredentials.js';
 import { OAuthAuthorization } from './main/OAuthAuthorization.js';
 import { Organization } from './main/Organization.js';
+import { OrganizationAppSetting } from './main/OrganizationAppSetting.js';
 import { OrganizationInvite } from './main/OrganizationInvite.js';
 import { OrganizationMember } from './main/OrganizationMember.js';
 import { OrganizationSso } from './main/OrganizationSso.js';
@@ -170,6 +171,7 @@ export {
   OAuth2ClientCredentials,
   OAuthAuthorization,
   Organization,
+  OrganizationAppSetting,
   OrganizationInvite,
   OrganizationMember,
   OrganizationSso,
@@ -238,6 +240,7 @@ export function initDB({
       OAuth2ClientCredentials,
       OAuthAuthorization,
       Organization,
+      OrganizationAppSetting,
       OrganizationInvite,
       OrganizationMember,
       OrganizationSso,

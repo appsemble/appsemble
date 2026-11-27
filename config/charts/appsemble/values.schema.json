@@ -455,6 +455,63 @@
         }
       }
     },
+    "organizationAppSettings": {
+      "description": "Settings which the apps of an organization use unless they set their own, keyed by organization ID.",
+      "type": "object",
+      "propertyNames": {
+        "pattern": "^[0-9a-z]+(-[0-9a-z]+)*$",
+        "maxLength": 30
+      },
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "email": {
+            "description": "The SMTP connection for app emails.",
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["host", "port", "secure", "user", "passwordRef"],
+            "properties": {
+              "host": {
+                "type": "string",
+                "minLength": 1
+              },
+              "port": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 65535
+              },
+              "secure": {
+                "type": "boolean"
+              },
+              "user": {
+                "type": "string",
+                "minLength": 1
+              },
+              "passwordRef": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["name", "key"],
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "key": {
+                    "type": "string",
+                    "minLength": 1
+                  }
+                }
+              },
+              "name": {
+                "type": "string",
+                "minLength": 1
+              }
+            }
+          }
+        }
+      }
+    },
     "organizationSsoIssuers": {
       "type": "array",
       "description": "OpenID Connect issuers which organization Owners may configure for single sign-on in Studio. Settings in `organizationSso` may use any issuer.",

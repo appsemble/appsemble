@@ -3,7 +3,13 @@ import { PredefinedOrganizationRole } from '@appsemble/types';
 import { request, setTestApp } from 'axios-test-instance';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { App, Organization, OrganizationMember, type User } from '../../../models/index.js';
+import {
+  App,
+  Organization,
+  OrganizationAppSetting,
+  OrganizationMember,
+  type User,
+} from '../../../models/index.js';
 import { setArgv } from '../../../utils/argv.js';
 import { createServer } from '../../../utils/createServer.js';
 import { encrypt } from '../../../utils/crypto.js';
@@ -23,6 +29,7 @@ describe('getAppEmailSettings', () => {
   });
 
   beforeEach(async () => {
+    setArgv(argv);
     // https://github.com/vitest-dev/vitest/issues/1154#issuecomment-1138717832
     vi.clearAllTimers();
     vi.setSystemTime(0);
@@ -66,6 +73,7 @@ describe('getAppEmailSettings', () => {
         "emailPort": 587,
         "emailSecure": true,
         "emailUser": null,
+        "inherited": null,
       }
     `);
   });
@@ -98,8 +106,72 @@ describe('getAppEmailSettings', () => {
         "emailPort": 587,
         "emailSecure": true,
         "emailUser": "example",
+        "inherited": null,
       }
     `);
+  });
+
+  it('should show the organization connection without its password', async () => {
+    const app = await App.create({
+      definition: { name: 'Test App', defaultPage: 'Test Page' },
+      path: 'test-app',
+      vapidPublicKey: 'a',
+      vapidPrivateKey: 'b',
+      OrganizationId: organization.id,
+    });
+    await OrganizationAppSetting.create({
+      OrganizationId: organization.id,
+      group: 'email',
+      value: {
+        host: 'smtp.amsterdam.example',
+        port: 587,
+        secure: false,
+        user: 'apps@amsterdam.example',
+        name: 'City of Amsterdam',
+      },
+      secrets: encrypt(JSON.stringify({ password: 'organization-password' }), argv.aesSecret),
+    });
+    setArgv({ ...argv, smtpHost: 'smtp.appsemble.app', smtpPass: 'server-password' });
+
+    authorizeStudio(user);
+    const response = await request.get(`/api/apps/${app.id}/email`);
+
+    expect(response.data.inherited).toStrictEqual({
+      source: 'organization',
+      value: {
+        host: 'smtp.amsterdam.example',
+        port: 587,
+        secure: false,
+        user: 'apps@amsterdam.example',
+        name: 'City of Amsterdam',
+      },
+    });
+    expect(JSON.stringify(response.data)).not.toContain('organization-password');
+  });
+
+  it('should show the server connection without its password', async () => {
+    const app = await App.create({
+      definition: { name: 'Test App', defaultPage: 'Test Page' },
+      path: 'test-app',
+      vapidPublicKey: 'a',
+      vapidPrivateKey: 'b',
+      OrganizationId: organization.id,
+    });
+    setArgv({
+      ...argv,
+      smtpHost: 'smtp.appsemble.app',
+      smtpUser: 'appsemble',
+      smtpPass: 'server-password',
+    });
+
+    authorizeStudio(user);
+    const response = await request.get(`/api/apps/${app.id}/email`);
+
+    expect(response.data.inherited).toStrictEqual({
+      source: 'server',
+      value: { host: 'smtp.appsemble.app', port: 587, secure: false, user: 'appsemble' },
+    });
+    expect(JSON.stringify(response.data)).not.toContain('server-password');
   });
 
   it('should check for the EditAppSettings permission', async () => {

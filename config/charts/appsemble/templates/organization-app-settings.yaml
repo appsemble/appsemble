@@ -1,0 +1,98 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "appsemble.fullname" . }}-organization-app-settings
+  labels:
+    {{ include "appsemble.labels" . }}
+data:
+  configuration.yaml: |
+    {{- if .Values.organizationAppSettings }}
+    {{- range $organizationId, $groups := .Values.organizationAppSettings }}
+    {{ $organizationId | quote }}:
+      {{- range $group, $setting := $groups }}
+      {{ $group }}:
+        {{- range $key, $value := $setting }}
+        {{- if hasSuffix "Ref" $key }}
+        {{ printf "%sFile" (trimSuffix "Ref" $key) }}: {{ printf "/run/appsemble-app-settings/%s/%s/%s/value" $organizationId $group (trimSuffix "Ref" $key) | quote }}
+        {{- else }}
+        {{ $key }}: {{ $value | toJson }}
+        {{- end }}
+        {{- end }}
+      {{- end }}
+    {{- end }}
+    {{- else }}
+    {}
+    {{- end }}
+---
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: {{ include "appsemble.fullname" . }}-organization-app-settings
+  labels:
+    {{ include "appsemble.labels" . }}
+  annotations:
+    helm.sh/hook: post-install,post-upgrade
+    helm.sh/hook-weight: '2'
+    helm.sh/hook-delete-policy: before-hook-creation,hook-succeeded
+    argocd.argoproj.io/hook: PostSync
+    argocd.argoproj.io/hook-delete-policy: BeforeHookCreation,HookSucceeded
+spec:
+  template:
+    spec:
+      restartPolicy: Never
+      serviceAccountName: {{ include "appsemble.fullname" . }}-serviceaccount
+      containers:
+        - name: organization-app-settings
+          image: "{{ .Values.image.repository }}:{{ include "appsemble.tag" . }}"
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          securityContext:
+            readOnlyRootFilesystem: true
+          resources:
+            {{- toYaml .Values.resources.jobs | nindent 12 }}
+          args:
+            - configure-organization-app-settings
+            - --config
+            - /etc/appsemble-app-settings/configuration.yaml
+          env:
+{{ include "appsemble.postgres" . | indent 12 }}
+{{ include "appsemble.trustedCaBundle.env" . | indent 12 }}
+            - name: AES_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.secretSecret | quote }}
+                  key: aes-secret
+          volumeMounts:
+            - name: configuration
+              mountPath: /etc/appsemble-app-settings
+              readOnly: true
+{{ include "appsemble.trustedCaBundle.volumeMount" . | indent 12 }}
+            {{- range $organizationId, $groups := .Values.organizationAppSettings }}
+            {{- range $group, $setting := $groups }}
+            {{- range $key, $value := $setting }}
+            {{- if hasSuffix "Ref" $key }}
+            - name: {{ printf "setting-%s" (printf "%s/%s/%s" $organizationId $group $key | sha256sum | trunc 12) }}
+              mountPath: {{ printf "/run/appsemble-app-settings/%s/%s/%s" $organizationId $group (trimSuffix "Ref" $key) | quote }}
+              readOnly: true
+            {{- end }}
+            {{- end }}
+            {{- end }}
+            {{- end }}
+      volumes:
+        - name: configuration
+          configMap:
+            name: {{ include "appsemble.fullname" . }}-organization-app-settings
+{{ include "appsemble.trustedCaBundle.volume" . | indent 8 }}
+        {{- range $organizationId, $groups := .Values.organizationAppSettings }}
+        {{- range $group, $setting := $groups }}
+        {{- range $key, $value := $setting }}
+        {{- if hasSuffix "Ref" $key }}
+        - name: {{ printf "setting-%s" (printf "%s/%s/%s" $organizationId $group $key | sha256sum | trunc 12) }}
+          secret:
+            secretName: {{ $value.name | quote }}
+            items:
+              - key: {{ $value.key | quote }}
+                path: value
+        {{- end }}
+        {{- end }}
+        {{- end }}
+        {{- end }}

@@ -196,6 +196,38 @@ and `oidc`, the organization's own provider, and defaults to all of them. Group 
 exactly, and permissions from multiple mapped roles combine across the organization. Staff without a
 matching group have no organization access.
 
+### Organization app settings
+
+Apps inherit some settings unless they set their own. The server default comes from the chart values
+of the whole installation, such as the SMTP connection in `smtpSecret`. An organization's value in
+`organizationAppSettings` replaces the server default for the apps of that organization. An app
+developer can still give an app its own value in Studio, which replaces both.
+
+```yaml
+organizationAppSettings:
+  example:
+    email:
+      host: smtp.example.com
+      port: 587
+      secure: false
+      user: apps@example.com
+      passwordRef:
+        name: example-smtp
+        key: password
+      name: Example
+```
+
+`email` is the SMTP connection for app emails. Its `user` is the sender address, and `name` is the
+sender name of emails which neither the app nor the email action names. The connection may use a
+private address.
+
+The organization must exist. The chart reads the secrets from the referenced Kubernetes Secrets and
+applies the settings after migrations. A level always replaces a whole group, so a password and its
+user come from the same level. Studio shows app developers which value an app uses and where it
+comes from, never a secret. Removing an organization or a group from the map makes its apps inherit
+the server default again. See
+[Inherited app settings](https://appsemble.app/docs/deployment/app-settings).
+
 ### Upgrading
 
 ```sh
@@ -792,6 +824,7 @@ upgrade; it needs network access to `remote`, and the install or upgrade fails w
 | `oauthSecret`                               | `nil`                          | The secret which holds client ids and client secrets for OAuth2 providers.                                                                |
 | `organizationSso`                           | `{}`                           | Deployment-managed organization SSO settings and Kubernetes client-secret references.                                                     |
 | `organizationSsoIssuers`                    | `[]`                           | OpenID Connect issuers which organization Owners may configure for single sign-on in Studio.                                              |
+| `organizationAppSettings`                   | `{}`                           | Settings which the apps of an organization inherit. See [Organization app settings](#organization-app-settings).                          |
 | `provision`                                 | `nil`                          | The organization, service account and user to provision. See [Provisioning](#provisioning).                                               |
 | `sentry.allowedDomains`                     | `[]`                           | A list of domains on which Sentry integration will be enabled. Wildcards are supported.                                                   |
 | `sentry.secret`                             | `nil`                          | The secret from which to read the [Sentry] DSN.                                                                                           |

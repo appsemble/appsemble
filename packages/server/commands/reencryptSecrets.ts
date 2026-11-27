@@ -6,6 +6,7 @@ import {
   App,
   getAppDB,
   initDB,
+  OrganizationAppSetting,
   OrganizationSso,
   OrganizationSsoSession,
   transactional,
@@ -277,6 +278,29 @@ export async function reencryptSecrets({
         );
       }
       if (providers.length < batch) {
+        break;
+      }
+    }
+    for (let offset = 0; ; offset += batch) {
+      const settings = await OrganizationAppSetting.findAll({
+        attributes: ['OrganizationId', 'group', 'secrets'],
+        order: [
+          ['OrganizationId', 'ASC'],
+          ['group', 'ASC'],
+        ],
+        limit: batch,
+        offset,
+        transaction,
+      });
+      for (const setting of settings) {
+        if (setting.secrets) {
+          await setting.update(
+            { secrets: encrypt(decrypt(setting.secrets, oldAesSecret), newAesSecret) },
+            { transaction },
+          );
+        }
+      }
+      if (settings.length < batch) {
         break;
       }
     }
