@@ -245,6 +245,50 @@ export const messages = defineMessages({
     defaultMessage:
       'The environment that should be passed to Sentry when using a custom Sentry DSN.',
   },
+  sentryApp: {
+    defaultMessage: 'This app reports errors to its own Sentry DSN.',
+    id: 'studio.uufBwj',
+  },
+  sentryOrganization: {
+    defaultMessage: 'This app reports errors to the Sentry DSN of its organization.',
+    id: 'studio.+FOOci',
+  },
+  sentryServer: {
+    defaultMessage: 'This app reports errors to the Sentry DSN of this Appsemble installation.',
+    id: 'studio.RUBBLk',
+  },
+  sentryLockedOrganization: {
+    defaultMessage:
+      'The system administrator requires this app to report errors to the Sentry DSN of its organization.',
+    id: 'studio.KCsd8I',
+  },
+  sentryLockedServer: {
+    defaultMessage:
+      'The system administrator requires this app to report errors to the Sentry DSN of this Appsemble installation.',
+    id: 'studio.DucqlU',
+  },
+  sentryNone: {
+    defaultMessage:
+      'This Appsemble installation has no Sentry DSN for apps, so the app reports errors only to a Sentry DSN of its own.',
+    id: 'studio.K9VhrG',
+  },
+  sentryOverride: {
+    defaultMessage:
+      'Fill in a Sentry DSN below to report errors to a Sentry project of the app instead.',
+    id: 'studio.8v/yud',
+  },
+  sentryRevertOrganization: {
+    defaultMessage: 'Use the Sentry DSN of the organization',
+    id: 'studio.bulZ8T',
+  },
+  sentryRevertServer: {
+    defaultMessage: 'Use the Sentry DSN of this Appsemble installation',
+    id: 'studio.z7PCPJ',
+  },
+  sentryRevertSuccess: {
+    defaultMessage: 'The app reports errors to the inherited Sentry DSN',
+    id: 'studio.uywuGE',
+  },
   sslError: {
     id: 'studio.0gbG2D',
     defaultMessage: 'There was a problem generating an SSL certificate for this domain',

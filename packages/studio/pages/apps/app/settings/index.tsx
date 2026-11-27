@@ -22,7 +22,7 @@ import {
   useMessages,
   useMeta,
 } from '@appsemble/react-components';
-import { type App, type SSLStatus } from '@appsemble/types';
+import { type App, type InheritedAppSetting, type SSLStatus } from '@appsemble/types';
 import { getLanguageDisplayName } from '@appsemble/utils';
 import axios from 'axios';
 import { type ReactNode, useMemo } from 'react';
@@ -30,6 +30,7 @@ import { FormattedMessage, type MessageDescriptor, useIntl } from 'react-intl';
 import { Link, useNavigate } from 'react-router-dom';
 
 import { IconTool } from './IconTool/index.js';
+import { InheritedSentry } from './InheritedSentry/index.js';
 import styles from './index.module.css';
 import { messages } from './messages.js';
 import { PasswordProtection } from './PasswordProtection/index.js';
@@ -81,6 +82,10 @@ export function SettingsPage(): ReactNode {
 
   const sslStatus = useSSLStatus(...domains);
   const languageIds = useData<string[]>(`/api/apps/${app.id}/messages`);
+  const sentrySettings = useData<{ inherited: InheritedAppSetting<'sentry'> | null }>(
+    `/api/apps/${app.id}/sentry`,
+  );
+  const sentryLocked = Boolean(sentrySettings.data?.inherited?.locked);
 
   // This is needed, because the app domain may be null.
   const defaultValues = useMemo<FormValues>(
@@ -117,8 +122,10 @@ export function SettingsPage(): ReactNode {
     form.set('googleAnalyticsID', values.googleAnalyticsID);
     form.set('metaPixelID', values.metaPixelID);
     form.set('msClarityID', values.msClarityID);
-    form.set('sentryDsn', values.sentryDsn);
-    form.set('sentryEnvironment', values.sentryEnvironment);
+    if (!sentryLocked) {
+      form.set('sentryDsn', values.sentryDsn);
+      form.set('sentryEnvironment', values.sentryEnvironment);
+    }
     form.set('path', values.path);
     form.set('visibility', values.visibility);
     form.set('iconBackground', values.iconBackground);
@@ -430,15 +437,18 @@ export function SettingsPage(): ReactNode {
               patternMismatch: <FormattedMessage {...messages.msClarityError} />,
             }}
           />
+          {sentrySettings.data ? (
+            <InheritedSentry inherited={sentrySettings.data.inherited} />
+          ) : null}
           <SimpleFormField
-            disabled={app.locked !== 'unlocked'}
+            disabled={app.locked !== 'unlocked' || sentryLocked}
             help={<FormattedMessage {...messages.sentryDsnDescription} />}
             label={<FormattedMessage {...messages.sentryDsnLabel} />}
             name="sentryDsn"
             type="url"
           />
           <SimpleFormField
-            disabled={app.locked !== 'unlocked'}
+            disabled={app.locked !== 'unlocked' || sentryLocked}
             help={<FormattedMessage {...messages.sentryEnvironmentDescription} />}
             label={<FormattedMessage {...messages.sentryEnvironmentLabel} />}
             name="sentryEnvironment"
