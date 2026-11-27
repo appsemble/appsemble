@@ -48,6 +48,7 @@ passed as a command line parameter instead, if desired.
 | `DATABASE_PASSWORD`             |              | The password to use to login to the database.                                                                          |
 | `DATABASE_URL`                  |              | A connection string for the database to connect to. This is an alternative to the separate database related variables. |
 | `DATABASE_BENCHMARK`            | `false`      | Enable query timing. Logs execution time for each SQL query and warns for slow queries.                                |
+| `APP_DATABASE_LOCKED`           | `false`      | Create the databases of new apps on the database server above, even for organizations or apps with their own.          |
 | `SLOW_QUERY_THRESHOLD`          | `100`        | Threshold in milliseconds. Queries slower than this are logged as warnings when benchmark mode is enabled.             |
 | `VALKEY_HOST`                   |              | The host of the Valkey server to connect to.                                                                           |
 | `VALKEY_PORT`                   | `6379`       | The port of the Valkey server to connect to.                                                                           |

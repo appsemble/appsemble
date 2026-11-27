@@ -25,6 +25,9 @@ The role owns the main database and needs the `CREATEDB` attribute, because the 
 per-app databases itself. It does not need to be a superuser. `postgresSSL` (default `true`) makes
 Appsemble connect over TLS; CloudNativePG serves TLS out of the box.
 
+An organization or a single app can keep its app databases on another PostgreSQL server, see
+[Inherited app settings](app-settings.md#database-servers).
+
 ## Installing CloudNativePG
 
 Install the operator once per Kubernetes cluster. The
@@ -276,8 +279,9 @@ locale. With the old release still running:
 4. When the cluster is `Ready`, compare both sides: the number of databases in `pg_database` and the
    row counts of a few tables.
 5. Point the apps at the new host. Every `App` row stores the host of its database, and the server
-   only manages databases whose host equals its own `DATABASE_HOST`, so rows which still name the
-   old service would keep using the old StatefulSet. In the `appsemble` database of the new cluster:
+   manages a database on its own PostgreSQL only when that host equals its own `DATABASE_HOST`, so
+   rows which still name the old service would keep using the old StatefulSet. In the `appsemble`
+   database of the new cluster:
 
    ```sql
    UPDATE "App" SET "dbHost" = 'appsemble-cnpg-rw' WHERE "dbHost" = 'appsemble-postgresql';

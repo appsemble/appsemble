@@ -203,6 +203,40 @@ value of their own, and the server ignores app values stored earlier. `appSettin
 fixes the server default for all apps, which then also replaces organization values. The server
 default of `email` is the connection in `smtpSecret`, so `appSettings.email` only takes `locked`.
 
+`database` is the PostgreSQL server on which the server creates the databases of new apps. A key
+`<organization>/<app path>` gives the app which gets that path in that organization a database
+server of its own. It takes only `database`, without `locked`, and app developers cannot set it in
+Studio.
+
+```yaml
+organizationAppSettings:
+  example:
+    database:
+      host: postgresql.example.com
+      port: 5432
+      user: example-apps
+      passwordRef:
+        name: example-postgresql
+        key: password
+      ssl: true
+  example/payroll:
+    database:
+      host: payroll-postgresql.example.com
+      port: 5432
+      user: payroll
+      passwordRef:
+        name: payroll-postgresql
+        key: password
+      ssl: true
+```
+
+The `user` needs the `CREATEDB` attribute and no other rights: the server connects to the `postgres`
+database as this user to create and drop app databases, and apps connect to their database as the
+same user. The server picks the database server when it creates an app, and the app keeps that
+connection, password included, so a changed value moves no existing database. A lock fixes the
+database server for new apps and makes the API refuse the database values of apps.
+`appSettings.database.locked` creates the databases of all new apps on the server of `postgresql`.
+
 The organization must exist. The chart reads the secrets from the referenced Kubernetes Secrets and
 applies the settings after migrations. A level always replaces a whole group, so a password and its
 user come from the same level. Studio shows app developers which value an app uses and where it
@@ -805,8 +839,9 @@ upgrade; it needs network access to `remote`, and the install or upgrade fails w
 | `oauthSecret`                               | `nil`                          | The secret which holds client ids and client secrets for OAuth2 providers.                                                                |
 | `organizationSso`                           | `{}`                           | Deployment-managed organization SSO settings and Kubernetes client-secret references.                                                     |
 | `organizationSsoIssuers`                    | `[]`                           | OpenID Connect issuers which organization Owners may configure for single sign-on in Studio.                                              |
+| `appSettings.database.locked`               | `false`                        | Create the databases of all new apps on the server of `postgresql`. See [Organization app settings](#organization-app-settings).          |
 | `appSettings.email.locked`                  | `false`                        | Send all app emails through the connection of `smtpSecret`. See [Organization app settings](#organization-app-settings).                  |
-| `organizationAppSettings`                   | `{}`                           | Settings which the apps of an organization inherit. See [Organization app settings](#organization-app-settings).                          |
+| `organizationAppSettings`                   | `{}`                           | Settings which the apps of an organization, or a single app, inherit. See [Organization app settings](#organization-app-settings).        |
 | `provision`                                 | `nil`                          | The organization, service account and user to provision. See [Provisioning](#provisioning).                                               |
 | `sentry.allowedDomains`                     | `[]`                           | A list of domains on which Sentry integration will be enabled. Wildcards are supported.                                                   |
 | `sentry.secret`                             | `nil`                          | The secret from which to read the [Sentry] DSN.                                                                                           |
