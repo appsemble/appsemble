@@ -398,49 +398,137 @@ describe('restoreDataFromBackup', () => {
     expect(App.findAll).not.toHaveBeenCalled();
   });
 
-  it('should continue without failing when restoring one app database fails', async () => {
-    const app1Update = vi.fn<MainApp['update']>(() => Promise.resolve({} as MainApp));
-    const app2Update = vi.fn<MainApp['update']>(() => Promise.resolve({} as MainApp));
+  it('should restore the other apps and fail when an app database keeps failing', async () => {
+    vi.useFakeTimers();
+    try {
+      const app1 = createFoundApp({
+        dbHost: 'old-app-db-host-1',
+        dbName: 'app-1',
+        dbPort: 5433,
+        dbUser: 'app-user-1',
+        id: 1,
+        update: vi.fn<MainApp['update']>(() => Promise.resolve({} as MainApp)),
+      });
+      const app2Update = vi.fn<MainApp['update']>(() => Promise.resolve({} as MainApp));
+      const app2 = createFoundApp({
+        dbHost: 'old-app-db-host-2',
+        dbName: 'app-2',
+        dbPort: 5434,
+        dbUser: 'app-user-2',
+        id: 2,
+        update: app2Update,
+      });
+      vi.mocked(App.findAll).mockResolvedValue([app1, app2]);
 
-    const app1 = createFoundApp({
-      dbHost: 'old-app-db-host-1',
-      dbName: 'app-1',
-      dbPort: 5433,
-      dbUser: 'app-user-1',
-      id: 1,
-      update: app1Update,
-    });
-    const app2 = createFoundApp({
-      dbHost: 'old-app-db-host-2',
-      dbName: 'app-2',
-      dbPort: 5434,
-      dbUser: 'app-user-2',
-      id: 2,
-      update: app2Update,
-    });
-    vi.mocked(App.findAll).mockResolvedValue([app1, app2]);
+      vi.mocked(getS3FileInRanges).mockImplementation((bucket, key) => {
+        if (key.startsWith('sql/apps/1/')) {
+          throw new Error('GatewayTimeout');
+        }
+        return Readable.from([Buffer.from('sql')]);
+      });
 
-    vi.mocked(getS3FileInRanges).mockImplementation((bucket, key) => {
-      if (key.startsWith('sql/apps/1/')) {
-        throw new Error('missing app 1 backup');
+      const restore = restoreDataFromBackup(baseOptions);
+      await vi.runAllTimersAsync();
+
+      expect(await restore).toBe(true);
+      expect(
+        vi.mocked(getS3FileInRanges).mock.calls.filter(([, key]) => key.startsWith('sql/apps/1/')),
+      ).toHaveLength(3);
+      expect(logger.error).toHaveBeenCalledWith('Failed to restore the databases of apps 1');
+      expect(app2Update).toHaveBeenCalledWith({
+        dbHost: baseOptions.databaseHost,
+        dbPassword: 'encrypted:database-password:test-aes-secret',
+        dbPort: baseOptions.databasePort,
+        dbUser: baseOptions.databaseUser,
+      });
+      expect(getS3FileInRanges).toHaveBeenCalledWith(
+        baseOptions.backupsBucket,
+        'sql/apps/2/appsemble_prod_backup_20250101.sql.gz',
+        expect.any(AbortSignal),
+      );
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('should succeed when an app database restores on a retry', async () => {
+    vi.useFakeTimers();
+    try {
+      const app = createFoundApp({
+        dbHost: 'old-app-db-host',
+        dbName: 'app-1',
+        dbPort: 5433,
+        dbUser: 'app-user',
+        id: 1,
+        update: vi.fn<MainApp['update']>(() => Promise.resolve({} as MainApp)),
+      });
+      vi.mocked(App.findAll).mockResolvedValue([app]);
+      vi.mocked(getS3FileInRanges)
+        .mockImplementationOnce(() => Readable.from([Buffer.from('sql')]))
+        .mockImplementationOnce(() => {
+          throw new Error('GatewayTimeout');
+        });
+
+      const restore = restoreDataFromBackup(baseOptions);
+      await vi.runAllTimersAsync();
+
+      expect(await restore).toBe(false);
+      expect(getS3FileInRanges).toHaveBeenLastCalledWith(
+        baseOptions.backupsBucket,
+        'sql/apps/1/appsemble_prod_backup_20250101.sql.gz',
+        expect.any(AbortSignal),
+      );
+      expect(getS3FileInRanges).toHaveBeenCalledTimes(3);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('should restore several app databases at the same time and every one of them', async () => {
+    const apps = Array.from({ length: 10 }, (unused, index) =>
+      createFoundApp({
+        dbHost: 'old-app-db-host',
+        dbName: `app-${index + 1}`,
+        dbPort: 5433,
+        dbUser: 'app-user',
+        id: index + 1,
+        update: vi.fn<MainApp['update']>(() => Promise.resolve({} as MainApp)),
+      }),
+    );
+    vi.mocked(App.findAll).mockResolvedValue(apps);
+    let restoring = 0;
+    let mostRestoring = 0;
+    // Restoring is the only psql invocation without a `-c` statement.
+    vi.mocked(spawn).mockImplementation((...args) => {
+      const psqlArgs = args[1] as readonly string[];
+      if (psqlArgs.includes('-c')) {
+        return createChildProcessMock(0) as unknown as SpawnReturn;
       }
-      return Readable.from([Buffer.from('sql')]);
+      const processMock = Object.assign(new MockEmitter(), {
+        stderr: new MockEmitter(),
+        stdin: {},
+      });
+      restoring += 1;
+      mostRestoring = Math.max(mostRestoring, restoring);
+      setTimeout(() => {
+        restoring -= 1;
+        processMock.emit('close', 0);
+      }, 10);
+      return processMock as unknown as SpawnReturn;
     });
 
     const failed = await restoreDataFromBackup(baseOptions);
 
     expect(failed).toBe(false);
-    expect(logger.error).toHaveBeenCalledWith('Failed to restore app 1 database:');
-    expect(app2Update).toHaveBeenCalledWith({
-      dbHost: baseOptions.databaseHost,
-      dbPassword: 'encrypted:database-password:test-aes-secret',
-      dbPort: baseOptions.databasePort,
-      dbUser: baseOptions.databaseUser,
-    });
-    expect(getS3FileInRanges).toHaveBeenCalledWith(
-      baseOptions.backupsBucket,
-      'sql/apps/2/appsemble_prod_backup_20250101.sql.gz',
-      expect.any(AbortSignal),
+    expect(mostRestoring).toBeGreaterThan(1);
+    expect(
+      vi
+        .mocked(getS3FileInRanges)
+        .mock.calls.map(([, key]) => key)
+        .filter((key) => key.startsWith('sql/apps/'))
+        .sort(),
+    ).toStrictEqual(
+      apps.map(({ id }) => `sql/apps/${id}/appsemble_prod_backup_20250101.sql.gz`).sort(),
     );
   });
 
@@ -505,6 +593,13 @@ describe('skipUnprivilegedStatements', () => {
     const chunks = ['CREATE EXTENSION IF NOT ', 'EXISTS pg_stat_statements;\nSELECT 1;\n'];
 
     expect(await strip(chunks)).toBe('SELECT 1;\n');
+  });
+
+  it('should keep a row that spans many chunks intact', async () => {
+    const row = `1\t\\\\x${'ab'.repeat(100_000)}\n`;
+    const chunks = row.match(/[\S\s]{1,16384}/g)!;
+
+    expect(await strip([...chunks, 'SELECT 1;\n'])).toBe(`${row}SELECT 1;\n`);
   });
 
   it('should keep column values that merely mention an extension', async () => {
