@@ -34,8 +34,8 @@ export function OAuth2Secrets(): ReactNode {
   const modal = useToggle();
 
   const result = useData<AppOAuth2Secret[]>(`/api/apps/${app.id}/secrets/oauth2`);
-  const { setData: setSecrets } = result;
-  const { data: loginProvider } = useData<AppLoginProviderSettings>(
+  const { refresh: refreshSecrets, setData: setSecrets } = result;
+  const { data: loginProvider, refresh: refreshLoginProvider } = useData<AppLoginProviderSettings>(
     `/api/apps/${app.id}/login-provider`,
   );
 
@@ -43,8 +43,9 @@ export function OAuth2Secrets(): ReactNode {
     (newSecret: AppOAuth2Secret, oldSecret: AppOAuth2Secret) => {
       setSecrets((secrets) => secrets.map((s) => (s === oldSecret ? newSecret : s)));
       refreshWarnings();
+      refreshLoginProvider();
     },
-    [refreshWarnings, setSecrets],
+    [refreshLoginProvider, refreshWarnings, setSecrets],
   );
 
   const create = useCallback(
@@ -57,24 +58,31 @@ export function OAuth2Secrets(): ReactNode {
       });
       modal.disable();
       setSecrets((secrets) => [...secrets, data]);
+      refreshLoginProvider();
     },
-    [app, modal, setSecrets],
+    [app, modal, refreshLoginProvider, setSecrets],
   );
 
   const onDeleted = useCallback(
     (secret: AppOAuth2Secret) => {
       setSecrets((secrets) => secrets.filter((s) => s.id !== secret.id));
       refreshWarnings();
+      refreshLoginProvider();
     },
-    [refreshWarnings, setSecrets],
+    [refreshLoginProvider, refreshWarnings, setSecrets],
   );
+
+  const onReverted = useCallback(() => {
+    refreshSecrets();
+    refreshLoginProvider();
+  }, [refreshLoginProvider, refreshSecrets]);
 
   return (
     <div className="mb-3">
       <HeaderControl
         control={
           <Button
-            disabled={app.locked !== 'unlocked' || loginProvider?.inherited?.locked}
+            disabled={app.locked !== 'unlocked' || loginProvider?.setting?.locked}
             icon="plus"
             onClick={modal.enable}
           >
@@ -88,7 +96,7 @@ export function OAuth2Secrets(): ReactNode {
       {loginProvider?.inherited && result.data ? (
         <InheritedLoginProvider
           hasOwnSecrets={result.data.length > 0}
-          onReverted={result.refresh}
+          onReverted={onReverted}
           settings={{ ...loginProvider, inherited: loginProvider.inherited }}
         />
       ) : null}

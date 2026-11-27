@@ -47,8 +47,8 @@ export const messages = defineMessages({
   },
   revertBody: {
     defaultMessage:
-      'This deletes the OAuth2 secrets of the app. Users who logged in through the same client of the inherited provider keep their account.',
-    id: 'studio.Al9hZd',
+      'This deletes the OAuth2 secrets of the app. Users who logged in through a secret with the token URL of the inherited provider keep their account.',
+    id: 'studio.K8YWj6',
   },
   cancel: {
     defaultMessage: 'Cancel',

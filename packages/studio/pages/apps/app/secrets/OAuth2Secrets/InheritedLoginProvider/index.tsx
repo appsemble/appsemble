@@ -9,7 +9,11 @@ import {
   useConfirmation,
   useMessages,
 } from '@appsemble/react-components';
-import { type AppLoginRoleMapping, type InheritedAppSetting } from '@appsemble/types';
+import {
+  type AppLoginRoleMapping,
+  type AppSetting,
+  type InheritedAppSetting,
+} from '@appsemble/types';
 import axios from 'axios';
 import { type ReactNode, useCallback } from 'react';
 import { FormattedMessage, useIntl } from 'react-intl';
@@ -18,6 +22,7 @@ import { messages } from './messages.js';
 import { useApp } from '../../../index.js';
 
 export interface AppLoginProviderSettings {
+  setting: AppSetting<'login'> | null;
   inherited: InheritedAppSetting<'login'> | null;
   roleMappings: AppLoginRoleMapping[];
 }
@@ -34,7 +39,7 @@ interface InheritedLoginProviderProps {
   readonly onReverted: () => void;
 
   /**
-   * The inherited login provider and the app's role mappings for it.
+   * The login provider the app uses, the one it inherits, and the app's role mappings for it.
    */
   readonly settings: AppLoginProviderSettings & { inherited: InheritedAppSetting<'login'> };
 }
@@ -45,13 +50,13 @@ interface InheritedLoginProviderProps {
 export function InheritedLoginProvider({
   hasOwnSecrets,
   onReverted,
-  settings: { inherited, roleMappings },
+  settings: { inherited, roleMappings, setting },
 }: InheritedLoginProviderProps): ReactNode {
   const { app } = useApp();
   const push = useMessages();
   const { formatMessage } = useIntl();
   const fromOrganization = inherited.source === 'organization';
-  const active = inherited.locked || !hasOwnSecrets;
+  const active = setting?.source !== 'app';
 
   const revert = useConfirmation({
     title: <FormattedMessage {...messages.revertTitle} />,
@@ -104,7 +109,7 @@ export function InheritedLoginProvider({
               : messages.server)}
         />
       </p>
-      {inherited.locked && hasOwnSecrets ? (
+      {hasOwnSecrets ? (
         <p>
           <FormattedMessage {...messages.unused} />
         </p>

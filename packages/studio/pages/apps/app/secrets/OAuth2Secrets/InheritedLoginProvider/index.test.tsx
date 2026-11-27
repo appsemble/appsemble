@@ -1,4 +1,5 @@
 import { Confirmation, MessagesProvider } from '@appsemble/react-components';
+import { type InheritedAppSetting } from '@appsemble/types';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import axios, { type InternalAxiosRequestConfig } from 'axios';
 import { IntlProvider } from 'react-intl';
@@ -14,20 +15,17 @@ vi.mock('../../../index.js', () => ({
 const transport = axios.defaults.adapter;
 let requests: InternalAxiosRequestConfig[];
 
-const settings: AppLoginProviderSettings = {
-  inherited: {
-    source: 'organization',
-    locked: false,
-    value: {
-      issuer: 'https://login.example.com/realms/apps',
-      clientId: 'example-apps',
-      name: 'Example account',
-      icon: 'building',
-      scope: 'openid email profile',
-      groupClaim: 'groups',
-    },
+const inherited: InheritedAppSetting<'login'> = {
+  source: 'organization',
+  locked: false,
+  value: {
+    issuer: 'https://login.example.com/realms/apps',
+    clientId: 'example-apps',
+    name: 'Example account',
+    icon: 'building',
+    scope: 'openid email profile',
+    groupClaim: 'groups',
   },
-  roleMappings: [],
 };
 
 beforeEach(() => {
@@ -42,20 +40,16 @@ afterEach(() => {
   axios.defaults.adapter = transport;
 });
 
-function renderProvider(locked: boolean, hasOwnSecrets: boolean, onReverted = vi.fn()): void {
+function renderProvider(
+  settings: AppLoginProviderSettings & { inherited: InheritedAppSetting<'login'> },
+  onReverted = vi.fn(),
+): void {
   render(
     <IntlProvider locale="en" messages={{}}>
       <MemoryRouter>
         <MessagesProvider>
           <Confirmation>
-            <InheritedLoginProvider
-              hasOwnSecrets={hasOwnSecrets}
-              onReverted={onReverted}
-              settings={{
-                ...settings,
-                inherited: { ...settings.inherited!, locked },
-              }}
-            />
+            <InheritedLoginProvider hasOwnSecrets onReverted={onReverted} settings={settings} />
           </Confirmation>
         </MessagesProvider>
       </MemoryRouter>
@@ -64,7 +58,8 @@ function renderProvider(locked: boolean, hasOwnSecrets: boolean, onReverted = vi
 }
 
 it('should save the app’s role mappings for a provider the administrator fixed', async () => {
-  renderProvider(true, true);
+  const locked = { ...inherited, locked: true };
+  renderProvider({ setting: locked, inherited: locked, roleMappings: [] });
 
   expect(
     screen.getByText(
@@ -87,7 +82,14 @@ it('should save the app’s role mappings for a provider the administrator fixed
 
 it('should return from the app’s own secrets to the inherited provider', async () => {
   const onReverted = vi.fn();
-  renderProvider(false, true, onReverted);
+  renderProvider(
+    {
+      setting: { source: 'app', locked: false, value: [{ icon: 'key', id: 7, name: 'Own login' }] },
+      inherited,
+      roleMappings: [],
+    },
+    onReverted,
+  );
 
   fireEvent.click(
     screen.getByRole('button', { name: 'Use the login provider of the organization' }),
@@ -103,4 +105,13 @@ it('should return from the app’s own secrets to the inherited provider', async
     'delete',
     '/api/apps/42/secrets/oauth2',
   ]);
+});
+
+it('should show the inherited provider in use while an own secret of the app is incomplete', () => {
+  renderProvider({ setting: inherited, inherited, roleMappings: [] });
+
+  expect(
+    screen.getByText('This app logs users in through the login provider of its organization.'),
+  ).toBeDefined();
+  expect(screen.getByText('The app does not use its own OAuth2 secrets below.')).toBeDefined();
 });
