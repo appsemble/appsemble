@@ -40,7 +40,7 @@ import {
   hashAppPassword,
 } from '../../../utils/app.js';
 import { argv } from '../../../utils/argv.js';
-import { getInheritedAppSetting } from '../../../utils/appSettings.js';
+import { resolveAppSetting } from '../../../utils/appSettings.js';
 import { checkUserOrganizationPermissions } from '../../../utils/authorization.js';
 import { findAppMemberByRole } from '../../../utils/appMember.js';
 import { getBlockVersions } from '../../../utils/block.js';
@@ -155,9 +155,8 @@ export async function patchApp(ctx: Context): Promise<void> {
       (value) => value !== undefined,
     )
   ) {
-    const inherited = await getInheritedAppSetting('email', dbApp.OrganizationId);
     assertKoaCondition(
-      !inherited?.locked,
+      !(await resolveAppSetting('email', dbApp))?.locked,
       ctx,
       403,
       'The SMTP server of this app is fixed by the system administrator',

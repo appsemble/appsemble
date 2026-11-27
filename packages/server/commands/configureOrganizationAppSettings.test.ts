@@ -6,8 +6,8 @@ import { promisify } from 'node:util';
 
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
-import { getDB, Organization } from '../models/index.js';
-import { getInheritedAppSetting } from '../utils/appSettings.js';
+import { App, getDB, Organization } from '../models/index.js';
+import { type AppSettingWithSecrets, resolveAppSetting } from '../utils/appSettings.js';
 import { setArgv } from '../utils/argv.js';
 
 const aesSecret = 'organization-app-settings-test-key';
@@ -60,6 +60,28 @@ function email(port = 587): Record<string, unknown> {
   };
 }
 
+/**
+ * Resolve the SMTP connection of an app without one of its own.
+ *
+ * @param OrganizationId The organization of the app.
+ * @returns The SMTP connection the app uses.
+ */
+async function resolveEmail(
+  OrganizationId: string,
+): Promise<AppSettingWithSecrets<'email'> | null> {
+  const app = await App.create({
+    OrganizationId,
+    definition: { name: 'Parking permits', defaultPage: 'Home' },
+    vapidPublicKey: 'a',
+    vapidPrivateKey: 'b',
+  });
+  try {
+    return await resolveAppSetting('email', app);
+  } finally {
+    await app.destroy({ force: true });
+  }
+}
+
 describe('deployment-managed organization app settings', () => {
   beforeEach(async () => {
     setArgv({ aesSecret });
@@ -75,9 +97,9 @@ describe('deployment-managed organization app settings', () => {
   });
 
   it('gives the apps of an organization its SMTP connection', async () => {
-    await configure({ amsterdam: { email: email() } });
+    await configure({ amsterdam: { email: { value: email() } } });
 
-    expect(await getInheritedAppSetting('email', 'amsterdam')).toStrictEqual({
+    expect(await resolveEmail('amsterdam')).toStrictEqual({
       source: 'organization',
       locked: false,
       value: {
@@ -91,50 +113,51 @@ describe('deployment-managed organization app settings', () => {
     });
   });
 
-  it('gives the apps of an organization its Sentry DSN', async () => {
+  it('locks a connection for the apps of an organization', async () => {
+    await configure({ amsterdam: { email: { value: email(), locked: true } } });
+
+    expect((await resolveEmail('amsterdam'))?.locked).toBe(true);
+  });
+
+  it('gives the apps of an organization a relay without authentication', async () => {
+    const { host, port, secure } = email();
     await configure({
-      amsterdam: {
-        sentry: { dsn: 'https://apps@sentry.amsterdam.example/2', environment: 'production' },
-      },
+      amsterdam: { email: { value: { host, port, secure, from: 'parkeren@amsterdam.example' } } },
     });
 
-    expect(await getInheritedAppSetting('sentry', 'amsterdam')).toStrictEqual({
-      source: 'organization',
-      locked: false,
-      value: { dsn: 'https://apps@sentry.amsterdam.example/2', environment: 'production' },
+    expect(await resolveEmail('amsterdam')).toMatchObject({
+      value: { host, port, secure, from: 'parkeren@amsterdam.example' },
       secrets: {},
     });
   });
 
-  it('locks a connection for the apps of an organization', async () => {
-    await configure({ amsterdam: { email: { ...email(), locked: true } } });
-
-    expect((await getInheritedAppSetting('email', 'amsterdam'))?.locked).toBe(true);
-  });
-
   it('updates a connection and removes connections no longer declared', async () => {
     await Organization.create({ id: 'appsemble', name: 'Appsemble' });
-    await configure({ amsterdam: { email: email() }, appsemble: { email: email() } });
-    await configure({ amsterdam: { email: email(465) } });
+    await configure({
+      amsterdam: { email: { value: email() } },
+      appsemble: { email: { value: email() } },
+    });
+    await configure({ amsterdam: { email: { value: email(465) } } });
 
     expect({
-      amsterdam: (await getInheritedAppSetting('email', 'amsterdam'))?.value.port,
-      appsemble: await getInheritedAppSetting('email', 'appsemble'),
-    }).toStrictEqual({ amsterdam: 465, appsemble: null });
+      amsterdam: (await resolveEmail('amsterdam'))?.value.port,
+      appsemble: (await resolveEmail('appsemble'))?.source,
+    }).toStrictEqual({ amsterdam: 465, appsemble: undefined });
   });
 
   it.each([
-    ['an unknown organization', { unknown: { email: email() } }],
-    ['an unknown setting group', { amsterdam: { storage: email() } }],
-    ['an incomplete setting', { amsterdam: { email: { ...email(), host: undefined } } }],
+    ['an unknown organization', { unknown: { email: { value: email() } } }],
+    ['an unknown setting group', { amsterdam: { storage: { value: email() } } }],
+    ['an incomplete setting', { amsterdam: { email: { value: { ...email(), host: undefined } } } }],
+    ['a setting without a value', { amsterdam: { email: { locked: true } } }],
     [
-      'a Sentry DSN without a key',
-      { amsterdam: { sentry: { dsn: 'https://sentry.example.com/2' } } },
+      'a user without a password',
+      { amsterdam: { email: { value: { ...email(), passwordFile: undefined } } } },
     ],
   ])('rejects %s without changing the settings', async (name, configuration) => {
-    await configure({ amsterdam: { email: email() } });
+    await configure({ amsterdam: { email: { value: email() } } });
 
     await expect(configure(configuration)).rejects.toThrow(/Command failed/);
-    expect((await getInheritedAppSetting('email', 'amsterdam'))?.source).toBe('organization');
+    expect((await resolveEmail('amsterdam'))?.source).toBe('organization');
   });
 });

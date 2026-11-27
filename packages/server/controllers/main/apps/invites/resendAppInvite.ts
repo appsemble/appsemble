@@ -14,6 +14,7 @@ export async function resendAppInvite(ctx: Context): Promise<void> {
   } = ctx;
   const app = await App.findByPk(appId, {
     attributes: [
+      'id',
       'OrganizationId',
       'definition',
       'domain',

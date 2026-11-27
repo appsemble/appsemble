@@ -73,9 +73,7 @@ kubectl create secret generic oauth2 \
 ```
 
 Appsemble integrates with [Sentry] for error reporting. This requires to configure a Sentry DSN.
-This is read from a secret. The server and Studio report their errors to this DSN. Apps report to
-the DSN of their organization or of `appSettings.sentry` instead, see
-[Organization app settings](#organization-app-settings).
+This is read from a secret.
 
 ```sh
 kubectl create secret generic sentry \
@@ -176,50 +174,50 @@ matching group have no organization access.
 
 ### Organization app settings
 
-Apps inherit some settings unless they set their own. The server default comes from the chart values
-of the whole installation, such as the SMTP connection in `smtpSecret`. An organization's value in
-`organizationAppSettings` replaces the server default for the apps of that organization. An app
-developer can still give an app its own value in Studio, which replaces both.
+Apps inherit some settings unless they set their own. A setting has three levels: the server, the
+organization and the app. `appSettings` holds the server level of the whole installation, and
+`organizationAppSettings` holds the organization level, keyed by organization ID. Each level holds
+setting groups, each with a `value` and an optional `locked`. A secret in a value is a reference to
+a Kubernetes Secret, such as `passwordRef` for `password`.
 
 ```yaml
+appSettings:
+  email:
+    locked: false
+
 organizationAppSettings:
   example:
-    sentry:
-      dsn: https://0123456789abcdef@sentry.example.com/2
-      environment: production
     email:
-      host: smtp.example.com
-      port: 587
-      secure: false
-      user: apps@example.com
-      passwordRef:
-        name: example-smtp
-        key: password
-      name: Example
+      value:
+        host: smtp.example.com
+        port: 587
+        secure: false
+        user: apps@example.com
+        passwordRef:
+          name: example-smtp
+          key: password
+        from: noreply@example.com
+        name: Example
       locked: true
 ```
 
-`email` is the SMTP connection for app emails. Its `user` is the sender address, and `name` is the
-sender name of emails which neither the app nor the email action names. The connection may use a
-private address.
+An app uses its own value, else its organization's, else the server's. A locked level wins over the
+levels below it: Studio then refuses an app value of its own, and the server ignores app values
+stored earlier until the level is unlocked. A level always replaces a whole group, so a password and
+its user come from the same level.
 
-`sentry` is the Sentry project to which apps report client-side errors: its `dsn` and an optional
-`environment`. A DSN is not a secret, because every browser which opens an app receives it.
-`appSettings.sentry` sets the same values as the server default for all apps. Apps never report to
-the DSN in `sentry.secret`, and they report to an inherited DSN only on the domains in
-`sentry.allowedDomains`.
+`email` is the SMTP connection for app emails. `from` is the sender address and defaults to `user`.
+`user` and `passwordRef` are optional together, for a relay without authentication; such a relay
+needs `from`. `name` is the sender name of emails which neither the app nor the email action names.
+An organization connection may use a private address. The server value of `email` is the connection
+in `smtpSecret`, so `appSettings.email` only takes `locked`, and locking it without `smtpSecret`
+stops the server from starting.
 
-Set `locked: true` on a group to fix it for the organization's apps: Studio then refuses an app
-value of their own, and the server ignores app values stored earlier. `appSettings.<group>.locked`
-fixes the server default for all apps, which then also replaces organization values. The server
-default of `email` is the connection in `smtpSecret`, so `appSettings.email` only takes `locked`.
-
-The organization must exist. The chart reads the secrets from the referenced Kubernetes Secrets and
-applies the settings after migrations. A level always replaces a whole group, so a password and its
-user come from the same level. Studio shows app developers which value an app uses and where it
-comes from, never a secret. Removing an organization or a group from the map makes its apps inherit
-the server default again. See
-[Inherited app settings](https://appsemble.app/docs/deployment/app-settings).
+The chart renders `appSettings` into the app settings file of the server and restarts the server
+when it changes. It applies `organizationAppSettings` after migrations; each organization must
+exist. Removing an organization or a group from the map makes its apps inherit the server value
+again. Studio shows app developers which value an app uses and where it comes from, never a secret.
+See [Inherited app settings](https://appsemble.app/docs/deployment/app-settings).
 
 ### Upgrading
 
@@ -816,11 +814,10 @@ upgrade; it needs network access to `remote`, and the install or upgrade fails w
 | `oauthSecret`                               | `nil`                          | The secret which holds client ids and client secrets for OAuth2 providers.                                                                |
 | `organizationSso`                           | `{}`                           | Deployment-managed organization SSO settings and Kubernetes client-secret references.                                                     |
 | `organizationSsoIssuers`                    | `[]`                           | OpenID Connect issuers which organization Owners may configure for single sign-on in Studio.                                              |
-| `appSettings.email.locked`                  | `false`                        | Send all app emails through the connection of `smtpSecret`. See [Organization app settings](#organization-app-settings).                  |
-| `appSettings.sentry`                        | `nil`                          | The Sentry DSN to which apps report. See [Organization app settings](#organization-app-settings).                                         |
+| `appSettings`                               | `{}`                           | The server values and locks of the settings which apps inherit. See [Organization app settings](#organization-app-settings).              |
 | `organizationAppSettings`                   | `{}`                           | Settings which the apps of an organization inherit. See [Organization app settings](#organization-app-settings).                          |
 | `provision`                                 | `nil`                          | The organization, service account and user to provision. See [Provisioning](#provisioning).                                               |
-| `sentry.allowedDomains`                     | `[]`                           | Domains on which Studio and apps without a Sentry DSN of their own report to Sentry. Wildcards are supported.                             |
+| `sentry.allowedDomains`                     | `[]`                           | A list of domains on which Sentry integration will be enabled. Wildcards are supported.                                                   |
 | `sentry.secret`                             | `nil`                          | The secret from which to read the [Sentry] DSN.                                                                                           |
 | `sentry.environment`                        | `nil`                          | The environment to send with Sentry error reports.                                                                                        |
 | `secretSecret`                              | `appsemble`                    | The Kubernetes secret which holds the `SECRET` environment variable.                                                                      |

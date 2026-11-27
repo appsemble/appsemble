@@ -1,7 +1,7 @@
 import { logger } from '@appsemble/node-utils';
 import { DataTypes, type Sequelize, type Transaction } from 'sequelize';
 
-export const key = '0.42.1';
+export const key = '0.42.4';
 
 export async function up(transaction: Transaction, db: Sequelize): Promise<void> {
   logger.info('Add table `OrganizationAppSetting`');
@@ -25,6 +25,11 @@ export async function up(transaction: Transaction, db: Sequelize): Promise<void>
     },
     { transaction },
   );
+
+  logger.info('Clear the app email names which Studio stored as the text `null`');
+  await db.query('UPDATE "App" SET "emailName" = NULL WHERE "emailName" = \'null\'', {
+    transaction,
+  });
 }
 
 export async function down(transaction: Transaction, db: Sequelize): Promise<void> {

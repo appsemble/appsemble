@@ -41,20 +41,22 @@ the fields below and submit to connect the app to your SMTP server.
 
 ## Inherited SMTP server
 
-An app uses its own SMTP server when the **host**, **username**, and **password** are all set.
-Otherwise it uses the SMTP server of its organization, which the system administrator sets for the
-whole organization. Without one, it uses the SMTP server of the Appsemble installation. If none is
-configured, no real email is sent. See [Inherited app settings](../deployment/app-settings.md).
+An app uses its own SMTP server when its **host** is set. It then authenticates when the
+**username** and **password** are set, and sends from the **username**. Otherwise it uses the SMTP
+server of its organization, which the system administrator sets for the whole organization. Without
+one, it uses the SMTP server of the Appsemble installation. If none is configured, no real email is
+sent. See [Inherited app settings](../deployment/app-settings.md).
 
 The **Email settings** segment shows which SMTP server the app uses. For an inherited server it
-shows where it comes from and its host, port, security, user and sender name, but never its
-password. Fill in the settings to give the app its own SMTP server. To go back to the inherited
-server, click the button that names it, such as **Use the SMTP server of the organization**. This
-removes the app's own host, username and password.
+shows where it comes from and its host, port, security, user, sender address and sender name, but
+never its password. Fill in the settings to give the app its own SMTP server. To inherit again,
+click **Remove the SMTP server of this app**. This removes the app's own host, username and
+password.
 
 The system administrator can fix the SMTP server for every app of an organization or installation.
-The segment then says so and its settings cannot be changed, and the app sends through the fixed
-server even when it has settings of its own.
+The segment then says so, the SMTP server settings cannot be changed, and the app sends through the
+fixed server. The app keeps its own settings, and uses them again when the system administrator
+lifts the lock. The **Email name** stays editable.
 
 The sender name of an email is the name the email action sets, else the app's **Email name**, else
 the sender name of the inherited server.
