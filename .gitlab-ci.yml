@@ -1651,78 +1651,89 @@ staging:
     - kubectl wait --for=condition=Ready cluster.postgresql.cnpg.io/staging-postgresql --timeout=1m
     # Reserve memory for workload peaks rather than average use, leaving capacity for monitoring.
     # Asset storage needs headroom for production-sized restores, storage overhead, and growth.
-    - helm install staging ./public/appsemble-*.tgz
-      --atomic
-      --timeout 120m
-      --set "gitlab.app=$CI_PROJECT_PATH_SLUG"
-      --set "gitlab.env=$CI_ENVIRONMENT_SLUG"
-      --set "postgresql.host=staging-postgresql-rw"
-      --set "postgresql.auth.existingSecret=staging-postgresql-app"
-      --set "image.pullPolicy=Always"
-      --set "image.repository=$CI_REGISTRY_IMAGE"
-      --set "image.tag=staging"
-      --set "dns.provider=desec"
-      --set "dns.zone=appsemble.eu"
-      --set "dns.secret=appsemble-staging-dns"
-      --set "dns.targets={128.140.28.148,2a01:4f8:c01e:5dd::1}"
-      --set "ingress.clusterIssuer=acme-issuer-staging"
-      --set "ingress.enabled=true"
-      --set "ingress.host=appsemble.eu"
-      --set "organizationSsoIssuers[0]=https://keycloak.d-centralize.nl/realms/d-centralize"
-      --set "ingress.tls=true"
-      --set "ingress.tlsSecretName=staging-tls"
-      --set "ingress.tlsWildcardSecretName=staging-tls-wildcard"
-      --set "ingress.annotations.nginx\.ingress\.kubernetes\.io/proxy-body-size=1G"
-      --set "ingress.annotations.nginx\.ingress\.kubernetes\.io/force-ssl-redirect=\"true\""
-      --set "ingress.annotations.nginx\.ingress\.kubernetes\.io/ssl-redirect=\"true\""
-      --set "ingress.annotations.nginx\.ingress\.kubernetes\.io/hsts=\"true\""
-      --set "ingress.annotations.nginx\.ingress\.kubernetes\.io/hsts-include-subdomains=\"true\""
-      --set "ingress.annotations.nginx\.ingress\.kubernetes\.io/hsts-max-age=\"31536000\""
-      --set "migrateTo=next"
-      --set "oauthSecret=oauth2"
-      --set "skipCustomDomains=true"
-      --set 'resources.deployment.requests.memory=1536Mi'
-      --set 'seaweedfs.allInOne.data.size=40Gi'
-      --set "seaweedfs.allInOne.data.annotations.helm\\.sh/resource-policy=keep"
-      --set "provision.existingSecret=staging-provision"
-      --set "provision.organization.id=appsemble"
-      --set "provision.organization.subscription=enterprise"
-      --set "provision.user.organizationRole=Maintainer"
-      --set "provision.user.email=$BOT_ACCOUNT_EMAIL"
-      --set "provision.user.name=$BOT_ACCOUNT_NAME"
-      --set "provision.user.timezone=Europe/Amsterdam"
-      --set "migrateDefinitions.save=true"
-      --set "proxy=true"
-      --set "sentry.allowedDomains={*.appsemble.en}"
-      --set "sentry.environment=staging"
-      --set "rejectBreachedPasswords=true"
-      --set "sentry.secret=sentry"
-      --set "quotas.appEmail.enabled=true"
-      --set "quotas.appEmail.dailyLimit=10"
-      --set "quotas.appEmail.alertOrganizationOwner=true"
-      --set "mailpit.mailpit.smtp.tls.secretName=staging-mailpit-tls"
-      --set "mailpit.fullnameOverride=staging-appsemble-mailpit"
-      --set "seaweedfs.fullnameOverride=staging-seaweedfs"
-      --set "valkey.fullnameOverride=staging-valkey"
-      --set "valkey.auth.usersExistingSecret=valkey"
-      --set "pgbouncer.enabled=true"
-      --set "pgbouncer.replicaCount=2"
-      --set "valkey.resources.requests.cpu=50m"
-      --set "valkey.resources.requests.memory=64Mi"
-      --set "valkey.resources.limits.cpu=500m"
-      --set "valkey.resources.limits.memory=256Mi"
-      --set "backups.host=$STAGING_BACKUPS_HOST"
-      --set "backups.bucket=appsemble-backups-staging"
-      --set "backups.filename=appsemble_staging_backup"
-      --set "backups.enabled=false"
-      --set "restoreDataFromBackup.enabled=true"
-      --set "restoreDataFromBackup.bucket=appsemble-backups-production"
-      --set "restoreDataFromBackup.filenamePrefix=appsemble_prod_backup"
-      --set "restoreDataFromBackup.backupFilename=latest"
-      --set "assetsBackups.enabled=true"
-      --set "assetsBackups.prefix=assets/app-buckets"
-      --set "assetsBackups.archiveRetentionDays=2"
-      --set "assetsBackups.enableMonthlyFullSnapshot=false"
+    - |
+      set -- \
+        --set "gitlab.app=$CI_PROJECT_PATH_SLUG" \
+        --set "gitlab.env=$CI_ENVIRONMENT_SLUG" \
+        --set "postgresql.host=staging-postgresql-rw" \
+        --set "postgresql.auth.existingSecret=staging-postgresql-app" \
+        --set "image.pullPolicy=Always" \
+        --set "image.repository=$CI_REGISTRY_IMAGE" \
+        --set "image.tag=staging" \
+        --set "dns.provider=desec" \
+        --set "dns.zone=appsemble.eu" \
+        --set "dns.secret=appsemble-staging-dns" \
+        --set "dns.targets={128.140.28.148,2a01:4f8:c01e:5dd::1}" \
+        --set "ingress.clusterIssuer=acme-issuer-staging" \
+        --set "ingress.enabled=true" \
+        --set "ingress.host=appsemble.eu" \
+        --set "organizationSsoIssuers[0]=https://keycloak.d-centralize.nl/realms/d-centralize" \
+        --set "ingress.tls=true" \
+        --set "ingress.tlsSecretName=staging-tls" \
+        --set "ingress.tlsWildcardSecretName=staging-tls-wildcard" \
+        --set "ingress.annotations.nginx\.ingress\.kubernetes\.io/proxy-body-size=1G" \
+        --set "ingress.annotations.nginx\.ingress\.kubernetes\.io/force-ssl-redirect=\"true\"" \
+        --set "ingress.annotations.nginx\.ingress\.kubernetes\.io/ssl-redirect=\"true\"" \
+        --set "ingress.annotations.nginx\.ingress\.kubernetes\.io/hsts=\"true\"" \
+        --set "ingress.annotations.nginx\.ingress\.kubernetes\.io/hsts-include-subdomains=\"true\"" \
+        --set "ingress.annotations.nginx\.ingress\.kubernetes\.io/hsts-max-age=\"31536000\"" \
+        --set "migrateTo=next" \
+        --set "oauthSecret=oauth2" \
+        --set "skipCustomDomains=true" \
+        --set 'resources.deployment.requests.memory=1536Mi' \
+        --set 'seaweedfs.allInOne.data.size=40Gi' \
+        --set "seaweedfs.allInOne.data.annotations.helm\\.sh/resource-policy=keep" \
+        --set "provision.existingSecret=staging-provision" \
+        --set "provision.organization.id=appsemble" \
+        --set "provision.organization.subscription=enterprise" \
+        --set "provision.user.organizationRole=Maintainer" \
+        --set "provision.user.email=$BOT_ACCOUNT_EMAIL" \
+        --set "provision.user.name=$BOT_ACCOUNT_NAME" \
+        --set "provision.user.timezone=Europe/Amsterdam" \
+        --set "migrateDefinitions.save=true" \
+        --set "proxy=true" \
+        --set "sentry.allowedDomains={*.appsemble.en}" \
+        --set "sentry.environment=staging" \
+        --set "rejectBreachedPasswords=true" \
+        --set "sentry.secret=sentry" \
+        --set "quotas.appEmail.enabled=true" \
+        --set "quotas.appEmail.dailyLimit=10" \
+        --set "quotas.appEmail.alertOrganizationOwner=true" \
+        --set "mailpit.mailpit.smtp.tls.secretName=staging-mailpit-tls" \
+        --set "mailpit.fullnameOverride=staging-appsemble-mailpit" \
+        --set "seaweedfs.fullnameOverride=staging-seaweedfs" \
+        --set "valkey.fullnameOverride=staging-valkey" \
+        --set "valkey.auth.usersExistingSecret=valkey" \
+        --set "pgbouncer.enabled=true" \
+        --set "pgbouncer.replicaCount=2" \
+        --set "valkey.resources.requests.cpu=50m" \
+        --set "valkey.resources.requests.memory=64Mi" \
+        --set "valkey.resources.limits.cpu=500m" \
+        --set "valkey.resources.limits.memory=256Mi" \
+        --set "backups.host=$STAGING_BACKUPS_HOST" \
+        --set "backups.bucket=appsemble-backups-staging" \
+        --set "backups.filename=appsemble_staging_backup" \
+        --set "backups.enabled=false" \
+        --set "restoreDataFromBackup.bucket=appsemble-backups-production" \
+        --set "restoreDataFromBackup.filenamePrefix=appsemble_prod_backup" \
+        --set "restoreDataFromBackup.backupFilename=latest" \
+        --set "assetsBackups.enabled=true" \
+        --set "assetsBackups.prefix=assets/app-buckets" \
+        --set "assetsBackups.archiveRetentionDays=2" \
+        --set "assetsBackups.enableMonthlyFullSnapshot=false"
+      # Restore the production data before the install, so the install migrates it and its timeout does
+      # not have to cover the restore.
+      restore=job/staging-appsemble-restore-data-from-backup
+      kubectl delete "$restore" --ignore-not-found --cascade=foreground
+      helm template staging ./public/appsemble-*.tgz "$@" --set "restoreDataFromBackup.enabled=true" \
+        --show-only templates/restore-data-from-backup.yaml | kubectl apply -f -
+      until kubectl get "$restore" -o jsonpath='{.status.conditions[?(@.status=="True")].type}' |
+        grep -E 'Complete|Failed' >/dev/null; do
+        sleep 60
+      done
+      kubectl logs "$restore" --tail 20
+      kubectl wait "$restore" --for=condition=Complete --timeout 0
+      helm install staging ./public/appsemble-*.tgz "$@" --atomic --timeout 30m0s
     - kubectl -n default get cronjob staging-s3-assets-backup
     - kubectl -n default get cronjob staging-s3-assets-backup -o jsonpath='{.spec.schedule}{"\n"}'
 
