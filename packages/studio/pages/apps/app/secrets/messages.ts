@@ -109,17 +109,17 @@ export const messages = defineMessages({
       'Fill in the settings below to send email through an SMTP server of the app instead.',
     id: 'studio.2+40U4',
   },
-  emailRevertOrganization: {
-    defaultMessage: 'Use the SMTP server of the organization',
-    id: 'studio.mejc91',
-  },
-  emailRevertServer: {
-    defaultMessage: 'Use the SMTP server of this Appsemble installation',
-    id: 'studio.JeTxaT',
+  emailRevert: {
+    defaultMessage: 'Remove the SMTP server of this app',
+    id: 'studio.DP1FkI',
   },
   emailRevertSuccess: {
-    defaultMessage: 'The app sends email through the inherited SMTP server',
-    id: 'studio.MPHY+I',
+    defaultMessage: 'Removed the SMTP server of this app',
+    id: 'studio.H+qNTg',
+  },
+  emailFrom: {
+    defaultMessage: 'Sender address',
+    id: 'studio.EJeIHR',
   },
   yes: {
     defaultMessage: 'Yes',
