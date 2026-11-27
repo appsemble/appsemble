@@ -5,6 +5,7 @@ import {
   Column,
   CreatedAt,
   DataType,
+  Default,
   ForeignKey,
   Model,
   PrimaryKey,
@@ -42,6 +43,14 @@ export class OrganizationAppSetting extends Model {
    */
   @Column(DataType.BLOB)
   declare secrets?: Buffer;
+
+  /**
+   * Whether apps of the organization are refused a value of their own.
+   */
+  @AllowNull(false)
+  @Default(false)
+  @Column(DataType.BOOLEAN)
+  declare locked: boolean;
 
   @CreatedAt
   declare created: Date;

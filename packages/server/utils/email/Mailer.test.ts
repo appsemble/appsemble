@@ -1120,8 +1120,16 @@ _Test App_
       });
     }
 
-    beforeEach(() => {
+    beforeEach(async () => {
       vi.stubEnv('VITEST_CONF_ALLOW_PRIVATE_IP_PROXY', '');
+      await Organization.create({ id: 'testorganization' });
+      await App.create({
+        id: 1,
+        OrganizationId: 'testorganization',
+        definition: { name: 'Test', defaultPage: 'Test' },
+        vapidPublicKey: 'a',
+        vapidPrivateKey: 'b',
+      });
     });
 
     afterEach(() => {
@@ -1176,8 +1184,9 @@ _Test App_
       vi.unstubAllEnvs();
     });
 
-    async function setOrganizationConnection(port: number): Promise<void> {
+    async function setOrganizationConnection(port: number, locked = false): Promise<void> {
       await OrganizationAppSetting.create({
+        locked,
         OrganizationId: 'amsterdam',
         group: 'email',
         value: {
@@ -1237,6 +1246,38 @@ _Test App_
       await sendAppEmail();
 
       expect(appSmtp.message).toContain('From: Appsemble <permits@example.com>');
+      expect(organizationSmtp.message).toBe('');
+    });
+
+    it('should send through a locked organization connection despite the app’s own', async () => {
+      vi.stubEnv('SSRF_ALLOW_IP_ADDRESS_LIST', '127.0.0.1');
+      const organizationSmtp = await receiveEmail();
+      const appSmtp = await receiveEmail();
+      await setOrganizationConnection(organizationSmtp.port, true);
+      await app.update({
+        emailHost: '127.0.0.1',
+        emailPort: appSmtp.port,
+        emailSecure: false,
+        emailUser: 'permits@example.com',
+        emailPassword: encrypt('secret', baseArgv.aesSecret!),
+      });
+
+      await sendAppEmail();
+
+      expect(organizationSmtp.message).toContain('Subject: Your permit');
+      expect(appSmtp.message).toBe('');
+    });
+
+    it('should send through a locked server connection despite the organization’s', async () => {
+      setArgv({ ...baseArgv, smtpHost: 'smtp.example.com', appEmailLocked: true });
+      const organizationSmtp = await receiveEmail();
+      await setOrganizationConnection(organizationSmtp.port);
+
+      await sendAppEmail();
+
+      expect(serverSendMail).toHaveBeenCalledWith(
+        expect.objectContaining({ subject: 'Your permit' }),
+      );
       expect(organizationSmtp.message).toBe('');
     });
 

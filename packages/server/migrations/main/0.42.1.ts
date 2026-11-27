@@ -19,6 +19,7 @@ export async function up(transaction: Transaction, db: Sequelize): Promise<void>
       group: { type: DataTypes.STRING, primaryKey: true, allowNull: false },
       value: { type: DataTypes.JSONB, allowNull: false },
       secrets: { type: DataTypes.BLOB },
+      locked: { type: DataTypes.BOOLEAN, allowNull: false, defaultValue: false },
       created: { type: DataTypes.DATE, allowNull: false },
       updated: { type: DataTypes.DATE, allowNull: false },
     },

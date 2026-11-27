@@ -83,6 +83,11 @@ const parser = yargs()
     type: 'string',
     implies: ['smtp-user', 'smtp-pass'],
   })
+  .option('app-email-locked', {
+    desc: 'Send app email through the SMTP server above, even for apps whose organization or app has its own.',
+    type: 'boolean',
+    default: false,
+  })
   .option('imap-host', {
     desc: 'The host of the IMAP server to connect to.',
     type: 'string',

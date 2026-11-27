@@ -51,6 +51,10 @@ export const pathItems: OpenAPIV3.PathItemObject = {
                       enum: ['organization', 'server'],
                       description: 'Whether the organization or the server sets the connection.',
                     },
+                    locked: {
+                      type: 'boolean',
+                      description: 'Whether the app is refused an SMTP connection of its own.',
+                    },
                     value: {
                       type: 'object',
                       properties: {

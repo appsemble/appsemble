@@ -138,6 +138,7 @@ describe('getAppEmailSettings', () => {
 
     expect(response.data.inherited).toStrictEqual({
       source: 'organization',
+      locked: false,
       value: {
         host: 'smtp.amsterdam.example',
         port: 587,
@@ -169,6 +170,7 @@ describe('getAppEmailSettings', () => {
 
     expect(response.data.inherited).toStrictEqual({
       source: 'server',
+      locked: false,
       value: { host: 'smtp.appsemble.app', port: 587, secure: false, user: 'appsemble' },
     });
     expect(JSON.stringify(response.data)).not.toContain('server-password');

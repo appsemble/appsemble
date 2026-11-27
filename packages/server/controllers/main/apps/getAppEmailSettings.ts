@@ -42,6 +42,10 @@ export async function getAppEmailSettings(ctx: Context): Promise<void> {
     emailPort,
     emailSecure,
     emailPassword: Boolean(emailPassword?.length),
-    inherited: inherited && { source: inherited.source, value: inherited.value },
+    inherited: inherited && {
+      source: inherited.source,
+      value: inherited.value,
+      locked: inherited.locked,
+    },
   };
 }

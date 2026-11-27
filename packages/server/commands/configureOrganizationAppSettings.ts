@@ -57,7 +57,8 @@ export async function handler({ config }: { config: string }): Promise<void> {
             ),
           ),
         );
-        const result = validator.validate(setting, schema, { throwError: false });
+        const { locked = false, ...values } = setting;
+        const result = validator.validate(values, schema, { throwError: false });
         if (!result.valid) {
           throw new Error(
             `Invalid ${group} app setting for ${organizationId}: ${result.errors
@@ -66,13 +67,14 @@ export async function handler({ config }: { config: string }): Promise<void> {
           );
         }
         const secretValues = Object.fromEntries(
-          Object.entries(setting).filter(([key]) => (secrets as string[]).includes(key)),
+          Object.entries(values).filter(([key]) => (secrets as string[]).includes(key)),
         );
         return {
           OrganizationId: organizationId,
           group,
+          locked,
           value: Object.fromEntries(
-            Object.entries(setting).filter(([key]) => !(secrets as string[]).includes(key)),
+            Object.entries(values).filter(([key]) => !(secrets as string[]).includes(key)),
           ),
           secrets: Object.keys(secretValues).length
             ? encrypt(JSON.stringify(secretValues), argv.aesSecret)
@@ -112,7 +114,7 @@ export async function handler({ config }: { config: string }): Promise<void> {
         transaction,
       });
       await OrganizationAppSetting.bulkCreate(settings, {
-        updateOnDuplicate: ['value', 'secrets', 'updated'],
+        updateOnDuplicate: ['value', 'secrets', 'locked', 'updated'],
         transaction,
       });
     });

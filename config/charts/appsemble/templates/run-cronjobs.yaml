@@ -93,6 +93,10 @@ spec:
                       name: {{ . | quote }}
                       key: from
                 {{- end }}
+                {{- if .Values.appSettings.email.locked }}
+                - name: APP_EMAIL_LOCKED
+                  value: 'true'
+                {{- end }}
                 {{- with .Values.imapSecret }}
                 - name: IMAP_HOST
                   valueFrom:

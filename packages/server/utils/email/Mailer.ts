@@ -497,7 +497,13 @@ export class Mailer {
     let sender = argv.smtpFrom;
     let senderName: string | undefined;
     let usesServerConnection = true;
-    if (app?.emailHost && app.emailUser && app.emailPassword) {
+    const inherited = app
+      ? await getInheritedAppSetting(
+          'email',
+          (await App.findByPk(app.id, { attributes: ['OrganizationId'] }))!.OrganizationId,
+        )
+      : null;
+    if (app?.emailHost && app.emailUser && app.emailPassword && !inherited?.locked) {
       const smtpPass = decrypt(app.emailPassword, argv.aesSecret);
       const mailer = new Mailer({
         getSocket: getSSRFProtectedSocket,
@@ -512,23 +518,19 @@ export class Mailer {
       ({ transport } = mailer);
       sender = app.emailUser;
       usesServerConnection = false;
-    } else if (app) {
-      const { OrganizationId } = (await App.findByPk(app.id, { attributes: ['OrganizationId'] }))!;
-      const inherited = await getInheritedAppSetting('email', OrganizationId);
-      if (inherited?.source === 'organization') {
-        // The connection is part of the deployment configuration, so it may use a private address.
-        ({ transport } = new Mailer({
-          smtpFrom: from,
-          smtpHost: inherited.value.host,
-          smtpPass: inherited.secrets.password,
-          smtpPort: inherited.value.port,
-          smtpSecure: inherited.value.secure,
-          smtpUser: inherited.value.user,
-        }));
-        sender = inherited.value.user!;
-        senderName = inherited.value.name;
-        usesServerConnection = false;
-      }
+    } else if (inherited?.source === 'organization') {
+      // The connection is part of the deployment configuration, so it may use a private address.
+      ({ transport } = new Mailer({
+        smtpFrom: from,
+        smtpHost: inherited.value.host,
+        smtpPass: inherited.secrets.password,
+        smtpPort: inherited.value.port,
+        smtpSecure: inherited.value.secure,
+        smtpUser: inherited.value.user,
+      }));
+      sender = inherited.value.user!;
+      senderName = inherited.value.name;
+      usesServerConnection = false;
     }
 
     if (!transport) {

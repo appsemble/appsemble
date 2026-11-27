@@ -75,10 +75,11 @@ describe('deployment-managed organization app settings', () => {
   });
 
   it('gives the apps of an organization its SMTP connection', async () => {
-    await configure({ 'amsterdam': { email: email() } });
+    await configure({ amsterdam: { email: email() } });
 
     expect(await getInheritedAppSetting('email', 'amsterdam')).toStrictEqual({
       source: 'organization',
+      locked: false,
       value: {
         host: 'smtp.amsterdam.example',
         port: 587,
@@ -90,23 +91,29 @@ describe('deployment-managed organization app settings', () => {
     });
   });
 
+  it('locks a connection for the apps of an organization', async () => {
+    await configure({ amsterdam: { email: { ...email(), locked: true } } });
+
+    expect((await getInheritedAppSetting('email', 'amsterdam'))?.locked).toBe(true);
+  });
+
   it('updates a connection and removes connections no longer declared', async () => {
     await Organization.create({ id: 'appsemble', name: 'Appsemble' });
-    await configure({ 'amsterdam': { email: email() }, appsemble: { email: email() } });
-    await configure({ 'amsterdam': { email: email(465) } });
+    await configure({ amsterdam: { email: email() }, appsemble: { email: email() } });
+    await configure({ amsterdam: { email: email(465) } });
 
     expect({
-      'amsterdam': (await getInheritedAppSetting('email', 'amsterdam'))?.value.port,
+      amsterdam: (await getInheritedAppSetting('email', 'amsterdam'))?.value.port,
       appsemble: await getInheritedAppSetting('email', 'appsemble'),
-    }).toStrictEqual({ 'amsterdam': 465, appsemble: null });
+    }).toStrictEqual({ amsterdam: 465, appsemble: null });
   });
 
   it.each([
     ['an unknown organization', { unknown: { email: email() } }],
-    ['an unknown setting group', { 'amsterdam': { storage: email() } }],
-    ['an incomplete setting', { 'amsterdam': { email: { ...email(), host: undefined } } }],
+    ['an unknown setting group', { amsterdam: { storage: email() } }],
+    ['an incomplete setting', { amsterdam: { email: { ...email(), host: undefined } } }],
   ])('rejects %s without changing the settings', async (name, configuration) => {
-    await configure({ 'amsterdam': { email: email() } });
+    await configure({ amsterdam: { email: email() } });
 
     await expect(configure(configuration)).rejects.toThrow(/Command failed/);
     expect((await getInheritedAppSetting('email', 'amsterdam'))?.source).toBe('organization');

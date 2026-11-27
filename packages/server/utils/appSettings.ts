@@ -70,6 +70,7 @@ export const appSettingGroups: {
               ...(argv.smtpUser ? { user: argv.smtpUser } : {}),
             },
             secrets: argv.smtpPass ? { password: argv.smtpPass } : {},
+            locked: Boolean(argv.appEmailLocked),
           }
         : null,
   },
@@ -78,19 +79,25 @@ export const appSettingGroups: {
 /**
  * Get the value which the apps of an organization inherit for a setting group.
  *
- * An app uses it unless the app has its own value. A level replaces the whole group, so all values
- * of a group always come from the same level.
+ * An app uses it unless the app has its own value and the inherited value is not locked. A level
+ * replaces the whole group, so all values of a group always come from the same level. A locked
+ * level cannot be replaced by a lower level.
  *
  * @param group The setting group.
  * @param organizationId The ID of the organization.
- * @returns The organization's value, else the server default, else `null`.
+ * @returns A locked server default, else the organization's value, else the server default, else
+ *   `null`.
  */
 export async function getInheritedAppSetting<G extends InheritedAppSettingGroup>(
   group: G,
   organizationId: string,
 ): Promise<InheritedAppSettingWithSecrets<G> | null> {
+  const server = appSettingGroups[group].server();
+  if (server?.locked) {
+    return { source: 'server', ...server };
+  }
   const setting = await OrganizationAppSetting.findOne({
-    attributes: ['value', 'secrets'],
+    attributes: ['value', 'secrets', 'locked'],
     where: { OrganizationId: organizationId, group },
   });
   if (setting) {
@@ -98,8 +105,8 @@ export async function getInheritedAppSetting<G extends InheritedAppSettingGroup>
       source: 'organization',
       value: setting.value as unknown as InheritedAppSettings[G],
       secrets: setting.secrets ? JSON.parse(decrypt(setting.secrets, argv.aesSecret)) : {},
+      locked: setting.locked,
     };
   }
-  const server = appSettingGroups[group].server();
   return server && { source: 'server', ...server };
 }
