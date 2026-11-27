@@ -88,14 +88,16 @@ it('should return from the app’s own secrets to the inherited provider', async
   const onReverted = vi.fn();
   renderProvider(false, true, onReverted);
 
-  fireEvent.click(screen.getByRole('button', { name: 'Use the login provider of the organization' }));
+  fireEvent.click(
+    screen.getByRole('button', { name: 'Use the login provider of the organization' }),
+  );
   fireEvent.click(
     within(await screen.findByRole('dialog')).getByRole('button', {
       name: 'Use the login provider of the organization',
     }),
   );
 
-  await waitFor(() => expect(onReverted).toHaveBeenCalled());
+  await waitFor(() => expect(onReverted).toHaveBeenCalledWith());
   expect([requests[0].method, requests[0].url]).toStrictEqual([
     'delete',
     '/api/apps/42/secrets/oauth2',
