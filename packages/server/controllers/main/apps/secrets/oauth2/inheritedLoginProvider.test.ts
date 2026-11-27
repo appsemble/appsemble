@@ -299,6 +299,48 @@ describe('inherited login provider', () => {
     expect((await login()).status).toBe(401);
   });
 
+  it('should refuse a login without an email address', async () => {
+    idTokenClaims = { email: undefined };
+
+    expect((await login()).status).toBe(401);
+  });
+
+  it('should refuse a user in no group which the app maps', async () => {
+    authorizeStudio(user);
+    await request.patch(`/api/apps/${app.id}/login-provider`, {
+      roleMappings: [{ group: 'officers', role: 'Officer' }],
+    });
+    unauthorize();
+
+    const response = await login();
+
+    expect([response.status, response.data.data]).toStrictEqual([
+      403,
+      { error: 'access_denied', error_description: 'noRoleMatch' },
+    ]);
+  });
+
+  it('should show the provider which the app uses without its client secret', async () => {
+    await setProvider({ locked: true });
+    authorizeStudio(user);
+
+    const { data } = await request.get(`/api/apps/${app.id}/login-provider`);
+
+    const provider = {
+      source: 'organization',
+      locked: true,
+      value: {
+        issuer: amsterdam,
+        clientId: 'amsterdam-apps',
+        name: 'Amsterdam account',
+        icon: 'building',
+        scope: 'openid email profile',
+        groupClaim: 'groups',
+      },
+    };
+    expect(data).toStrictEqual({ setting: provider, inherited: provider, roleMappings: [] });
+  });
+
   it('should refuse a new member of an invite-only app', async () => {
     await app.update({
       definition: {
