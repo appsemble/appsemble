@@ -1466,7 +1466,16 @@ describe('patchApp', () => {
         "emailPort": 123,
         "emailSecure": false,
         "emailUser": "user",
-        "inherited": null,
+        "setting": {
+          "locked": false,
+          "source": "app",
+          "value": {
+            "host": "smtp.google.com",
+            "port": 123,
+            "secure": false,
+            "user": "user",
+          },
+        },
       }
     `);
   });

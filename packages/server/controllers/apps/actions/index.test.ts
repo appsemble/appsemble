@@ -9,8 +9,10 @@ import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 
 import { App, getAppDB, Organization } from '../../../models/index.js';
 import { setArgv } from '../../../utils/argv.js';
 import { createServer } from '../../../utils/createServer.js';
+import { Mailer } from '../../../utils/email/Mailer.js';
 import { createTestUser } from '../../../utils/test/authorization.js';
 import { countConnections } from '../../../utils/test/countConnections.js';
+import { type ReceivedEmail, receiveEmail } from '../../../utils/test/receiveEmail.js';
 
 let server: Koa;
 let testApp: AxiosTestInstance;
@@ -457,6 +459,22 @@ describe('actions', () => {
   });
 
   describe('handleEmail', () => {
+    let smtp: ReceivedEmail;
+
+    beforeEach(async () => {
+      smtp = await receiveEmail();
+      const mailer = new Mailer(
+        setArgv({
+          ...argv,
+          smtpHost: '127.0.0.1',
+          smtpPort: smtp.port,
+          smtpFrom: 'Appsemble <noreply@example.com>',
+        }),
+      );
+      server.context.mailer = mailer;
+      onTestFinished(() => mailer.transport.close());
+    });
+
     async function serveAttachment(
       body: string,
       onRequest?: (ctx: ParameterizedContext) => void,
@@ -507,118 +525,46 @@ describe('actions', () => {
     });
 
     it('should send emails', async () => {
-      const spy = vi.spyOn(server.context.mailer, 'sendEmail');
-
       const response = await request.post('/api/apps/1/actions/pages.0.blocks.0.actions.email', {
         body: 'Body',
         to: 'test@example.com',
       });
 
       expect(response).toMatchInlineSnapshot('HTTP/1.1 204 No Content');
-      expect(spy).toHaveBeenCalledWith({
-        to: 'test@example.com',
-        from: null,
-        subject: 'Test title',
-        html: `<!doctype html>
-<html lang="en">
-<head>
-<meta charset="utf-8">
-<meta content="width=device-width, initial-scale=1" name="viewport">
-</head>
-<body>
-<p>Body</p>
-</body>
-</html>
-`,
-        text: 'Body\n',
-        attachments: [],
-        app: {
-          emailHost: null,
-          emailName: null,
-          emailPassword: null,
-          emailPort: 587,
-          emailSecure: true,
-          emailUser: null,
-          id: 1,
-        },
-      });
-      spy.mockRestore();
+      expect(smtp.rcptTo).toStrictEqual(['test@example.com']);
+      expect(smtp.message).toContain('To: test@example.com');
+      expect(smtp.message).toContain('From: Appsemble <noreply@example.com>');
+      expect(smtp.message).toContain('Subject: Test title');
+      expect(smtp.message).toContain('<p>Body</p>');
+      expect(smtp.message).not.toContain('Content-Disposition: attachment');
     });
 
     it('should send mails using CC', async () => {
-      const spy = vi.spyOn(server.context.mailer, 'sendEmail');
       const response = await request.post('/api/apps/1/actions/pages.0.blocks.0.actions.email', {
         body: 'Test',
         cc: ['test@example.com', 'John Doe <test2@example.com>'],
       });
 
       expect(response).toMatchInlineSnapshot('HTTP/1.1 204 No Content');
-      expect(spy).toHaveBeenCalledWith({
-        from: null,
-        cc: ['test@example.com', 'John Doe <test2@example.com>'],
-        subject: 'Test title',
-        html: `<!doctype html>
-<html lang="en">
-<head>
-<meta charset="utf-8">
-<meta content="width=device-width, initial-scale=1" name="viewport">
-</head>
-<body>
-<p>Test</p>
-</body>
-</html>
-`,
-        text: 'Test\n',
-        attachments: [],
-        app: {
-          emailHost: null,
-          emailName: null,
-          emailPassword: null,
-          emailPort: 587,
-          emailSecure: true,
-          emailUser: null,
-          id: 1,
-        },
-      });
-      spy.mockRestore();
+      expect(smtp.rcptTo).toStrictEqual(['test@example.com', 'test2@example.com']);
+      expect(smtp.message).toContain('Cc: test@example.com, John Doe <test2@example.com>');
+      expect(smtp.message).toContain('From: Appsemble <noreply@example.com>');
+      expect(smtp.message).toContain('Subject: Test title');
+      expect(smtp.message).toContain('<p>Test</p>');
     });
 
     it('should send mails using BCC', async () => {
-      const spy = vi.spyOn(server.context.mailer, 'sendEmail');
       const response = await request.post('/api/apps/1/actions/pages.0.blocks.0.actions.email', {
         body: 'Test',
         bcc: ['test@example.com', 'John Doe <test2@example.com>'],
       });
 
       expect(response).toMatchInlineSnapshot('HTTP/1.1 204 No Content');
-      expect(spy).toHaveBeenCalledWith({
-        from: null,
-        bcc: ['test@example.com', 'John Doe <test2@example.com>'],
-        subject: 'Test title',
-        html: `<!doctype html>
-<html lang="en">
-<head>
-<meta charset="utf-8">
-<meta content="width=device-width, initial-scale=1" name="viewport">
-</head>
-<body>
-<p>Test</p>
-</body>
-</html>
-`,
-        text: 'Test\n',
-        attachments: [],
-        app: {
-          emailHost: null,
-          emailName: null,
-          emailPassword: null,
-          emailPort: 587,
-          emailSecure: true,
-          emailUser: null,
-          id: 1,
-        },
-      });
-      spy.mockRestore();
+      expect(smtp.rcptTo).toStrictEqual(['test@example.com', 'test2@example.com']);
+      expect(smtp.message).not.toContain('test2@example.com');
+      expect(smtp.message).toContain('From: Appsemble <noreply@example.com>');
+      expect(smtp.message).toContain('Subject: Test title');
+      expect(smtp.message).toContain('<p>Test</p>');
     });
 
     it('should do nothing if to, cc, and bcc are empty', async () => {
@@ -648,7 +594,6 @@ describe('actions', () => {
     });
 
     it('should attach URLs', async () => {
-      const spy = vi.spyOn(server.context.mailer, 'sendEmail');
       const baseURL = await serveAttachment('image');
       const response = await request.post('/api/apps/1/actions/pages.0.blocks.0.actions.email', {
         to: 'test@example.com',
@@ -657,38 +602,16 @@ describe('actions', () => {
       });
 
       expect(response).toMatchInlineSnapshot('HTTP/1.1 204 No Content');
-      expect(spy).toHaveBeenCalledWith({
-        to: 'test@example.com',
-        from: null,
-        subject: 'Test title',
-        html: `<!doctype html>
-<html lang="en">
-<head>
-<meta charset="utf-8">
-<meta content="width=device-width, initial-scale=1" name="viewport">
-</head>
-<body>
-<p>Body</p>
-</body>
-</html>
-`,
-        text: 'Body\n',
-        attachments: [{ content: Buffer.from('image'), filename: '150' }],
-        app: {
-          emailHost: null,
-          emailName: null,
-          emailPassword: null,
-          emailPort: 587,
-          emailSecure: true,
-          emailUser: null,
-          id: 1,
-        },
-      });
-      spy.mockRestore();
+      expect(smtp.rcptTo).toStrictEqual(['test@example.com']);
+      expect(smtp.message).toContain('To: test@example.com');
+      expect(smtp.message).toContain('From: Appsemble <noreply@example.com>');
+      expect(smtp.message).toContain('Subject: Test title');
+      expect(smtp.message).toContain('<p>Body</p>');
+      expect(smtp.message).toContain('filename=150');
+      expect(smtp.message).toContain(Buffer.from('image').toString('base64'));
     });
 
     it('should attach using objects', async () => {
-      const spy = vi.spyOn(server.context.mailer, 'sendEmail');
       let accept: string | undefined;
       const baseURL = await serveAttachment('a,b', (ctx) => {
         accept = ctx.get('accept');
@@ -724,38 +647,16 @@ describe('actions', () => {
       });
 
       expect(response).toMatchInlineSnapshot('HTTP/1.1 204 No Content');
-      expect(spy).toHaveBeenCalledWith({
-        to: 'test@example.com',
-        from: null,
-        subject: 'Test title',
-        html: `<!doctype html>
-<html lang="en">
-<head>
-<meta charset="utf-8">
-<meta content="width=device-width, initial-scale=1" name="viewport">
-</head>
-<body>
-<p>Body</p>
-</body>
-</html>
-`,
-        text: 'Body\n',
-        attachments: [
-          { content: Buffer.from('a,b'), filename: 'example.csv' },
-          { content: buffer, filename: 'test.json' },
-        ],
-        app: {
-          emailHost: null,
-          emailName: null,
-          emailPassword: null,
-          emailPort: 587,
-          emailSecure: true,
-          emailUser: null,
-          id: 1,
-        },
-      });
+      expect(smtp.rcptTo).toStrictEqual(['test@example.com']);
+      expect(smtp.message).toContain('To: test@example.com');
+      expect(smtp.message).toContain('From: Appsemble <noreply@example.com>');
+      expect(smtp.message).toContain('Subject: Test title');
+      expect(smtp.message).toContain('<p>Body</p>');
+      expect(smtp.message).toContain('filename=example.csv');
+      expect(smtp.message).toContain(Buffer.from('a,b').toString('base64'));
+      expect(smtp.message).toContain('filename=test.json');
+      expect(smtp.message).toContain(buffer.toString('base64'));
       expect(accept).toBe('text/csv');
-      spy.mockRestore();
     });
 
     it('should not download attachments from a private address', async () => {
@@ -776,8 +677,6 @@ describe('actions', () => {
     });
 
     it('should not send attachments downloaded from URLs exceeding 25 MiB combined', async () => {
-      const spy = vi.spyOn(server.context.mailer, 'sendEmail');
-      onTestFinished(() => spy.mockRestore());
       const baseURL = await serveAttachment('a'.repeat(13 * 1024 * 1024));
 
       const response = await request.post('/api/apps/1/actions/pages.0.blocks.0.actions.email', {
@@ -787,11 +686,10 @@ describe('actions', () => {
       });
 
       expect(response.status).toBeGreaterThanOrEqual(400);
-      expect(spy).not.toHaveBeenCalled();
+      expect(smtp.message).toBe('');
     });
 
     it('should accept assets from content', async () => {
-      const spy = vi.spyOn(server.context.mailer, 'sendEmail');
       const response = await request.post('/api/apps/1/actions/pages.0.blocks.0.actions.email', {
         to: 'test@example.com',
         body: 'Body',
@@ -799,37 +697,16 @@ describe('actions', () => {
       });
 
       expect(response).toMatchInlineSnapshot('HTTP/1.1 204 No Content');
-      expect(spy).toHaveBeenCalledWith({
-        to: 'test@example.com',
-        from: null,
-        subject: 'Test title',
-        html: `<!doctype html>
-<html lang="en">
-<head>
-<meta charset="utf-8">
-<meta content="width=device-width, initial-scale=1" name="viewport">
-</head>
-<body>
-<p>Body</p>
-</body>
-</html>
-`,
-        text: 'Body\n',
-        attachments: [{ content: 'Hello attachment!', filename: 'hello.txt' }],
-        app: {
-          emailHost: null,
-          emailName: null,
-          emailPassword: null,
-          emailPort: 587,
-          emailSecure: true,
-          emailUser: null,
-          id: 1,
-        },
-      });
+      expect(smtp.rcptTo).toStrictEqual(['test@example.com']);
+      expect(smtp.message).toContain('To: test@example.com');
+      expect(smtp.message).toContain('From: Appsemble <noreply@example.com>');
+      expect(smtp.message).toContain('Subject: Test title');
+      expect(smtp.message).toContain('<p>Body</p>');
+      expect(smtp.message).toContain('filename=hello.txt');
+      expect(smtp.message).toContain(Buffer.from('Hello attachment!').toString('base64'));
     });
 
     it('should attach existing assets', async () => {
-      const spy = vi.spyOn(server.context.mailer, 'sendEmail');
       const buffer = Buffer.from('test');
       const { Asset } = await getAppDB(1);
       const asset = await Asset.create({
@@ -845,39 +722,16 @@ describe('actions', () => {
       });
 
       expect(response).toMatchInlineSnapshot('HTTP/1.1 204 No Content');
-      expect(spy).toHaveBeenCalledWith({
-        to: 'test@example.com',
-        from: null,
-        subject: 'Test title',
-        html: `<!doctype html>
-<html lang="en">
-<head>
-<meta charset="utf-8">
-<meta content="width=device-width, initial-scale=1" name="viewport">
-</head>
-<body>
-<p>Body</p>
-</body>
-</html>
-`,
-        text: 'Body\n',
-        attachments: [{ content: buffer, filename: 'test.txt' }],
-        app: {
-          emailHost: null,
-          emailName: null,
-          emailPassword: null,
-          emailPort: 587,
-          emailSecure: true,
-          emailUser: null,
-          id: 1,
-        },
-      });
-      spy.mockRestore();
+      expect(smtp.rcptTo).toStrictEqual(['test@example.com']);
+      expect(smtp.message).toContain('To: test@example.com');
+      expect(smtp.message).toContain('From: Appsemble <noreply@example.com>');
+      expect(smtp.message).toContain('Subject: Test title');
+      expect(smtp.message).toContain('<p>Body</p>');
+      expect(smtp.message).toContain('filename=test.txt');
+      expect(smtp.message).toContain(buffer.toString('base64'));
     });
 
     it('should not send the email if an attached asset cannot be read', async () => {
-      const spy = vi.spyOn(server.context.mailer, 'sendEmail');
-      onTestFinished(() => spy.mockRestore());
       const { Asset } = await getAppDB(1);
       // The asset has no file in the object store.
       const asset = await Asset.create({ mime: 'text/plain', filename: 'test.txt' });
@@ -889,11 +743,10 @@ describe('actions', () => {
       });
 
       expect(response.status).toBe(500);
-      expect(spy).not.toHaveBeenCalled();
+      expect(smtp.message).toBe('');
     });
 
     it('should attach existing assets by name', async () => {
-      const spy = vi.spyOn(server.context.mailer, 'sendEmail');
       const buffer = Buffer.from('test');
       const { Asset } = await getAppDB(1);
       const asset = await Asset.create({
@@ -916,42 +769,18 @@ describe('actions', () => {
       });
 
       expect(response).toMatchInlineSnapshot('HTTP/1.1 204 No Content');
-      expect(spy).toHaveBeenCalledWith({
-        to: 'test@example.com',
-        from: null,
-        subject: 'Test title',
-        html: `<!doctype html>
-<html lang="en">
-<head>
-<meta charset="utf-8">
-<meta content="width=device-width, initial-scale=1" name="viewport">
-</head>
-<body>
-<p>Body</p>
-</body>
-</html>
-`,
-        text: 'Body\n',
-        attachments: [
-          { content: buffer, filename: 'test.txt' },
-          { content: buffer, filename: 'test2.txt' },
-        ],
-        app: {
-          emailHost: null,
-          emailName: null,
-          emailPassword: null,
-          emailPort: 587,
-          emailSecure: true,
-          emailUser: null,
-          id: 1,
-        },
-      });
-      spy.mockRestore();
+      expect(smtp.rcptTo).toStrictEqual(['test@example.com']);
+      expect(smtp.message).toContain('To: test@example.com');
+      expect(smtp.message).toContain('From: Appsemble <noreply@example.com>');
+      expect(smtp.message).toContain('Subject: Test title');
+      expect(smtp.message).toContain('<p>Body</p>');
+      expect(smtp.message).toContain('filename=test.txt');
+      expect(smtp.message).toContain(buffer.toString('base64'));
+      expect(smtp.message).toContain('filename=test2.txt');
+      expect(smtp.message).toContain(buffer.toString('base64'));
     });
 
     it('should apply the given filename to an asset attached by name', async () => {
-      const spy = vi.spyOn(server.context.mailer, 'sendEmail');
-      onTestFinished(() => spy.mockRestore());
       const buffer = Buffer.from('test');
       const { Asset } = await getAppDB(1);
       const asset = await Asset.create({ mime: 'text/plain', filename: 'test.txt', name: 'test' });
@@ -965,13 +794,11 @@ describe('actions', () => {
       });
 
       expect(response.status).toBe(204);
-      expect(spy.mock.calls[0][0].attachments).toStrictEqual([
-        { content: buffer, filename: 'renamed.txt' },
-      ]);
+      expect(smtp.message).toContain('filename=renamed.txt');
+      expect(smtp.message).toContain(buffer.toString('base64'));
     });
 
     it('should not attach non-existant assets', async () => {
-      const spy = vi.spyOn(server.context.mailer, 'sendEmail');
       const response = await request.post('/api/apps/1/actions/pages.0.blocks.0.actions.email', {
         to: 'test@example.com',
         body: 'Body',
@@ -979,34 +806,12 @@ describe('actions', () => {
       });
 
       expect(response).toMatchInlineSnapshot('HTTP/1.1 204 No Content');
-      expect(spy).toHaveBeenCalledWith({
-        to: 'test@example.com',
-        from: null,
-        subject: 'Test title',
-        html: `<!doctype html>
-<html lang="en">
-<head>
-<meta charset="utf-8">
-<meta content="width=device-width, initial-scale=1" name="viewport">
-</head>
-<body>
-<p>Body</p>
-</body>
-</html>
-`,
-        text: 'Body\n',
-        attachments: [],
-        app: {
-          emailHost: null,
-          emailName: null,
-          emailPassword: null,
-          emailPort: 587,
-          emailSecure: true,
-          emailUser: null,
-          id: 1,
-        },
-      });
-      spy.mockRestore();
+      expect(smtp.rcptTo).toStrictEqual(['test@example.com']);
+      expect(smtp.message).toContain('To: test@example.com');
+      expect(smtp.message).toContain('From: Appsemble <noreply@example.com>');
+      expect(smtp.message).toContain('Subject: Test title');
+      expect(smtp.message).toContain('<p>Body</p>');
+      expect(smtp.message).not.toContain('Content-Disposition: attachment');
     });
 
     it('should not send emails if body or subject is empty', async () => {
@@ -1049,7 +854,6 @@ describe('actions', () => {
         enableAppEmailQuota: true,
         dailyAppEmailQuota: 3,
       });
-      const spy = vi.spyOn(server.context.mailer, 'sendEmail');
       const email = {
         to: 'test@example.com',
         body: 'Body',
@@ -1076,8 +880,6 @@ describe('actions', () => {
             "statusCode": 429,
           }
         `);
-
-      spy.mockRestore();
     });
   });
 });
