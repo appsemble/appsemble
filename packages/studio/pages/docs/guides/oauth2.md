@@ -9,6 +9,9 @@ provider as well.
 
 - [OpenID](#openid)
 - [Inherited login provider](#inherited-login-provider)
+  - [App members](#app-members)
+  - [Locked login provider](#locked-login-provider)
+  - [Issuer change](#issuer-change)
 - [Configuration](#configuration)
 - [Testing the configuration](#testing-the-configuration)
 - [Login flow](#login-flow)
@@ -28,25 +31,64 @@ related properties in a standardized way. Appsemble uses some of its functionali
 
 ## Inherited login provider
 
-An app can inherit an OpenID Connect login provider: the one of its organization, or else the one of
-the Appsemble installation, both set by the system administrator. See
-[Inherited app settings](../deployment/app-settings.md). An app without OAuth2 secrets of its own
-shows a login button for the inherited provider.
+An app can inherit an OpenID Connect login provider from its organization or from the Appsemble
+installation, which a system administrator sets up as described in
+[Inherited app settings](../deployment/app-settings.md#setting-groups). An app without a complete
+OAuth2 secret of its own shows one login button for the inherited provider. An OAuth2 secret is
+complete once it has a client secret, so an app with only incomplete OAuth2 secrets keeps the
+inherited login button.
 
-In the Studio, select your app, then **Secrets**, then find the **OAuth2** segment. It shows the
-provider the app inherits: its name, issuer, client ID, scope and group claim, but never its client
-secret. The app's own **Role mappings** for the inherited provider map the groups in the provider's
-group claim to app roles, as for an OAuth2 secret of the app.
+In the Studio, select your app, then **Secrets**, then find the **OAuth2** segment. It shows which
+provider the app uses, whether it comes from the organization or the installation and whether it is
+locked, with its name, issuer, client ID, scope and group claim, but never its client secret. Define
+the app's **Role mappings** for the inherited provider there. They map the groups in the group claim
+to app roles, as for an OAuth2 secret of the app. Once role mappings exist, users without a matching
+group cannot log in.
 
-Add an OAuth2 secret to log users in through a login provider of the app instead. To go back to the
-inherited provider, click the button that names it, such as **Use the login provider of the
-organization**. This deletes the app's OAuth2 secrets. Users who logged in through the same client
-of the inherited provider keep their app account.
+A complete OAuth2 secret of the app takes precedence over the inherited provider, unless the
+provider is locked. To return to the inherited provider, click the button that names it, such as
+**Use the login provider of the organization**. This deletes all OAuth2 secrets of the app.
 
-The system administrator can fix the login provider for every app of an organization or
-installation. The segment then says so, OAuth2 secrets cannot be added, and the app logs users in
-through the fixed provider even when it has OAuth2 secrets of its own. The app still defines its own
-role mappings.
+### App members
+
+App members are identified by the issuer and the subject of the provider. A member who logged in
+through an OAuth2 secret of the app whose token URL is the token endpoint of the inherited provider
+keeps their app account at their first login through the inherited provider, if the provider gives
+them the same subject. The subject is the same for the same client, but providers with a subject per
+client, such as Microsoft Entra ID, give another client a different subject. Deleting the last
+OAuth2 secret of the app keeps these members the same way.
+
+The [security policy](../app/security.md#security-definition) of the app, `security.default.policy`,
+decides which new users the inherited provider admits:
+
+- `everyone` admits new users.
+- `organization` admits users who are logged in to the Studio as a member of the app's organization.
+- `invite` admits no new users.
+
+A user whose email address belongs to an app member, such as an invited member, is asked to link the
+accounts: they log in once with another login method of that member. Linking requires an email
+address that the inherited provider verified. Once linked, the user logs in through the inherited
+provider directly.
+
+### Locked login provider
+
+The system administrator can lock the inherited provider for every app of an organization or of the
+installation. The **OAuth2** segment then says so, the Studio refuses to create or update OAuth2
+secrets, and the app logs users in through the inherited provider. The OAuth2 secrets of the app
+stay stored, unused, and work again once the provider is unlocked. An app whose OAuth2 secrets have
+role mappings refuses logins through the locked provider until it has role mappings for that
+provider, so a lock never drops the group check of an app. A lock leaves the other login methods on,
+such as SAML, Appsemble login and password login.
+
+### Issuer change
+
+When the system administrator changes the issuer of the inherited provider, the identities of the
+old issuer stay but are not used. At the first login through the new issuer, the rules of
+[App members](#app-members) apply: a member who logged in through an OAuth2 secret at the token
+endpoint of the new issuer keeps their app account, a user whose email address belongs to an app
+member is asked to link the accounts, and the security policy decides about other users. A member
+whose only login method was the old issuer cannot link. Remove that app member to let the user start
+with a new app account.
 
 ## Configuration
 

@@ -1,8 +1,8 @@
 # Inherited app settings
 
 Some settings are the same for nearly every app of an installation, such as the SMTP server that
-sends app emails. Apps inherit these settings, so a system administrator configures them once for
-all apps.
+sends app emails or the login provider of app members. Apps inherit these settings, so a system
+administrator configures them once for all apps.
 
 ## Table of contents
 
@@ -38,9 +38,10 @@ secrets of an inherited value.
 
 ## Setting groups
 
-| Group   | Server value                        | Organization value | App value                                     |
-| ------- | ----------------------------------- | ------------------ | --------------------------------------------- |
-| `email` | The SMTP server of the installation | An SMTP server     | [Email settings](../guides/smtp.md) of an app |
+| Group   | Server value                        | Organization value         | App value                                           |
+| ------- | ----------------------------------- | -------------------------- | --------------------------------------------------- |
+| `email` | The SMTP server of the installation | An SMTP server             | [Email settings](../guides/smtp.md) of an app       |
+| `login` | An OpenID Connect provider          | An OpenID Connect provider | The [OAuth2 secrets](../guides/oauth2.md) of an app |
 
 The `email` group of an organization has these fields.
 
@@ -56,11 +57,34 @@ The `email` group of an organization has these fields.
 
 An organization SMTP server may use a private address.
 
+The `login` group has these fields at both levels.
+
+| Field          | Required | Description                                                                            |
+| -------------- | -------- | -------------------------------------------------------------------------------------- |
+| `issuer`       | Yes      | The OpenID Connect issuer. The server discovers the endpoints of the provider from it. |
+| `clientId`     | Yes      | The client ID of the apps at the provider.                                             |
+| `clientSecret` | Yes      | The client secret of the apps at the provider.                                         |
+| `name`         | Yes      | The label of the login button.                                                         |
+| `icon`         | No       | The Font Awesome icon of the login button. Defaults to `user`.                         |
+| `scope`        | No       | The scope to request, which must contain `openid`. Defaults to `openid email profile`. |
+| `groupClaim`   | No       | The claim which holds the groups of the user. Defaults to `groups`.                    |
+
+Register `https://<studio-host>/callback` as a redirect URI of the client at the provider, where
+`<studio-host>` is the host of Appsemble Studio. The server logs users in with the authorization
+code flow and PKCE, keeps the state and nonce of a login in an encrypted cookie on the Studio host,
+and validates the issuer, audience and nonce of the ID token. It reads the user info endpoint when
+the provider has one. The provider must return the email address of the user.
+
+A locked `login` makes every app of its level log users in through the provider. It leaves the other
+login methods of the apps on, such as SAML, Appsemble login and password login.
+[Inherited login provider](../guides/oauth2.md#inherited-login-provider) describes how apps use the
+provider, which users it admits and what a changed `issuer` means for app members.
+
 ## App settings files
 
 The server and organization levels are YAML files of setting groups. Each group has a `value` and an
 optional `locked`. A secret in a value is a file: `passwordFile` holds the path of a file with the
-`password`.
+`password`, and `clientSecretFile` the path of a file with the `clientSecret`.
 
 ```yaml
 email:
@@ -77,7 +101,7 @@ email:
 
 The [Helm chart](helm.md) writes these files from its values `appSettings` and
 `organizationAppSettings`, with a Kubernetes Secret reference in place of each secret file:
-`passwordRef` in place of `passwordFile`. The
+`passwordRef` in place of `passwordFile` and `clientSecretRef` in place of `clientSecretFile`. The
 [chart README](https://gitlab.com/appsemble/appsemble/-/tree/main/config/charts/appsemble#organization-app-settings)
 describes the values.
 
@@ -95,6 +119,18 @@ email:
 ```
 
 Locking `email` without an SMTP server stops the server from starting.
+
+The server value of `login` comes from the file:
+
+```yaml
+login:
+  value:
+    issuer: https://login.example.com/realms/apps
+    clientId: appsemble-apps
+    clientSecretFile: /run/secrets/login-client-secret
+    name: Example account
+  locked: true
+```
 
 ## Organization values
 
