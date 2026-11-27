@@ -8,7 +8,7 @@ data:
   configuration.yaml: |
     {{- if .Values.organizationAppSettings }}
     {{- range $organizationId, $groups := .Values.organizationAppSettings }}
-    {{ $organizationId | quote }}:
+    {{ $organizationId | quote }}:{{ if not $groups }} {}{{ end }}
       {{- range $group, $setting := $groups }}
       {{ $group }}:
         {{- range $key, $value := $setting }}
