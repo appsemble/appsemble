@@ -27,7 +27,8 @@ import * as scaleContainers from './commands/scaleContainers.js';
 import * as start from './commands/start.js';
 import * as syncOrganizationBlocks from './commands/syncOrganizationBlocks.js';
 import './types.js';
-import { setArgv } from './utils/argv.js';
+import { loadServerAppSettings } from './utils/appSettings.js';
+import { argv, setArgv } from './utils/argv.js';
 
 process.title = 'appsemble-server';
 
@@ -83,11 +84,6 @@ const parser = yargs()
     type: 'string',
     implies: ['smtp-user', 'smtp-pass'],
   })
-  .option('app-email-locked', {
-    desc: 'Send app email through the SMTP server above, even for apps whose organization or app has its own.',
-    type: 'boolean',
-    default: false,
-  })
   .option('imap-host', {
     desc: 'The host of the IMAP server to connect to.',
     type: 'string',
@@ -114,7 +110,15 @@ const parser = yargs()
     type: 'boolean',
     default: false,
   })
-  .middleware([setArgv as (...args: Parameters<typeof setArgv>) => void, configureLogger])
+  .option('app-settings', {
+    desc: 'A YAML file with the server values and locks of the settings which apps inherit.',
+    type: 'string',
+  })
+  .middleware([
+    setArgv as (...args: Parameters<typeof setArgv>) => void,
+    configureLogger,
+    () => loadServerAppSettings(argv.appSettings),
+  ])
   .command(cleanup as CommandModule)
   .command(configureOrganizationAppSettings as unknown as CommandModule)
   .command(configureOrganizationSso as unknown as CommandModule)

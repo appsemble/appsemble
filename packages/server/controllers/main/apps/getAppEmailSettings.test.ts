@@ -73,7 +73,7 @@ describe('getAppEmailSettings', () => {
         "emailPort": 587,
         "emailSecure": true,
         "emailUser": null,
-        "inherited": null,
+        "setting": null,
       }
     `);
   });
@@ -89,7 +89,7 @@ describe('getAppEmailSettings', () => {
       emailHost: 'smtp.gmail.com',
       emailName: 'test@example.com',
       emailUser: 'example',
-      emailPassword: encrypt('password', 'key'),
+      emailPassword: encrypt('password', argv.aesSecret),
     });
 
     authorizeStudio(user);
@@ -106,7 +106,16 @@ describe('getAppEmailSettings', () => {
         "emailPort": 587,
         "emailSecure": true,
         "emailUser": "example",
-        "inherited": null,
+        "setting": {
+          "locked": false,
+          "source": "app",
+          "value": {
+            "host": "smtp.gmail.com",
+            "port": 587,
+            "secure": true,
+            "user": "example",
+          },
+        },
       }
     `);
   });
@@ -136,7 +145,7 @@ describe('getAppEmailSettings', () => {
     authorizeStudio(user);
     const response = await request.get(`/api/apps/${app.id}/email`);
 
-    expect(response.data.inherited).toStrictEqual({
+    expect(response.data.setting).toStrictEqual({
       source: 'organization',
       locked: false,
       value: {
@@ -168,12 +177,39 @@ describe('getAppEmailSettings', () => {
     authorizeStudio(user);
     const response = await request.get(`/api/apps/${app.id}/email`);
 
-    expect(response.data.inherited).toStrictEqual({
+    expect(response.data.setting).toStrictEqual({
       source: 'server',
       locked: false,
       value: { host: 'smtp.appsemble.app', port: 587, secure: false, user: 'appsemble' },
     });
     expect(JSON.stringify(response.data)).not.toContain('server-password');
+  });
+
+  it('should show a locked organization connection over the app’s own, which stays stored', async () => {
+    const app = await App.create({
+      definition: { name: 'Test App', defaultPage: 'Test Page' },
+      path: 'test-app',
+      vapidPublicKey: 'a',
+      vapidPrivateKey: 'b',
+      OrganizationId: organization.id,
+      emailHost: 'smtp.gmail.com',
+      emailUser: 'example',
+      emailPassword: encrypt('password', argv.aesSecret),
+    });
+    await OrganizationAppSetting.create({
+      OrganizationId: organization.id,
+      group: 'email',
+      value: { host: 'smtp.amsterdam.example', port: 587, secure: false, from: 'apps@example.com' },
+      locked: true,
+    });
+
+    authorizeStudio(user);
+    const response = await request.get(`/api/apps/${app.id}/email`);
+
+    expect(response.data).toMatchObject({
+      emailHost: 'smtp.gmail.com',
+      setting: { source: 'organization', locked: true, value: { host: 'smtp.amsterdam.example' } },
+    });
   });
 
   it('should check for the EditAppSettings permission', async () => {

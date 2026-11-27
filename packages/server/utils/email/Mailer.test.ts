@@ -1,10 +1,12 @@
 // eslint-disable-next-line n/prefer-global/console -- Vitest's global console lacks the Console class.
 import { Console } from 'node:console';
-import { type AddressInfo, createServer as createTcpServer, type Socket } from 'node:net';
+import { mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { Writable } from 'node:stream';
 
 import { logger } from '@appsemble/node-utils';
-import { PredefinedOrganizationRole } from '@appsemble/types';
+import { type AppEmailConnection, PredefinedOrganizationRole } from '@appsemble/types';
 import { defaultLocale } from '@appsemble/utils';
 import { setTestApp } from 'axios-test-instance';
 import { type ImapFlow, type MailboxLockObject } from 'imapflow';
@@ -20,11 +22,13 @@ import {
   OrganizationMember,
   User,
 } from '../../models/index.js';
+import { loadServerAppSettings } from '../appSettings.js';
 import { type Argv, argv, setArgv } from '../argv.js';
 import { createServer } from '../createServer.js';
 import { encrypt } from '../crypto.js';
 import { createTestUser } from '../test/authorization.js';
 import { countConnections } from '../test/countConnections.js';
+import { type ReceivedEmail, receiveEmail } from '../test/receiveEmail.js';
 
 let mailer: Mailer;
 
@@ -33,58 +37,6 @@ const baseArgv: Partial<Argv> = {
   smtpFrom: 'test@example.com',
   aesSecret: 'testSecret',
 };
-
-/**
- * Listen on 127.0.0.1 for an email delivered over SMTP.
- *
- * The server is closed when the current test finishes.
- *
- * @returns The port listened on, and the message data received so far.
- */
-async function receiveEmail(): Promise<{ message: string; port: number }> {
-  const smtp = { message: '', port: 0 };
-  const sockets: Socket[] = [];
-  const server = createTcpServer((socket) => {
-    sockets.push(socket);
-    let receivingData = false;
-    socket.write('220 localhost ESMTP\r\n');
-    socket.on('data', (chunk) => {
-      if (receivingData) {
-        smtp.message += chunk;
-        if (smtp.message.endsWith('\r\n.\r\n')) {
-          receivingData = false;
-          socket.write('250 OK\r\n');
-        }
-        return;
-      }
-      switch (String(chunk).slice(0, 4).toUpperCase()) {
-        case 'EHLO':
-          socket.write('250-localhost\r\n250 AUTH PLAIN\r\n');
-          break;
-        case 'AUTH':
-          socket.write('235 OK\r\n');
-          break;
-        case 'DATA':
-          receivingData = true;
-          socket.write('354 OK\r\n');
-          break;
-        default:
-          socket.write('250 OK\r\n');
-      }
-    });
-  });
-  onTestFinished(() => {
-    for (const socket of sockets) {
-      socket.destroy();
-    }
-    server.close();
-  });
-  await new Promise<void>((resolve) => {
-    server.listen(0, '127.0.0.1', resolve);
-  });
-  smtp.port = (server.address() as AddressInfo).port;
-  return smtp;
-}
 
 describe('Mailer', () => {
   beforeEach(() => {
@@ -312,11 +264,8 @@ describe('Mailer', () => {
 
       expect(mailer.transport.sendMail).toHaveBeenCalledWith({
         attachments: [],
-        from: 'Appsemble <test@example.com>',
-        headers: {
-          from: 'Appsemble <test@example.com>',
-          replyTo: 'Appsemble <test@example.com>',
-        },
+        from: { name: 'Appsemble', address: 'test@example.com' },
+        replyTo: { name: 'Appsemble', address: 'test@example.com' },
         html: `<!doctype html>
 <html lang="en">
 <head>
@@ -384,11 +333,8 @@ _Test App_
 
       expect(mailer.transport.sendMail).toHaveBeenCalledWith({
         attachments: [],
-        from: 'Appsemble <test@example.com>',
-        headers: {
-          from: 'Appsemble <test@example.com>',
-          replyTo: 'Appsemble <test@example.com>',
-        },
+        from: { name: 'Appsemble', address: 'test@example.com' },
+        replyTo: { name: 'Appsemble', address: 'test@example.com' },
         html: `<!doctype html>
 <html lang="en">
 <head>
@@ -444,11 +390,8 @@ _Test App_
 
       expect(mailer.transport.sendMail).toHaveBeenCalledWith({
         attachments: [],
-        from: 'Appsemble <test@example.com>',
-        headers: {
-          from: 'Appsemble <test@example.com>',
-          replyTo: 'Appsemble <test@example.com>',
-        },
+        from: { name: 'Appsemble', address: 'test@example.com' },
+        replyTo: { name: 'Appsemble', address: 'test@example.com' },
         html: `<!doctype html>
 <html lang="en">
 <head>
@@ -491,11 +434,8 @@ _Test App_
 
       expect(mailer.transport.sendMail).toHaveBeenCalledWith({
         attachments: [],
-        from: 'Appsemble <test@example.com>',
-        headers: {
-          from: 'Appsemble <test@example.com>',
-          replyTo: 'Appsemble <test@example.com>',
-        },
+        from: { name: 'Appsemble', address: 'test@example.com' },
+        replyTo: { name: 'Appsemble', address: 'test@example.com' },
         html: `<!doctype html>
 <html lang="en">
 <head>
@@ -538,11 +478,8 @@ _Test App_
 
       expect(mailer.transport.sendMail).toHaveBeenCalledWith({
         attachments: [],
-        from: 'Appsemble <test@example.com>',
-        headers: {
-          from: 'Appsemble <test@example.com>',
-          replyTo: 'Appsemble <test@example.com>',
-        },
+        from: { name: 'Appsemble', address: 'test@example.com' },
+        replyTo: { name: 'Appsemble', address: 'test@example.com' },
         html: `<!doctype html>
 <html lang="en">
 <head>
@@ -706,11 +643,8 @@ _Test App_
       });
       expect(mailer.transport.sendMail).toHaveBeenCalledWith({
         to: 'Me <test@example.com>',
-        from: 'test@example.com <test@example.com>',
-        headers: {
-          from: 'test@example.com <test@example.com>',
-          replyTo: 'test@example.com <test@example.com>',
-        },
+        from: { name: 'test@example.com', address: 'test@example.com' },
+        replyTo: { name: 'test@example.com', address: 'test@example.com' },
         cc: 'test+cc@example.com',
         bcc: 'test+bcc@example.com',
         subject: 'Test',
@@ -751,11 +685,8 @@ _Test App_
       });
       expect(mailer.transport.sendMail).toHaveBeenCalledWith({
         to: 'Me <test@example.com>',
-        from: 'test@example.com <test@example.com>',
-        headers: {
-          from: 'test@example.com <test@example.com>',
-          replyTo: 'test@example.com <test@example.com>',
-        },
+        from: { name: 'test@example.com', address: 'test@example.com' },
+        replyTo: { name: 'test@example.com', address: 'test@example.com' },
         subject: 'Test',
         text: 'Test',
         html: '<p>Test</p>',
@@ -1101,30 +1032,29 @@ _Test App_
   });
 
   describe('app SMTP settings', () => {
+    let app: App;
+
     function sendAppEmail(emailHost: string, emailPort: number): Promise<void> {
       return mailer.sendEmail({
         to: 'test@example.com',
         subject: 'Test',
         text: 'Test',
         html: '<p>Test</p>',
-        app: {
-          id: 1,
-          demoMode: false,
+        app: app.set({
           emailHost,
           emailName: 'Test',
           emailPassword: encrypt('secret', baseArgv.aesSecret!),
           emailPort,
           emailSecure: false,
           emailUser: 'user@example.com',
-        },
+        }),
       });
     }
 
     beforeEach(async () => {
       vi.stubEnv('VITEST_CONF_ALLOW_PRIVATE_IP_PROXY', '');
       await Organization.create({ id: 'testorganization' });
-      await App.create({
-        id: 1,
+      app = await App.create({
         OrganizationId: 'testorganization',
         definition: { name: 'Test', defaultPage: 'Test' },
         vapidPublicKey: 'a',
@@ -1160,17 +1090,34 @@ _Test App_
 
       expect(smtp.message).toContain('Subject: Test');
     });
+
+    it('should close the connection to the app’s SMTP server after sending', async () => {
+      vi.stubEnv('SSRF_ALLOW_IP_ADDRESS_LIST', '127.0.0.1');
+      const smtp = await receiveEmail();
+
+      await sendAppEmail('127.0.0.1', smtp.port);
+
+      await vi.waitFor(() => expect(smtp.closed).toBe(1));
+    });
   });
 
   describe('inherited SMTP connection', () => {
     let app: App;
-    let serverSendMail: Mock;
+    let serverSmtp: ReceivedEmail;
 
     beforeEach(async () => {
       // An installation's own relay may listen on a private address.
       vi.stubEnv('VITEST_CONF_ALLOW_PRIVATE_IP_PROXY', '');
-      serverSendMail = vi.fn();
-      mailer.transport = { sendMail: serverSendMail } as Partial<Transporter> as Transporter;
+      serverSmtp = await receiveEmail();
+      setArgv({
+        ...baseArgv,
+        smtpHost: '127.0.0.1',
+        smtpPort: serverSmtp.port,
+        smtpUser: 'appsemble',
+        smtpPass: 'server-password',
+        smtpFrom: 'Appsemble <noreply@appsemble.example>',
+      });
+      mailer = new Mailer(argv);
       await Organization.create({ id: 'amsterdam', name: 'Amsterdam' });
       app = await App.create({
         OrganizationId: 'amsterdam',
@@ -1180,11 +1127,16 @@ _Test App_
       });
     });
 
-    afterEach(() => {
+    afterEach(async () => {
+      mailer.transport.close();
       vi.unstubAllEnvs();
+      await loadServerAppSettings();
     });
 
-    async function setOrganizationConnection(port: number, locked = false): Promise<void> {
+    async function setOrganizationConnection(
+      port: number,
+      { locked = false, ...value }: Partial<AppEmailConnection> & { locked?: boolean } = {},
+    ): Promise<void> {
       await OrganizationAppSetting.create({
         locked,
         OrganizationId: 'amsterdam',
@@ -1195,8 +1147,20 @@ _Test App_
           secure: false,
           user: 'apps@amsterdam.example',
           name: 'City of Amsterdam',
+          ...value,
         },
         secrets: encrypt(JSON.stringify({ password: 'secret' }), baseArgv.aesSecret!),
+      });
+    }
+
+    async function setAppConnection(port: number): Promise<void> {
+      vi.stubEnv('SSRF_ALLOW_IP_ADDRESS_LIST', '127.0.0.1');
+      await app.update({
+        emailHost: '127.0.0.1',
+        emailPort: port,
+        emailSecure: false,
+        emailUser: 'permits@example.com',
+        emailPassword: encrypt('secret', baseArgv.aesSecret!),
       });
     }
 
@@ -1217,8 +1181,59 @@ _Test App_
 
       await sendAppEmail();
 
+      expect(smtp.mailFrom).toStrictEqual(['apps@amsterdam.example']);
       expect(smtp.message).toContain('From: City of Amsterdam <apps@amsterdam.example>');
-      expect(serverSendMail).not.toHaveBeenCalled();
+      expect(serverSmtp.message).toBe('');
+    });
+
+    it('should send from the sender address of the organization connection', async () => {
+      const smtp = await receiveEmail();
+      await setOrganizationConnection(smtp.port, { from: 'parkeren@amsterdam.example' });
+
+      await sendAppEmail();
+
+      expect(smtp.mailFrom).toStrictEqual(['parkeren@amsterdam.example']);
+      expect(smtp.message).toContain('From: City of Amsterdam <parkeren@amsterdam.example>');
+    });
+
+    it('should send through an organization relay without authentication', async () => {
+      const smtp = await receiveEmail();
+      await OrganizationAppSetting.create({
+        OrganizationId: 'amsterdam',
+        group: 'email',
+        value: {
+          host: '127.0.0.1',
+          port: smtp.port,
+          secure: false,
+          from: 'apps@amsterdam.example',
+        },
+      });
+
+      await sendAppEmail();
+
+      expect(smtp.mailFrom).toStrictEqual(['apps@amsterdam.example']);
+      expect(smtp.message).toContain('Subject: Your permit');
+    });
+
+    it('should keep a sender name with address syntax in it intact', async () => {
+      const smtp = await receiveEmail();
+      await setOrganizationConnection(smtp.port);
+      await app.update({ emailName: 'Amsterdam: Parking (permits)' });
+
+      await sendAppEmail();
+
+      expect(smtp.message).toContain(
+        'From: "Amsterdam: Parking (permits)" <apps@amsterdam.example>',
+      );
+    });
+
+    it('should close the connection to the organization’s SMTP server after sending', async () => {
+      const smtp = await receiveEmail();
+      await setOrganizationConnection(smtp.port);
+
+      await sendAppEmail();
+
+      await vi.waitFor(() => expect(smtp.closed).toBe(1));
     });
 
     it('should name emails after the app when the app names its emails', async () => {
@@ -1247,17 +1262,10 @@ _Test App_
     });
 
     it('should prefer the app’s own connection over its organization’s', async () => {
-      vi.stubEnv('SSRF_ALLOW_IP_ADDRESS_LIST', '127.0.0.1');
       const organizationSmtp = await receiveEmail();
       const appSmtp = await receiveEmail();
       await setOrganizationConnection(organizationSmtp.port);
-      await app.update({
-        emailHost: '127.0.0.1',
-        emailPort: appSmtp.port,
-        emailSecure: false,
-        emailUser: 'permits@example.com',
-        emailPassword: encrypt('secret', baseArgv.aesSecret!),
-      });
+      await setAppConnection(appSmtp.port);
 
       await sendAppEmail();
 
@@ -1266,17 +1274,10 @@ _Test App_
     });
 
     it('should send through a locked organization connection despite the app’s own', async () => {
-      vi.stubEnv('SSRF_ALLOW_IP_ADDRESS_LIST', '127.0.0.1');
       const organizationSmtp = await receiveEmail();
       const appSmtp = await receiveEmail();
-      await setOrganizationConnection(organizationSmtp.port, true);
-      await app.update({
-        emailHost: '127.0.0.1',
-        emailPort: appSmtp.port,
-        emailSecure: false,
-        emailUser: 'permits@example.com',
-        emailPassword: encrypt('secret', baseArgv.aesSecret!),
-      });
+      await setOrganizationConnection(organizationSmtp.port, { locked: true });
+      await setAppConnection(appSmtp.port);
 
       await sendAppEmail();
 
@@ -1284,17 +1285,22 @@ _Test App_
       expect(appSmtp.message).toBe('');
     });
 
-    it('should send through a locked server connection despite the organization’s', async () => {
-      setArgv({ ...baseArgv, smtpHost: 'smtp.example.com', appEmailLocked: true });
+    it('should send through a locked server connection despite the organization’s and app’s', async () => {
+      const directory = await mkdtemp(join(tmpdir(), 'appsemble-mailer-'));
+      onTestFinished(() => rm(directory, { recursive: true, force: true }));
+      await writeFile(join(directory, 'app-settings.yaml'), 'email:\n  locked: true\n');
+      await loadServerAppSettings(join(directory, 'app-settings.yaml'));
       const organizationSmtp = await receiveEmail();
+      const appSmtp = await receiveEmail();
       await setOrganizationConnection(organizationSmtp.port);
+      await setAppConnection(appSmtp.port);
 
       await sendAppEmail();
 
-      expect(serverSendMail).toHaveBeenCalledWith(
-        expect.objectContaining({ subject: 'Your permit' }),
-      );
+      expect(serverSmtp.mailFrom).toStrictEqual(['noreply@appsemble.example']);
+      expect(serverSmtp.message).toContain('Subject: Your permit');
       expect(organizationSmtp.message).toBe('');
+      expect(appSmtp.message).toBe('');
     });
 
     it('should send through the server when the organization has no connection', async () => {
@@ -1308,9 +1314,7 @@ _Test App_
 
       await sendAppEmail();
 
-      expect(serverSendMail).toHaveBeenCalledWith(
-        expect.objectContaining({ from: 'Appsemble <test@example.com>' }),
-      );
+      expect(serverSmtp.message).toContain('From: Appsemble <noreply@appsemble.example>');
     });
   });
 

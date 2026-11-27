@@ -36,9 +36,8 @@ import {
   transactional,
   User,
 } from '../../models/index.js';
-import { getInheritedAppSetting } from '../appSettings.js';
+import { resolveAppSetting } from '../appSettings.js';
 import { argv } from '../argv.js';
-import { decrypt } from '../crypto.js';
 
 const supportedLanguages = getSupportedLanguages();
 
@@ -124,19 +123,9 @@ export interface SendMailOptions {
   attachments?: MailerSendMailOptions['attachments'];
 
   /**
-   * An app containing custom SMTP settings.
+   * The app which sends the email, loaded with its `OrganizationId` and email settings.
    */
-  app?: Pick<
-    App,
-    | 'demoMode'
-    | 'emailHost'
-    | 'emailName'
-    | 'emailPassword'
-    | 'emailPort'
-    | 'emailSecure'
-    | 'emailUser'
-    | 'id'
-  >;
+  app?: App;
 }
 
 type MailerArgs = Partial<
@@ -386,18 +375,7 @@ export class Mailer {
       subject,
       html,
       text,
-      app: app
-        ? {
-            id: app.id ?? appId,
-            demoMode: app.demoMode,
-            emailHost: app.emailHost,
-            emailName: app.emailName,
-            emailPassword: app.emailPassword,
-            emailPort: app.emailPort,
-            emailSecure: app.emailSecure,
-            emailUser: app.emailUser,
-          }
-        : undefined,
+      app,
       attachments,
     };
 
@@ -493,45 +471,21 @@ export class Mailer {
     text,
     to,
   }: SendMailOptions): Promise<void> {
-    let { transport } = this;
-    let sender = argv.smtpFrom;
-    let senderName: string | undefined;
-    let usesServerConnection = true;
-    const inherited = app
-      ? await getInheritedAppSetting(
-          'email',
-          (await App.findByPk(app.id, { attributes: ['OrganizationId'] }))!.OrganizationId,
-        )
-      : null;
-    if (app?.emailHost && app.emailUser && app.emailPassword && !inherited?.locked) {
-      const smtpPass = decrypt(app.emailPassword, argv.aesSecret);
-      const mailer = new Mailer({
-        getSocket: getSSRFProtectedSocket,
-        smtpFrom: from,
-        smtpHost: app.emailHost,
-        smtpPass,
-        smtpPort: app.emailPort,
-        smtpSecure: app.emailSecure,
-        smtpUser: app.emailUser,
-      });
-
-      ({ transport } = mailer);
-      sender = app.emailUser;
-      usesServerConnection = false;
-    } else if (inherited?.source === 'organization') {
-      // The connection is part of the deployment configuration, so it may use a private address.
-      ({ transport } = new Mailer({
-        smtpFrom: from,
-        smtpHost: inherited.value.host,
-        smtpPass: inherited.secrets.password,
-        smtpPort: inherited.value.port,
-        smtpSecure: inherited.value.secure,
-        smtpUser: inherited.value.user,
-      }));
-      sender = inherited.value.user!;
-      senderName = inherited.value.name;
-      usesServerConnection = false;
-    }
+    const setting = app ? await resolveAppSetting('email', app) : null;
+    // The connection of an app or organization serves this email only.
+    const ownConnection = setting && setting.source !== 'server';
+    const transport = ownConnection
+      ? new Mailer({
+          // An organization connection is part of the deployment configuration, so it may use a
+          // private address.
+          getSocket: setting.source === 'app' ? getSSRFProtectedSocket : undefined,
+          smtpHost: setting.value.host,
+          smtpPass: setting.secrets.password,
+          smtpPort: setting.value.port,
+          smtpSecure: setting.value.secure,
+          smtpUser: setting.value.user,
+        }).transport
+      : this.transport;
 
     if (!transport) {
       logger.warn('SMTP hasn’t been configured. Not sending real email.');
@@ -543,14 +497,16 @@ export class Mailer {
       }
     }
 
-    if (usesServerConnection) {
+    if (!ownConnection) {
       await this.tryRateLimiting({ app });
     }
 
-    const parsed = addrs.parseOneAddress(sender) as ParsedMailbox;
-    const headers: Record<string, string> = {};
-    headers.from = `${from || app?.emailName || senderName || 'Appsemble'} <${parsed?.address}>`;
-    headers.replyTo = replyTo ?? headers.from;
+    const sender = {
+      name: from || app?.emailName || setting?.value.name || 'Appsemble',
+      address: (setting
+        ? (setting.value.from ?? setting.value.user)
+        : (addrs.parseOneAddress(argv.smtpFrom) as ParsedMailbox | null)?.address) as string,
+    };
 
     const loggingMessage = ['Sending email:', `To: ${to}`];
     if (cc) {
@@ -559,10 +515,7 @@ export class Mailer {
     if (bcc) {
       loggingMessage.push(`BCC: ${bcc}`);
     }
-    if (headers) {
-      loggingMessage.push(`Headers: ${JSON.stringify(headers)}`);
-    }
-    loggingMessage.push(`Subject: ${subject}`);
+    loggingMessage.push(`From: ${JSON.stringify(sender)}`, `Subject: ${subject}`);
     // The body can hold verification and password reset links and personal data. It is logged
     // only without SMTP, where the log is how a developer reads the email.
     if (!transport) {
@@ -583,13 +536,13 @@ export class Mailer {
         await transport.sendMail({
           ...(cc ? { cc } : {}),
           ...(bcc ? { bcc } : {}),
+          from: sender,
           html,
-          headers,
+          replyTo: replyTo ?? sender,
           subject,
           text,
           to,
           attachments,
-          from: headers.from,
         });
       } catch (error: any) {
         throw new EmailError(
@@ -598,8 +551,7 @@ export class Mailer {
             'Something went wrong when sending the email.',
         );
       } finally {
-        // The connection of an app or organization serves this email only.
-        if (transport !== this.transport) {
+        if (ownConnection) {
           transport.close();
         }
       }
@@ -611,8 +563,9 @@ export class Mailer {
       const message = await new MailComposer({
         ...(cc ? { cc } : {}),
         ...(bcc ? { bcc } : {}),
+        from: sender,
         html,
-        headers,
+        replyTo: replyTo ?? sender,
         subject,
         text,
         to,

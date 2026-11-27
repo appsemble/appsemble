@@ -2,7 +2,13 @@ import { PredefinedOrganizationRole } from '@appsemble/types';
 import { request, setTestApp } from 'axios-test-instance';
 import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
-import { App, Organization, OrganizationMember, type User } from '../../../models/index.js';
+import {
+  App,
+  Organization,
+  OrganizationAppSetting,
+  OrganizationMember,
+  type User,
+} from '../../../models/index.js';
 import { setArgv } from '../../../utils/argv.js';
 import { createServer } from '../../../utils/createServer.js';
 import { encrypt } from '../../../utils/crypto.js';
@@ -54,6 +60,22 @@ describe('deleteAppEmailSettings', () => {
       emailPort: 587,
       emailSecure: true,
     });
+  });
+
+  it('should keep the app’s own SMTP connection while its organization locks its own', async () => {
+    await OrganizationAppSetting.create({
+      OrganizationId: 'testorganization',
+      group: 'email',
+      value: { host: 'smtp.amsterdam.example', port: 587, secure: false, from: 'apps@example.com' },
+      locked: true,
+    });
+
+    authorizeStudio(user);
+    const response = await request.delete(`/api/apps/${app.id}/email`);
+    await app.reload();
+
+    expect(response.status).toBe(403);
+    expect(app.emailHost).toBe('smtp.example.com');
   });
 
   it('should require permission to update the app settings', async () => {

@@ -38,18 +38,18 @@ export const pathItems: OpenAPIV3.PathItemObject = {
                   type: 'boolean',
                   description: 'Whether TLS is being used.',
                 },
-                inherited: {
+                setting: {
                   description: `
-                    The SMTP connection which the app uses without one of its own, without its
-                    password.
+                    The SMTP connection which the app uses, without its password, or null if it has
+                    none.
                   `,
                   nullable: true,
                   type: 'object',
                   properties: {
                     source: {
                       type: 'string',
-                      enum: ['organization', 'server'],
-                      description: 'Whether the organization or the server sets the connection.',
+                      enum: ['app', 'organization', 'server'],
+                      description: 'Whether the app, its organization or the server sets it.',
                     },
                     locked: {
                       type: 'boolean',
@@ -62,6 +62,7 @@ export const pathItems: OpenAPIV3.PathItemObject = {
                         port: { type: 'integer' },
                         secure: { type: 'boolean' },
                         user: { type: 'string' },
+                        from: { type: 'string' },
                         name: { type: 'string' },
                       },
                     },
