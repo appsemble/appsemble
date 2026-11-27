@@ -19,6 +19,7 @@ import {
   BlockVersion,
   getAppDB,
   Organization,
+  OrganizationAppSetting,
   OrganizationMember,
   OrganizationSubscription,
   type User,
@@ -1468,6 +1469,36 @@ describe('patchApp', () => {
         "inherited": null,
       }
     `);
+  });
+
+  it('should refuse an SMTP server of the app when its organization locks its own', async () => {
+    const app = await App.create({
+      definition: { name: 'Test App', defaultPage: 'Test Page' },
+      path: 'test-app',
+      vapidPublicKey: 'a',
+      vapidPrivateKey: 'b',
+      OrganizationId: organization.id,
+    });
+    await OrganizationAppSetting.create({
+      OrganizationId: organization.id,
+      group: 'email',
+      value: { host: 'smtp.example.com', port: 587, secure: false, user: 'apps@example.com' },
+      locked: true,
+    });
+
+    authorizeStudio(user);
+    const response = await request.patch(
+      `/api/apps/${app.id}`,
+      createFormData({
+        emailHost: 'smtp.google.com',
+        emailUser: 'user',
+        emailPassword: 'password',
+      }),
+    );
+    await app.reload();
+
+    expect(response.status).toBe(403);
+    expect(app.emailHost).toBeNull();
   });
 
   it('should not update a non-existent app', async () => {

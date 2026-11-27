@@ -455,6 +455,24 @@
         }
       }
     },
+    "appSettings": {
+      "description": "The settings which every app uses unless its organization or the app sets its own.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "email": {
+          "description": "The SMTP connection of `smtpSecret` serves app emails.",
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "locked": {
+              "description": "Send all app emails through the SMTP connection of `smtpSecret`.",
+              "type": "boolean"
+            }
+          }
+        }
+      }
+    },
     "organizationAppSettings": {
       "description": "Settings which the apps of an organization use unless they set their own, keyed by organization ID.",
       "type": "object",
@@ -506,6 +524,10 @@
               "name": {
                 "type": "string",
                 "minLength": 1
+              },
+              "locked": {
+                "description": "Refuse the apps of the organization an SMTP connection of their own.",
+                "type": "boolean"
               }
             }
           }

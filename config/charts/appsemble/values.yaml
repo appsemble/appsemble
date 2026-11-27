@@ -113,6 +113,10 @@ organizationSso: {}
 
 organizationSsoIssuers: []
 
+appSettings:
+  email:
+    locked: false
+
 organizationAppSettings: {}
 
 provision: null

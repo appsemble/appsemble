@@ -310,6 +310,12 @@ export interface Argv {
   smtpSecure: boolean;
 
   /**
+   * Whether apps must send email through the SMTP server of the server, even when their
+   * organization or the app has its own.
+   */
+  appEmailLocked?: boolean;
+
+  /**
    * Secret used to authorize incoming postal webhooks.
    *
    * @default false
@@ -768,6 +774,7 @@ const defaults: Argv = {
   // @ts-expect-error 2322 undefined is not assignable to type (strictNullChecks)
   smtpPass: undefined,
   smtpSecure: false,
+  appEmailLocked: false,
   // @ts-expect-error 2322 undefined is not assignable to type (strictNullChecks)
   postalSecret: undefined,
   // @ts-expect-error 2322 undefined is not assignable to type (strictNullChecks)

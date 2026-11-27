@@ -51,4 +51,9 @@ export type InheritedAppSettingGroup = keyof InheritedAppSettings;
 export interface InheritedAppSetting<G extends InheritedAppSettingGroup> {
   source: Exclude<AppSettingSource, 'app'>;
   value: InheritedAppSettings[G];
+
+  /**
+   * Whether the system administrator fixed the value, so an app cannot have its own.
+   */
+  locked: boolean;
 }
