@@ -1590,6 +1590,7 @@ describe('app', () => {
           'clientId',
           'clientSecret',
         ],
+        where: { inherited: false },
       }))!;
 
       expect({
@@ -2675,6 +2676,7 @@ describe('app', () => {
           'clientId',
           'clientSecret',
         ],
+        where: { inherited: false },
       }))!;
 
       expect({
@@ -2773,7 +2775,9 @@ describe('app', () => {
         variables: (await appDB.AppVariable.findAll()).map(({ name }) => name),
         service: (await appDB.AppServiceSecret.findAll()).map(({ name }) => name),
         saml: (await appDB.AppSamlSecret.findAll()).map(({ name }) => name),
-        oauth2: (await appDB.AppOAuth2Secret.findAll()).map(({ name }) => name),
+        oauth2: (await appDB.AppOAuth2Secret.findAll({ where: { inherited: false } })).map(
+          ({ name }) => name,
+        ),
       }).toStrictEqual({
         variables: ['old-variable'],
         service: ['new-service'],
