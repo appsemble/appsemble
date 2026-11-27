@@ -28,6 +28,8 @@ spec:
         app.kubernetes.io/name: {{ include "appsemble.name" . }}
       annotations:
         {{ include "appsemble.gitlab" . | indent 10 }}
+        # The server reads its app settings at startup.
+        checksum/app-settings: {{ include "appsemble.appSettings.server" . | sha256sum }}
     spec:
       serviceAccountName: {{ include "appsemble.fullname" . }}-serviceaccount
       enableServiceLinks: false
@@ -156,10 +158,6 @@ spec:
                 secretKeyRef:
                   name: {{ . | quote }}
                   key: from
-            {{- end }}
-            {{- if .Values.appSettings.email.locked }}
-            - name: APP_EMAIL_LOCKED
-              value: 'true'
             {{- end }}
             {{- with .Values.imapSecret }}
             - name: IMAP_HOST
@@ -295,6 +293,7 @@ spec:
             - name: SLOW_QUERY_THRESHOLD
               value: {{ .Values.slowQueryThreshold | quote }}
             {{- end }}
+{{ include "appsemble.appSettings.server.env" . | indent 12 }}
 {{ include "appsemble.trustedCaBundle.env" . | indent 12 }}
             # NODE_EXTRA_CA_CERTS names one file, so the trusted CA bundle replaces the Mailpit
             # certificate.
@@ -310,6 +309,7 @@ spec:
               mountPath: /tmp/mailpit.crt
               subPath: tls.crt
           {{- end }}
+{{ include "appsemble.appSettings.server.volumeMounts" . | indent 12 }}
 {{ include "appsemble.trustedCaBundle.volumeMount" . | indent 12 }}
       volumes:
         - name: tmp-volume
@@ -319,6 +319,7 @@ spec:
           secret:
             secretName: {{ .Values.mailpit.mailpit.smtp.tls.secretName }}
       {{- end }}
+{{ include "appsemble.appSettings.server.volumes" . | indent 8 }}
 {{ include "appsemble.trustedCaBundle.volume" . | indent 8 }}
       {{- with .Values.hostAliases }}
       hostAliases:
