@@ -4,6 +4,7 @@ import {
   type InheritedAppSettings,
 } from '@appsemble/types';
 import { type Schema } from 'jsonschema';
+import { type Transaction } from 'sequelize';
 
 import { argv } from './argv.js';
 import { decrypt } from './crypto.js';
@@ -111,12 +112,14 @@ export const appSettingGroups: {
  *
  * @param group The setting group.
  * @param organizationId The ID of the organization.
+ * @param transaction The transaction to read the organization's value in.
  * @returns A locked server default, else the organization's value, else the server default, else
  *   `null`.
  */
 export async function getInheritedAppSetting<G extends InheritedAppSettingGroup>(
   group: G,
   organizationId: string,
+  transaction?: Transaction | null,
 ): Promise<InheritedAppSettingWithSecrets<G> | null> {
   const server = appSettingGroups[group].server();
   if (server?.locked) {
@@ -125,6 +128,7 @@ export async function getInheritedAppSetting<G extends InheritedAppSettingGroup>
   const setting = await OrganizationAppSetting.findOne({
     attributes: ['value', 'secrets', 'locked'],
     where: { OrganizationId: organizationId, group },
+    transaction,
   });
   if (setting) {
     return {

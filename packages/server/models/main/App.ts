@@ -11,7 +11,7 @@ import {
   type ProjectImplementations,
 } from '@appsemble/types';
 import { omit } from 'lodash-es';
-import { type DestroyOptions } from 'sequelize';
+import { type CreateOptions, type DestroyOptions } from 'sequelize';
 import {
   AllowNull,
   AfterDestroy,
@@ -327,9 +327,15 @@ export class App extends Model {
   declare messages?: AppsembleMessages;
 
   @BeforeCreate
-  static async beforeCreateHook(instance: App): Promise<void> {
+  static async beforeCreateHook(instance: App, { transaction }: CreateOptions): Promise<void> {
     if (!instance.dbHost && !instance.dbPort && !instance.dbUser && !instance.dbPassword) {
-      const inherited = (await getInheritedAppSetting('database', instance.OrganizationId))!;
+      // The queries join the transaction which creates the app, so concurrent app creations never
+      // wait for each other's connections.
+      const inherited = (await getInheritedAppSetting(
+        'database',
+        instance.OrganizationId,
+        transaction,
+      ))!;
       const own =
         inherited.locked || !instance.path
           ? null
@@ -340,6 +346,7 @@ export class App extends Model {
                 path: instance.path,
                 group: 'database',
               },
+              transaction,
             });
       const { secrets, source, value } = own
         ? {

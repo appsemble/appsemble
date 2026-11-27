@@ -49,14 +49,15 @@ function databaseServer(databaseUser: string): Record<string, unknown> {
   };
 }
 
+function appForm(OrganizationId: string, name: string): ReturnType<typeof createFormData> {
+  return createFormData({
+    OrganizationId,
+    yaml: `name: ${name}\ndefaultPage: Page\npages:\n  - name: Page\n    blocks:\n      - type: test\n        version: 0.0.0\n`,
+  });
+}
+
 async function createApp(OrganizationId: string, name: string): Promise<AppType> {
-  const { data } = await request.post<AppType>(
-    '/api/apps',
-    createFormData({
-      OrganizationId,
-      yaml: `name: ${name}\ndefaultPage: Page\npages:\n  - name: Page\n    blocks:\n      - type: test\n        version: 0.0.0\n`,
-    }),
-  );
+  const { data } = await request.post<AppType>('/api/apps', appForm(OrganizationId, name));
   return data;
 }
 
@@ -299,6 +300,20 @@ describe('inherited database server', () => {
       locked: true,
     });
     expect(await databaseOwners()).toStrictEqual({ [`app-${app.id}`]: serverUser });
+  });
+
+  it('should validate many new apps at once', async () => {
+    const responses = await Promise.all(
+      Array.from({ length: 8 }, (unused, index) =>
+        request.post('/api/apps', appForm('testorganization', `App ${index}`), {
+          params: { dryRun: true },
+        }),
+      ),
+    );
+
+    expect(responses.map(({ status }) => status)).toStrictEqual(
+      Array.from({ length: 8 }, () => 204),
+    );
   });
 
   it('should drop the database on the database server of its organization with the app', async () => {
