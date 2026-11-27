@@ -14,9 +14,22 @@ export async function verifyCurrentUserOAuth2AppConsent(ctx: Context): Promise<v
     user: authSubject,
   } = ctx;
   const app = await App.findByPk(appId, {
-    attributes: ['definition', 'domain', 'id', 'path', 'OrganizationId'],
+    attributes: [
+      'definition',
+      'domain',
+      'id',
+      'path',
+      'OrganizationId',
+      'showAppsembleOAuth2Login',
+    ],
   });
   assertKoaCondition(app != null, ctx, 404, 'App not found');
+  assertKoaCondition(
+    app.showAppsembleOAuth2Login,
+    ctx,
+    403,
+    'Appsemble OAuth2 login is disabled for this app',
+  );
 
   const isAllowed = await checkAppSecurityPolicy(app, authSubject!.id, ctx);
 

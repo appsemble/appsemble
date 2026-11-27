@@ -759,12 +759,16 @@ describe('appsTokenHandler', () => {
   });
 
   describe('password', () => {
-    async function createPasswordApp(totp: 'disabled' | 'enabled' | 'required'): Promise<App> {
+    async function createPasswordApp(
+      totp: 'disabled' | 'enabled' | 'required',
+      showAppsembleLogin = true,
+    ): Promise<App> {
       const organizationId = `org-${randomUUID()}`;
       await user.$create('Organization', { id: organizationId });
       return App.create({
         OrganizationId: organizationId,
         definition: '',
+        showAppsembleLogin,
         vapidPrivateKey: '',
         vapidPublicKey: '',
         totp,
@@ -794,6 +798,25 @@ describe('appsTokenHandler', () => {
           token_type: 'bearer',
         },
       });
+    });
+
+    it('should refuse valid credentials if the app disables Appsemble login', async () => {
+      const app = await createPasswordApp('disabled', false);
+      const appMember = await createTestAppMember(app.id);
+
+      const response = await request.post(
+        `/apps/${app.id}/auth/oauth2/token`,
+        new URLSearchParams({
+          client_id: `app:${app.id}`,
+          grant_type: 'password',
+          password: 'testpassword',
+          scope: 'openid',
+          username: appMember.email,
+        }),
+      );
+
+      expect(response).toMatchObject({ status: 403, data: { error: 'unauthorized_client' } });
+      expect(response.data).not.toHaveProperty('access_token');
     });
 
     it('should not issue any token before TOTP has been verified', async () => {

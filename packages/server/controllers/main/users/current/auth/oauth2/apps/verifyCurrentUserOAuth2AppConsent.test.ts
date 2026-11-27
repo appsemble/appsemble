@@ -95,6 +95,43 @@ describe('verifyCurrentUserOAuth2AppConsent', () => {
     });
   });
 
+  it('should refuse an app member who agreed before the app disabled Appsemble OAuth2 login', async () => {
+    const app = await App.create({
+      OrganizationId: organization.id,
+      path: 'app',
+      definition: {
+        security: {
+          default: {
+            role: 'User',
+            policy: 'everyone',
+          },
+          roles: { User: {} },
+        },
+      },
+      showAppsembleOAuth2Login: false,
+      vapidPublicKey: '',
+      vapidPrivateKey: '',
+    });
+    const { AppMember, OAuth2AuthorizationCode } = await getAppDB(app.id);
+    await AppMember.create({
+      userId: user.id,
+      email: user.primaryEmail,
+      consent: new Date(),
+      role: 'User',
+    });
+    authorizeStudio();
+    const response = await request.post(
+      `/api/users/current/auth/oauth2/apps/${app.id}/consent/verify`,
+      {
+        redirectUri: 'http://app.org.localhost:9999',
+        scope: 'openid',
+      },
+    );
+
+    expect(response.status).toBe(403);
+    expect(await OAuth2AuthorizationCode.count()).toBe(0);
+  });
+
   it('should verify consent only for the current app', async () => {
     const app = await App.create({
       OrganizationId: organization.id,

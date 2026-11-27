@@ -40,6 +40,7 @@ export class GrantError extends Error {
       | 'invalid_request'
       | 'invalid_scope'
       | 'totp_required'
+      | 'unauthorized_client'
       | 'unsupported_grant_type',
     status = 400,
     data?: Record<string, unknown>,

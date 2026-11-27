@@ -133,6 +133,38 @@ describe('agreeCurrentUserOAuth2AppConsent', () => {
     });
   });
 
+  it('should refuse an Appsemble account if the app disables Appsemble OAuth2 login', async () => {
+    const app = await App.create({
+      OrganizationId: organization.id,
+      path: 'app',
+      definition: {
+        security: {
+          default: {
+            role: 'User',
+            policy: 'everyone',
+          },
+          roles: { User: {} },
+        },
+      },
+      showAppsembleOAuth2Login: false,
+      vapidPublicKey: '',
+      vapidPrivateKey: '',
+    });
+    authorizeStudio();
+    const response = await request.post(
+      `/api/users/current/auth/oauth2/apps/${app.id}/consent/agree`,
+      {
+        redirectUri: 'http://app.org.localhost:9999',
+        scope: 'openid',
+      },
+    );
+
+    expect(response.status).toBe(403);
+    const { AppMember, OAuth2AuthorizationCode } = await getAppDB(app.id);
+    expect(await AppMember.count()).toBe(0);
+    expect(await OAuth2AuthorizationCode.count()).toBe(0);
+  });
+
   it('should block invalid login attempts', async () => {
     const app = await App.create({
       OrganizationId: organization.id,
