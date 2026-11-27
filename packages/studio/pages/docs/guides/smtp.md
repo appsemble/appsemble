@@ -5,7 +5,7 @@
 - [Introduction](#introduction)
 - [Configuration](#configuration)
   - [Settings](#settings)
-- [Fallback behavior](#fallback-behavior)
+- [Inherited SMTP server](#inherited-smtp-server)
 - [Notes](#notes)
 
 ## Introduction
@@ -14,9 +14,9 @@ Apps send email for a number of built-in flows, such as app member registration 
 verification, password resets, group invites, and the [`email`](../actions/miscellaneous.mdx#email)
 action.
 
-By default these emails are sent through the SMTP server configured for the whole Appsemble instance
-(see [Docker Compose](../deployment/docker-compose.md)). You can instead configure a dedicated SMTP
-server for a single app, so its emails are sent from your own mail server.
+By default an app sends these emails through an inherited SMTP server: the one of its organization,
+or else the one of the Appsemble installation. You can instead configure a dedicated SMTP server for
+a single app, so its emails are sent from your own mail server.
 
 ## Configuration
 
@@ -30,20 +30,30 @@ the fields below and submit to connect the app to your SMTP server.
 
 ### Settings
 
-| Field          | Description                                                                                                                    |
-| -------------- | ------------------------------------------------------------------------------------------------------------------------------ |
-| Email name     | The display name shown as sender for emails sent from this app. For example: `John Doe`.                                      |
-| Email host     | The hostname of the custom SMTP server. For example: `smtp.gmail.com`.                                                         |
-| Email username | The username used to authenticate against the SMTP server. This address is also used as the sender address of the emails.      |
-| Email password | The password used to authenticate against the SMTP server. It is encrypted when stored and is never returned by the API.       |
-| Email port     | The port used for the SMTP server. Defaults to `587` when left empty. Common alternatives are `465` and `25`.                  |
-| Secure         | Whether TLS is used for the connection. Leave this checked if you're not sure.                                                 |
+| Field          | Description                                                                                                               |
+| -------------- | ------------------------------------------------------------------------------------------------------------------------- |
+| Email name     | The display name shown as sender for emails sent from this app. For example: `John Doe`.                                  |
+| Email host     | The hostname of the custom SMTP server. For example: `smtp.gmail.com`.                                                    |
+| Email username | The username used to authenticate against the SMTP server. This address is also used as the sender address of the emails. |
+| Email password | The password used to authenticate against the SMTP server. It is encrypted when stored and is never returned by the API.  |
+| Email port     | The port used for the SMTP server. Defaults to `587` when left empty. Common alternatives are `465` and `25`.             |
+| Secure         | Whether TLS is used for the connection. Leave this checked if you're not sure.                                            |
 
-## Fallback behavior
+## Inherited SMTP server
 
-An app only uses its own SMTP server when the **host**, **username**, and **password** are all set.
-If any of these is missing, the app falls back to the instance-wide SMTP server. If neither is
-configured, no real email is sent.
+An app uses its own SMTP server when the **host**, **username**, and **password** are all set.
+Otherwise it uses the SMTP server of its organization, which the system administrator sets for the
+whole organization. Without one, it uses the SMTP server of the Appsemble installation. If none is
+configured, no real email is sent. See [Inherited app settings](../deployment/app-settings.md).
+
+The **Email settings** segment shows which SMTP server the app uses. For an inherited server it
+shows where it comes from and its host, port, security, user and sender name, but never its
+password. Fill in the settings to give the app its own SMTP server. To go back to the inherited
+server, click the button that names it, such as **Use the SMTP server of the organization**. This
+removes the app's own host, username and password.
+
+The sender name of an email is the name the email action sets, else the app's **Email name**, else
+the sender name of the inherited server.
 
 ## Notes
 
