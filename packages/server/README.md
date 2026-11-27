@@ -71,14 +71,15 @@ passed as a command line parameter instead, if desired.
 | `SMTP_USER`                     |              | The user to use to login to the SMTP server.                                                                           |
 | `SMTP_PASS`                     |              | The password to use to login to the SMTP server.                                                                       |
 | `SMTP_FROM`                     |              | The address to use when sending emails.                                                                                |
+| `APP_EMAIL_LOCKED`              | `false`      | Send all app emails through the SMTP server above, also for apps whose organization or app has its own.                |
 | `IMAP_HOST`                     |              | The host of the IMAP server to connect to.                                                                             |
 | `IMAP_PORT`                     |              | The port of the IMAP server to connect to.                                                                             |
 | `IMAP_SECURE`                   | `false`      | Use TLS when connecting to the IMAP server.                                                                            |
 | `IMAP_USER`                     |              | The user to use to login to the IMAP server.                                                                           |
 | `IMAP_PASS`                     |              | The password to use to login to the IMAP server.                                                                       |
 | `IMAP_COPY_TO_SENT_FOLDER`      | `false`      | If specified, sent email will be copied to the IMAP server's "Sent" folder.                                            |
-| `ENABLE_APP_EMAIL_QUOTA`        | `false`      | If specified, rate limiting will be applied to emails sent by apps without a custom mail server configured.            |
-| `DAILY_APP_EMAIL_QUOTA`         | `10`         | The maximum number of emails an app can send per day without a custom mail server configured.                          |
+| `ENABLE_APP_EMAIL_QUOTA`        | `false`      | If specified, rate limiting will be applied to emails which apps send through the SMTP server above.                   |
+| `DAILY_APP_EMAIL_QUOTA`         | `10`         | The maximum number of emails an app can send per day through the SMTP server above.                                    |
 | `ENABLE_APP_EMAIL_QUOTA_ALERTS` | `false`      | If specified, alerts will be sent to the Appsemble administrator when an app exceeds its daily quota.                  |
 | `DISABLE_REGISTRATION`          | `false`      | If specified, user registration will be disabled on the server                                                         |
 | `REJECT_BREACHED_PASSWORDS`     | `false`      | If specified, new passwords that appear in the Have I Been Pwned Pwned Passwords data set are rejected.                |
