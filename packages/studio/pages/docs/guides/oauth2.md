@@ -8,6 +8,7 @@ provider as well.
 ## Table of Contents
 
 - [OpenID](#openid)
+- [Inherited login provider](#inherited-login-provider)
 - [Configuration](#configuration)
 - [Login flow](#login-flow)
 
@@ -23,6 +24,28 @@ related properties in a standardized way. Appsemble uses some of its functionali
   lacks certain information.
 - **Scopes**: The default scope is set to `email`, `openid` and `profile`. This matches the required
   scope to perform a login as defined by OpenID specification.
+
+## Inherited login provider
+
+An app can inherit an OpenID Connect login provider: the one of its organization, or else the one of
+the Appsemble installation, both set by the system administrator. See
+[Inherited app settings](../deployment/app-settings.md). An app without OAuth2 secrets of its own
+shows a login button for the inherited provider.
+
+In the Studio, select your app, then **Secrets**, then find the **OAuth2** segment. It shows the
+provider the app inherits: its name, issuer, client ID, scope and group claim, but never its client
+secret. The app's own **Role mappings** for the inherited provider map the groups in the provider's
+group claim to app roles, as for an OAuth2 secret of the app.
+
+Add an OAuth2 secret to log users in through a login provider of the app instead. To go back to the
+inherited provider, click the button that names it, such as **Use the login provider of the
+organization**. This deletes the app's OAuth2 secrets. Users who logged in through the same client
+of the inherited provider keep their app account.
+
+The system administrator can fix the login provider for every app of an organization or
+installation. The segment then says so, OAuth2 secrets cannot be added, and the app logs users in
+through the fixed provider even when it has OAuth2 secrets of its own. The app still defines its own
+role mappings.
 
 ## Configuration
 

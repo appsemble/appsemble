@@ -36,9 +36,10 @@ value.
 
 ## Setting groups
 
-| Group | Server default                      | Organization value              | App value                                     |
-| ----- | ----------------------------------- | ------------------------------- | --------------------------------------------- |
-| Email | The SMTP server of the installation | `organizationAppSettings.email` | [Email settings](../guides/smtp.md) of an app |
+| Group | Server default                      | Organization value              | App value                                       |
+| ----- | ----------------------------------- | ------------------------------- | ----------------------------------------------- |
+| Email | The SMTP server of the installation | `organizationAppSettings.email` | [Email settings](../guides/smtp.md) of an app   |
+| Login | `appSettings.login`                 | `organizationAppSettings.login` | [OAuth2 secrets](../guides/oauth2.md) of an app |
 
 ## Server defaults
 
@@ -46,6 +47,29 @@ The SMTP server of the installation is the server default for app emails. Config
 `smtpSecret` of the [Helm chart](helm.md), or with the `SMTP_*` variables of
 [Docker Compose](docker-compose.md). Lock it with the chart value `appSettings.email.locked`, or the
 variable `APP_EMAIL_LOCKED=true`.
+
+The server default login provider is an OpenID Connect issuer in `appSettings.login` of the Helm
+chart, or the `APP_LOGIN_*` variables, such as `APP_LOGIN_ISSUER`, of the server.
+
+```yaml
+appSettings:
+  login:
+    issuer: https://login.example.com/realms/apps
+    clientId: appsemble-apps
+    clientSecretRef:
+      name: app-login
+      key: client-secret
+    name: Example account
+    icon: building
+    scope: openid email profile
+    groupClaim: groups
+    locked: true
+```
+
+Apps find the endpoints of the provider through OpenID Connect discovery. Register
+`https://<studio-host>/callback` as the redirect URI of the client. The provider's subjects identify
+app members per issuer: when the issuer of an app's login provider changes, its users link their app
+account again. Apps keep their own role mappings, which match the groups in `groupClaim`.
 
 ## Organization values
 
@@ -65,6 +89,13 @@ organizationAppSettings:
         key: password
       name: Example
       locked: true
+    login:
+      issuer: https://login.example.com/realms/example
+      clientId: example-apps
+      clientSecretRef:
+        name: example-login
+        key: client-secret
+      name: Example account
 ```
 
 `locked` is optional. The chart applies the values after each install and upgrade. An organization
@@ -74,7 +105,8 @@ describes each field.
 
 Without Helm, apply the same mapping with the server command `configure-organization-app-settings`.
 It takes the mapping as a YAML file in `--config`, with a file path in place of each secret
-reference: `passwordFile` in place of `passwordRef`.
+reference: `passwordFile` in place of `passwordRef` and `clientSecretFile` in place of
+`clientSecretRef`.
 
 ## App values
 
