@@ -84,6 +84,14 @@ passed as a command line parameter instead, if desired.
 | `DISABLE_REGISTRATION`          | `false`      | If specified, user registration will be disabled on the server                                                         |
 | `REJECT_BREACHED_PASSWORDS`     | `false`      | If specified, new passwords that appear in the Have I Been Pwned Pwned Passwords data set are rejected.                |
 | `ORGANIZATION_SSO_ISSUERS`      |              | Comma separated OpenID Connect issuers which organization owners may configure for single sign-on in Studio.           |
+| `APP_LOGIN_ISSUER`              |              | The OpenID Connect issuer through which apps log in unless their organization or the app sets another.                 |
+| `APP_LOGIN_CLIENT_ID`           |              | The client ID of apps at the default app login provider.                                                               |
+| `APP_LOGIN_CLIENT_SECRET`       |              | The client secret of apps at the default app login provider.                                                           |
+| `APP_LOGIN_NAME`                |              | The login button label of the default app login provider.                                                              |
+| `APP_LOGIN_ICON`                | `user`       | The Font Awesome login button icon of the default app login provider.                                                  |
+| `APP_LOGIN_SCOPE`               |              | The scope which apps request from the default app login provider. Defaults to `openid email profile`.                  |
+| `APP_LOGIN_GROUP_CLAIM`         | `groups`     | The claim of the default app login provider which holds the groups that role mappings match.                           |
+| `APP_LOGIN_LOCKED`              | `false`      | Log in to all apps through the default app login provider, also apps whose organization or app has its own.            |
 | `HOST`                          |              | The external host on which the server is available. This should include the protocol, hostname, and optionally port.   |
 | `REMOTE`                        | `null`       | A remote Appsemble server to connect to in order to synchronize blocks.                                                |
 
