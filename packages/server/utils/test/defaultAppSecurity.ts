@@ -22,6 +22,7 @@ export function createDefaultAppWithSecurity(
       },
     },
     path: normalize(name),
+    showAppsembleLogin: true,
     vapidPublicKey: 'a',
     vapidPrivateKey: 'b',
     OrganizationId: org.id,

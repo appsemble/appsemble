@@ -53,6 +53,7 @@ export async function registerAppMemberWithEmail(ctx: Context): Promise<void> {
       'OrganizationId',
       'emailName',
       'path',
+      'showAppsembleLogin',
       'enableSelfRegistration',
       'demoMode',
       'totp',
@@ -67,6 +68,7 @@ export async function registerAppMemberWithEmail(ctx: Context): Promise<void> {
   });
 
   assertKoaCondition(app != null, ctx, 404, 'App could not be found.');
+  assertKoaCondition(app.showAppsembleLogin, ctx, 403, 'Appsemble login is disabled for this app');
   assertKoaCondition(
     app.enableSelfRegistration,
     ctx,

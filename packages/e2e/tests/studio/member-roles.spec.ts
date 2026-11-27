@@ -5,7 +5,7 @@ let membersAppId: number | undefined;
 let membersAppPath: string | undefined;
 
 test.describe('Studio member roles', () => {
-  test.beforeAll(async ({ createApp, createOrganization, randomTestId }) => {
+  test.beforeAll(async ({ createApp, createOrganization, patchApp, randomTestId }) => {
     const organizationId = (await createOrganization({ id: randomTestId() })).id;
 
     const app = await createApp(
@@ -28,6 +28,7 @@ test.describe('Studio member roles', () => {
                 version: ${pkg.version}
       `,
     );
+    await patchApp(app.id!, { showAppsembleLogin: true });
 
     membersAppId = app.id;
     membersAppPath = app.path;
