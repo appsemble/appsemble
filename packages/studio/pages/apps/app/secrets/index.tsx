@@ -181,39 +181,30 @@ export function SecretsPage(): ReactNode {
           loadingMessage={<FormattedMessage {...messages.emailLoading} />}
           result={emailSettingsResult}
         >
-          {({ inherited, ...emailSettings }) => (
-            <>
-              {emailSettings.emailHost && emailSettings.emailUser && emailSettings.emailPassword ? (
-                <Message>
-                  <p>
-                    <FormattedMessage {...messages.emailConnectionApp} />
-                  </p>
-                  {inherited ? (
-                    <AsyncButton
-                      className="mt-2"
-                      disabled={app.locked !== 'unlocked'}
-                      onClick={onRevertEmailSettings}
-                    >
-                      <FormattedMessage
-                        {...(inherited.source === 'organization'
-                          ? messages.emailRevertOrganization
-                          : messages.emailRevertServer)}
-                      />
-                    </AsyncButton>
-                  ) : null}
-                </Message>
-              ) : (
+          {({ inherited, ...emailSettings }) => {
+            const ownConnection = Boolean(
+              emailSettings.emailHost && emailSettings.emailUser && emailSettings.emailPassword,
+            );
+            const fromOrganization = inherited?.source === 'organization';
+            return (
+              <>
                 <Message>
                   <p>
                     <FormattedMessage
-                      {...(inherited
-                        ? inherited.source === 'organization'
-                          ? messages.emailConnectionOrganization
-                          : messages.emailConnectionServer
-                        : messages.emailConnectionNone)}
+                      {...(inherited?.locked
+                        ? fromOrganization
+                          ? messages.emailConnectionLockedOrganization
+                          : messages.emailConnectionLockedServer
+                        : ownConnection
+                          ? messages.emailConnectionApp
+                          : inherited
+                            ? fromOrganization
+                              ? messages.emailConnectionOrganization
+                              : messages.emailConnectionServer
+                            : messages.emailConnectionNone)}
                     />
                   </p>
-                  {inherited ? (
+                  {inherited && (inherited.locked || !ownConnection) ? (
                     <table className="table is-narrow mt-2">
                       <tbody>
                         {(
@@ -243,76 +234,93 @@ export function SecretsPage(): ReactNode {
                       </tbody>
                     </table>
                   ) : null}
-                  <p>
-                    <FormattedMessage {...messages.emailOverride} />
-                  </p>
-                </Message>
-              )}
-              <SimpleForm
-                defaultValues={{
-                  ...emailSettings,
-                  emailPassword: '',
-                }}
-                onSubmit={onSaveEmailSettings}
-              >
-                <SimpleFormField
-                  autoComplete="off"
-                  help={<FormattedMessage {...messages.emailNameDescription} />}
-                  label={<FormattedMessage {...messages.emailName} />}
-                  name="emailName"
-                />
-                <SimpleFormField
-                  autoComplete="off"
-                  help={<FormattedMessage {...messages.emailHostDescription} />}
-                  label={<FormattedMessage {...messages.emailHost} />}
-                  name="emailHost"
-                  required={Boolean(emailSettings.emailPassword || emailSettings.emailUser)}
-                />
-                <SimpleFormField
-                  autoComplete="off"
-                  help={<FormattedMessage {...messages.emailUserDescription} />}
-                  label={<FormattedMessage {...messages.emailUser} />}
-                  name="emailUser"
-                  required={Boolean(emailSettings.emailPassword || emailSettings.emailHost)}
-                />
-                <SimpleFormField
-                  autoComplete="new-password"
-                  component={PasswordField}
-                  help={<FormattedMessage {...messages.emailPasswordDescription} />}
-                  label={<FormattedMessage {...messages.emailPassword} />}
-                  name="emailPassword"
-                  placeholder="●●●●●●●●●●●"
-                  required={
-                    !emailSettings.emailPassword &&
-                    Boolean(emailSettings.emailHost || emailSettings.emailUser)
-                  }
-                />
-                <SimpleFormField
-                  help={<FormattedMessage {...messages.emailPortDescription} />}
-                  label={<FormattedMessage {...messages.emailPort} />}
-                  name="emailPort"
-                  type="number"
-                />
-                <SimpleFormField
-                  component={CheckboxField}
-                  help={<FormattedMessage {...messages.emailSecureDescription} />}
-                  label={<FormattedMessage {...messages.emailSecure} />}
-                  name="emailSecure"
-                  required={Boolean(
-                    emailSettings.emailHost ||
-                    emailSettings.emailUser ||
-                    emailSettings.emailPassword,
+                  {inherited && ownConnection && !inherited.locked ? (
+                    <AsyncButton
+                      className="mt-2"
+                      disabled={app.locked !== 'unlocked'}
+                      onClick={onRevertEmailSettings}
+                    >
+                      <FormattedMessage
+                        {...(fromOrganization
+                          ? messages.emailRevertOrganization
+                          : messages.emailRevertServer)}
+                      />
+                    </AsyncButton>
+                  ) : null}
+                  {inherited?.locked || ownConnection ? null : (
+                    <p>
+                      <FormattedMessage {...messages.emailOverride} />
+                    </p>
                   )}
-                />
-                <SimpleFormError>
-                  {() => <FormattedMessage {...messages.submitError} />}
-                </SimpleFormError>
-                <SimpleSubmit>
-                  <FormattedMessage {...messages.submit} />
-                </SimpleSubmit>
-              </SimpleForm>
-            </>
-          )}
+                </Message>
+                <SimpleForm
+                  defaultValues={{
+                    ...emailSettings,
+                    emailPassword: '',
+                  }}
+                  onSubmit={onSaveEmailSettings}
+                >
+                  <fieldset disabled={inherited?.locked}>
+                    <SimpleFormField
+                      autoComplete="off"
+                      help={<FormattedMessage {...messages.emailNameDescription} />}
+                      label={<FormattedMessage {...messages.emailName} />}
+                      name="emailName"
+                    />
+                    <SimpleFormField
+                      autoComplete="off"
+                      help={<FormattedMessage {...messages.emailHostDescription} />}
+                      label={<FormattedMessage {...messages.emailHost} />}
+                      name="emailHost"
+                      required={Boolean(emailSettings.emailPassword || emailSettings.emailUser)}
+                    />
+                    <SimpleFormField
+                      autoComplete="off"
+                      help={<FormattedMessage {...messages.emailUserDescription} />}
+                      label={<FormattedMessage {...messages.emailUser} />}
+                      name="emailUser"
+                      required={Boolean(emailSettings.emailPassword || emailSettings.emailHost)}
+                    />
+                    <SimpleFormField
+                      autoComplete="new-password"
+                      component={PasswordField}
+                      help={<FormattedMessage {...messages.emailPasswordDescription} />}
+                      label={<FormattedMessage {...messages.emailPassword} />}
+                      name="emailPassword"
+                      placeholder="●●●●●●●●●●●"
+                      required={
+                        !emailSettings.emailPassword &&
+                        Boolean(emailSettings.emailHost || emailSettings.emailUser)
+                      }
+                    />
+                    <SimpleFormField
+                      help={<FormattedMessage {...messages.emailPortDescription} />}
+                      label={<FormattedMessage {...messages.emailPort} />}
+                      name="emailPort"
+                      type="number"
+                    />
+                    <SimpleFormField
+                      component={CheckboxField}
+                      help={<FormattedMessage {...messages.emailSecureDescription} />}
+                      label={<FormattedMessage {...messages.emailSecure} />}
+                      name="emailSecure"
+                      required={Boolean(
+                        emailSettings.emailHost ||
+                        emailSettings.emailUser ||
+                        emailSettings.emailPassword,
+                      )}
+                    />
+                    <SimpleFormError>
+                      {() => <FormattedMessage {...messages.submitError} />}
+                    </SimpleFormError>
+                    <SimpleSubmit>
+                      <FormattedMessage {...messages.submit} />
+                    </SimpleSubmit>
+                  </fieldset>
+                </SimpleForm>
+              </>
+            );
+          }}
         </AsyncDataView>
       </Collapsible>
       <Collapsible collapsed={false} title={<FormattedMessage {...messages.paymentSettings} />}>
