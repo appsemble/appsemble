@@ -19,6 +19,7 @@ export async function resendGroupInvite(ctx: Context): Promise<void> {
 
   const app = await App.findByPk(appId, {
     attributes: [
+      'id',
       'OrganizationId',
       'definition',
       'domain',

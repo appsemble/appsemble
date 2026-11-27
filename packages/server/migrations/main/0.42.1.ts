@@ -1,0 +1,32 @@
+import { logger } from '@appsemble/node-utils';
+import { DataTypes, type Sequelize, type Transaction } from 'sequelize';
+
+export const key = '0.42.1';
+
+export async function up(transaction: Transaction, db: Sequelize): Promise<void> {
+  logger.info('Add table `OrganizationAppSetting`');
+  await db.getQueryInterface().createTable(
+    'OrganizationAppSetting',
+    {
+      OrganizationId: {
+        type: DataTypes.STRING,
+        primaryKey: true,
+        allowNull: false,
+        references: { model: 'Organization', key: 'id' },
+        onUpdate: 'CASCADE',
+        onDelete: 'CASCADE',
+      },
+      group: { type: DataTypes.STRING, primaryKey: true, allowNull: false },
+      value: { type: DataTypes.JSONB, allowNull: false },
+      secrets: { type: DataTypes.BLOB },
+      created: { type: DataTypes.DATE, allowNull: false },
+      updated: { type: DataTypes.DATE, allowNull: false },
+    },
+    { transaction },
+  );
+}
+
+export async function down(transaction: Transaction, db: Sequelize): Promise<void> {
+  logger.info('Remove table `OrganizationAppSetting`');
+  await db.getQueryInterface().dropTable('OrganizationAppSetting', { transaction });
+}

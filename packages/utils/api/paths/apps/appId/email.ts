@@ -38,11 +38,45 @@ export const pathItems: OpenAPIV3.PathItemObject = {
                   type: 'boolean',
                   description: 'Whether TLS is being used.',
                 },
+                inherited: {
+                  description: `
+                    The SMTP connection which the app uses without one of its own, without its
+                    password.
+                  `,
+                  nullable: true,
+                  type: 'object',
+                  properties: {
+                    source: {
+                      type: 'string',
+                      enum: ['organization', 'server'],
+                      description: 'Whether the organization or the server sets the connection.',
+                    },
+                    value: {
+                      type: 'object',
+                      properties: {
+                        host: { type: 'string' },
+                        port: { type: 'integer' },
+                        secure: { type: 'boolean' },
+                        user: { type: 'string' },
+                        name: { type: 'string' },
+                      },
+                    },
+                  },
+                },
               },
             },
           },
         },
       },
+    },
+    security: [{ studio: [] }, { cli: ['apps:write'] }],
+  },
+  delete: {
+    tags: ['main', 'app'],
+    description: 'Remove the app’s own SMTP connection, so the app uses the inherited one.',
+    operationId: 'deleteAppEmailSettings',
+    responses: {
+      204: { description: 'The app’s own SMTP connection was removed.' },
     },
     security: [{ studio: [] }, { cli: ['apps:write'] }],
   },

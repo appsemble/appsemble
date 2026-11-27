@@ -19,6 +19,7 @@ export * from './demo-members/index.js';
 export { createApp } from './createApp.js';
 export { createAppFromTemplate } from './createAppFromTemplate.js';
 export { deleteApp } from './deleteApp.js';
+export { deleteAppEmailSettings } from './deleteAppEmailSettings.js';
 export { deleteAppIcon } from './deleteAppIcon.js';
 export { deleteAppMaskableIcon } from './deleteAppMaskableIcon.js';
 export { exportApp } from './exportApp.js';

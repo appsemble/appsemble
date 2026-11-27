@@ -36,6 +36,7 @@ import {
   transactional,
   User,
 } from '../../models/index.js';
+import { getInheritedAppSetting } from '../appSettings.js';
 import { argv } from '../argv.js';
 import { decrypt } from '../crypto.js';
 
@@ -269,7 +270,7 @@ export class Mailer {
     appId,
     attachments = [],
     emailName,
-    from = 'Appsemble',
+    from,
     locale = defaultLocale,
     to,
     values,
@@ -381,7 +382,7 @@ export class Mailer {
 
     const email = {
       to: to.name ? `${to.name} <${to.email}>` : to.email,
-      from: from || 'Appsemble',
+      from,
       subject,
       html,
       text,
@@ -404,11 +405,7 @@ export class Mailer {
   }
 
   async tryRateLimiting({ app }: Pick<SendMailOptions, 'app'>): Promise<void> {
-    if (
-      argv.enableAppEmailQuota &&
-      app &&
-      !(app?.emailHost && app?.emailUser && app?.emailPassword)
-    ) {
+    if (argv.enableAppEmailQuota && app) {
       const todayStartUTC = zonedTimeToUtc(startOfDay(new Date()), 'UTC');
       await transactional(async (transaction) => {
         const emailsSentToday = await AppEmailQuotaLog.count({
@@ -497,9 +494,11 @@ export class Mailer {
     to,
   }: SendMailOptions): Promise<void> {
     let { transport } = this;
-    const hasOwnEmail = app?.emailHost && app?.emailUser && app?.emailPassword;
-    if (hasOwnEmail) {
-      const smtpPass = decrypt(app.emailPassword!, argv.aesSecret);
+    let sender = argv.smtpFrom;
+    let senderName: string | undefined;
+    let usesServerConnection = true;
+    if (app?.emailHost && app.emailUser && app.emailPassword) {
+      const smtpPass = decrypt(app.emailPassword, argv.aesSecret);
       const mailer = new Mailer({
         getSocket: getSSRFProtectedSocket,
         smtpFrom: from,
@@ -511,6 +510,25 @@ export class Mailer {
       });
 
       ({ transport } = mailer);
+      sender = app.emailUser;
+      usesServerConnection = false;
+    } else if (app) {
+      const { OrganizationId } = (await App.findByPk(app.id, { attributes: ['OrganizationId'] }))!;
+      const inherited = await getInheritedAppSetting('email', OrganizationId);
+      if (inherited?.source === 'organization') {
+        // The connection is part of the deployment configuration, so it may use a private address.
+        ({ transport } = new Mailer({
+          smtpFrom: from,
+          smtpHost: inherited.value.host,
+          smtpPass: inherited.secrets.password,
+          smtpPort: inherited.value.port,
+          smtpSecure: inherited.value.secure,
+          smtpUser: inherited.value.user,
+        }));
+        sender = inherited.value.user!;
+        senderName = inherited.value.name;
+        usesServerConnection = false;
+      }
     }
 
     if (!transport) {
@@ -523,13 +541,13 @@ export class Mailer {
       }
     }
 
-    await this.tryRateLimiting({ app });
+    if (usesServerConnection) {
+      await this.tryRateLimiting({ app });
+    }
 
-    const parsed = addrs.parseOneAddress(
-      hasOwnEmail ? app.emailUser! : argv.smtpFrom,
-    ) as ParsedMailbox;
+    const parsed = addrs.parseOneAddress(sender) as ParsedMailbox;
     const headers: Record<string, string> = {};
-    headers.from = from ? `${from} <${parsed?.address}>` : argv.smtpFrom;
+    headers.from = `${from || senderName || 'Appsemble'} <${parsed?.address}>`;
     headers.replyTo = replyTo ?? headers.from;
 
     const loggingMessage = ['Sending email:', `To: ${to}`];
@@ -569,7 +587,7 @@ export class Mailer {
           text,
           to,
           attachments,
-          from: from ? `${from} <${parsed?.address}>` : argv.smtpFrom,
+          from: headers.from,
         });
       } catch (error: any) {
         throw new EmailError(

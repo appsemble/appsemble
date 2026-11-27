@@ -1465,6 +1465,7 @@ describe('patchApp', () => {
         "emailPort": 123,
         "emailSecure": false,
         "emailUser": "user",
+        "inherited": null,
       }
     `);
   });

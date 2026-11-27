@@ -113,6 +113,8 @@ organizationSso: {}
 
 organizationSsoIssuers: []
 
+organizationAppSettings: {}
+
 provision: null
 
 secretSecret: appsemble

@@ -12,7 +12,14 @@ import { type Transporter } from 'nodemailer';
 import { afterEach, beforeEach, describe, expect, it, type Mock, onTestFinished, vi } from 'vitest';
 
 import { Mailer } from './Mailer.js';
-import { App, AppMessages, Organization, OrganizationMember, User } from '../../models/index.js';
+import {
+  App,
+  AppMessages,
+  Organization,
+  OrganizationAppSetting,
+  OrganizationMember,
+  User,
+} from '../../models/index.js';
 import { type Argv, argv, setArgv } from '../argv.js';
 import { createServer } from '../createServer.js';
 import { encrypt } from '../crypto.js';
@@ -1144,6 +1151,109 @@ _Test App_
       await sendAppEmail('127.0.0.1', smtp.port);
 
       expect(smtp.message).toContain('Subject: Test');
+    });
+  });
+
+  describe('inherited SMTP connection', () => {
+    let app: App;
+    let serverSendMail: Mock;
+
+    beforeEach(async () => {
+      // An installation's own relay may listen on a private address.
+      vi.stubEnv('VITEST_CONF_ALLOW_PRIVATE_IP_PROXY', '');
+      serverSendMail = vi.fn();
+      mailer.transport = { sendMail: serverSendMail } as Partial<Transporter> as Transporter;
+      await Organization.create({ id: 'amsterdam', name: 'Amsterdam' });
+      app = await App.create({
+        OrganizationId: 'amsterdam',
+        definition: { name: 'Parking permits', defaultPage: 'Home' },
+        vapidPublicKey: 'a',
+        vapidPrivateKey: 'b',
+      });
+    });
+
+    afterEach(() => {
+      vi.unstubAllEnvs();
+    });
+
+    async function setOrganizationConnection(port: number): Promise<void> {
+      await OrganizationAppSetting.create({
+        OrganizationId: 'amsterdam',
+        group: 'email',
+        value: {
+          host: '127.0.0.1',
+          port,
+          secure: false,
+          user: 'apps@amsterdam.example',
+          name: 'City of Amsterdam',
+        },
+        secrets: encrypt(JSON.stringify({ password: 'secret' }), baseArgv.aesSecret!),
+      });
+    }
+
+    function sendAppEmail(from?: string): Promise<void> {
+      return mailer.sendEmail({
+        to: 'resident@example.com',
+        from,
+        subject: 'Your permit',
+        text: 'Test',
+        html: '<p>Test</p>',
+        app,
+      });
+    }
+
+    it('should send email of an app without its own connection through its organization', async () => {
+      const smtp = await receiveEmail();
+      await setOrganizationConnection(smtp.port);
+
+      await sendAppEmail();
+
+      expect(smtp.message).toContain('From: City of Amsterdam <apps@amsterdam.example>');
+      expect(serverSendMail).not.toHaveBeenCalled();
+    });
+
+    it('should name emails after the app when the app names its emails', async () => {
+      const smtp = await receiveEmail();
+      await setOrganizationConnection(smtp.port);
+
+      await sendAppEmail('Parking permits');
+
+      expect(smtp.message).toContain('From: Parking permits <apps@amsterdam.example>');
+    });
+
+    it('should prefer the app’s own connection over its organization’s', async () => {
+      vi.stubEnv('SSRF_ALLOW_IP_ADDRESS_LIST', '127.0.0.1');
+      const organizationSmtp = await receiveEmail();
+      const appSmtp = await receiveEmail();
+      await setOrganizationConnection(organizationSmtp.port);
+      await app.update({
+        emailHost: '127.0.0.1',
+        emailPort: appSmtp.port,
+        emailSecure: false,
+        emailUser: 'permits@example.com',
+        emailPassword: encrypt('secret', baseArgv.aesSecret!),
+      });
+
+      await sendAppEmail();
+
+      expect(appSmtp.message).toContain('From: Appsemble <permits@example.com>');
+      expect(organizationSmtp.message).toBe('');
+    });
+
+    it('should send through the server when the organization has no connection', async () => {
+      await Organization.create({ id: 'other', name: 'Other' });
+      await OrganizationAppSetting.create({
+        OrganizationId: 'other',
+        group: 'email',
+        value: { host: '127.0.0.1', port: 1, secure: false, user: 'apps@example.com' },
+        secrets: encrypt(JSON.stringify({ password: 'secret' }), baseArgv.aesSecret!),
+      });
+
+      await sendAppEmail();
+
+      expect(serverSendMail).toHaveBeenCalledWith(
+        expect.objectContaining({ from: 'Appsemble <test@example.com>' }),
+      );
     });
   });
 
