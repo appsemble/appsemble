@@ -104,6 +104,17 @@ describe('loginAppMemberWithEmail', () => {
     expect(jwt.decode(response.data.access_token)).toMatchObject({ sub: appMember.id });
   });
 
+  it('should refuse to log in if the app disables Appsemble OAuth2 login', async () => {
+    await app.update({ showAppsembleOAuth2Login: false });
+    const appMember = await createTestAppMember(app.id);
+    await appMember.update({ userId: user.id });
+
+    const response = await request.post(`/api/apps/${app.id}/auth/email/login`, {}, authorization);
+
+    expect(response.status).toBe(403);
+    expect(response.data).not.toHaveProperty('access_token');
+  });
+
   it('should refuse to log in without an app member', async () => {
     const response = await request.post(`/api/apps/${app.id}/auth/email/login`, {}, authorization);
 

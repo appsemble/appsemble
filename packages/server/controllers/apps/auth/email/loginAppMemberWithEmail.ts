@@ -17,9 +17,17 @@ export async function loginAppMemberWithEmail(ctx: Context): Promise<void> {
   // that is a studio user, not the app member the session is created for.
   assertKoaCondition(user != null, ctx, 401, 'User is not authenticated');
 
-  const app = await App.findByPk(appId, { attributes: ['demoMode', 'totp'] });
+  const app = await App.findByPk(appId, {
+    attributes: ['demoMode', 'showAppsembleOAuth2Login', 'totp'],
+  });
   // Never fall back to a permissive TOTP setting for an app which doesn’t exist.
   assertKoaCondition(app != null, ctx, 404, 'App not found');
+  assertKoaCondition(
+    app.showAppsembleOAuth2Login,
+    ctx,
+    403,
+    'Appsemble OAuth2 login is disabled for this app',
+  );
 
   const { AppMember } = await getAppDB(appId);
   // The app member is the one linked to the studio user which authenticated. Without one there is
