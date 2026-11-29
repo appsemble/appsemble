@@ -1322,13 +1322,6 @@ publish helm:
     - git add public
     - git commit --message "Add Appsemble Helm chart $CI_COMMIT_TAG"
     - git push origin main
-    - helm repo add appsemble https://charts.appsemble.com
-    - | # Wait until the chart has been published downstream
-      while ! helm show all 'appsemble/appsemble' --version "$CI_COMMIT_TAG" 2> /dev/null; do
-        sleep 3
-        echo retrying in 3 seconds…
-        helm repo update > /dev/null
-      done
 
 # Publish npm packages to npmjs.org using trusted publishing (OIDC).
 # See: https://docs.npmjs.com/generating-provenance-statements#publishing-packages-with-provenance-via-gitlab-cicd
