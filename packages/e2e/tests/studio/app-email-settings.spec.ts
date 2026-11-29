@@ -1,41 +1,12 @@
-import { execFile } from 'node:child_process';
-import { mkdtemp, rm, writeFile } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
-import { fileURLToPath } from 'node:url';
-import { promisify } from 'node:util';
-
 import { type App } from '@appsemble/types';
 
 import { expect, authenticatedTest as test } from '../../index.js';
 import pkg from '../../package.json' with { type: 'json' };
+import { configureAppSettings } from '../../utils/app-settings.js';
 
 const { DATABASE_HOST } = process.env;
 
 const smtp = { host: 'mailpit', port: 1025, secure: false, from: 'apps@example.com' };
-
-/**
- * Apply app settings to the database of the server under test with `configure-app-settings`.
- *
- * @param configuration The app settings of the server and the organizations.
- */
-async function configureAppSettings(configuration: Record<string, unknown>): Promise<void> {
-  const directory = await mkdtemp(join(tmpdir(), 'appsemble-app-settings-'));
-  try {
-    const config = join(directory, 'app-settings.yaml');
-    await writeFile(config, JSON.stringify(configuration));
-    await promisify(execFile)(process.execPath, [
-      '--import',
-      'tsx',
-      fileURLToPath(new URL('../../../server/bin.ts', import.meta.url)),
-      'configure-app-settings',
-      '--config',
-      config,
-    ]);
-  } finally {
-    await rm(directory, { recursive: true, force: true });
-  }
-}
 
 const apps: Record<'inheriting' | 'locked', App> = {} as Record<'inheriting' | 'locked', App>;
 
