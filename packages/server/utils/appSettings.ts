@@ -114,17 +114,10 @@ export const appSettingGroups: {
         : null,
     attributes: ['emailHost', 'emailPassword', 'emailPort', 'emailSecure', 'emailUser'],
     app: ({ emailHost, emailPassword, emailPort, emailSecure, emailUser }) =>
-      emailHost
+      emailHost && emailUser && emailPassword?.length
         ? {
-            value: {
-              host: emailHost,
-              port: emailPort,
-              secure: emailSecure,
-              ...(emailUser ? { user: emailUser } : {}),
-            },
-            secrets: emailPassword?.length
-              ? { password: decrypt(emailPassword, argv.aesSecret) }
-              : {},
+            value: { host: emailHost, port: emailPort, secure: emailSecure, user: emailUser },
+            secrets: { password: decrypt(emailPassword, argv.aesSecret) },
           }
         : null,
   },

@@ -1309,6 +1309,19 @@ _Test App_
 
       expect(serverSmtp.message).toContain('From: Appsemble <noreply@appsemble.example>');
     });
+
+    it('should send through the organization when the app has an SMTP host without a user and password', async () => {
+      const smtp = await receiveEmail();
+      await setOrganizationConnection(smtp.port);
+      vi.stubEnv('SSRF_ALLOW_IP_ADDRESS_LIST', '127.0.0.1');
+      const appSmtp = await receiveEmail();
+      await app.update({ emailHost: '127.0.0.1', emailPort: appSmtp.port });
+
+      await sendAppEmail();
+
+      expect(smtp.message).toContain('From: City of Amsterdam <apps@amsterdam.example>');
+      expect(appSmtp.message).toBe('');
+    });
   });
 
   describe('logging', () => {
