@@ -141,15 +141,6 @@ export async function createApp(ctx: Context): Promise<void> {
       assertKoaCondition(isValidSentryDsn(sentryDsn), ctx, 400, 'Invalid Sentry DSN');
     }
 
-    if (sentryDsn || sentryEnvironment) {
-      assertKoaCondition(
-        !(await resolveAppSetting('sentry', App.build({ OrganizationId })))?.locked,
-        ctx,
-        403,
-        'The Sentry DSN of this app is fixed by the system administrator',
-      );
-    }
-
     const path = normalize(definition.name);
     const keys = webpush.generateVAPIDKeys();
 
@@ -279,6 +270,17 @@ export async function createApp(ctx: Context): Promise<void> {
 
     const { AppMember, sequelize: appDB } = await getAppDB(createdApp.id);
     try {
+      // The resolver reads the app from the database, so the app exists before the lock is checked.
+      // A refusal removes it like any other failure below.
+      if (sentryDsn || sentryEnvironment) {
+        assertKoaCondition(
+          !(await resolveAppSetting('sentry', createdApp.id))?.locked,
+          ctx,
+          403,
+          'The Sentry DSN of this app is fixed by the system administrator',
+        );
+      }
+
       await appDB.transaction(async (appTransaction) => {
         await syncAppDefinitionIndexes({
           resources: createdApp.definition.resources,

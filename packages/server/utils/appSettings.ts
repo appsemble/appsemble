@@ -133,6 +133,7 @@ export const appSettingGroups: {
       },
     },
     secrets: [],
+    attributes: ['sentryDsn', 'sentryEnvironment'],
     app: ({ sentryDsn, sentryEnvironment }) =>
       sentryDsn
         ? {

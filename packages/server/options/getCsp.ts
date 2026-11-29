@@ -1,7 +1,6 @@
 import { baseTheme, iterApp, type Theme } from '@appsemble/lang-sdk';
 import { type ContentSecurityPolicy, type GetCspParams } from '@appsemble/node-utils';
 
-import { App } from '../models/index.js';
 import { getBlockAssetPublicOrigin } from '../utils/blockAssets.js';
 import { getAppSentryClientSettings } from '../utils/sentry.js';
 
@@ -22,12 +21,7 @@ export async function getCsp({
   nonce,
   settingsHash,
 }: GetCspParams): Promise<ContentSecurityPolicy> {
-  const { reportUri, sentryOrigin } = await getAppSentryClientSettings(
-    (await App.findByPk(app.id, {
-      attributes: ['OrganizationId', 'sentryDsn', 'sentryEnvironment'],
-    }))!,
-    hostname,
-  );
+  const { reportUri, sentryOrigin } = await getAppSentryClientSettings(app.id!, hostname);
 
   const hasStrictContentSecurityPolicy = Boolean(app.definition.contentSecurityPolicy);
   // Page and block themes are merged over the app theme, so each of them can load a google font.

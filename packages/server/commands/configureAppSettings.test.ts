@@ -146,6 +146,32 @@ describe('configure-app-settings', () => {
     });
   });
 
+  it('gives apps the Sentry DSN of their organization, else of the server', async () => {
+    await Organization.create({ id: 'appsemble', name: 'Appsemble' });
+    const server = { dsn: 'https://apps@sentry.example.com/2', environment: 'production' };
+    const organization = { dsn: 'https://apps@sentry.amsterdam.example/3' };
+    await configure({
+      server: { sentry: { value: server } },
+      organizations: { amsterdam: { sentry: { value: organization } } },
+    });
+    const [amsterdam, appsemble] = await App.bulkCreate(
+      ['amsterdam', 'appsemble'].map((OrganizationId) => ({
+        OrganizationId,
+        definition: { name: 'Parking permits', defaultPage: 'Home' },
+        vapidPublicKey: 'a',
+        vapidPrivateKey: 'b',
+      })),
+    );
+
+    expect({
+      amsterdam: await resolveAppSetting('sentry', amsterdam.id),
+      appsemble: await resolveAppSetting('sentry', appsemble.id),
+    }).toStrictEqual({
+      amsterdam: { source: 'organization', locked: false, value: organization, secrets: {} },
+      appsemble: { source: 'server', locked: false, value: server, secrets: {} },
+    });
+  });
+
   it('locks the SMTP connection of the installation for all apps', async () => {
     await configure(
       {
@@ -222,6 +248,15 @@ describe('configure-app-settings', () => {
         },
       }),
       'Invalid email app setting for organization amsterdam',
+    ],
+    [
+      'a Sentry DSN without a key',
+      () => ({
+        organizations: {
+          amsterdam: { sentry: { value: { dsn: 'https://sentry.example.com/2' } } },
+        },
+      }),
+      'Invalid sentry app setting for organization amsterdam',
     ],
     [
       'a server value of email',

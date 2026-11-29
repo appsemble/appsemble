@@ -120,8 +120,6 @@ export async function createSettings({
       'icon',
       'updated',
       'OrganizationId',
-      'sentryDsn',
-      'sentryEnvironment',
       'vapidPublicKey',
       'showAppsembleLogin',
       'showAppsembleOAuth2Login',
@@ -231,7 +229,10 @@ export async function createSettings({
       })
     : [];
 
-  const { sentryDsn, sentryEnvironment } = await getAppSentryClientSettings(persistedApp, hostname);
+  const { sentryDsn, sentryEnvironment } = await getAppSentryClientSettings(
+    persistedApp.id,
+    hostname,
+  );
 
   const staticAssets = await Asset.findAll({
     attributes: ['name'],

@@ -11,9 +11,7 @@ export async function getAppSentrySettings(ctx: Context): Promise<void> {
     pathParams: { appId },
   } = ctx;
 
-  const app = await App.findByPk(appId, {
-    attributes: ['OrganizationId', 'sentryDsn', 'sentryEnvironment'],
-  });
+  const app = await App.findByPk(appId, { attributes: ['OrganizationId'] });
   assertKoaCondition(app != null, ctx, 404, 'App not found');
 
   await checkUserOrganizationPermissions({
@@ -22,7 +20,7 @@ export async function getAppSentrySettings(ctx: Context): Promise<void> {
     requiredPermissions: [OrganizationPermission.ReadAppSettings],
   });
 
-  const setting = await resolveAppSetting('sentry', app);
+  const setting = await resolveAppSetting('sentry', appId);
 
   ctx.body = {
     setting: setting && { source: setting.source, value: setting.value, locked: setting.locked },

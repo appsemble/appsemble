@@ -21,9 +21,9 @@ import {
   BlockAsset,
   BlockMessages,
   BlockVersion,
+  DeploymentAppSetting,
   getAppDB,
   Organization,
-  OrganizationAppSetting,
   OrganizationMember,
   OrganizationSubscription,
   type User,
@@ -3397,7 +3397,7 @@ describe('createApp', () => {
   });
 
   it('should refuse a Sentry DSN of the app when its organization locks its own', async () => {
-    await OrganizationAppSetting.create({
+    await DeploymentAppSetting.create({
       OrganizationId: organization.id,
       group: 'sentry',
       value: { dsn: 'https://example@sentry.example.com/2' },

@@ -7,7 +7,6 @@ import { matcher } from 'matcher';
 import { resolveAppSetting } from './appSettings.js';
 import { argv } from './argv.js';
 import { pwnedPasswordsApiUrl } from './breachedPassword.js';
-import { type App } from '../models/index.js';
 
 const require = createRequire(import.meta.url);
 
@@ -127,15 +126,15 @@ export function getSentryClientSettings(domain: string): SentrySettings {
  * An inherited DSN applies only on the domains which `sentryAllowedDomains` allows. Apps never
  * report to the server's own DSN.
  *
- * @param app The app, loaded with its `OrganizationId`, `sentryDsn` and `sentryEnvironment`.
+ * @param appId The ID of the app.
  * @param domain The domain name on which the app is served.
  * @returns Sentry DSN/origin/report URI when the app reports to Sentry.
  */
 export async function getAppSentryClientSettings(
-  app: App,
+  appId: number,
   domain: string,
 ): Promise<SentrySettings> {
-  const setting = await resolveAppSetting('sentry', app);
+  const setting = await resolveAppSetting('sentry', appId);
   if (
     !setting ||
     (setting.source !== 'app' && !isSentryAllowedDomain(domain)) ||
