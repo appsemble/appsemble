@@ -168,10 +168,6 @@ export function builder(yargs: Argv): Argv<any> {
       type: 'boolean',
       default: false,
     })
-    .option('app-settings', {
-      desc: 'A YAML file with the server values and locks of the settings which apps inherit.',
-      type: 'string',
-    })
     .option('app-serving-cache-ttl', {
       desc: 'The TTL in seconds for cached app-serving metadata. Set to 0 to disable the cache.',
       type: 'number',
@@ -179,14 +175,9 @@ export function builder(yargs: Argv): Argv<any> {
     });
 }
 
-export async function handler(argv: BaseArguments & { appSettings?: string }): Promise<void> {
-  const { loadServerAppSettings, setArgv, start } = await serverImport(
-    'loadServerAppSettings',
-    'setArgv',
-    'start',
-  );
+export async function handler(argv: BaseArguments): Promise<void> {
+  const { setArgv, start } = await serverImport('setArgv', 'start');
   setArgv(argv);
-  await loadServerAppSettings(argv.appSettings);
   const projectsBuildConfigs = await getProjectsBuildConfigs(process.cwd());
   const webpackConfigs = await Promise.all(
     projectsBuildConfigs.map((projectBuildConfig) =>

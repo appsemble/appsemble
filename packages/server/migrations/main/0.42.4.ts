@@ -4,20 +4,21 @@ import { DataTypes, type Sequelize, type Transaction } from 'sequelize';
 export const key = '0.42.4';
 
 export async function up(transaction: Transaction, db: Sequelize): Promise<void> {
-  logger.info('Add table `OrganizationAppSetting`');
-  await db.getQueryInterface().createTable(
-    'OrganizationAppSetting',
+  const queryInterface = db.getQueryInterface();
+
+  logger.info('Add table `DeploymentAppSetting`');
+  await queryInterface.createTable(
+    'DeploymentAppSetting',
     {
+      id: { type: DataTypes.INTEGER, autoIncrement: true, primaryKey: true, allowNull: false },
       OrganizationId: {
         type: DataTypes.STRING,
-        primaryKey: true,
-        allowNull: false,
         references: { model: 'Organization', key: 'id' },
         onUpdate: 'CASCADE',
         onDelete: 'CASCADE',
       },
-      group: { type: DataTypes.STRING, primaryKey: true, allowNull: false },
-      value: { type: DataTypes.JSONB, allowNull: false },
+      group: { type: DataTypes.STRING, allowNull: false },
+      value: { type: DataTypes.JSONB },
       secrets: { type: DataTypes.BLOB },
       locked: { type: DataTypes.BOOLEAN, allowNull: false, defaultValue: false },
       created: { type: DataTypes.DATE, allowNull: false },
@@ -25,6 +26,17 @@ export async function up(transaction: Transaction, db: Sequelize): Promise<void>
     },
     { transaction },
   );
+  await queryInterface.addIndex('DeploymentAppSetting', ['OrganizationId', 'group'], {
+    name: 'DeploymentAppSetting_OrganizationId_group_key',
+    unique: true,
+    transaction,
+  });
+  await queryInterface.addIndex('DeploymentAppSetting', ['group'], {
+    name: 'DeploymentAppSetting_group_server_key',
+    unique: true,
+    where: { OrganizationId: null },
+    transaction,
+  });
 
   logger.info('Clear the app email names which Studio stored as the text `null`');
   await db.query('UPDATE "App" SET "emailName" = NULL WHERE "emailName" = \'null\'', {
@@ -33,6 +45,6 @@ export async function up(transaction: Transaction, db: Sequelize): Promise<void>
 }
 
 export async function down(transaction: Transaction, db: Sequelize): Promise<void> {
-  logger.info('Remove table `OrganizationAppSetting`');
-  await db.getQueryInterface().dropTable('OrganizationAppSetting', { transaction });
+  logger.info('Remove table `DeploymentAppSetting`');
+  await db.getQueryInterface().dropTable('DeploymentAppSetting', { transaction });
 }

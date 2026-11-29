@@ -11,7 +11,7 @@ import * as cleanupDemoAppMembers from './commands/cleanupDemoAppMembers.js';
 import * as cleanupExpiredDomains from './commands/cleanupExpiredDomains.js';
 import * as cleanupResourcesAndAssets from './commands/cleanupResourcesAndAssets.js';
 import * as cleanupSoftDeletedRecords from './commands/cleanupSoftDeletedRecords.js';
-import * as configureOrganizationAppSettings from './commands/configureOrganizationAppSettings.js';
+import * as configureAppSettings from './commands/configureAppSettings.js';
 import * as configureOrganizationSso from './commands/configureOrganizationSso.js';
 import * as fuzzMigrations from './commands/fuzzMigrations.js';
 import * as health from './commands/health.js';
@@ -27,8 +27,7 @@ import * as scaleContainers from './commands/scaleContainers.js';
 import * as start from './commands/start.js';
 import * as syncOrganizationBlocks from './commands/syncOrganizationBlocks.js';
 import './types.js';
-import { loadServerAppSettings } from './utils/appSettings.js';
-import { argv, setArgv } from './utils/argv.js';
+import { setArgv } from './utils/argv.js';
 
 process.title = 'appsemble-server';
 
@@ -110,17 +109,9 @@ const parser = yargs()
     type: 'boolean',
     default: false,
   })
-  .option('app-settings', {
-    desc: 'A YAML file with the server values and locks of the settings which apps inherit.',
-    type: 'string',
-  })
-  .middleware([
-    setArgv as (...args: Parameters<typeof setArgv>) => void,
-    configureLogger,
-    () => loadServerAppSettings(argv.appSettings),
-  ])
+  .middleware([setArgv as (...args: Parameters<typeof setArgv>) => void, configureLogger])
   .command(cleanup as CommandModule)
-  .command(configureOrganizationAppSettings as unknown as CommandModule)
+  .command(configureAppSettings as unknown as CommandModule)
   .command(configureOrganizationSso as unknown as CommandModule)
   .command(reconcile as CommandModule)
   .command(cleanupResourcesAndAssets as CommandModule)
