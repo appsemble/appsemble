@@ -163,7 +163,7 @@ export async function verifyAppLoginProviderCode(ctx: Context): Promise<void> {
     // A user whose email address belongs to an app member links that account instead.
     assertKoaCondition(
       (await checkAppSecurityPolicy(app, authSubject?.id, ctx)) ||
-        (await AppMember.count({ where: { email } })) > 0,
+        (await AppMember.count({ where: { email, ephemeral: false } })) > 0,
       ctx,
       403,
       'User is not allowed to login due to the app’s security policy',
