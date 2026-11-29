@@ -208,7 +208,7 @@ export async function createSettings({
   // Public URLs embed deployment configuration, so derive them from stable storage keys per request.
   const blockFileUrls = await getSettingsBlockFileUrls(blockManifests ?? []);
 
-  const login = await resolveAppSetting('login', persistedApp);
+  const login = await resolveAppSetting('login', app.id!);
   const appOAuth2Secrets =
     login?.source === 'app'
       ? login.value

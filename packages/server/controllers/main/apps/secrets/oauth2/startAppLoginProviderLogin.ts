@@ -9,10 +9,10 @@ import { startOidcAuthorization } from '../../../../../utils/organizationOidc.js
 export async function startAppLoginProviderLogin(ctx: Context): Promise<void> {
   const { appId } = ctx.pathParams;
 
-  const app = await App.findByPk(appId, { attributes: ['id', 'OrganizationId'] });
+  const app = await App.findByPk(appId, { attributes: ['id'] });
   assertKoaCondition(app != null, ctx, 404, 'App not found');
 
-  const provider = await resolveAppSetting('login', app);
+  const provider = await resolveAppSetting('login', appId);
   assertKoaCondition(
     provider != null && provider.source !== 'app',
     ctx,

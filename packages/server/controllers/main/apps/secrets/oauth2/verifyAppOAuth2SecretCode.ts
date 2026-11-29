@@ -63,7 +63,7 @@ export async function verifyAppOAuth2SecretCode(ctx: Context): Promise<void> {
     'OAuth2 secret is incomplete',
   );
   assertKoaCondition(
-    (await resolveAppSetting('login', app))?.source === 'app',
+    (await resolveAppSetting('login', appId))?.source === 'app',
     ctx,
     403,
     'The login provider of this app is fixed by the system administrator',

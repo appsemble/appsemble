@@ -4,7 +4,6 @@ import './types.js';
  * These are exported, so @appsemble/cli can wrap them.
  */
 export { setArgv } from './utils/argv.js';
-export { loadServerAppSettings } from './utils/appSettings.js';
 export { decrypt } from './utils/crypto.js';
 export { handler as start } from './commands/start.js';
 export { handler as migrate } from './commands/migrate.js';

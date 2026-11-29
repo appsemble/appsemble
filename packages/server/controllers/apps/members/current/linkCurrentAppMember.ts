@@ -1,13 +1,7 @@
 import { assertKoaCondition } from '@appsemble/node-utils';
 import { type Context } from 'koa';
 
-import {
-  App,
-  EmailAuthorization,
-  getAppDB,
-  User,
-  UserAppAccount,
-} from '../../../../models/index.js';
+import { EmailAuthorization, getAppDB, User, UserAppAccount } from '../../../../models/index.js';
 import { resolveInheritedAppSetting } from '../../../../utils/appSettings.js';
 
 export async function linkCurrentAppMember(ctx: Context): Promise<void> {
@@ -40,8 +34,7 @@ export async function linkCurrentAppMember(ctx: Context): Promise<void> {
   switch (type) {
     case 'oauth2': {
       if (secretId === 'inherited') {
-        const app = await App.findByPk(appId, { attributes: ['OrganizationId'] });
-        const provider = app && (await resolveInheritedAppSetting('login', app));
+        const provider = await resolveInheritedAppSetting('login', appId);
         const member = await AppMember.findByPk(AppMemberId, { attributes: ['email'] });
         // Only a pending identity with the member's own email address can be linked.
         const identity =

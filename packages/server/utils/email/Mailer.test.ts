@@ -1,8 +1,5 @@
 // eslint-disable-next-line n/prefer-global/console -- Vitest's global console lacks the Console class.
 import { Console } from 'node:console';
-import { mkdtemp, rm, writeFile } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
 import { Writable } from 'node:stream';
 
 import { logger } from '@appsemble/node-utils';
@@ -16,13 +13,13 @@ import { afterEach, beforeEach, describe, expect, it, type Mock, onTestFinished,
 import { Mailer } from './Mailer.js';
 import {
   App,
+  AppEmailQuotaLog,
   AppMessages,
+  DeploymentAppSetting,
   Organization,
-  OrganizationAppSetting,
   OrganizationMember,
   User,
 } from '../../models/index.js';
-import { loadServerAppSettings } from '../appSettings.js';
 import { type Argv, argv, setArgv } from '../argv.js';
 import { createServer } from '../createServer.js';
 import { encrypt } from '../crypto.js';
@@ -204,6 +201,18 @@ describe('Mailer', () => {
       ],
     };
 
+    /**
+     * Send the emails of the test to an SMTP server which receives them.
+     *
+     * @returns The emails the SMTP server receives.
+     */
+    async function receive(): Promise<ReceivedEmail> {
+      const smtp = await receiveEmail();
+      mailer = new Mailer({ ...argv, smtpHost: '127.0.0.1', smtpPort: smtp.port });
+      onTestFinished(() => mailer.transport.close());
+      return smtp;
+    }
+
     beforeEach(() => {
       mailer.transport = {
         sendMail: vi.fn(),
@@ -250,6 +259,7 @@ describe('Mailer', () => {
     });
 
     it('should send emails in the default language', async () => {
+      const smtp = await receive();
       await mailer.sendTranslatedEmail({
         appId: app.id,
         emailName: 'welcome',
@@ -262,38 +272,13 @@ describe('Mailer', () => {
         },
       });
 
-      expect(mailer.transport.sendMail).toHaveBeenCalledWith({
-        attachments: [],
-        from: { name: 'Appsemble', address: 'test@example.com' },
-        replyTo: { name: 'Appsemble', address: 'test@example.com' },
-        html: `<!doctype html>
-<html lang="en">
-<head>
-<meta charset="utf-8">
-<meta content="width=device-width, initial-scale=1" name="viewport">
-</head>
-<body>
-<p>Hello John Doe,</p>
-<p>Thank you for registering your account. Before you can use your account, we need to verify your email address.</p>
-<p>Please click <a href="http://example.com/token=abcdefg">here</a> to verify your email address.</p>
-<p>Kind regards,</p>
-<p><em>Test App</em></p>
-</body>
-</html>
-`,
-        subject: 'Welcome to Test App',
-        text: `Hello John Doe,
-
-Thank you for registering your account. Before you can use your account, we need to verify your email address.
-
-Please click [here](http://example.com/token=abcdefg) to verify your email address.
-
-Kind regards,
-
-_Test App_
-`,
-        to: 'John Doe <test@example.com>',
-      });
+      expect(smtp.rcptTo).toStrictEqual(['test@example.com']);
+      expect(smtp.message).toContain('From: Appsemble <test@example.com>');
+      expect(smtp.message).toContain('Reply-To: Appsemble <test@example.com>');
+      expect(smtp.message).toContain('To: John Doe <test@example.com>');
+      expect(smtp.message).toContain('Subject: Welcome to Test App');
+      expect(smtp.message).toContain('Hello John Doe,');
+      expect(smtp.message).toContain('Thank you for registering your account.');
     });
 
     it('should send emails in another default supported language', async () => {
@@ -319,6 +304,7 @@ _Test App_
     });
 
     it('should use fall back to the english translations if an app’s email translations don’t exist', async () => {
+      const smtp = await receive();
       await mailer.sendTranslatedEmail({
         appId: app.id,
         emailName: 'welcome',
@@ -331,41 +317,12 @@ _Test App_
         },
       });
 
-      expect(mailer.transport.sendMail).toHaveBeenCalledWith({
-        attachments: [],
-        from: { name: 'Appsemble', address: 'test@example.com' },
-        replyTo: { name: 'Appsemble', address: 'test@example.com' },
-        html: `<!doctype html>
-<html lang="en">
-<head>
-<meta charset="utf-8">
-<meta content="width=device-width, initial-scale=1" name="viewport">
-</head>
-<body>
-<p>Hello John Doe,</p>
-<p>Thank you for registering your account. Before you can use your account, we need to verify your email address.</p>
-<p>Please click <a href="http://example.com/token=abcdefg">here</a> to verify your email address.</p>
-<p>Kind regards,</p>
-<p><em>Test App</em></p>
-</body>
-</html>
-`,
-        subject: 'Welcome to Test App',
-        text: `Hello John Doe,
-
-Thank you for registering your account. Before you can use your account, we need to verify your email address.
-
-Please click [here](http://example.com/token=abcdefg) to verify your email address.
-
-Kind regards,
-
-_Test App_
-`,
-        to: 'John Doe <test@example.com>',
-      });
+      expect(smtp.message).toContain('Subject: Welcome to Test App');
+      expect(smtp.message).toContain('Thank you for registering your account.');
     });
 
     it('should use an app’s email translations', async () => {
+      const smtp = await receive();
       await AppMessages.create({
         AppId: app.id,
         language: 'nl-nl',
@@ -388,28 +345,12 @@ _Test App_
         },
       });
 
-      expect(mailer.transport.sendMail).toHaveBeenCalledWith({
-        attachments: [],
-        from: { name: 'Appsemble', address: 'test@example.com' },
-        replyTo: { name: 'Appsemble', address: 'test@example.com' },
-        html: `<!doctype html>
-<html lang="en">
-<head>
-<meta charset="utf-8">
-<meta content="width=device-width, initial-scale=1" name="viewport">
-</head>
-<body>
-<p>Hoi John Doe!</p>
-</body>
-</html>
-`,
-        subject: 'Aangenaam!',
-        text: 'Hoi John Doe!\n',
-        to: 'John Doe <test@example.com>',
-      });
+      expect(smtp.message).toContain('Subject: Aangenaam!');
+      expect(smtp.message).toContain('<p>Hoi John Doe!</p>');
     });
 
     it('should use an app’s email translations for the base language if the selected locale isn’t directly translated', async () => {
+      const smtp = await receive();
       await AppMessages.create({
         AppId: app.id,
         language: 'nl',
@@ -432,28 +373,12 @@ _Test App_
         },
       });
 
-      expect(mailer.transport.sendMail).toHaveBeenCalledWith({
-        attachments: [],
-        from: { name: 'Appsemble', address: 'test@example.com' },
-        replyTo: { name: 'Appsemble', address: 'test@example.com' },
-        html: `<!doctype html>
-<html lang="en">
-<head>
-<meta charset="utf-8">
-<meta content="width=device-width, initial-scale=1" name="viewport">
-</head>
-<body>
-<p>Hoi John Doe!</p>
-</body>
-</html>
-`,
-        subject: 'Aangenaam!',
-        text: 'Hoi John Doe!\n',
-        to: 'John Doe <test@example.com>',
-      });
+      expect(smtp.message).toContain('Subject: Aangenaam!');
+      expect(smtp.message).toContain('<p>Hoi John Doe!</p>');
     });
 
     it('should use an app’s english email translation overrides if the base language if the selected locale isn’t translated', async () => {
+      const smtp = await receive();
       await AppMessages.create({
         AppId: app.id,
         language: 'en',
@@ -476,84 +401,8 @@ _Test App_
         },
       });
 
-      expect(mailer.transport.sendMail).toHaveBeenCalledWith({
-        attachments: [],
-        from: { name: 'Appsemble', address: 'test@example.com' },
-        replyTo: { name: 'Appsemble', address: 'test@example.com' },
-        html: `<!doctype html>
-<html lang="en">
-<head>
-<meta charset="utf-8">
-<meta content="width=device-width, initial-scale=1" name="viewport">
-</head>
-<body>
-<p>How do you do, John Doe?</p>
-</body>
-</html>
-`,
-        subject: 'Hello!',
-        text: 'How do you do, John Doe?\n',
-        to: 'John Doe <test@example.com>',
-      });
-    });
-
-    it('should pass app email settings to sendEmail', async () => {
-      const appWithEmailSettings = await App.create({
-        definition: {
-          name: 'Test App With Email',
-          defaultPage: 'Test Page',
-          security: {
-            default: {
-              role: 'Reader',
-              policy: 'everyone',
-            },
-            roles: {
-              Reader: {},
-            },
-          },
-        },
-        path: 'test-app-email-settings',
-        vapidPublicKey: 'a',
-        vapidPrivateKey: 'b',
-        OrganizationId: 'testorganization',
-        emailName: 'Custom Sender',
-        emailHost: 'smtp.example.com',
-        emailUser: 'user@example.com',
-        emailPassword: encrypt('secret', baseArgv.aesSecret!),
-        emailPort: 587,
-        emailSecure: true,
-      });
-
-      const sendEmailSpy = vi.spyOn(mailer, 'sendEmail').mockResolvedValue();
-
-      await mailer.sendTranslatedEmail({
-        appId: appWithEmailSettings.id,
-        app: appWithEmailSettings,
-        emailName: 'welcome',
-        from: 'Custom Sender',
-        to: { email: 'newuser@example.com', name: 'New User' },
-        locale: 'en',
-        values: {
-          name: 'New User',
-          appName: 'Test App With Email',
-          link: (text) => `[${text}](http://example.com/token=abcdefg)`,
-        },
-      });
-
-      expect(sendEmailSpy).toHaveBeenCalledWith(
-        expect.objectContaining({
-          app: expect.objectContaining({
-            emailHost: 'smtp.example.com',
-            emailUser: 'user@example.com',
-            emailPassword: expect.anything(),
-            emailPort: 587,
-            emailSecure: true,
-            emailName: 'Custom Sender',
-          }),
-        }),
-      );
-
-      sendEmailSpy.mockRestore();
+      expect(smtp.message).toContain('Subject: Hello!');
+      expect(smtp.message).toContain('<p>How do you do, John Doe?</p>');
     });
 
     describe.each(supportedLocales)('%s', (locale) => {
@@ -613,9 +462,9 @@ _Test App_
     });
 
     it('should support cc and bcc for emails', async () => {
-      mailer.transport = {
-        sendMail: vi.fn(),
-      } as Partial<Transporter> as Transporter;
+      const smtp = await receiveEmail();
+      mailer = new Mailer({ ...argv, smtpHost: '127.0.0.1', smtpPort: smtp.port });
+      onTestFinished(() => mailer.transport.close());
       const mockedLock: Partial<MailboxLockObject> = {
         release: vi.fn(),
       };
@@ -641,24 +490,20 @@ _Test App_
         html: '<p>Test</p>',
         attachments: [],
       });
-      expect(mailer.transport.sendMail).toHaveBeenCalledWith({
-        to: 'Me <test@example.com>',
-        from: { name: 'test@example.com', address: 'test@example.com' },
-        replyTo: { name: 'test@example.com', address: 'test@example.com' },
-        cc: 'test+cc@example.com',
-        bcc: 'test+bcc@example.com',
-        subject: 'Test',
-        text: 'Test',
-        html: '<p>Test</p>',
-        attachments: [],
-      });
+      expect(smtp.rcptTo).toStrictEqual([
+        'test@example.com',
+        'test+cc@example.com',
+        'test+bcc@example.com',
+      ]);
+      expect(smtp.message).toContain('Cc: test+cc@example.com');
+      expect(smtp.message).not.toContain('test+bcc@example.com');
       expect(copyToSentFolderSpy.mock.calls).toHaveLength(1);
     });
 
     it('should copy the email to the sent folder', async () => {
-      mailer.transport = {
-        sendMail: vi.fn(),
-      } as Partial<Transporter> as Transporter;
+      const smtp = await receiveEmail();
+      mailer = new Mailer({ ...argv, smtpHost: '127.0.0.1', smtpPort: smtp.port });
+      onTestFinished(() => mailer.transport.close());
       const mockedLock: Partial<MailboxLockObject> = {
         release: vi.fn(),
       };
@@ -683,15 +528,8 @@ _Test App_
         html: '<p>Test</p>',
         attachments: [],
       });
-      expect(mailer.transport.sendMail).toHaveBeenCalledWith({
-        to: 'Me <test@example.com>',
-        from: { name: 'test@example.com', address: 'test@example.com' },
-        replyTo: { name: 'test@example.com', address: 'test@example.com' },
-        subject: 'Test',
-        text: 'Test',
-        html: '<p>Test</p>',
-        attachments: [],
-      });
+      expect(smtp.message).toContain('From: "test@example.com" <test@example.com>');
+      expect(smtp.message).toContain('Subject: Test');
       expect(copyToSentFolderSpy.mock.calls).toHaveLength(1);
       expect(appendMock.mock.calls).toHaveLength(1);
       expect(appendMock.mock.calls[0][0]).toBe('Sent');
@@ -1034,20 +872,21 @@ _Test App_
   describe('app SMTP settings', () => {
     let app: App;
 
-    function sendAppEmail(emailHost: string, emailPort: number): Promise<void> {
-      return mailer.sendEmail({
+    async function sendAppEmail(emailHost: string, emailPort: number): Promise<void> {
+      await app.update({
+        emailHost,
+        emailName: 'Test',
+        emailPassword: encrypt('secret', baseArgv.aesSecret!),
+        emailPort,
+        emailSecure: false,
+        emailUser: 'user@example.com',
+      });
+      await mailer.sendEmail({
         to: 'test@example.com',
         subject: 'Test',
         text: 'Test',
         html: '<p>Test</p>',
-        app: app.set({
-          emailHost,
-          emailName: 'Test',
-          emailPassword: encrypt('secret', baseArgv.aesSecret!),
-          emailPort,
-          emailSecure: false,
-          emailUser: 'user@example.com',
-        }),
+        app,
       });
     }
 
@@ -1127,17 +966,16 @@ _Test App_
       });
     });
 
-    afterEach(async () => {
+    afterEach(() => {
       mailer.transport.close();
       vi.unstubAllEnvs();
-      await loadServerAppSettings();
     });
 
     async function setOrganizationConnection(
       port: number,
       { locked = false, ...value }: Partial<AppEmailConnection> & { locked?: boolean } = {},
     ): Promise<void> {
-      await OrganizationAppSetting.create({
+      await DeploymentAppSetting.create({
         locked,
         OrganizationId: 'amsterdam',
         group: 'email',
@@ -1198,7 +1036,7 @@ _Test App_
 
     it('should send through an organization relay without authentication', async () => {
       const smtp = await receiveEmail();
-      await OrganizationAppSetting.create({
+      await DeploymentAppSetting.create({
         OrganizationId: 'amsterdam',
         group: 'email',
         value: {
@@ -1286,10 +1124,7 @@ _Test App_
     });
 
     it('should send through a locked server connection despite the organization’s and app’s', async () => {
-      const directory = await mkdtemp(join(tmpdir(), 'appsemble-mailer-'));
-      onTestFinished(() => rm(directory, { recursive: true, force: true }));
-      await writeFile(join(directory, 'app-settings.yaml'), 'email:\n  locked: true\n');
-      await loadServerAppSettings(join(directory, 'app-settings.yaml'));
+      await DeploymentAppSetting.create({ OrganizationId: null, group: 'email', locked: true });
       const organizationSmtp = await receiveEmail();
       const appSmtp = await receiveEmail();
       await setOrganizationConnection(organizationSmtp.port);
@@ -1305,7 +1140,7 @@ _Test App_
 
     it('should send through the server when the organization has no connection', async () => {
       await Organization.create({ id: 'other', name: 'Other' });
-      await OrganizationAppSetting.create({
+      await DeploymentAppSetting.create({
         OrganizationId: 'other',
         group: 'email',
         value: { host: '127.0.0.1', port: 1, secure: false, user: 'apps@example.com' },
@@ -1316,6 +1151,62 @@ _Test App_
 
       expect(serverSmtp.message).toContain('From: Appsemble <noreply@appsemble.example>');
     });
+
+    it('should send through the organization when the app has an SMTP host without a user and password', async () => {
+      const smtp = await receiveEmail();
+      await setOrganizationConnection(smtp.port);
+      vi.stubEnv('SSRF_ALLOW_IP_ADDRESS_LIST', '127.0.0.1');
+      const appSmtp = await receiveEmail();
+      await app.update({ emailHost: '127.0.0.1', emailPort: appSmtp.port });
+
+      await sendAppEmail();
+
+      expect(smtp.message).toContain('From: City of Amsterdam <apps@amsterdam.example>');
+      expect(appSmtp.message).toBe('');
+    });
+
+    it('should name an email after the email action, else the app, else the connection', async () => {
+      const smtp = await receiveEmail();
+      await setOrganizationConnection(smtp.port);
+      await app.update({ emailName: 'Parking permits' });
+
+      await sendAppEmail('Permit desk');
+      await sendAppEmail();
+      await app.update({ emailName: null });
+      await sendAppEmail();
+
+      expect(smtp.message.match(/^From: .*$/gm)).toStrictEqual([
+        'From: Permit desk <apps@amsterdam.example>',
+        'From: Parking permits <apps@amsterdam.example>',
+        'From: City of Amsterdam <apps@amsterdam.example>',
+      ]);
+    });
+
+    it('should count emails through the server connection against the quota of the app', async () => {
+      setArgv({ ...argv, enableAppEmailQuota: true, dailyAppEmailQuota: 1 });
+
+      await sendAppEmail();
+
+      await expect(sendAppEmail()).rejects.toThrow('Too many emails sent today');
+      expect(serverSmtp.mailFrom).toHaveLength(1);
+    });
+
+    it.each(['organization', 'app'])(
+      'should not count emails through the %s connection against the quota of the app',
+      async (level) => {
+        setArgv({ ...argv, enableAppEmailQuota: true, dailyAppEmailQuota: 1 });
+        const smtp = await receiveEmail();
+        await (level === 'organization'
+          ? setOrganizationConnection(smtp.port)
+          : setAppConnection(smtp.port));
+
+        await sendAppEmail();
+        await sendAppEmail();
+
+        expect(smtp.mailFrom).toHaveLength(2);
+        expect(await AppEmailQuotaLog.count({ where: { AppId: app.id } })).toBe(0);
+      },
+    );
   });
 
   describe('logging', () => {

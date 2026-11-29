@@ -3,7 +3,7 @@ import { Op } from 'sequelize';
 
 import { type InheritedAppSettingWithSecrets, resolveInheritedAppSetting } from './appSettings.js';
 import { discoverOidcProvider } from './organizationOidc.js';
-import { type App, getAppDB } from '../models/index.js';
+import { getAppDB } from '../models/index.js';
 
 const configurations = new Map<string, Promise<Configuration>>();
 
@@ -47,14 +47,13 @@ export function getAppLoginConfiguration({
  * logged in through a deleted secret at the token endpoint of that provider gets an identity there
  * with the subject of the secret, so the member keeps the app account.
  *
- * @param app The app, loaded with its `id` and `OrganizationId`.
+ * @param appId The ID of the app.
  * @param ids The IDs of the secrets to delete, or `undefined` to delete all of them.
  */
-export async function deleteAppOAuth2Secrets(app: App, ids?: number[]): Promise<void> {
-  const { AppOAuth2Authorization, AppOAuth2Identity, AppOAuth2Secret, sequelize } = await getAppDB(
-    app.id,
-  );
-  const provider = await resolveInheritedAppSetting('login', app);
+export async function deleteAppOAuth2Secrets(appId: number, ids?: number[]): Promise<void> {
+  const { AppOAuth2Authorization, AppOAuth2Identity, AppOAuth2Secret, sequelize } =
+    await getAppDB(appId);
+  const provider = await resolveInheritedAppSetting('login', appId);
   // Discovery requests the provider, so it happens before the transaction.
   const tokenUrl =
     provider && !(ids && (await AppOAuth2Secret.count({ where: { id: { [Op.notIn]: ids } } })))

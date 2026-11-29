@@ -33,7 +33,7 @@ export async function getAppEmailSettings(ctx: Context): Promise<void> {
   });
 
   const { emailHost, emailName, emailPassword, emailPort, emailSecure, emailUser } = app;
-  const setting = await resolveAppSetting('email', app);
+  const setting = await resolveAppSetting('email', app.id);
 
   ctx.body = {
     emailName,

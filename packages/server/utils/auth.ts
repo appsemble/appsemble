@@ -9,7 +9,7 @@ import { resolveInheritedAppSetting } from './appSettings.js';
 import { argv } from './argv.js';
 import { type Mailer } from './email/Mailer.js';
 import { getOrganizationMemberAccess } from './organizationSso.js';
-import { App, EmailAuthorization, getAppDB, User } from '../models/index.js';
+import { type App, EmailAuthorization, getAppDB, User } from '../models/index.js';
 
 /**
  * Assert that a request comes from a page on the Studio host, such as the Studio callback of a
@@ -145,8 +145,7 @@ export async function handleUniqueAppMemberEmailIndex(
         { model: AppOAuth2Identity, attributes: ['issuer'], required: false },
       ],
     });
-    const app = await App.findByPk(ctx.pathParams.appId, { attributes: ['OrganizationId'] });
-    const provider = await resolveInheritedAppSetting('login', app!);
+    const provider = await resolveInheritedAppSetting('login', ctx.pathParams.appId);
     // TODO: assert memberToLink is not null??
     const hasPassword = await AppMember.count({
       where: { id: memberToLink?.id, password: { [Op.ne]: null } },

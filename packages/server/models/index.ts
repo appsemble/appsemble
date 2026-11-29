@@ -98,6 +98,7 @@ import { BlockAsset } from './main/BlockAsset.js';
 import { BlockMessages } from './main/BlockMessages.js';
 import { BlockVersion } from './main/BlockVersion.js';
 import { Coupon } from './main/Coupon.js';
+import { DeploymentAppSetting } from './main/DeploymentAppSetting.js';
 import { EmailAuthorization } from './main/EmailAuthorization.js';
 import { Invoice } from './main/Invoice.js';
 import { InvoiceTransaction } from './main/InvoiceTransaction.js';
@@ -105,7 +106,6 @@ import { Meta } from './main/Meta.js';
 import { OAuth2ClientCredentials } from './main/OAuth2ClientCredentials.js';
 import { OAuthAuthorization } from './main/OAuthAuthorization.js';
 import { Organization } from './main/Organization.js';
-import { OrganizationAppSetting } from './main/OrganizationAppSetting.js';
 import { OrganizationInvite } from './main/OrganizationInvite.js';
 import { OrganizationMember } from './main/OrganizationMember.js';
 import { OrganizationSso } from './main/OrganizationSso.js';
@@ -170,13 +170,13 @@ export {
   BlockMessages,
   BlockVersion,
   Coupon,
+  DeploymentAppSetting,
   EmailAuthorization,
   Meta,
   type OAuth2AuthorizationCode,
   OAuth2ClientCredentials,
   OAuthAuthorization,
   Organization,
-  OrganizationAppSetting,
   OrganizationInvite,
   OrganizationMember,
   OrganizationSso,
@@ -237,6 +237,7 @@ export function initDB({
       BlockMessages,
       BlockVersion,
       Coupon,
+      DeploymentAppSetting,
       OrganizationSubscription,
       Invoice,
       InvoiceTransaction,
@@ -245,7 +246,6 @@ export function initDB({
       OAuth2ClientCredentials,
       OAuthAuthorization,
       Organization,
-      OrganizationAppSetting,
       OrganizationInvite,
       OrganizationMember,
       OrganizationSso,

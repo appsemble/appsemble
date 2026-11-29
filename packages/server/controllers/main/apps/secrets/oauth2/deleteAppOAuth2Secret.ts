@@ -11,7 +11,7 @@ export async function deleteAppOAuth2Secret(ctx: Context): Promise<void> {
   const {
     pathParams: { appId, appOAuth2SecretId },
   } = ctx;
-  const app = await App.findByPk(appId, { attributes: ['id', 'OrganizationId'] });
+  const app = await App.findByPk(appId, { attributes: ['OrganizationId'] });
   assertKoaCondition(app != null, ctx, 404, 'App not found');
 
   const { AppOAuth2Secret } = await getAppDB(appId);
@@ -24,6 +24,6 @@ export async function deleteAppOAuth2Secret(ctx: Context): Promise<void> {
     requiredPermissions: [OrganizationPermission.DeleteAppSecrets],
   });
 
-  await deleteAppOAuth2Secrets(app, [appOAuth2Secret.id]);
+  await deleteAppOAuth2Secrets(appId, [appOAuth2Secret.id]);
   await touchApp(appId);
 }

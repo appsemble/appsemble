@@ -51,7 +51,7 @@ export async function verifyAppLoginProviderCode(ctx: Context): Promise<void> {
   });
   assertKoaCondition(app != null, ctx, 404, 'App not found');
 
-  const provider = await resolveAppSetting('login', app);
+  const provider = await resolveAppSetting('login', appId);
   assertKoaCondition(
     provider != null && provider.source !== 'app',
     ctx,

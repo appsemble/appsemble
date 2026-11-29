@@ -10,9 +10,9 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vite
 import {
   App,
   type AppMember,
+  DeploymentAppSetting,
   getAppDB,
   Organization,
-  OrganizationAppSetting,
   OrganizationMember,
   type User,
 } from '../../../../../models/index.js';
@@ -115,7 +115,8 @@ function mockProvider(issuer: string): void {
 }
 
 async function setProvider({ issuer = amsterdam, locked = false } = {}): Promise<void> {
-  await OrganizationAppSetting.upsert({
+  await DeploymentAppSetting.destroy({ where: { OrganizationId: 'amsterdam', group: 'login' } });
+  await DeploymentAppSetting.create({
     OrganizationId: 'amsterdam',
     group: 'login',
     value: {

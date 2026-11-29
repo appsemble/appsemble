@@ -21,7 +21,7 @@ export async function createAppOAuth2Secret(ctx: Context): Promise<void> {
     request: { body },
   } = ctx;
   const app = await App.findByPk(appId, {
-    attributes: ['id', 'OrganizationId', 'definition'],
+    attributes: ['OrganizationId', 'definition'],
   });
   assertKoaCondition(app != null, ctx, 404, 'App not found');
 
@@ -33,7 +33,7 @@ export async function createAppOAuth2Secret(ctx: Context): Promise<void> {
     requiredPermissions: [OrganizationPermission.CreateAppSecrets],
   });
   assertKoaCondition(
-    !(await resolveAppSetting('login', app))?.locked,
+    !(await resolveAppSetting('login', appId))?.locked,
     ctx,
     403,
     'The login provider of this app is fixed by the system administrator',

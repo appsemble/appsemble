@@ -10,7 +10,7 @@ export async function getAppLoginProvider(ctx: Context): Promise<void> {
   const { appId } = ctx.pathParams;
 
   const app = await App.findByPk(appId, {
-    attributes: ['id', 'inheritedLoginRoleMappings', 'OrganizationId'],
+    attributes: ['inheritedLoginRoleMappings', 'OrganizationId'],
   });
   assertKoaCondition(app != null, ctx, 404, 'App not found');
 
@@ -20,8 +20,8 @@ export async function getAppLoginProvider(ctx: Context): Promise<void> {
     requiredPermissions: [OrganizationPermission.QueryAppSecrets],
   });
 
-  const setting = await resolveAppSetting('login', app);
-  const inherited = await resolveInheritedAppSetting('login', app);
+  const setting = await resolveAppSetting('login', appId);
+  const inherited = await resolveInheritedAppSetting('login', appId);
 
   ctx.body = {
     setting: setting && { source: setting.source, value: setting.value, locked: setting.locked },
