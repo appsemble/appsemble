@@ -55,6 +55,11 @@ export async function deleteAppOAuth2Secrets(app: App, ids?: number[]): Promise<
     app.id,
   );
   const provider = await resolveInheritedAppSetting('login', app);
+  // Discovery requests the provider, so it happens before the transaction.
+  const tokenUrl =
+    provider && !(ids && (await AppOAuth2Secret.count({ where: { id: { [Op.notIn]: ids } } })))
+      ? (await getAppLoginConfiguration(provider)).serverMetadata().token_endpoint
+      : undefined;
   await sequelize.transaction(async (transaction) => {
     const secrets = await AppOAuth2Secret.findAll({
       attributes: ['id', 'tokenUrl'],
@@ -62,11 +67,7 @@ export async function deleteAppOAuth2Secrets(app: App, ids?: number[]): Promise<
       transaction,
     });
     const secretIds = secrets.map(({ id }) => id);
-    const remaining = ids
-      ? await AppOAuth2Secret.count({ where: { id: { [Op.notIn]: secretIds } }, transaction })
-      : 0;
-    if (provider && !remaining) {
-      const tokenUrl = (await getAppLoginConfiguration(provider)).serverMetadata().token_endpoint;
+    if (provider && tokenUrl) {
       const authorizations = await AppOAuth2Authorization.findAll({
         attributes: ['AppMemberId', 'email', 'emailVerified', 'sub'],
         where: {
