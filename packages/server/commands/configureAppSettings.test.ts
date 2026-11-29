@@ -288,7 +288,9 @@ describe('configure-app-settings', () => {
     [
       'a locked app setting',
       () => ({
-        apps: { 'amsterdam/payroll': { database: { value: database('db.example'), locked: true } } },
+        apps: {
+          'amsterdam/payroll': { database: { value: database('db.example'), locked: true } },
+        },
       }),
       'The database app setting for amsterdam/payroll needs a value and no lock.',
     ],

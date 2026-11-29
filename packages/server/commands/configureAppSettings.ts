@@ -127,9 +127,7 @@ export async function handler({ config }: { config: string }): Promise<void> {
   try {
     await db.transaction(async (transaction) => {
       const organizationIds = [
-        ...new Set(
-          [...organizations, ...apps].map(([organizationId]) => organizationId),
-        ),
+        ...new Set([...organizations, ...apps].map(([organizationId]) => organizationId)),
       ];
       const existing = await Organization.findAll({
         attributes: ['id'],

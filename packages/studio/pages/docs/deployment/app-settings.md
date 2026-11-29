@@ -89,9 +89,9 @@ organizations:
 
 The command replaces all values, also those for single apps (see
 [Database servers](#database-servers)), so a group which the file leaves out has no value at that
-level, and its apps inherit from the level above. It encrypts secrets with the
-`AES_SECRET` of the server, and refuses the whole file when one of its values is invalid or one of
-its organizations does not exist.
+level, and its apps inherit from the level above. It encrypts secrets with the `AES_SECRET` of the
+server, and refuses the whole file when one of its values is invalid or one of its organizations
+does not exist.
 
 The [Helm chart](helm.md) runs the command after each install, upgrade and rollback, with the file
 it writes from its values `appSettings` and `organizationAppSettings`, and a Kubernetes Secret
