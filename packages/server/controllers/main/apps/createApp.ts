@@ -102,15 +102,6 @@ export async function createApp(ctx: Context): Promise<void> {
     requiredPermissions: [OrganizationPermission.CreateApps],
   });
 
-  if ([dbHost, dbName, dbPassword, dbPort, dbUser].some(Boolean)) {
-    assertKoaCondition(
-      !(await resolveAppSetting('database', App.build({ OrganizationId })))?.locked,
-      ctx,
-      403,
-      'The database server of this app is fixed by the system administrator',
-    );
-  }
-
   if (s3Bucket) {
     await assertAppS3Bucket(ctx, s3Bucket);
   }
@@ -221,6 +212,15 @@ export async function createApp(ctx: Context): Promise<void> {
     try {
       createdApp = await transactional(async (transaction) => {
         const app = await App.create(result, { transaction });
+
+        if ([dbHost, dbName, dbPassword, dbPort, dbUser].some(Boolean)) {
+          assertKoaCondition(
+            !(await resolveAppSetting('database', app.id, transaction))?.locked,
+            ctx,
+            403,
+            'The database server of this app is fixed by the system administrator',
+          );
+        }
 
         const styleUpdates: Partial<App> = {};
 

@@ -3,10 +3,9 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { reencryptSecrets } from './reencryptSecrets.js';
 import {
   App,
-  AppPathSetting,
+  DeploymentAppSetting,
   getAppDB,
   Organization,
-  OrganizationAppSetting,
   OrganizationSso,
   OrganizationSsoIdentity,
   OrganizationSsoSession,
@@ -26,7 +25,7 @@ describe('reencryptSecrets', () => {
   });
 
   it('keeps the SMTP password of an organization usable after key rotation', async () => {
-    const setting = await OrganizationAppSetting.create({
+    const setting = await DeploymentAppSetting.create({
       OrganizationId: 'testorganization',
       group: 'email',
       value: { host: 'smtp.example.com', port: 587, secure: false, user: 'apps@example.com' },
@@ -38,23 +37,6 @@ describe('reencryptSecrets', () => {
 
     expect(JSON.parse(decrypt(setting.secrets!, NEW_AES_SECRET))).toStrictEqual({
       password: 'smtp-password',
-    });
-  });
-
-  it('keeps the database password of a single app usable after key rotation', async () => {
-    const setting = await AppPathSetting.create({
-      OrganizationId: 'testorganization',
-      path: 'payroll',
-      group: 'database',
-      value: { host: 'db.example.com', port: 5432, user: 'payroll', ssl: true },
-      secrets: encrypt(JSON.stringify({ password: 'database-password' }), OLD_AES_SECRET),
-    });
-
-    await reencryptSecrets({ oldAesSecret: OLD_AES_SECRET, newAesSecret: NEW_AES_SECRET });
-    await setting.reload();
-
-    expect(JSON.parse(decrypt(setting.secrets!, NEW_AES_SECRET))).toStrictEqual({
-      password: 'database-password',
     });
   });
 

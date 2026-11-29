@@ -13,17 +13,7 @@ export async function getAppDatabase(ctx: Context): Promise<void> {
   } = ctx;
 
   const app = await App.findByPk(appId, {
-    attributes: [
-      'id',
-      'OrganizationId',
-      'dbHost',
-      'dbPort',
-      'dbName',
-      'dbUser',
-      'dbPassword',
-      'dbSsl',
-      'dbSource',
-    ],
+    attributes: ['id', 'OrganizationId', 'dbHost', 'dbPort', 'dbName', 'dbSource'],
   });
   assertKoaCondition(app != null, ctx, 404, 'App not found');
 
@@ -43,6 +33,6 @@ export async function getAppDatabase(ctx: Context): Promise<void> {
     host: app.dbHost,
     port: app.dbPort,
     name: app.dbName || `app-${app.id}`,
-    locked: Boolean((await resolveAppSetting('database', app))?.locked),
+    locked: Boolean((await resolveAppSetting('database', app.id))?.locked),
   };
 }

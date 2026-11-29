@@ -1,3 +1,15 @@
+{{- $server := dict "groups" .Values.appSettings "directory" "/run/appsemble-app-settings/server" }}
+{{- $organizations := dict }}
+{{- $apps := dict }}
+{{- range $key, $groups := .Values.organizationAppSettings }}
+{{- /* A key <organization>/<path> holds the settings of the app with that path. */}}
+{{- if contains "/" $key }}
+{{- $_ := set $apps $key (dict "groups" $groups "directory" (printf "/run/appsemble-app-settings/apps/%s" $key)) }}
+{{- else }}
+{{- $_ := set $organizations $key (dict "groups" $groups "directory" (printf "/run/appsemble-app-settings/organizations/%s" $key)) }}
+{{- end }}
+{{- end }}
+{{- $levels := merge (dict) $organizations $apps }}
 apiVersion: v1
 kind: ConfigMap
 metadata:
@@ -5,5 +17,89 @@ metadata:
   labels:
     {{ include "appsemble.labels" . }}
 data:
-  app-settings.yaml: |
-    {{- include "appsemble.appSettings.server" . | nindent 4 }}
+  configuration.yaml: |
+    {{- $configuration := dict "server" (include "appsemble.appSettings.file" $server | fromYaml) "organizations" (dict) "apps" (dict) }}
+    {{- range $organizationId, $level := $organizations }}
+    {{- $_ := set $configuration.organizations $organizationId (include "appsemble.appSettings.file" $level | fromYaml) }}
+    {{- end }}
+    {{- range $key, $level := $apps }}
+    {{- $_ := set $configuration.apps $key (include "appsemble.appSettings.file" $level | fromYaml) }}
+    {{- end }}
+    {{- toYaml $configuration | nindent 4 }}
+---
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: {{ include "appsemble.fullname" . }}-app-settings
+  labels:
+    {{ include "appsemble.labels" . }}
+  annotations:
+    helm.sh/hook: post-install,post-upgrade,post-rollback
+    helm.sh/hook-weight: '2'
+    helm.sh/hook-delete-policy: before-hook-creation,hook-succeeded
+    argocd.argoproj.io/hook: PostSync
+    argocd.argoproj.io/hook-delete-policy: BeforeHookCreation,HookSucceeded
+spec:
+  # A Job that cannot reach the database must not block the release forever.
+  activeDeadlineSeconds: 300
+  template:
+    spec:
+      restartPolicy: Never
+      serviceAccountName: {{ include "appsemble.fullname" . }}-serviceaccount
+      containers:
+        - name: app-settings
+          image: "{{ .Values.image.repository }}:{{ include "appsemble.tag" . }}"
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          securityContext:
+            readOnlyRootFilesystem: true
+          resources:
+            {{- toYaml .Values.resources.jobs | nindent 12 }}
+          args:
+            - configure-app-settings
+            - --config
+            - /etc/appsemble-app-settings/configuration.yaml
+          env:
+{{ include "appsemble.postgres" . | indent 12 }}
+{{ include "appsemble.trustedCaBundle.env" . | indent 12 }}
+            - name: AES_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.secretSecret | quote }}
+                  key: aes-secret
+            # A lock of the server value of email requires the SMTP server of the installation.
+            {{- if hasPrefix "review-" (include "appsemble.fullname" .) }}
+            - name: SMTP_HOST
+              value: "{{ include "appsemble.fullname" . }}-mailpit-smtp"
+            {{- else }}
+            - name: SMTP_HOST
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.smtpSecret  | quote }}
+                  key: host
+            {{- end }}
+          volumeMounts:
+            - name: configuration
+              mountPath: /etc/appsemble-app-settings
+              readOnly: true
+{{ include "appsemble.trustedCaBundle.volumeMount" . | indent 12 }}
+            {{- with include "appsemble.appSettings.volumeMounts" $server }}
+            {{- . | trim | nindent 12 }}
+            {{- end }}
+            {{- range $key, $level := $levels }}
+            {{- with include "appsemble.appSettings.volumeMounts" $level }}
+            {{- . | trim | nindent 12 }}
+            {{- end }}
+            {{- end }}
+      volumes:
+        - name: configuration
+          configMap:
+            name: {{ include "appsemble.fullname" . }}-app-settings
+{{ include "appsemble.trustedCaBundle.volume" . | indent 8 }}
+        {{- with include "appsemble.appSettings.volumes" $server }}
+        {{- . | trim | nindent 8 }}
+        {{- end }}
+        {{- range $key, $level := $levels }}
+        {{- with include "appsemble.appSettings.volumes" $level }}
+        {{- . | trim | nindent 8 }}
+        {{- end }}
+        {{- end }}

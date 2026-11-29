@@ -4,10 +4,9 @@ import { type Argv } from 'yargs';
 import { databaseBuilder } from './builder/database.js';
 import {
   App,
-  AppPathSetting,
+  DeploymentAppSetting,
   getAppDB,
   initDB,
-  OrganizationAppSetting,
   OrganizationSso,
   OrganizationSsoSession,
   transactional,
@@ -283,36 +282,9 @@ export async function reencryptSecrets({
       }
     }
     for (let offset = 0; ; offset += batch) {
-      const settings = await OrganizationAppSetting.findAll({
-        attributes: ['OrganizationId', 'group', 'secrets'],
-        order: [
-          ['OrganizationId', 'ASC'],
-          ['group', 'ASC'],
-        ],
-        limit: batch,
-        offset,
-        transaction,
-      });
-      for (const setting of settings) {
-        if (setting.secrets) {
-          await setting.update(
-            { secrets: encrypt(decrypt(setting.secrets, oldAesSecret), newAesSecret) },
-            { transaction },
-          );
-        }
-      }
-      if (settings.length < batch) {
-        break;
-      }
-    }
-    for (let offset = 0; ; offset += batch) {
-      const settings = await AppPathSetting.findAll({
-        attributes: ['OrganizationId', 'path', 'group', 'secrets'],
-        order: [
-          ['OrganizationId', 'ASC'],
-          ['path', 'ASC'],
-          ['group', 'ASC'],
-        ],
+      const settings = await DeploymentAppSetting.findAll({
+        attributes: ['id', 'secrets'],
+        order: [['id', 'ASC']],
         limit: batch,
         offset,
         transaction,

@@ -430,7 +430,7 @@ volumes:
 {{- end -}}
 
 {{/*
-The setting groups of one level of an app settings file, from chart values in which a secret is a
+The setting groups of one level of the app settings, from chart values in which a secret is a
 Kubernetes Secret reference `<name>Ref` in place of `<name>`. Each reference becomes `<name>File`,
 the path where appsemble.appSettings.volumeMounts mounts it. Takes a dict of the `groups` and the
 `directory` of their secret files.
@@ -485,41 +485,5 @@ The volumes of the secret files of appsemble.appSettings.file.
         path: value
 {{- end }}
 {{- end }}
-{{- end }}
-{{- end -}}
-
-{{/*
-The app settings file of the server, from appSettings.
-*/}}
-{{- define "appsemble.appSettings.server" -}}
-{{- include "appsemble.appSettings.file" (dict "groups" .Values.appSettings "directory" "/run/appsemble-app-settings") }}
-{{- end -}}
-
-{{/*
-Every container which resolves app settings, such as one which sends app emails, reads the app
-settings file of the server. It includes the environment variable, the volume mounts and the
-volumes.
-*/}}
-{{- define "appsemble.appSettings.server.env" -}}
-- name: APP_SETTINGS
-  value: /etc/appsemble/app-settings.yaml
-{{- end -}}
-
-{{- define "appsemble.appSettings.server.volumeMounts" -}}
-- name: app-settings
-  mountPath: /etc/appsemble/app-settings.yaml
-  subPath: app-settings.yaml
-  readOnly: true
-{{- with include "appsemble.appSettings.volumeMounts" (dict "groups" .Values.appSettings "directory" "/run/appsemble-app-settings") }}
-{{ . | trim }}
-{{- end }}
-{{- end -}}
-
-{{- define "appsemble.appSettings.server.volumes" -}}
-- name: app-settings
-  configMap:
-    name: {{ include "appsemble.fullname" . }}-app-settings
-{{- with include "appsemble.appSettings.volumes" (dict "groups" .Values.appSettings "directory" "/run/appsemble-app-settings") }}
-{{ . | trim }}
 {{- end }}
 {{- end -}}

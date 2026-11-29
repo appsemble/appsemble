@@ -156,7 +156,7 @@ export async function patchApp(ctx: Context): Promise<void> {
     )
   ) {
     assertKoaCondition(
-      !(await resolveAppSetting('email', dbApp))?.locked,
+      !(await resolveAppSetting('email', dbApp.id))?.locked,
       ctx,
       403,
       'The SMTP server of this app is fixed by the system administrator',
@@ -165,7 +165,7 @@ export async function patchApp(ctx: Context): Promise<void> {
 
   if ([dbHost, dbName, dbPassword, dbPort, dbUser].some(Boolean)) {
     assertKoaCondition(
-      !(await resolveAppSetting('database', dbApp))?.locked,
+      !(await resolveAppSetting('database', dbApp.id))?.locked,
       ctx,
       403,
       'The database server of this app is fixed by the system administrator',

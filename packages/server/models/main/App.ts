@@ -1,7 +1,6 @@
 import { type AppDefinition, type CompanionContainerDefinition } from '@appsemble/lang-sdk';
 import { AppsembleError, logger } from '@appsemble/node-utils';
 import {
-  type AppDatabaseServer,
   type AppLock,
   type AppSettingSource,
   type AppsembleMessages,
@@ -14,6 +13,7 @@ import { omit } from 'lodash-es';
 import { type CreateOptions, type DestroyOptions } from 'sequelize';
 import {
   AllowNull,
+  AfterCreate,
   AfterDestroy,
   AutoIncrement,
   BeforeCreate,
@@ -36,12 +36,11 @@ import {
 import { stringify } from 'yaml';
 
 import { resolveIconUrl } from '../../utils/app.js';
-import { type AppSettingSecrets, resolveAppSetting } from '../../utils/appSettings.js';
+import { resolveAppSetting } from '../../utils/appSettings.js';
 import { argv } from '../../utils/argv.js';
-import { decrypt, encrypt } from '../../utils/crypto.js';
+import { encrypt } from '../../utils/crypto.js';
 import {
   AppMessages,
-  AppPathSetting,
   AppRating,
   AppReadme,
   AppScreenshot,
@@ -327,59 +326,51 @@ export class App extends Model {
   declare messages?: AppsembleMessages;
 
   @BeforeCreate
-  static async beforeCreateHook(instance: App, { transaction }: CreateOptions): Promise<void> {
-    if (!instance.dbHost && !instance.dbPort && !instance.dbUser && !instance.dbPassword) {
-      // The queries join the transaction which creates the app, so concurrent app creations never
-      // wait for each other's connections.
-      const own = instance.path
-        ? await AppPathSetting.findOne({
-            attributes: ['value', 'secrets'],
-            where: {
-              OrganizationId: instance.OrganizationId,
-              path: instance.path,
-              group: 'database',
-            },
-            transaction,
-          })
-        : null;
-      const ownServer = own && {
-        ...(own.value as unknown as AppDatabaseServer),
-        ...(JSON.parse(decrypt(own.secrets!, argv.aesSecret)) as AppSettingSecrets['database']),
-      };
-      // The database server which the deployment configuration gives the app's path is the app's
-      // own value.
-      const { secrets, source, value } = (await resolveAppSetting(
-        'database',
-        ownServer
-          ? App.build({
-              OrganizationId: instance.OrganizationId,
-              dbHost: ownServer.host,
-              dbPort: ownServer.port,
-              dbUser: ownServer.user,
-              dbPassword: encrypt(ownServer.password, argv.aesSecret),
-              dbSsl: ownServer.ssl,
-            })
-          : instance,
-        transaction,
-      ))!;
-      // The server's own database server comes from the defaults below.
-      instance.set(
-        source === 'server'
-          ? { dbSource: source }
-          : {
-              dbHost: value.host,
-              dbPort: value.port,
-              dbUser: value.user,
-              dbPassword: encrypt(
-                secrets.password,
-                argv.aesSecret || 'Local Appsemble development AES secret',
-              ),
-              dbSsl: value.ssl,
-              dbSource: source,
-            },
-      );
+  static beforeCreateHook(instance: App): void {
+    // An app which names a database server of its own through the API takes the connection of the
+    // server for what it leaves out. Other apps get their database server in afterCreateHook.
+    if (instance.dbHost || instance.dbPort || instance.dbUser || instance.dbPassword) {
+      App.applyServerDatabase(instance);
     }
+  }
 
+  @AfterCreate
+  static async afterCreateHook(instance: App, { transaction }: CreateOptions): Promise<void> {
+    if (instance.dbHost) {
+      return;
+    }
+    // The resolver loads the app by its ID, so it runs once the app exists. It reads in the
+    // transaction which creates the app, which also keeps concurrent creations from waiting for
+    // each other's connections.
+    const { secrets, source, value } = (await resolveAppSetting(
+      'database',
+      instance.id,
+      transaction,
+    ))!;
+    if (source === 'server') {
+      App.applyServerDatabase(instance);
+    } else {
+      instance.set({
+        dbHost: value.host,
+        dbPort: value.port,
+        dbUser: value.user,
+        dbPassword: encrypt(
+          secrets.password,
+          argv.aesSecret || 'Local Appsemble development AES secret',
+        ),
+        dbSsl: value.ssl,
+      });
+    }
+    instance.set({ dbSource: source });
+    await instance.save({ transaction });
+  }
+
+  /**
+   * Fill in the connection of the server's own database server where the app has none.
+   *
+   * @param instance The app to fill in.
+   */
+  static applyServerDatabase(instance: App): void {
     if (!instance.dbHost) {
       let dbHost;
       if (argv.databaseHost) {

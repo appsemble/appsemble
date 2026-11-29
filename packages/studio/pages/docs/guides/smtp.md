@@ -41,11 +41,11 @@ the fields below and submit to connect the app to your SMTP server.
 
 ## Inherited SMTP server
 
-An app uses its own SMTP server when its **host** is set. It then authenticates when the
-**username** and **password** are set, and sends from the **username**. Otherwise it uses the SMTP
-server of its organization, which the system administrator sets for the whole organization. Without
-one, it uses the SMTP server of the Appsemble installation. If none is configured, no real email is
-sent. See [Inherited app settings](../deployment/app-settings.md).
+An app uses its own SMTP server only when the **host**, **username**, and **password** are all set.
+It then sends from the **username**. Otherwise it uses the SMTP server of its organization, which
+the system administrator sets for the whole organization. Without one, it uses the SMTP server of
+the Appsemble installation. If none is configured, no real email is sent. See
+[Inherited app settings](../deployment/app-settings.md).
 
 The **Email settings** segment shows which SMTP server the app uses. For an inherited server it
 shows where it comes from and its host, port, security, user, sender address and sender name, but

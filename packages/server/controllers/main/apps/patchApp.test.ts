@@ -17,9 +17,9 @@ import {
   AppSnapshot,
   BlockAsset,
   BlockVersion,
+  DeploymentAppSetting,
   getAppDB,
   Organization,
-  OrganizationAppSetting,
   OrganizationMember,
   OrganizationSubscription,
   type User,
@@ -1488,7 +1488,7 @@ describe('patchApp', () => {
       vapidPrivateKey: 'b',
       OrganizationId: organization.id,
     });
-    await OrganizationAppSetting.create({
+    await DeploymentAppSetting.create({
       OrganizationId: organization.id,
       group: 'email',
       value: { host: 'smtp.example.com', port: 587, secure: false, user: 'apps@example.com' },
@@ -1508,6 +1508,40 @@ describe('patchApp', () => {
 
     expect(response.status).toBe(403);
     expect(app.emailHost).toBeNull();
+  });
+
+  it('should keep the app’s own SMTP server while it changes its email name under a lock', async () => {
+    const app = await App.create({
+      definition: { name: 'Test App', defaultPage: 'Test Page' },
+      path: 'test-app',
+      vapidPublicKey: 'a',
+      vapidPrivateKey: 'b',
+      OrganizationId: organization.id,
+      emailHost: 'smtp.google.com',
+      emailUser: 'user',
+      emailPassword: encrypt('password', argv.aesSecret),
+    });
+    await DeploymentAppSetting.create({
+      OrganizationId: organization.id,
+      group: 'email',
+      value: { host: 'smtp.example.com', port: 587, secure: false, user: 'apps@example.com' },
+      locked: true,
+    });
+
+    authorizeStudio(user);
+    const response = await request.patch(
+      `/api/apps/${app.id}`,
+      createFormData({ emailName: 'Parking permits' }),
+    );
+    const stored = await App.findByPk(app.id);
+
+    expect(response.status).toBe(200);
+    expect(stored).toMatchObject({
+      emailName: 'Parking permits',
+      emailHost: 'smtp.google.com',
+      emailUser: 'user',
+    });
+    expect(decrypt(stored!.emailPassword!, argv.aesSecret)).toBe('password');
   });
 
   it('should not update a non-existent app', async () => {

@@ -1,24 +1,18 @@
-import { mkdtemp, rm, writeFile } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
-
 import { createFormData } from '@appsemble/node-utils';
 import { type App as AppType, PredefinedOrganizationRole } from '@appsemble/types';
 import { request, setTestApp } from 'axios-test-instance';
 import { QueryTypes, type Sequelize } from 'sequelize';
-import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
 import {
   App,
-  AppPathSetting,
   BlockAsset,
   BlockVersion,
+  DeploymentAppSetting,
   Organization,
-  OrganizationAppSetting,
   OrganizationMember,
   type User,
 } from '../../../models/index.js';
-import { loadServerAppSettings } from '../../../utils/appSettings.js';
 import { setArgv } from '../../../utils/argv.js';
 import { createServer } from '../../../utils/createServer.js';
 import { encrypt } from '../../../utils/crypto.js';
@@ -54,8 +48,13 @@ function databaseServer(databaseUser: string): Record<string, unknown> {
   };
 }
 
-function appForm(OrganizationId: string, name: string): ReturnType<typeof createFormData> {
+function appForm(
+  OrganizationId: string,
+  name: string,
+  fields: Record<string, unknown> = {},
+): ReturnType<typeof createFormData> {
   return createFormData({
+    ...fields,
     OrganizationId,
     yaml: `name: ${name}\ndefaultPage: Page\npages:\n  - name: Page\n    blocks:\n      - type: test\n        version: 0.0.0\n`,
   });
@@ -127,10 +126,6 @@ describe('inherited database server', () => {
     authorizeStudio(user);
   });
 
-  afterEach(async () => {
-    await loadServerAppSettings();
-  });
-
   afterAll(async () => {
     await dropAppDatabases();
     for (const databaseUser of [organizationUser, appUser]) {
@@ -140,7 +135,7 @@ describe('inherited database server', () => {
   });
 
   it('should create the database of a new app on the database server of its organization', async () => {
-    await OrganizationAppSetting.create({
+    await DeploymentAppSetting.create({
       OrganizationId: 'testorganization',
       ...databaseServer(organizationUser),
     });
@@ -162,11 +157,11 @@ describe('inherited database server', () => {
   });
 
   it('should create the database of an app on the database server the deployment gives it', async () => {
-    await OrganizationAppSetting.create({
+    await DeploymentAppSetting.create({
       OrganizationId: 'testorganization',
       ...databaseServer(organizationUser),
     });
-    await AppPathSetting.create({
+    await DeploymentAppSetting.create({
       OrganizationId: 'testorganization',
       path: 'payroll',
       ...databaseServer(appUser),
@@ -191,7 +186,7 @@ describe('inherited database server', () => {
 
   it('should keep the database of an app where it is when its organization gets a database server', async () => {
     const app = await createApp('testorganization', 'Test App');
-    await OrganizationAppSetting.create({
+    await DeploymentAppSetting.create({
       OrganizationId: 'testorganization',
       ...databaseServer(organizationUser),
     });
@@ -226,7 +221,7 @@ describe('inherited database server', () => {
   });
 
   it('should show a database server which an app names through the API as its own', async () => {
-    await OrganizationAppSetting.create({
+    await DeploymentAppSetting.create({
       OrganizationId: 'testorganization',
       ...databaseServer(organizationUser),
     });
@@ -256,12 +251,12 @@ describe('inherited database server', () => {
   });
 
   it('should refuse database values of apps when the organization fixed its database server', async () => {
-    await OrganizationAppSetting.create({
+    await DeploymentAppSetting.create({
       OrganizationId: 'testorganization',
       locked: true,
       ...databaseServer(organizationUser),
     });
-    await AppPathSetting.create({
+    await DeploymentAppSetting.create({
       OrganizationId: 'testorganization',
       path: 'payroll',
       ...databaseServer(appUser),
@@ -272,7 +267,7 @@ describe('inherited database server', () => {
     const refusals = await Promise.all([
       request.post(
         '/api/apps',
-        createFormData({ OrganizationId: 'testorganization', yaml: '', dbHost: 'db.example.com' }),
+        appForm('testorganization', 'Archive', { dbHost: 'db.example.com' }),
       ),
       request.patch(`/api/apps/${app.id}`, createFormData({ dbName: 'payroll' })),
     ]);
@@ -292,14 +287,13 @@ describe('inherited database server', () => {
   });
 
   it('should create the databases of new apps on its own server when the server fixed it', async () => {
-    const directory = await mkdtemp(join(tmpdir(), 'appsemble-app-settings-'));
-    try {
-      await writeFile(join(directory, 'app-settings.yaml'), 'database:\n  locked: true\n');
-      await loadServerAppSettings(join(directory, 'app-settings.yaml'));
-    } finally {
-      await rm(directory, { recursive: true, force: true });
-    }
-    await OrganizationAppSetting.create({
+    await DeploymentAppSetting.create({
+      OrganizationId: null,
+      group: 'database',
+      value: null,
+      locked: true,
+    });
+    await DeploymentAppSetting.create({
       OrganizationId: 'testorganization',
       ...databaseServer(organizationUser),
     });
@@ -332,7 +326,7 @@ describe('inherited database server', () => {
   });
 
   it('should drop the database on the database server of its organization with the app', async () => {
-    await OrganizationAppSetting.create({
+    await DeploymentAppSetting.create({
       OrganizationId: 'testorganization',
       ...databaseServer(organizationUser),
     });

@@ -8,7 +8,7 @@ all apps.
 
 - [Levels](#levels)
 - [Setting groups](#setting-groups)
-- [App settings files](#app-settings-files)
+- [Configuration](#configuration)
 - [Server values](#server-values)
 - [Organization values](#organization-values)
 - [App values](#app-values)
@@ -18,14 +18,14 @@ all apps.
 
 A setting is resolved at three levels.
 
-| Level        | Set by               | Where                                                  |
-| ------------ | -------------------- | ------------------------------------------------------ |
-| Server       | System administrator | The app settings file of the server, or the Helm chart |
-| Organization | System administrator | The organization app settings file, or the Helm chart  |
-| App          | App developer        | Studio, per app                                        |
+| Level        | Set by               | Where                                                   |
+| ------------ | -------------------- | ------------------------------------------------------- |
+| Server       | System administrator | The command `configure-app-settings`, or the Helm chart |
+| Organization | System administrator | The command `configure-app-settings`, or the Helm chart |
+| App          | App developer        | Studio, per app                                         |
 
-The database server is the exception: the system administrator also sets its app level, in the
-organization app settings file. See [Database servers](#database-servers).
+The database server is the exception: the system administrator also sets its app level, with the
+command `configure-app-settings`. See [Database servers](#database-servers).
 
 An app uses its own value, else the value of its organization, else the value of the server. A
 system administrator can lock a group at the server or organization level, and a locked level wins
@@ -61,61 +61,66 @@ The `email` group of an organization has these fields.
 
 An organization SMTP server may use a private address.
 
-## App settings files
+## Configuration
 
-The server and organization levels are YAML files of setting groups. Each group has a `value` and an
-optional `locked`. A secret in a value is a file: `passwordFile` holds the path of a file with the
-`password`.
+The server command `configure-app-settings` stores the server and organization levels in the
+database, from the YAML file in `--config`. The file holds the setting groups of the server in
+`server`, and those of each organization in `organizations`, keyed by organization ID. Each group
+has a `value` and an optional `locked`. A secret in a value is a file: `passwordFile` holds the path
+of a file with the `password`.
 
 ```yaml
-email:
-  value:
-    host: smtp.example.com
-    port: 587
-    secure: false
-    user: apps@example.com
-    passwordFile: /run/secrets/smtp-password
-    from: noreply@example.com
-    name: Example
-  locked: true
+server:
+  email:
+    locked: true
+organizations:
+  example:
+    email:
+      value:
+        host: smtp.example.com
+        port: 587
+        secure: false
+        user: apps@example.com
+        passwordFile: /run/secrets/smtp-password
+        from: noreply@example.com
+        name: Example
+      locked: true
 ```
 
-The [Helm chart](helm.md) writes these files from its values `appSettings` and
-`organizationAppSettings`, with a Kubernetes Secret reference in place of each secret file:
-`passwordRef` in place of `passwordFile`. The
+The command replaces all values, also those for single apps (see
+[Database servers](#database-servers)), so a group which the file leaves out has no value at that
+level, and its apps inherit from the level above. It encrypts secrets with the
+`AES_SECRET` of the server, and refuses the whole file when one of its values is invalid or one of
+its organizations does not exist.
+
+The [Helm chart](helm.md) runs the command after each install, upgrade and rollback, with the file
+it writes from its values `appSettings` and `organizationAppSettings`, and a Kubernetes Secret
+reference in place of each secret file: `passwordRef` in place of `passwordFile`. The
 [chart README](https://gitlab.com/appsemble/appsemble/-/tree/main/config/charts/appsemble#organization-app-settings)
-describes the values.
+describes the values. With [Docker Compose](docker-compose.md), run the command in the Appsemble
+image with the database settings, `AES_SECRET` and `SMTP_HOST` of the server.
 
 ## Server values
 
-The server reads its app settings file at startup from `--app-settings`, or the variable
-`APP_SETTINGS`, and refuses to start when the file is invalid. A group whose server value is part of
-the server configuration only takes `locked` from the file. The server value of `email` is the SMTP
-server of the installation, configured with the `smtpSecret` of the [Helm chart](helm.md), or with
-the `SMTP_*` variables of [Docker Compose](docker-compose.md). To send all app emails through it:
-
-```yaml
-email:
-  locked: true
-```
-
-Locking `email` without an SMTP server stops the server from starting.
+A group whose server value is part of the server configuration only takes `locked` at the server
+level. The server value of `email` is the SMTP server of the installation, configured with the
+`smtpSecret` of the [Helm chart](helm.md), or with the `SMTP_*` variables of
+[Docker Compose](docker-compose.md). Locking it sends all app emails through it, and the command
+refuses the lock without `SMTP_HOST`.
 
 The server value of `database` is the [PostgreSQL server](postgresql.md) of the installation. To
 create the databases of all new apps on it:
 
 ```yaml
-database:
-  locked: true
+server:
+  database:
+    locked: true
 ```
 
 ## Organization values
 
-The organization app settings file maps organization IDs to their setting groups, where each group
-requires a `value`. Apply it with the server command `configure-organization-app-settings`, which
-takes the file in `--config`. The Helm chart runs it after each install and upgrade. The command
-replaces all organization values, so an organization or group which is missing from the file has no
-value, and its apps inherit the server value.
+Each group of an organization requires a `value`. It replaces the server value for the apps of the
+organization.
 
 ## App values
 
@@ -126,28 +131,31 @@ value, unless one of them is locked.
 
 Each app has a database of its own. The server creates it when it creates the app, on the database
 server which the app resolves then: a locked server or organization value, else the value for the
-app, else the value of its organization, else the PostgreSQL server of the installation. A key
-`<organization>/<app path>` in the organization app settings file holds the value for a single app,
-which takes only `database`, without `locked`. It applies to the app which gets that path in that
-organization when it is created.
+app, else the value of its organization, else the PostgreSQL server of the installation. The
+configuration of `configure-app-settings` holds the values for single apps in `apps`, keyed by
+`<organization ID>/<app path>`. Such a value takes only `database`, without `locked`. It applies to
+the app which gets that path in that organization when it is created. The Helm chart takes these
+keys in `organizationAppSettings`.
 
 ```yaml
-example:
-  database:
-    value:
-      host: postgresql.example.com
-      port: 5432
-      user: example-apps
-      passwordFile: /run/secrets/example-postgresql-password
-      ssl: true
-example/payroll:
-  database:
-    value:
-      host: payroll-postgresql.example.com
-      port: 5432
-      user: payroll
-      passwordFile: /run/secrets/payroll-postgresql-password
-      ssl: true
+organizations:
+  example:
+    database:
+      value:
+        host: postgresql.example.com
+        port: 5432
+        user: example-apps
+        passwordFile: /run/secrets/example-postgresql-password
+        ssl: true
+apps:
+  example/payroll:
+    database:
+      value:
+        host: payroll-postgresql.example.com
+        port: 5432
+        user: payroll
+        passwordFile: /run/secrets/payroll-postgresql-password
+        ssl: true
 ```
 
 The `user` needs the `CREATEDB` attribute and nothing more, since the server creates no roles. The

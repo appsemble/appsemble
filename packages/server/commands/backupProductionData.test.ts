@@ -28,7 +28,7 @@ import {
 } from 'vitest';
 
 import { backoff, handler } from './backupProductionData.js';
-import { App, Organization, OrganizationAppSetting } from '../models/index.js';
+import { App, DeploymentAppSetting, Organization } from '../models/index.js';
 import { setArgv } from '../utils/argv.js';
 import { encrypt } from '../utils/crypto.js';
 
@@ -273,7 +273,7 @@ describe('backupProductionData', () => {
     const uri = 'postgresql://example:example-password@db.example.com:5433/app-3?sslmode=require';
     await fakePgDump('echo "-- dump of ${1#*=}"');
     await Organization.create({ id: 'example', name: 'Example' });
-    await OrganizationAppSetting.create({
+    await DeploymentAppSetting.create({
       OrganizationId: 'example',
       group: 'database',
       value: { host: 'db.example.com', port: 5433, user: 'example', ssl: true },
