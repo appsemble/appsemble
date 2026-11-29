@@ -2,6 +2,33 @@
 
 All notable changes to this project will be documented in this file.
 
+## \[[0.42.4](https://gitlab.com/appsemble/appsemble/-/releases/0.42.4)] - 2026-11-29
+
+### Added
+
+- Server: Add endpoints to test the connection and a login of app OAuth2 secrets.
+- Server: Let client credentials with the `apps:write` scope list, update and delete OAuth2 and SAML
+  secrets.
+- Studio: Test the connection to an OAuth2 provider and try a login from the OAuth2 secret settings.
+
+### Changed
+
+- Server: Keep the stored OAuth2 client secret or SSL private key when an update leaves it out,
+  unless the update changes the OAuth2 token URL.
+
+### Fixed
+
+- App: Ask to log in again instead of crashing when an SSO login lost its state in the browser.
+- App: Fix requesting the messages of language `undefined` when the app navigates to its root URL.
+- Cli: Update OAuth2 and SAML secrets by name on `app update`, so app members keep their login.
+- Server: Clear the OAuth2 remapper and optional SAML attributes that a secret update leaves out.
+- Studio: Clear OAuth2 role mappings or the remapper by emptying their field.
+
+### Security
+
+- Server: Never return OAuth2 client secrets, SCIM tokens or SSL private keys from the API.
+- Studio: Hide saved OAuth2 client secrets, SCIM tokens and SSL private keys.
+
 ## \[[0.42.3](https://gitlab.com/appsemble/appsemble/-/releases/0.42.3)] - 2026-11-27
 
 ## \[[0.42.2](https://gitlab.com/appsemble/appsemble/-/releases/0.42.2)] - 2026-11-27
