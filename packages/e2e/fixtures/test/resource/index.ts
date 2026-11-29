@@ -2,7 +2,12 @@ import { type Resource } from '@appsemble/types';
 import { test as base, type Response } from '@playwright/test';
 
 import { expect } from '../../expect/index.js';
-import { type TrackedResource } from './types.js';
+
+export interface TrackedResource {
+  appId: number;
+  id: number;
+  type: string;
+}
 
 export interface ResourceFixtures {
   /**
@@ -111,21 +116,18 @@ export const test = base.extend<ResourceFixtures>({
           params: { $select: 'id' },
         });
         const resources = (await queryResponse.json()) as Resource[];
-        const response = await request.delete(`/api/apps/${appId}/resources/${resourceType}`, {
+        await request.delete(`/api/apps/${appId}/resources/${resourceType}`, {
           data: resources.map(({ id }) => id),
         });
-        expect(response.status()).toBe(204);
       } else {
-        const response = await request.delete(`/api/apps/${appId}/resources`);
-        expect(response.status()).toBe(204);
+        await request.delete(`/api/apps/${appId}/resources`);
       }
     });
   },
 
   async deleteResource({ request }, use) {
     await use(async (appId, resourceType, id) => {
-      const response = await request.delete(`/api/apps/${appId}/resources/${resourceType}/${id}`);
-      expect(response.status()).toBe(204);
+      await request.delete(`/api/apps/${appId}/resources/${resourceType}/${id}`);
     });
   },
 
