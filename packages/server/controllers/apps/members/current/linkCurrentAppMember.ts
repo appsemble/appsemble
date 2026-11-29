@@ -42,12 +42,20 @@ export async function linkCurrentAppMember(ctx: Context): Promise<void> {
       if (secretId === 'inherited') {
         const app = await App.findByPk(appId, { attributes: ['OrganizationId'] });
         const provider = app && (await resolveInheritedAppSetting('login', app));
+        const member = await AppMember.findByPk(AppMemberId, { attributes: ['email'] });
+        // Only a pending identity with the member's own email address can be linked.
         const identity =
-          provider &&
-          (await AppOAuth2Identity.findOne({
-            where: { issuer: provider.value.issuer, subject: externalId, email },
-            attributes: ['id', 'emailVerified'],
-          }));
+          provider && member?.email === email
+            ? await AppOAuth2Identity.findOne({
+                where: {
+                  issuer: provider.value.issuer,
+                  subject: externalId,
+                  email,
+                  AppMemberId: null,
+                },
+                attributes: ['id', 'emailVerified'],
+              })
+            : null;
         assertNotNull(identity, 'OAuth2 identity');
         assert(identity.emailVerified);
         await identity.update({ AppMemberId });
