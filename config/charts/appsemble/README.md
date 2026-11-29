@@ -91,17 +91,15 @@ kubectl create secret generic admin-api-secret \
 Now the chart can be installed.
 
 ```sh
-helm repo add appsemble https://charts.appsemble.com
-helm repo update
-helm install my-appsemble appsemble/appsemble --set 'ingress.host=my-appsemble.example.com'
+helm install my-appsemble oci://registry.gitlab.com/appsemble/appsemble/charts/appsemble \
+  --set 'ingress.host=my-appsemble.example.com'
 ```
 
-Each release is also an OCI artifact in the GitLab registry. A version republished on
-`charts.appsemble.com` would install unnoticed, while a digest pins the exact chart. `helm pull`
-prints the digest of a version:
+A version can be pushed again, while a digest pins the exact chart. `helm pull` prints the digest of
+a version:
 
 ```sh
-helm pull oci://registry.gitlab.com/appsemble/appsemble/charts/appsemble --version 0.42.3
+helm pull oci://registry.gitlab.com/appsemble/appsemble/charts/appsemble --version <version>
 ```
 
 Argo CD (3.1 and later) installs the chart by digest from a native OCI source:
@@ -110,7 +108,16 @@ Argo CD (3.1 and later) installs the chart by digest from a native OCI source:
 source:
   repoURL: oci://registry.gitlab.com/appsemble/appsemble/charts/appsemble
   path: .
-  targetRevision: sha256:<digest> # 0.42.3
+  targetRevision: sha256:<digest> # <version>
+```
+
+The release pipeline signs each chart with [Cosign](https://docs.sigstore.dev/cosign/) keyless.
+Verify a digest before pinning it:
+
+```sh
+cosign verify registry.gitlab.com/appsemble/appsemble/charts/appsemble@sha256:<digest> \
+  --certificate-identity 'https://gitlab.com/appsemble/appsemble//.gitlab-ci.yml@refs/tags/<version>' \
+  --certificate-oidc-issuer https://gitlab.com
 ```
 
 ### Provisioning
@@ -192,8 +199,8 @@ matching group have no organization access.
 ### Upgrading
 
 ```sh
-helm repo update
-helm upgrade my-appsemble appsemble/appsemble --set 'ingress.host=my-appsemble.example.com'
+helm upgrade my-appsemble oci://registry.gitlab.com/appsemble/appsemble/charts/appsemble \
+  --set 'ingress.host=my-appsemble.example.com'
 ```
 
 Make sure `ingress.host` resolves to the ingress controller with both `A` and `AAAA` records. Point
@@ -207,7 +214,7 @@ record on `ingress.host` no longer resolves anything below it. Set the `dns` val
 create an `A` and `AAAA` record for both host names of every organization:
 
 ```sh
-helm install my-appsemble appsemble/appsemble \
+helm install my-appsemble oci://registry.gitlab.com/appsemble/appsemble/charts/appsemble \
 --set "dns.provider=desec" \
 --set "dns.zone=example.com" \
 --set "dns.secret=appsemble-dns" \
@@ -309,7 +316,7 @@ kubectl wait --for=condition=complete job/my-appsemble-migrate --timeout=10m
 To force migration to the latest known version during upgrade:
 
 ```sh
-helm upgrade my-appsemble appsemble/appsemble \
+helm upgrade my-appsemble oci://registry.gitlab.com/appsemble/appsemble/charts/appsemble \
   --set 'ingress.host=my-appsemble.example.com' \
   --set 'migrateTo=next'
 ```
@@ -322,7 +329,8 @@ back with an upgrade of the current chart instead. It runs the current image's m
 the previous version, then rolls out the previous server image:
 
 ```sh
-helm upgrade my-appsemble appsemble/appsemble --version <current> \
+helm upgrade my-appsemble oci://registry.gitlab.com/appsemble/appsemble/charts/appsemble \
+  --version <current> \
   --set 'ingress.host=my-appsemble.example.com' \
   --set 'image.tag=<previous>' \
   --set 'migrateImage.tag=<current>' \

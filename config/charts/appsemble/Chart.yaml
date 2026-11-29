@@ -5,7 +5,7 @@ appVersion: 0.42.4
 kubeVersion: '>=1.21.0'
 type: application
 description: The open source low-code app building platform
-icon: https://charts.appsemble.com/icon.svg
+icon: https://gitlab.com/appsemble/appsemble/-/raw/main/config/assets/logo.svg
 home: https://appsemble.com
 keywords:
   - app

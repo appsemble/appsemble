@@ -1297,20 +1297,27 @@ publish docker:
     - docker push "appsemble/appsemble:$CI_COMMIT_TAG"
 
 # Publish the Helm chart to https://charts.appsemble.com, and as an OCI artifact to the GitLab
-# registry, from which Argo CD can pin it by digest.
+# registry, from which Argo CD can pin it by digest. Cosign signs the OCI artifact keyless with the
+# job's identity, see https://docs.gitlab.com/ci/yaml/signing_examples/
 publish helm:
   image: dtzar/helm-kubectl:3
   needs:
     - helm package
   stage: publish
   variables:
+    COSIGN_YES: 'true'
     GIT_STRATEGY: none
+  id_tokens:
+    SIGSTORE_ID_TOKEN:
+      aud: sigstore
   rules:
     - if: $CI_COMMIT_TAG
   script:
+    - apk add cosign git gnupg
     - helm registry login "$CI_REGISTRY" --username "$CI_REGISTRY_USER" --password "$CI_REGISTRY_PASSWORD"
-    - helm push "public/appsemble-$CI_COMMIT_TAG.tgz" "oci://$CI_REGISTRY_IMAGE/charts"
-    - apk add git gnupg
+    - helm push "public/appsemble-$CI_COMMIT_TAG.tgz" "oci://$CI_REGISTRY_IMAGE/charts" 2>&1 | tee helm-push.log
+    - cosign login "$CI_REGISTRY" --username "$CI_REGISTRY_USER" --password "$CI_REGISTRY_PASSWORD"
+    - cosign sign "$CI_REGISTRY_IMAGE/charts/appsemble@$(awk '/^Digest:/ { print $2 }' helm-push.log)"
     - gpg --import "$GPG_PRIVATE_KEY"
     - git init
     - git remote add origin "https://appsemble-bot:$GITLAB_ACCESS_TOKEN@gitlab.com/appsemble/charts.git"
@@ -1322,13 +1329,6 @@ publish helm:
     - git add public
     - git commit --message "Add Appsemble Helm chart $CI_COMMIT_TAG"
     - git push origin main
-    - helm repo add appsemble https://charts.appsemble.com
-    - | # Wait until the chart has been published downstream
-      while ! helm show all 'appsemble/appsemble' --version "$CI_COMMIT_TAG" 2> /dev/null; do
-        sleep 3
-        echo retrying in 3 seconds…
-        helm repo update > /dev/null
-      done
 
 # Publish npm packages to npmjs.org using trusted publishing (OIDC).
 # See: https://docs.npmjs.com/generating-provenance-statements#publishing-packages-with-provenance-via-gitlab-cicd
