@@ -111,6 +111,15 @@ source:
   targetRevision: sha256:<digest> # 0.42.3
 ```
 
+The release pipeline signs each chart with [Cosign](https://docs.sigstore.dev/cosign/) keyless.
+Verify a digest before pinning it:
+
+```sh
+cosign verify registry.gitlab.com/appsemble/appsemble/charts/appsemble@sha256:<digest> \
+  --certificate-identity 'https://gitlab.com/appsemble/appsemble//.gitlab-ci.yml@refs/tags/0.42.3' \
+  --certificate-oidc-issuer https://gitlab.com
+```
+
 ### Provisioning
 
 `provision` creates or updates an organization with a Maintainer service account, for example to
