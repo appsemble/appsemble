@@ -15,11 +15,11 @@ export async function configureAppSettings(configuration: Record<string, unknown
   try {
     const config = join(directory, 'app-settings.yaml');
     await writeFile(config, JSON.stringify(configuration));
-    // The server directory gives tsx the TypeScript configuration of the server.
+    // The TypeScript configuration of the repository root enables the decorators of the models.
     await promisify(execFile)(
       process.execPath,
-      ['--import', 'tsx', 'bin.ts', 'configure-app-settings', '--config', config],
-      { cwd: fileURLToPath(new URL('../../server', import.meta.url)) },
+      ['--import', 'tsx', 'packages/server/bin.ts', 'configure-app-settings', '--config', config],
+      { cwd: fileURLToPath(new URL('../../..', import.meta.url)) },
     );
   } finally {
     await rm(directory, { recursive: true, force: true });
