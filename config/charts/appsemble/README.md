@@ -99,7 +99,7 @@ A version can be pushed again, while a digest pins the exact chart. `helm pull` 
 a version:
 
 ```sh
-helm pull oci://registry.gitlab.com/appsemble/appsemble/charts/appsemble --version 0.42.3
+helm pull oci://registry.gitlab.com/appsemble/appsemble/charts/appsemble --version <version>
 ```
 
 Argo CD (3.1 and later) installs the chart by digest from a native OCI source:
@@ -108,7 +108,7 @@ Argo CD (3.1 and later) installs the chart by digest from a native OCI source:
 source:
   repoURL: oci://registry.gitlab.com/appsemble/appsemble/charts/appsemble
   path: .
-  targetRevision: sha256:<digest> # 0.42.3
+  targetRevision: sha256:<digest> # <version>
 ```
 
 The release pipeline signs each chart with [Cosign](https://docs.sigstore.dev/cosign/) keyless.
@@ -116,7 +116,7 @@ Verify a digest before pinning it:
 
 ```sh
 cosign verify registry.gitlab.com/appsemble/appsemble/charts/appsemble@sha256:<digest> \
-  --certificate-identity 'https://gitlab.com/appsemble/appsemble//.gitlab-ci.yml@refs/tags/0.42.3' \
+  --certificate-identity 'https://gitlab.com/appsemble/appsemble//.gitlab-ci.yml@refs/tags/<version>' \
   --certificate-oidc-issuer https://gitlab.com
 ```
 
