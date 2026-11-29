@@ -13,19 +13,7 @@ export async function resendAppMemberEmailVerification(ctx: Context): Promise<vo
   const { AppMember, AppMemberEmailAuthorization } = await getAppDB(appId);
 
   const app = await App.findByPk(appId, {
-    attributes: [
-      'id',
-      'definition',
-      'domain',
-      'path',
-      'OrganizationId',
-      'emailName',
-      'emailHost',
-      'emailUser',
-      'emailPassword',
-      'emailPort',
-      'emailSecure',
-    ],
+    attributes: ['id', 'definition', 'domain', 'path', 'OrganizationId', 'emailName'],
   });
 
   assertKoaCondition(app != null, ctx, 404, 'App could not be found.');

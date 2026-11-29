@@ -13,19 +13,7 @@ export async function resendAppInvite(ctx: Context): Promise<void> {
     request,
   } = ctx;
   const app = await App.findByPk(appId, {
-    attributes: [
-      'id',
-      'OrganizationId',
-      'definition',
-      'domain',
-      'path',
-      'emailName',
-      'emailPort',
-      'emailUser',
-      'emailHost',
-      'emailPassword',
-      'emailSecure',
-    ],
+    attributes: ['id', 'OrganizationId', 'definition', 'domain', 'path', 'emailName'],
   });
   assertKoaCondition(app != null, ctx, 404, 'App not found.');
 

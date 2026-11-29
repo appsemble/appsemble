@@ -17,20 +17,7 @@ export async function email({
   const app = await getApp({ context, query: { attributes: ['id'], where: { id: appId } } });
 
   const persistedApp = (await App.findByPk(app.id, {
-    attributes: [
-      'definition',
-      'domain',
-      'emailName',
-      'emailHost',
-      'emailUser',
-      'emailPassword',
-      'emailPort',
-      'emailSecure',
-      'id',
-      'OrganizationId',
-      'path',
-      's3Bucket',
-    ],
+    attributes: ['definition', 'domain', 'emailName', 'id', 'OrganizationId', 'path', 's3Bucket'],
   }))!;
 
   await serverEmail({ app: persistedApp, action, data, mailer, options, context });
