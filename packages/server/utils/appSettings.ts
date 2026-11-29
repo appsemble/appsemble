@@ -147,7 +147,16 @@ export const appSettingGroups: {
   login: {
     schema: {
       type: 'object',
-      required: ['issuer', 'clientId', 'clientSecret', 'name', 'icon', 'scope', 'groupClaim'],
+      required: [
+        'issuer',
+        'clientId',
+        'clientSecret',
+        'name',
+        'icon',
+        'scope',
+        'groupClaim',
+        'trustEmail',
+      ],
       additionalProperties: false,
       properties: {
         issuer: { type: 'string', format: 'uri' },
@@ -157,10 +166,16 @@ export const appSettingGroups: {
         icon: { type: 'string', minLength: 1 },
         scope: { type: 'string', pattern: '(^|\\s)openid(\\s|$)' },
         groupClaim: { type: 'string', minLength: 1 },
+        trustEmail: { type: 'boolean' },
       },
     },
     secrets: ['clientSecret'],
-    defaults: { icon: 'user', scope: 'openid email profile', groupClaim: 'groups' },
+    defaults: {
+      icon: 'user',
+      scope: 'openid email profile',
+      groupClaim: 'groups',
+      trustEmail: false,
+    },
     attributes: ['id'],
     async app({ id }) {
       const { AppOAuth2Secret } = await getAppDB(id);

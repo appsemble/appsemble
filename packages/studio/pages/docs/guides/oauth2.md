@@ -68,7 +68,10 @@ decides which new users the inherited provider admits:
 A user whose email address belongs to an app member, such as an invited member, is asked to link the
 accounts: they log in once with another login method of that member. Linking requires an email
 address that the inherited provider verified. Once linked, the user logs in through the inherited
-provider directly.
+provider directly. If the system administrator sets `trustEmail` for the provider, the accounts are
+linked without asking: a user whose verified email address belongs to an app member logs in as that
+member. This also keeps the members whom the provider gives another subject, such as after an issuer
+change or with a subject per client.
 
 ### Locked login provider
 
@@ -87,8 +90,8 @@ old issuer stay but are not used. At the first login through the new issuer, the
 [App members](#app-members) apply: a member who logged in through an OAuth2 secret at the token
 endpoint of the new issuer keeps their app account, a user whose email address belongs to an app
 member is asked to link the accounts, and the security policy decides about other users. A member
-whose only login method was the old issuer cannot link. Remove that app member to let the user start
-with a new app account.
+whose only login method was the old issuer cannot link, unless the provider has `trustEmail`. Remove
+that app member to let the user start with a new app account.
 
 ## Configuration
 

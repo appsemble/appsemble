@@ -25,6 +25,7 @@ const inherited: InheritedAppSetting<'login'> = {
     icon: 'building',
     scope: 'openid email profile',
     groupClaim: 'groups',
+    trustEmail: false,
   },
 };
 

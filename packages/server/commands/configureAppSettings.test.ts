@@ -214,6 +214,7 @@ describe('configure-app-settings', () => {
         icon: 'user',
         scope: 'openid email profile',
         groupClaim: 'groups',
+        trustEmail: false,
       },
       secrets: { clientSecret: 'smtp-password' },
     });
@@ -232,6 +233,7 @@ describe('configure-app-settings', () => {
               icon: 'building',
               scope: 'openid email',
               groupClaim: 'roles',
+              trustEmail: true,
             },
           },
         },
@@ -240,7 +242,7 @@ describe('configure-app-settings', () => {
 
     expect(await resolveLogin('amsterdam')).toMatchObject({
       source: 'organization',
-      value: { icon: 'building', scope: 'openid email', groupClaim: 'roles' },
+      value: { icon: 'building', scope: 'openid email', groupClaim: 'roles', trustEmail: true },
     });
   });
 

@@ -525,6 +525,10 @@
                   "description": "The claim which holds the groups of the user. Defaults to `groups`.",
                   "type": "string",
                   "minLength": 1
+                },
+                "trustEmail": {
+                  "description": "Log in a user whose verified email address belongs to an app member as that member. Defaults to `false`.",
+                  "type": "boolean"
                 }
               }
             },
@@ -665,6 +669,10 @@
                     "description": "The claim which holds the groups of the user. Defaults to `groups`.",
                     "type": "string",
                     "minLength": 1
+                  },
+                  "trustEmail": {
+                    "description": "Log in a user whose verified email address belongs to an app member as that member. Defaults to `false`.",
+                    "type": "boolean"
                   }
                 }
               },

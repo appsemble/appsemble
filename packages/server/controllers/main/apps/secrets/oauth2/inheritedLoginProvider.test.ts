@@ -114,7 +114,11 @@ function mockProvider(issuer: string): void {
   });
 }
 
-async function setProvider({ issuer = amsterdam, locked = false } = {}): Promise<void> {
+async function setProvider({
+  issuer = amsterdam,
+  locked = false,
+  trustEmail = false,
+} = {}): Promise<void> {
   await DeploymentAppSetting.destroy({ where: { OrganizationId: 'amsterdam', group: 'login' } });
   await DeploymentAppSetting.create({
     OrganizationId: 'amsterdam',
@@ -126,6 +130,7 @@ async function setProvider({ issuer = amsterdam, locked = false } = {}): Promise
       icon: 'building',
       scope: 'openid email profile',
       groupClaim: 'groups',
+      trustEmail,
     },
     secrets: encrypt(JSON.stringify({ clientSecret: 'amsterdam-secret' }), argv.aesSecret),
     locked,
@@ -422,6 +427,7 @@ describe('inherited login provider', () => {
         icon: 'building',
         scope: 'openid email profile',
         groupClaim: 'groups',
+        trustEmail: false,
       },
     };
     expect(data).toStrictEqual({ setting: provider, inherited: provider, roleMappings: [] });
@@ -490,6 +496,23 @@ describe('inherited login provider', () => {
 
     expect(linked.status).toBe(404);
     expect(await getMemberId(await login())).toBe(memberId);
+  });
+
+  it('should log in a member by email address only through a provider trusted with it', async () => {
+    const jane = await createTestAppMember(app.id, 'jane@example.com');
+
+    const untrusted = await login();
+    await setProvider({ trustEmail: true });
+
+    expect([untrusted.status, await getMemberId(await login())]).toStrictEqual([409, jane.id]);
+  });
+
+  it('should not log in a member by an unverified email address', async () => {
+    await createTestAppMember(app.id, 'jane@example.com');
+    await setProvider({ trustEmail: true });
+    idTokenClaims = { email_verified: false };
+
+    expect((await login()).status).toBe(403);
   });
 
   it('should offer the inherited login to link an account of a member who used it', async () => {
@@ -603,6 +626,15 @@ describe('inherited login provider', () => {
     await setProvider();
 
     expect([conflict.status, linked]).toStrictEqual([409, memberId]);
+    expect(await getMemberId(await login())).toBe(memberId);
+  });
+
+  it('should keep the members of a former issuer by email address if trusted with it', async () => {
+    const memberId = await getMemberId(await login());
+    const other = 'https://login.amsterdam.example/realms/residents';
+    mockProvider(other);
+    await setProvider({ issuer: other, trustEmail: true });
+
     expect(await getMemberId(await login())).toBe(memberId);
   });
 });

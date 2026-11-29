@@ -223,9 +223,10 @@ in `smtpSecret`, so `appSettings.email` only takes `locked`, which requires the 
 `smtpSecret`.
 
 `login` is the OpenID Connect provider through which app members log in. It requires `issuer`,
-`clientId`, `clientSecretRef` and `name`, the label of the login button, and takes `icon`, `scope`
-and `groupClaim`. `appSettings.login` sets the server value the same way, with a `value` and an
-optional `locked`.
+`clientId`, `clientSecretRef` and `name`, the label of the login button, and takes `icon`, `scope`,
+`groupClaim` and `trustEmail`. With `trustEmail: true`, a login whose verified email address belongs
+to an app member logs in as that member instead of asking to link the accounts. `appSettings.login`
+sets the server value the same way, with a `value` and an optional `locked`.
 
 A Job stores both values in the database with the server command `configure-app-settings` after each
 install, upgrade and rollback; each organization must exist. Removing an organization or a group

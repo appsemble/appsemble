@@ -76,6 +76,11 @@ export interface AppLoginProvider {
    * The claim which holds the groups of the user, which role mappings match.
    */
   groupClaim: string;
+
+  /**
+   * Whether a login whose verified email address belongs to an app member logs in as that member.
+   */
+  trustEmail: boolean;
 }
 
 /**
