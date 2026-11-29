@@ -1,7 +1,7 @@
 apiVersion: v2
 name: appsemble
-version: 0.42.4
-appVersion: 0.42.4
+version: 0.42.5
+appVersion: 0.42.5
 kubeVersion: '>=1.21.0'
 type: application
 description: The open source low-code app building platform
@@ -32,38 +32,17 @@ dependencies:
     condition: valkey.enabled
 annotations:
   artifacthub.io/changes: >
-    - kind: added
-      description: "Server: Add endpoints to test the connection and a login of app
-        OAuth2 secrets."
-    - kind: added
-      description: "Server: Let client credentials with the apps:write scope list,
-        update and delete OAuth2 and SAML secrets."
-    - kind: added
-      description: "Studio: Test the connection to an OAuth2 provider and try a login
-        from the OAuth2 secret settings."
     - kind: changed
-      description: "Server: Keep the stored OAuth2 client secret or SSL private key
-        when an update leaves it out, unless the update changes the OAuth2 token
-        URL."
-    - kind: fixed
-      description: "App: Ask to log in again instead of crashing when an SSO login
-        lost its state in the browser."
-    - kind: fixed
-      description: "App: Fix requesting the messages of language undefined when the
-        app navigates to its root URL."
-    - kind: fixed
-      description: "Cli: Update OAuth2 and SAML secrets by name on app update, so app
-        members keep their login."
-    - kind: fixed
-      description: "Server: Clear the OAuth2 remapper and optional SAML attributes
-        that a secret update leaves out."
-    - kind: fixed
-      description: "Studio: Clear OAuth2 role mappings or the remapper by emptying their field."
-    - kind: security
-      description: "Server: Never return OAuth2 client secrets, SCIM tokens or SSL
-        private keys from the API."
-    - kind: security
-      description: "Studio: Hide saved OAuth2 client secrets, SCIM tokens and SSL private keys."
+      description: "E2e: Resource deletion fixtures no longer fail if the resource
+        delete call returns Not found."
+    - kind: changed
+      description: "E2e: Tracked resources now account for resources that get deleted
+        by the browser."
+    - kind: deprecated
+      description: "Server: Deprecate the Helm repository
+        https://charts.appsemble.com, which stops serving on 1 February 2027.
+        Install the Helm chart from
+        oci://registry.gitlab.com/appsemble/appsemble/charts/appsemble."
   artifacthub.io/license: LGPL-3.0-only
   artifacthub.io/links: |
     - name: Appsemble Studio

@@ -2,6 +2,19 @@
 
 All notable changes to this project will be documented in this file.
 
+## \[[0.42.5](https://gitlab.com/appsemble/appsemble/-/releases/0.42.5)] - 2026-11-29
+
+### Changed
+
+- E2e: Resource deletion fixtures no longer fail if the resource delete call returns `Not found`.
+- E2e: Tracked resources now account for resources that get deleted by the browser.
+
+### Deprecated
+
+- Server: Deprecate the Helm repository `https://charts.appsemble.com`, which stops serving on 1
+  February 2027. Install the Helm chart from
+  `oci://registry.gitlab.com/appsemble/appsemble/charts/appsemble`.
+
 ## \[[0.42.4](https://gitlab.com/appsemble/appsemble/-/releases/0.42.4)] - 2026-11-29
 
 ### Added

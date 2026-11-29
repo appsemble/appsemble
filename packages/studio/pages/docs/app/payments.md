@@ -67,14 +67,14 @@ pages:
   - name: CheckoutUrl
     blocks:
       - type: image
-        version: 0.42.4
+        version: 0.42.5
         parameters:
           url: banana
           alt: Image of a banana
           rounded: false
           alignment: center
       - type: button-list
-        version: 0.42.4
+        version: 0.42.5
         parameters:
           buttons:
             - label: Purchase
