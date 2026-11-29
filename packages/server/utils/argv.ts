@@ -310,11 +310,6 @@ export interface Argv {
   smtpSecure: boolean;
 
   /**
-   * The app settings file with the server values and locks of the settings which apps inherit.
-   */
-  appSettings?: string;
-
-  /**
    * Secret used to authorize incoming postal webhooks.
    *
    * @default false

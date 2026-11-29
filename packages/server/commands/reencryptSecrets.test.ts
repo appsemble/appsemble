@@ -3,9 +3,9 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { reencryptSecrets } from './reencryptSecrets.js';
 import {
   App,
+  DeploymentAppSetting,
   getAppDB,
   Organization,
-  OrganizationAppSetting,
   OrganizationSso,
   OrganizationSsoIdentity,
   OrganizationSsoSession,
@@ -25,7 +25,7 @@ describe('reencryptSecrets', () => {
   });
 
   it('keeps the SMTP password of an organization usable after key rotation', async () => {
-    const setting = await OrganizationAppSetting.create({
+    const setting = await DeploymentAppSetting.create({
       OrganizationId: 'testorganization',
       group: 'email',
       value: { host: 'smtp.example.com', port: 587, secure: false, user: 'apps@example.com' },

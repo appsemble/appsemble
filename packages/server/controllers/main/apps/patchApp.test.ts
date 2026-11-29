@@ -17,9 +17,9 @@ import {
   AppSnapshot,
   BlockAsset,
   BlockVersion,
+  DeploymentAppSetting,
   getAppDB,
   Organization,
-  OrganizationAppSetting,
   OrganizationMember,
   OrganizationSubscription,
   type User,
@@ -1488,7 +1488,7 @@ describe('patchApp', () => {
       vapidPrivateKey: 'b',
       OrganizationId: organization.id,
     });
-    await OrganizationAppSetting.create({
+    await DeploymentAppSetting.create({
       OrganizationId: organization.id,
       group: 'email',
       value: { host: 'smtp.example.com', port: 587, secure: false, user: 'apps@example.com' },

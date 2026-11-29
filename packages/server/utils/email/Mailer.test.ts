@@ -1,8 +1,5 @@
 // eslint-disable-next-line n/prefer-global/console -- Vitest's global console lacks the Console class.
 import { Console } from 'node:console';
-import { mkdtemp, rm, writeFile } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
 import { Writable } from 'node:stream';
 
 import { logger } from '@appsemble/node-utils';
@@ -17,12 +14,11 @@ import { Mailer } from './Mailer.js';
 import {
   App,
   AppMessages,
+  DeploymentAppSetting,
   Organization,
-  OrganizationAppSetting,
   OrganizationMember,
   User,
 } from '../../models/index.js';
-import { loadServerAppSettings } from '../appSettings.js';
 import { type Argv, argv, setArgv } from '../argv.js';
 import { createServer } from '../createServer.js';
 import { encrypt } from '../crypto.js';
@@ -1034,20 +1030,21 @@ _Test App_
   describe('app SMTP settings', () => {
     let app: App;
 
-    function sendAppEmail(emailHost: string, emailPort: number): Promise<void> {
-      return mailer.sendEmail({
+    async function sendAppEmail(emailHost: string, emailPort: number): Promise<void> {
+      await app.update({
+        emailHost,
+        emailName: 'Test',
+        emailPassword: encrypt('secret', baseArgv.aesSecret!),
+        emailPort,
+        emailSecure: false,
+        emailUser: 'user@example.com',
+      });
+      await mailer.sendEmail({
         to: 'test@example.com',
         subject: 'Test',
         text: 'Test',
         html: '<p>Test</p>',
-        app: app.set({
-          emailHost,
-          emailName: 'Test',
-          emailPassword: encrypt('secret', baseArgv.aesSecret!),
-          emailPort,
-          emailSecure: false,
-          emailUser: 'user@example.com',
-        }),
+        app,
       });
     }
 
@@ -1127,17 +1124,16 @@ _Test App_
       });
     });
 
-    afterEach(async () => {
+    afterEach(() => {
       mailer.transport.close();
       vi.unstubAllEnvs();
-      await loadServerAppSettings();
     });
 
     async function setOrganizationConnection(
       port: number,
       { locked = false, ...value }: Partial<AppEmailConnection> & { locked?: boolean } = {},
     ): Promise<void> {
-      await OrganizationAppSetting.create({
+      await DeploymentAppSetting.create({
         locked,
         OrganizationId: 'amsterdam',
         group: 'email',
@@ -1198,7 +1194,7 @@ _Test App_
 
     it('should send through an organization relay without authentication', async () => {
       const smtp = await receiveEmail();
-      await OrganizationAppSetting.create({
+      await DeploymentAppSetting.create({
         OrganizationId: 'amsterdam',
         group: 'email',
         value: {
@@ -1286,10 +1282,7 @@ _Test App_
     });
 
     it('should send through a locked server connection despite the organization’s and app’s', async () => {
-      const directory = await mkdtemp(join(tmpdir(), 'appsemble-mailer-'));
-      onTestFinished(() => rm(directory, { recursive: true, force: true }));
-      await writeFile(join(directory, 'app-settings.yaml'), 'email:\n  locked: true\n');
-      await loadServerAppSettings(join(directory, 'app-settings.yaml'));
+      await DeploymentAppSetting.create({ OrganizationId: null, group: 'email', locked: true });
       const organizationSmtp = await receiveEmail();
       const appSmtp = await receiveEmail();
       await setOrganizationConnection(organizationSmtp.port);
@@ -1305,7 +1298,7 @@ _Test App_
 
     it('should send through the server when the organization has no connection', async () => {
       await Organization.create({ id: 'other', name: 'Other' });
-      await OrganizationAppSetting.create({
+      await DeploymentAppSetting.create({
         OrganizationId: 'other',
         group: 'email',
         value: { host: '127.0.0.1', port: 1, secure: false, user: 'apps@example.com' },

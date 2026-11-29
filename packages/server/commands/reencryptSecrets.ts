@@ -4,9 +4,9 @@ import { type Argv } from 'yargs';
 import { databaseBuilder } from './builder/database.js';
 import {
   App,
+  DeploymentAppSetting,
   getAppDB,
   initDB,
-  OrganizationAppSetting,
   OrganizationSso,
   OrganizationSsoSession,
   transactional,
@@ -282,12 +282,9 @@ export async function reencryptSecrets({
       }
     }
     for (let offset = 0; ; offset += batch) {
-      const settings = await OrganizationAppSetting.findAll({
-        attributes: ['OrganizationId', 'group', 'secrets'],
-        order: [
-          ['OrganizationId', 'ASC'],
-          ['group', 'ASC'],
-        ],
+      const settings = await DeploymentAppSetting.findAll({
+        attributes: ['id', 'secrets'],
+        order: [['id', 'ASC']],
         limit: batch,
         offset,
         transaction,
