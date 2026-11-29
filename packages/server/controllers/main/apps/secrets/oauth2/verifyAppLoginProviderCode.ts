@@ -8,6 +8,7 @@ import { appLoginFlowCookie, getAppLoginConfiguration } from '../../../../../uti
 import { resolveAppSetting } from '../../../../../utils/appSettings.js';
 import { argv } from '../../../../../utils/argv.js';
 import {
+  assertSameOrigin,
   checkAppSecurityPolicy,
   handleUniqueAppMemberEmailIndex,
 } from '../../../../../utils/auth.js';
@@ -28,6 +29,7 @@ export async function verifyAppLoginProviderCode(ctx: Context): Promise<void> {
     },
     user: authSubject,
   } = ctx;
+  assertSameOrigin(ctx);
   const flow = takeOidcFlow<OidcFlow & { appId: number }>(ctx, appLoginFlowCookie(appId));
   assertKoaCondition(
     flow != null && flow.appId === appId && flow.expires > Date.now() && flow.state === state,

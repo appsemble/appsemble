@@ -29,7 +29,7 @@ import {
   User,
 } from '../../../models/index.js';
 import { argv } from '../../../utils/argv.js';
-import { processEmailAuthorization } from '../../../utils/auth.js';
+import { assertSameOrigin, processEmailAuthorization } from '../../../utils/auth.js';
 import { checkUserOrganizationPermissions } from '../../../utils/authorization.js';
 import { decrypt, encrypt } from '../../../utils/crypto.js';
 import { createOAuth2ClientCredentials } from '../../../utils/oauth2.js';
@@ -56,23 +56,6 @@ interface CandidateConfiguration {
   expectedUpdated: string | null;
   userId: string;
   organizationId: string;
-}
-
-function assertSameOrigin(ctx: Context): void {
-  let origin = ctx.get('origin');
-  if (!origin && ctx.get('referer')) {
-    try {
-      origin = new URL(ctx.get('referer')).origin;
-    } catch {
-      throwKoaError(ctx, 403, 'The login request origin is invalid');
-    }
-  }
-  assertKoaCondition(
-    origin === new URL(argv.host).origin,
-    ctx,
-    403,
-    'The login request origin is invalid',
-  );
 }
 
 export async function getOrganizationSsoLogin(ctx: Context): Promise<void> {

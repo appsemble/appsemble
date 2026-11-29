@@ -9,7 +9,7 @@ import {
 } from '../../../../../models/index.js';
 import { resolveAppSetting } from '../../../../../utils/appSettings.js';
 import { argv } from '../../../../../utils/argv.js';
-import { handleUniqueAppMemberEmailIndex } from '../../../../../utils/auth.js';
+import { assertSameOrigin, handleUniqueAppMemberEmailIndex } from '../../../../../utils/auth.js';
 import {
   createAppOAuth2AuthorizationCode,
   getAccessToken,
@@ -24,24 +24,12 @@ import { isSecretIncomplete } from '../../../../../utils/secrets.js';
 
 export async function verifyAppOAuth2SecretCode(ctx: Context): Promise<void> {
   const {
-    headers,
     pathParams: { appId, appOAuth2SecretId },
     request: {
       body: { code, redirectUri, scope, timezone },
     },
   } = ctx;
-  // XXX Replace this with an imported language array when supporting more languages
-  try {
-    const referer = new URL(headers.referer!);
-    assertKoaCondition(
-      referer.origin === new URL(argv.host).origin,
-      ctx,
-      400,
-      'The referer header is invalid',
-    );
-  } catch {
-    throwKoaError(ctx, 400, 'The referer header is invalid');
-  }
+  assertSameOrigin(ctx);
 
   const app = await App.findByPk(appId, {
     // It is VERY important to include domain here
