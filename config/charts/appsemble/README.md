@@ -234,14 +234,14 @@ its user come from the same level.
 `user` and `passwordRef` are optional together, for a relay without authentication; such a relay
 needs `from`. `name` is the sender name of emails which neither the app nor the email action names.
 An organization connection may use a private address. The server value of `email` is the connection
-in `smtpSecret`, so `appSettings.email` only takes `locked`, and locking it without `smtpSecret`
-stops the server from starting.
+in `smtpSecret`, so `appSettings.email` only takes `locked`, which requires the `host` of
+`smtpSecret`.
 
-The chart renders `appSettings` into the app settings file of the server and restarts the server
-when it changes. It applies `organizationAppSettings` after migrations; each organization must
-exist. Removing an organization or a group from the map makes its apps inherit the server value
-again. Studio shows app developers which value an app uses and where it comes from, never a secret.
-See [Inherited app settings](https://appsemble.app/docs/deployment/app-settings).
+A Job stores both values in the database with the server command `configure-app-settings` after each
+install, upgrade and rollback; each organization must exist. Removing an organization or a group
+from the map makes its apps inherit the server value again. Studio shows app developers which value
+an app uses and where it comes from, never a secret. See
+[Inherited app settings](https://appsemble.app/docs/deployment/app-settings).
 
 ### Upgrading
 
