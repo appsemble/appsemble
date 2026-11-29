@@ -5,10 +5,11 @@ import axios, { type AxiosResponse } from 'axios';
 import MockAdapter from 'axios-mock-adapter';
 import { request, setTestApp } from 'axios-test-instance';
 import jwt from 'jsonwebtoken';
-import { afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import {
   App,
+  type AppMember,
   getAppDB,
   Organization,
   OrganizationAppSetting,
@@ -80,12 +81,12 @@ function mockProvider(issuer: string): void {
   mock.onPost(`${issuer}/token`).reply((config) => {
     const parameters = new URLSearchParams(config.data);
     const claims = { ...account, email_verified: true, name: 'Jane Doe' };
-    const verifier = parameters.get('code_verifier');
-    if (!verifier) {
+    if (parameters.get('client_id') === 'parking') {
       // An OAuth2 secret of the app, which reads the unverified claims of its token.
       return [200, JSON.stringify({ access_token: jwt.sign(claims, 'own') }), headers];
     }
     const authorization = challenges.get(parameters.get('code')!);
+    const verifier = parameters.get('code_verifier') ?? '';
     if (authorization?.challenge !== createHash('sha256').update(verifier).digest('base64url')) {
       return [400, JSON.stringify({ error: 'invalid_grant' }), headers];
     }
@@ -145,6 +146,23 @@ async function createOwnSecret(values: Record<string, unknown> = {}): Promise<nu
   return id;
 }
 
+/**
+ * Serve the token endpoint of another provider, which knows `account` by the same subject.
+ *
+ * @returns The URLs of an OAuth2 secret at the other provider.
+ */
+function otherProvider(): { authorizationUrl: string; tokenUrl: string } {
+  const other = 'https://login.example.com';
+  mock
+    .onPost(`${other}/token`)
+    .reply(
+      200,
+      JSON.stringify({ access_token: jwt.sign({ ...account, email_verified: true }, 'own') }),
+      headers,
+    );
+  return { authorizationUrl: `${other}/authorize`, tokenUrl: `${other}/token` };
+}
+
 async function getLogins(): Promise<unknown[]> {
   const { data } = await request.get<{ data: { settings: string } }>('/', {
     headers: { host: 'parking.amsterdam.localhost' },
@@ -156,11 +174,12 @@ async function getLogins(): Promise<unknown[]> {
 /**
  * Start a login through the inherited provider and authorize it at the provider.
  *
+ * @param appId The ID of the app which starts the login.
  * @returns The code and state for the Studio callback, and the flow cookie.
  */
-async function authorize(): Promise<{ code: string; cookie: string; state: string }> {
+async function authorize(appId = app.id): Promise<{ code: string; cookie: string; state: string }> {
   const response = await request.post<{ authorizationUrl: string }>(
-    `/api/apps/${app.id}/login-provider/login`,
+    `/api/apps/${appId}/login-provider/login`,
   );
   const url = new URL(response.data.authorizationUrl);
   const state = url.searchParams.get('state')!;
@@ -175,16 +194,18 @@ async function authorize(): Promise<{ code: string; cookie: string; state: strin
 function verify({
   code,
   cookie,
+  origin = 'http://localhost',
   state,
 }: {
   code: string;
   cookie?: string;
+  origin?: string;
   state: string;
 }): Promise<AxiosResponse<any>> {
   return request.post(
     `/api/apps/${app.id}/login-provider/verify`,
     { code, state, redirectUri, scope: 'openid', timezone: 'Europe/Amsterdam' },
-    { headers: cookie ? { cookie } : {} },
+    { headers: { origin, ...(cookie ? { cookie } : {}) } },
   );
 }
 
@@ -198,6 +219,23 @@ function loginWithOwnSecret(id: number): Promise<AxiosResponse<any>> {
     { code: 'own-code', redirectUri, scope: 'openid', timezone: 'Europe/Amsterdam' },
     { headers: { referer: 'http://localhost' } },
   );
+}
+
+function link(
+  member: AppMember,
+  data: { email: string; externalId: string; secret: string },
+): Promise<AxiosResponse<any>> {
+  authorizeAppMember(app, member);
+  return request.post(`/api/apps/${app.id}/members/current/link`, data);
+}
+
+async function setInviteOnly(): Promise<void> {
+  await app.update({
+    definition: {
+      ...app.definition,
+      security: { ...app.definition.security, default: { role: 'Resident', policy: 'invite' } },
+    },
+  });
 }
 
 /**
@@ -261,6 +299,7 @@ describe('inherited login provider', () => {
 
   afterEach(() => {
     mock.restore();
+    vi.useRealTimers();
   });
 
   it('should show the inherited login while the own OAuth2 secret has no client secret', async () => {
@@ -287,6 +326,38 @@ describe('inherited login provider', () => {
     expect((await verify({ code, state })).status).toBe(401);
   });
 
+  it('should refuse a state which the flow cookie does not hold', async () => {
+    const flow = await authorize();
+
+    expect((await verify({ ...flow, state: 'another-login' })).status).toBe(401);
+  });
+
+  it('should refuse the flow cookie of another app', async () => {
+    const { id } = await App.create({
+      OrganizationId: 'amsterdam',
+      path: 'permits',
+      vapidPublicKey: '',
+      vapidPrivateKey: '',
+      definition: app.definition,
+    });
+
+    expect((await verify(await authorize(id))).status).toBe(401);
+  });
+
+  it('should refuse a login which the user completes after ten minutes', async () => {
+    const flow = await authorize();
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(Date.now() + 11 * 60 * 1000);
+
+    expect((await verify(flow)).status).toBe(401);
+  });
+
+  it('should refuse a code which a page of another origin posts', async () => {
+    const response = await verify({ ...(await authorize()), origin: 'https://example.com' });
+
+    expect(response.status).toBe(403);
+  });
+
   it('should refuse an ID token with the nonce of another login', async () => {
     idTokenClaims = { nonce: 'another-login' };
 
@@ -303,6 +374,20 @@ describe('inherited login provider', () => {
     idTokenClaims = { email: undefined };
 
     expect((await login()).status).toBe(401);
+  });
+
+  it('should give a member the role of the group which the app maps', async () => {
+    authorizeStudio(user);
+    await request.patch(`/api/apps/${app.id}/login-provider`, {
+      roleMappings: [{ group: 'officers', role: 'Officer' }],
+    });
+    unauthorize();
+    account.groups = ['officers'];
+
+    const memberId = await getMemberId(await login());
+
+    const { AppMember } = await getAppDB(app.id);
+    expect((await AppMember.findByPk(memberId))?.roles).toStrictEqual(['Officer']);
   });
 
   it('should refuse a user in no group which the app maps', async () => {
@@ -342,12 +427,7 @@ describe('inherited login provider', () => {
   });
 
   it('should refuse a new member of an invite-only app', async () => {
-    await app.update({
-      definition: {
-        ...app.definition,
-        security: { ...app.definition.security, default: { role: 'Resident', policy: 'invite' } },
-      },
-    });
+    await setInviteOnly();
 
     const response = await login();
 
@@ -355,30 +435,60 @@ describe('inherited login provider', () => {
   });
 
   it('should let an invited member of an invite-only app link the login', async () => {
-    await app.update({
-      definition: {
-        ...app.definition,
-        security: { ...app.definition.security, default: { role: 'Resident', policy: 'invite' } },
-      },
-    });
+    await setInviteOnly();
     // The member accepted an invite and set a password.
     const invited = await createTestAppMember(app.id, 'jane@example.com');
 
     const conflict = await login();
-    authorizeAppMember(app, invited);
-    const link = await request.post(`/api/apps/${app.id}/members/current/link`, {
-      email: conflict.data.data.email,
-      externalId: conflict.data.data.externalId,
-      secret: conflict.data.data.secret,
-    });
+    const linked = await link(invited, conflict.data.data);
     unauthorize();
 
-    expect([conflict.status, conflict.data.data.password, link.status]).toStrictEqual([
+    expect([conflict.status, conflict.data.data.password, linked.status]).toStrictEqual([
       409,
       true,
       200,
     ]);
     expect(await getMemberId(await login())).toBe(invited.id);
+  });
+
+  it('should refuse a new member of an invite-only app with a demo member of the email', async () => {
+    await setInviteOnly();
+    const { AppMember } = await getAppDB(app.id);
+    await AppMember.create({ email: 'jane@example.com', ephemeral: true, role: 'Resident' });
+
+    const response = await login();
+
+    expect([response.status, response.data.data]).toStrictEqual([403, { error: 'access_denied' }]);
+  });
+
+  it('should not let another member link the login of an existing account', async () => {
+    const jane = await createTestAppMember(app.id, 'jane@example.com');
+    const other = await createTestAppMember(app.id, 'other@example.com');
+
+    const conflict = await login();
+    const claimed = await link(other, conflict.data.data);
+    const linked = await link(jane, conflict.data.data);
+    unauthorize();
+
+    expect([conflict.status, claimed.status, linked.status]).toStrictEqual([409, 404, 200]);
+    expect(await getMemberId(await login())).toBe(jane.id);
+  });
+
+  it('should not link a login which belongs to another member', async () => {
+    const memberId = await getMemberId(await login());
+    const { AppMember } = await getAppDB(app.id);
+    await AppMember.update({ email: 'jane.doe@example.com' }, { where: { id: memberId } });
+    const other = await createTestAppMember(app.id, 'jane@example.com');
+
+    const linked = await link(other, {
+      email: 'jane@example.com',
+      externalId: 'jane',
+      secret: 'oauth2:inherited',
+    });
+    unauthorize();
+
+    expect(linked.status).toBe(404);
+    expect(await getMemberId(await login())).toBe(memberId);
   });
 
   it('should offer the inherited login to link an account of a member who used it', async () => {
@@ -451,6 +561,13 @@ describe('inherited login provider', () => {
     expect(await getMemberId(await login())).toBe(memberId);
   });
 
+  it('should not find a member of an own OAuth2 secret at another provider by subject', async () => {
+    const own = await loginWithOwnSecret(await createOwnSecret(otherProvider()));
+    await setProvider({ locked: true });
+
+    expect([own.status, (await login()).status]).toStrictEqual([200, 409]);
+  });
+
   it('should keep a member of the last own OAuth2 secret after deleting it', async () => {
     const id = await createOwnSecret();
     const memberId = await getMemberId(await loginWithOwnSecret(id));
@@ -461,6 +578,16 @@ describe('inherited login provider', () => {
     expect(await getMemberId(await login())).toBe(memberId);
   });
 
+  it('should not keep a member of a deleted own OAuth2 secret at another provider', async () => {
+    const id = await createOwnSecret(otherProvider());
+    const own = await loginWithOwnSecret(id);
+    authorizeStudio(user);
+    await request.delete(`/api/apps/${app.id}/secrets/oauth2/${id}`);
+    unauthorize();
+
+    expect([own.status, (await login()).status]).toStrictEqual([200, 409]);
+  });
+
   it('should keep the members of a former issuer', async () => {
     const memberId = await getMemberId(await login());
     const other = 'https://login.amsterdam.example/realms/residents';
@@ -469,12 +596,7 @@ describe('inherited login provider', () => {
 
     const conflict = await login();
     const { AppMember } = await getAppDB(app.id);
-    authorizeAppMember(app, (await AppMember.findByPk(memberId))!);
-    await request.post(`/api/apps/${app.id}/members/current/link`, {
-      email: conflict.data.data.email,
-      externalId: conflict.data.data.externalId,
-      secret: conflict.data.data.secret,
-    });
+    await link((await AppMember.findByPk(memberId))!, conflict.data.data);
     unauthorize();
     const linked = await getMemberId(await login());
     await setProvider();
