@@ -7,11 +7,11 @@ import {
 } from '@appsemble/types';
 import addrs, { type ParsedMailbox } from 'email-addresses';
 import { type Schema, Validator } from 'jsonschema';
-import { parse } from 'yaml';
+import { Op } from 'sequelize';
 
 import { argv } from './argv.js';
 import { decrypt } from './crypto.js';
-import { type App, OrganizationAppSetting } from '../models/index.js';
+import { App, DeploymentAppSetting } from '../models/index.js';
 
 /**
  * The secret values of the app setting groups. They never leave the server.
@@ -36,7 +36,7 @@ export interface AppSettingWithSecrets<G extends InheritedAppSettingGroup>
   extends AppSetting<G>, AppSettingValue<G> {}
 
 /**
- * A setting group of one level of an app settings file.
+ * A setting group of one level of the deployment configuration.
  */
 export interface ParsedAppSetting<G extends InheritedAppSettingGroup> {
   value?: InheritedAppSettings[G];
@@ -58,15 +58,20 @@ interface AppSettingGroupDefinition<G extends InheritedAppSettingGroup> {
   secrets: (keyof AppSettingSecrets[G])[];
 
   /**
-   * The server value, for a group whose server value comes from the server configuration. The app
-   * settings file can then only lock it.
+   * The server value, for a group whose server value comes from the server configuration. The
+   * deployment configuration can then only lock it.
    */
   server?: () => AppSettingValue<G> | null;
 
   /**
+   * The attributes of an app which hold its own value.
+   */
+  attributes: (keyof App)[];
+
+  /**
    * Read the app's own value.
    *
-   * @param app The app, loaded with the attributes which hold the value.
+   * @param app The app, loaded with `attributes`.
    * @returns The app's own value, or `null` if the app has no usable value.
    */
   app: (app: App) => AppSettingValue<G> | null;
@@ -108,18 +113,12 @@ export const appSettingGroups: {
             secrets: argv.smtpPass ? { password: argv.smtpPass } : {},
           }
         : null,
+    attributes: ['emailHost', 'emailPassword', 'emailPort', 'emailSecure', 'emailUser'],
     app: ({ emailHost, emailPassword, emailPort, emailSecure, emailUser }) =>
-      emailHost
+      emailHost && emailUser && emailPassword?.length
         ? {
-            value: {
-              host: emailHost,
-              port: emailPort,
-              secure: emailSecure,
-              ...(emailUser ? { user: emailUser } : {}),
-            },
-            secrets: emailPassword?.length
-              ? { password: decrypt(emailPassword, argv.aesSecret) }
-              : {},
+            value: { host: emailHost, port: emailPort, secure: emailSecure, user: emailUser },
+            secrets: { password: decrypt(emailPassword, argv.aesSecret) },
           }
         : null,
   },
@@ -150,7 +149,7 @@ export const appSettingGroups: {
 const validator = new Validator();
 
 /**
- * Parse the setting groups of one level of an app settings file.
+ * Parse the setting groups of one level of the deployment configuration.
  *
  * Each group is a mapping of an optional `value` and an optional `locked`. A property of a value
  * whose name ends in `File` names the file which holds the property without the suffix, such as
@@ -221,43 +220,6 @@ export async function parseAppSettings(groups: unknown, level: string): Promise<
   );
 }
 
-let serverAppSettings: ParsedAppSettings = {};
-
-/**
- * Read the server level of the app settings.
- *
- * @param path The app settings file of the server, if it has one. It holds the setting groups of
- *   one level, like one organization of `configure-organization-app-settings`.
- */
-export async function loadServerAppSettings(path?: string): Promise<void> {
-  const groups = path
-    ? await parseAppSettings(parse(await readFile(path, 'utf8')), 'the server')
-    : {};
-  for (const [group, { locked, value }] of Object.entries(groups)) {
-    const { server } = appSettingGroups[group as InheritedAppSettingGroup];
-    if (server && value) {
-      throw new Error(
-        `The server value of the ${group} app setting comes from the server configuration, so the app settings file can only lock it.`,
-      );
-    }
-    if (locked && !(server ? server() : value)) {
-      throw new Error(`The ${group} app setting is locked, but the server has no value for it.`);
-    }
-  }
-  serverAppSettings = groups;
-}
-
-function getServerAppSetting<G extends InheritedAppSettingGroup>(
-  group: G,
-): (AppSettingValue<G> & { locked: boolean }) | null {
-  const setting = serverAppSettings[group] as ParsedAppSetting<G> | undefined;
-  const { server } = appSettingGroups[group];
-  const value = server
-    ? server()
-    : setting?.value && { value: setting.value, secrets: setting.secrets };
-  return value ? { ...value, locked: Boolean(setting?.locked) } : null;
-}
-
 /**
  * Resolve the value which an app uses for a setting group.
  *
@@ -267,33 +229,50 @@ function getServerAppSetting<G extends InheritedAppSettingGroup>(
  * it, so the app uses it again once the level is unlocked.
  *
  * @param group The setting group.
- * @param app The app, loaded with its `OrganizationId` and the attributes which hold its own value.
+ * @param appId The ID of the app.
  * @returns The value the app uses, or `null` if no level has one.
  */
 export async function resolveAppSetting<G extends InheritedAppSettingGroup>(
   group: G,
-  app: App,
+  appId: number,
 ): Promise<AppSettingWithSecrets<G> | null> {
-  const server = getServerAppSetting(group);
-  if (server?.locked) {
-    return { source: 'server', ...server };
-  }
-  const row = await OrganizationAppSetting.findOne({
-    attributes: ['value', 'secrets', 'locked'],
-    where: { OrganizationId: app.OrganizationId, group },
+  const definition = appSettingGroups[group];
+  const app = await App.findByPk(appId, {
+    attributes: ['OrganizationId', ...definition.attributes],
+    rejectOnEmpty: true,
   });
-  const organization: AppSettingWithSecrets<G> | null = row && {
-    source: 'organization',
-    value: row.value as unknown as InheritedAppSettings[G],
-    secrets: row.secrets ? JSON.parse(decrypt(row.secrets, argv.aesSecret)) : {},
-    locked: row.locked,
+  const rows = await DeploymentAppSetting.findAll({
+    attributes: ['OrganizationId', 'value', 'secrets', 'locked'],
+    where: { group, OrganizationId: { [Op.or]: [null, app.OrganizationId] } },
+  });
+  const read = ({ secrets, value }: DeploymentAppSetting): AppSettingValue<G> => ({
+    value: value as unknown as InheritedAppSettings[G],
+    secrets: secrets ? JSON.parse(decrypt(secrets, argv.aesSecret)) : {},
+  });
+  const serverRow = rows.find(({ OrganizationId }) => !OrganizationId);
+  const organizationRow = rows.find(({ OrganizationId }) => OrganizationId);
+  const serverValue = definition.server
+    ? definition.server()
+    : serverRow?.value
+      ? read(serverRow)
+      : null;
+  const server: AppSettingWithSecrets<G> | null = serverValue && {
+    source: 'server',
+    ...serverValue,
+    locked: Boolean(serverRow?.locked),
   };
+  if (server?.locked) {
+    return server;
+  }
+  const organization: AppSettingWithSecrets<G> | null = organizationRow
+    ? { source: 'organization', ...read(organizationRow), locked: organizationRow.locked }
+    : null;
   if (organization?.locked) {
     return organization;
   }
-  const own = appSettingGroups[group].app(app);
+  const own = definition.app(app);
   if (own) {
     return { source: 'app', ...own, locked: false };
   }
-  return organization ?? (server && { source: 'server', ...server });
+  return organization ?? server;
 }

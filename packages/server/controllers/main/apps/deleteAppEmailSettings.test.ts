@@ -4,8 +4,8 @@ import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
 import {
   App,
+  DeploymentAppSetting,
   Organization,
-  OrganizationAppSetting,
   OrganizationMember,
   type User,
 } from '../../../models/index.js';
@@ -63,7 +63,7 @@ describe('deleteAppEmailSettings', () => {
   });
 
   it('should keep the app’s own SMTP connection while its organization locks its own', async () => {
-    await OrganizationAppSetting.create({
+    await DeploymentAppSetting.create({
       OrganizationId: 'testorganization',
       group: 'email',
       value: { host: 'smtp.amsterdam.example', port: 587, secure: false, from: 'apps@example.com' },

@@ -13,16 +13,7 @@ export async function deleteAppEmailSettings(ctx: Context): Promise<void> {
   } = ctx;
 
   const app = await App.findByPk(appId, {
-    attributes: [
-      'emailHost',
-      'emailPassword',
-      'emailPort',
-      'emailSecure',
-      'emailUser',
-      'id',
-      'locked',
-      'OrganizationId',
-    ],
+    attributes: ['id', 'locked', 'OrganizationId'],
   });
   assertKoaCondition(app != null, ctx, 404, 'App not found');
 
@@ -35,7 +26,7 @@ export async function deleteAppEmailSettings(ctx: Context): Promise<void> {
   });
 
   assertKoaCondition(
-    !(await resolveAppSetting('email', app))?.locked,
+    !(await resolveAppSetting('email', app.id))?.locked,
     ctx,
     403,
     'The SMTP server of this app is fixed by the system administrator',

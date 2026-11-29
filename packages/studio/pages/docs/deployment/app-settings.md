@@ -8,7 +8,7 @@ all apps.
 
 - [Levels](#levels)
 - [Setting groups](#setting-groups)
-- [App settings files](#app-settings-files)
+- [Configuration](#configuration)
 - [Server values](#server-values)
 - [Organization values](#organization-values)
 - [App values](#app-values)
@@ -17,11 +17,11 @@ all apps.
 
 A setting is resolved at three levels.
 
-| Level        | Set by               | Where                                                  |
-| ------------ | -------------------- | ------------------------------------------------------ |
-| Server       | System administrator | The app settings file of the server, or the Helm chart |
-| Organization | System administrator | The organization app settings file, or the Helm chart  |
-| App          | App developer        | Studio, per app                                        |
+| Level        | Set by               | Where                                                   |
+| ------------ | -------------------- | ------------------------------------------------------- |
+| Server       | System administrator | The command `configure-app-settings`, or the Helm chart |
+| Organization | System administrator | The command `configure-app-settings`, or the Helm chart |
+| App          | App developer        | Studio, per app                                         |
 
 An app uses its own value, else the value of its organization, else the value of the server. A
 system administrator can lock a group at the server or organization level, and a locked level wins
@@ -38,10 +38,9 @@ secrets of an inherited value.
 
 ## Setting groups
 
-| Group    | Server value                        | Organization value | App value                                      |
-| -------- | ----------------------------------- | ------------------ | ---------------------------------------------- |
-| `email`  | The SMTP server of the installation | An SMTP server     | [Email settings](../guides/smtp.md) of an app  |
-| `sentry` | A Sentry DSN in the file            | A Sentry DSN       | [Settings](../app/index.md#settings) of an app |
+| Group   | Server value                        | Organization value | App value                                     |
+| ------- | ----------------------------------- | ------------------ | --------------------------------------------- |
+| `email` | The SMTP server of the installation | An SMTP server     | [Email settings](../guides/smtp.md) of an app |
 
 The `email` group of an organization has these fields.
 
@@ -57,76 +56,56 @@ The `email` group of an organization has these fields.
 
 An organization SMTP server may use a private address.
 
-The `sentry` group is the Sentry project to which apps report client-side errors.
+## Configuration
 
-| Field         | Required | Description                                                      |
-| ------------- | -------- | ---------------------------------------------------------------- |
-| `dsn`         | Yes      | The Sentry DSN, such as `https://<key>@sentry.example.com/<id>`. |
-| `environment` | No       | The Sentry environment of the events.                            |
-
-It is separate from the Sentry DSN of the installation itself, to which the server and Studio report
-errors. Apps never report to that DSN: an app without a DSN at any level reports nowhere. An app
-reports to an inherited DSN only on the domains in `sentry.allowedDomains` of the Helm chart
-(`SENTRY_ALLOWED_DOMAINS`), and to a DSN of its own on any domain. A DSN is not a secret, because
-every browser which opens an app receives it, so Studio shows the inherited DSN in full.
-
-## App settings files
-
-The server and organization levels are YAML files of setting groups. Each group has a `value` and an
-optional `locked`. A secret in a value is a file: `passwordFile` holds the path of a file with the
-`password`.
+The server command `configure-app-settings` stores the server and organization levels in the
+database, from the YAML file in `--config`. The file holds the setting groups of the server in
+`server`, and those of each organization in `organizations`, keyed by organization ID. Each group
+has a `value` and an optional `locked`. A secret in a value is a file: `passwordFile` holds the path
+of a file with the `password`.
 
 ```yaml
-email:
-  value:
-    host: smtp.example.com
-    port: 587
-    secure: false
-    user: apps@example.com
-    passwordFile: /run/secrets/smtp-password
-    from: noreply@example.com
-    name: Example
-  locked: true
+server:
+  email:
+    locked: true
+organizations:
+  example:
+    email:
+      value:
+        host: smtp.example.com
+        port: 587
+        secure: false
+        user: apps@example.com
+        passwordFile: /run/secrets/smtp-password
+        from: noreply@example.com
+        name: Example
+      locked: true
 ```
 
-The [Helm chart](helm.md) writes these files from its values `appSettings` and
-`organizationAppSettings`, with a Kubernetes Secret reference in place of each secret file:
-`passwordRef` in place of `passwordFile`. The
+The command replaces all server and organization values, so a group which the file leaves out has no
+value at that level, and its apps inherit from the level above. It encrypts secrets with the
+`AES_SECRET` of the server, and refuses the whole file when one of its values is invalid or one of
+its organizations does not exist.
+
+The [Helm chart](helm.md) runs the command after each install, upgrade and rollback, with the file
+it writes from its values `appSettings` and `organizationAppSettings`, and a Kubernetes Secret
+reference in place of each secret file: `passwordRef` in place of `passwordFile`. The
 [chart README](https://gitlab.com/appsemble/appsemble/-/tree/main/config/charts/appsemble#organization-app-settings)
-describes the values.
+describes the values. With [Docker Compose](docker-compose.md), run the command in the Appsemble
+image with the database settings, `AES_SECRET` and `SMTP_HOST` of the server.
 
 ## Server values
 
-The server reads its app settings file at startup from `--app-settings`, or the variable
-`APP_SETTINGS`, and refuses to start when the file is invalid. A group whose server value is part of
-the server configuration only takes `locked` from the file. The server value of `email` is the SMTP
-server of the installation, configured with the `smtpSecret` of the [Helm chart](helm.md), or with
-the `SMTP_*` variables of [Docker Compose](docker-compose.md). To send all app emails through it:
-
-```yaml
-email:
-  locked: true
-```
-
-Locking `email` without an SMTP server stops the server from starting.
-
-The server value of `sentry` comes from the file:
-
-```yaml
-sentry:
-  value:
-    dsn: https://0123456789abcdef@sentry.example.com/2
-    environment: production
-  locked: true
-```
+A group whose server value is part of the server configuration only takes `locked` at the server
+level. The server value of `email` is the SMTP server of the installation, configured with the
+`smtpSecret` of the [Helm chart](helm.md), or with the `SMTP_*` variables of
+[Docker Compose](docker-compose.md). Locking it sends all app emails through it, and the command
+refuses the lock without `SMTP_HOST`.
 
 ## Organization values
 
-The organization app settings file maps organization IDs to their setting groups, where each group
-requires a `value`. Apply it with the server command `configure-organization-app-settings`, which
-takes the file in `--config`. The Helm chart runs it after each install and upgrade. The command
-replaces all organization values, so an organization or group which is missing from the file has no
-value, and its apps inherit the server value.
+Each group of an organization requires a `value`. It replaces the server value for the apps of the
+organization.
 
 ## App values
 

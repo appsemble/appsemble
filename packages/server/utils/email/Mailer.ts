@@ -123,9 +123,9 @@ export interface SendMailOptions {
   attachments?: MailerSendMailOptions['attachments'];
 
   /**
-   * The app which sends the email, loaded with its `OrganizationId` and email settings.
+   * The app which sends the email.
    */
-  app?: App;
+  app?: Pick<App, 'emailName' | 'id'>;
 }
 
 type MailerArgs = Partial<
@@ -471,7 +471,7 @@ export class Mailer {
     text,
     to,
   }: SendMailOptions): Promise<void> {
-    const setting = app ? await resolveAppSetting('email', app) : null;
+    const setting = app ? await resolveAppSetting('email', app.id) : null;
     // The connection of an app or organization serves this email only.
     const ownConnection = setting && setting.source !== 'server';
     const transport = ownConnection

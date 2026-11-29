@@ -5,8 +5,8 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vites
 
 import {
   App,
+  DeploymentAppSetting,
   Organization,
-  OrganizationAppSetting,
   OrganizationMember,
   type User,
 } from '../../../models/index.js';
@@ -128,7 +128,7 @@ describe('getAppEmailSettings', () => {
       vapidPrivateKey: 'b',
       OrganizationId: organization.id,
     });
-    await OrganizationAppSetting.create({
+    await DeploymentAppSetting.create({
       OrganizationId: organization.id,
       group: 'email',
       value: {
@@ -196,7 +196,7 @@ describe('getAppEmailSettings', () => {
       emailUser: 'example',
       emailPassword: encrypt('password', argv.aesSecret),
     });
-    await OrganizationAppSetting.create({
+    await DeploymentAppSetting.create({
       OrganizationId: organization.id,
       group: 'email',
       value: { host: 'smtp.amsterdam.example', port: 587, secure: false, from: 'apps@example.com' },
