@@ -1,3 +1,5 @@
+import { isDeepStrictEqual } from 'node:util';
+
 import {
   type AppDefinition,
   AppValidator,
@@ -509,10 +511,28 @@ export async function patchApp(ctx: Context): Promise<void> {
           if (!nextResources) {
             return;
           }
-          for (const [key, { enforceOrderingGroupByFields, positioning }] of Object.entries(
+          const positionedTypes = Object.entries(
             nextResources as Record<string, ResourceDefinition>,
-          )) {
-            if (!positioning) {
+          ).filter(([, { positioning }]) => positioning);
+          const unpositionedTypes = await Resource.findAll({
+            attributes: ['type'],
+            group: ['type'],
+            where: { type: positionedTypes.map(([key]) => key), Position: null },
+            transaction: appTransaction,
+          });
+          for (const [key, { enforceOrderingGroupByFields }] of positionedTypes) {
+            const previousDefinition = previousResourceDefinitions?.[key];
+            // Renumbering bumps the update time of every resource of the type, so only renumber
+            // when its ordering changes or some of its resources, such as imported ones, have no
+            // position yet.
+            if (
+              previousDefinition?.positioning &&
+              isDeepStrictEqual(
+                previousDefinition.enforceOrderingGroupByFields,
+                enforceOrderingGroupByFields,
+              ) &&
+              !unpositionedTypes.some(({ type }) => type === key)
+            ) {
               continue;
             }
             try {

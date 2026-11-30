@@ -387,13 +387,20 @@ describe('patchApp', () => {
     });
   });
 
-  it('should assign the positions to resources if enabled in the app definition', async () => {
+  it.each([
+    { scenario: 'positioning gets enabled', positioning: undefined },
+    // Importing an app or creating one from a template stores resources without a position.
+    { scenario: 'they were imported into a positioned type', positioning: true },
+  ])('should assign positions to resources without one when $scenario', async ({ positioning }) => {
     const app = await App.create({
       definition: {
         name: 'Test app',
         defaultPage: 'Test Page',
         resources: {
-          testResource: { schema: { type: 'object', properties: { foo: { type: 'string' } } } },
+          testResource: {
+            positioning,
+            schema: { type: 'object', properties: { foo: { type: 'string' } } },
+          },
         },
       },
       path: 'test-app',
@@ -461,17 +468,16 @@ describe('patchApp', () => {
     ).rejects.toMatchObject({ parent: { code: '23505' } });
   });
 
-  it('should reset the positions and respect enforceOrderingGroupByFields if the resources already have positions', async () => {
+  it('should renumber existing positions per ordering group when enforceOrderingGroupByFields is added', async () => {
     const app = await App.create({
       definition: {
         name: 'Test app',
         defaultPage: 'Test Page',
         resources: {
           testResource: {
+            positioning: true,
             schema: {
               type: 'object',
-              positioning: true,
-              enforceOrderingGroupByFields: ['numericFoo'],
               properties: { foo: { type: 'string' }, numericFoo: { type: 'number' } },
             },
           },
@@ -542,6 +548,61 @@ describe('patchApp', () => {
     for (const orderingGroup of [1, 3, 5, 7, 9]) {
       expect(positionsByOrderingGroup.get(orderingGroup)).toStrictEqual(['10']);
     }
+  });
+
+  it('should keep the positions and update times of resources when the ordering is unchanged', async () => {
+    const app = await App.create({
+      definition: { name: 'Test app', defaultPage: 'Test Page', resources: {} },
+      path: 'test-app',
+      vapidPublicKey: 'a',
+      vapidPrivateKey: 'b',
+      OrganizationId: organization.id,
+    });
+    const yaml = stripIndent(`
+      name: Test App
+      defaultPage: Test Page
+      pages:
+        - name: Test Page
+          blocks:
+            - type: test
+              version: 0.0.0
+      resources:
+        testResource:
+          schema:
+            additionalProperties: false
+            type: object
+            properties:
+              foo:
+                type: string
+          positioning: true
+    `);
+    authorizeStudio(user);
+    const { status: firstStatus } = await request.patch(
+      `/api/apps/${app.id}`,
+      createFormData({ yaml }),
+    );
+    expect(firstStatus).toBe(200);
+
+    const { Resource } = await getAppDB(app.id);
+    // The second resource was moved above the first one.
+    await Resource.bulkCreate([
+      { type: 'testResource', data: { foo: 'a' }, Position: 10 },
+      { type: 'testResource', data: { foo: 'b' }, Position: 5 },
+    ]);
+    const findResources = async (): Promise<Record<string, unknown>[]> => {
+      // Patching an app replaces its app database instance and closes the old one once idle.
+      const appDB = await getAppDB(app.id);
+      const found = await appDB.Resource.findAll({
+        attributes: ['id', 'Position', 'updated'],
+        order: [['id', 'ASC']],
+      });
+      return found.map((resource) => resource.dataValues);
+    };
+    const resources = await findResources();
+
+    const { status } = await request.patch(`/api/apps/${app.id}`, createFormData({ yaml }));
+    expect(status).toBe(200);
+    expect(await findResources()).toStrictEqual(resources);
   });
 
   it('should scope positions to the ordering group after enforceOrderingGroupByFields is added', async () => {
