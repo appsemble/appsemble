@@ -434,7 +434,7 @@ export class App extends Model {
             dbPort: value.port,
             dbUser: value.user,
             dbPassword: encrypt(
-              secrets.password,
+              secrets.password!,
               argv.aesSecret || 'Local Appsemble development AES secret',
             ),
             dbSsl: value.ssl,

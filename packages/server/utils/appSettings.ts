@@ -394,11 +394,13 @@ export async function resolveAppSetting<G extends InheritedAppSettingGroup>(
   if (own) {
     return { source: 'app', ...own, locked: false };
   }
-  const pathRow = await DeploymentAppSetting.findOne({
-    attributes: ['value', 'secrets'],
-    where: { group, OrganizationId: app.OrganizationId, path: app.path },
-    transaction,
-  });
+  const pathRow =
+    app.path &&
+    (await DeploymentAppSetting.findOne({
+      attributes: ['value', 'secrets'],
+      where: { group, OrganizationId: app.OrganizationId, path: app.path },
+      transaction,
+    }));
   return pathRow
     ? {
         source: 'app',
