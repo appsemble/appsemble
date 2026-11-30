@@ -67,6 +67,27 @@ async function configure(configuration: Record<string, unknown>, smtpHost?: stri
   }
 }
 
+function database(host: string): Record<string, unknown> {
+  return { host, port: 5432, user: 'apps', passwordFile, ssl: true };
+}
+
+/**
+ * Create an app and read the database server it got.
+ *
+ * @param path The path of the app in the organization `amsterdam`.
+ * @returns The recorded host, user and source of the app's database server.
+ */
+async function createDatabase(path: string): Promise<Partial<App>> {
+  const { dbHost, dbSource, dbUser } = await App.create({
+    OrganizationId: 'amsterdam',
+    path,
+    definition: { name: path, defaultPage: 'Home' },
+    vapidPublicKey: 'a',
+    vapidPrivateKey: 'b',
+  });
+  return { dbHost, dbSource, dbUser };
+}
+
 function email(port = 587): Record<string, unknown> {
   return {
     host: 'smtp.amsterdam.example',
@@ -275,6 +296,27 @@ describe('configure-app-settings', () => {
     expect(await resolveEmail('amsterdam')).toMatchObject({ source: 'server', locked: false });
   });
 
+  it('gives the app with a path a database server of its own when it is created', async () => {
+    await configure({
+      organizations: { amsterdam: { database: { value: database('db.amsterdam.example') } } },
+      apps: { 'amsterdam/payroll': { database: { value: database('payroll.amsterdam.example') } } },
+    });
+
+    expect([await createDatabase('payroll'), await createDatabase('permits')]).toStrictEqual([
+      { dbHost: 'payroll.amsterdam.example', dbUser: 'apps', dbSource: 'app' },
+      { dbHost: 'db.amsterdam.example', dbUser: 'apps', dbSource: 'organization' },
+    ]);
+  });
+
+  it('removes the database server of an app no longer declared', async () => {
+    await configure({
+      apps: { 'amsterdam/payroll': { database: { value: database('payroll.amsterdam.example') } } },
+    });
+    await configure({});
+
+    expect(await createDatabase('payroll')).toMatchObject({ dbSource: 'server' });
+  });
+
   it.each([
     [
       'an unknown organization',
@@ -311,6 +353,40 @@ describe('configure-app-settings', () => {
       'a server value of email',
       () => ({ server: { email: { value: email() } } }),
       'The server value of the email app setting comes from the server configuration, so it can only be locked.',
+    ],
+    [
+      'an app of an unknown organization',
+      () => ({ apps: { 'unknown/payroll': { database: { value: database('db.example') } } } }),
+      'Organization not found: unknown',
+    ],
+    [
+      'an app key without a path',
+      () => ({ apps: { amsterdam: { database: { value: database('db.example') } } } }),
+      'The app key amsterdam must be `<organization ID>/<app path>`.',
+    ],
+    [
+      'an app key with a path which no app can have',
+      () => ({ apps: { 'amsterdam/Payroll': { database: { value: database('db.example') } } } }),
+      'The app key amsterdam/Payroll must be `<organization ID>/<app path>`.',
+    ],
+    [
+      'an app key with more than one path',
+      () => ({ apps: { 'amsterdam/a/b': { database: { value: database('db.example') } } } }),
+      'The app key amsterdam/a/b must be `<organization ID>/<app path>`.',
+    ],
+    [
+      'an app setting other than the database',
+      () => ({ apps: { 'amsterdam/payroll': { email: { value: email() } } } }),
+      'The app amsterdam/payroll takes only a database setting, not email.',
+    ],
+    [
+      'a locked app setting',
+      () => ({
+        apps: {
+          'amsterdam/payroll': { database: { value: database('db.example'), locked: true } },
+        },
+      }),
+      'The database app setting for amsterdam/payroll needs a value and no lock.',
     ],
     [
       'a server lock of email without an SMTP server',

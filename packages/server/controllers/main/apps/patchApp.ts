@@ -5,7 +5,6 @@ import {
   validateAppDefinition,
 } from '@appsemble/lang-sdk';
 import {
-  AppsembleError,
   assertKoaCondition,
   handleValidatorResult,
   logger,
@@ -62,11 +61,6 @@ export async function patchApp(ctx: Context): Promise<void> {
         controllerCode,
         controllerImplementations,
         coreStyle,
-        dbHost,
-        dbName,
-        dbPassword,
-        dbPort,
-        dbUser,
         demoMode,
         displayAppMemberName,
         displayInstallationPrompt,
@@ -363,40 +357,12 @@ export async function patchApp(ctx: Context): Promise<void> {
       result.iconBackground = iconBackground;
     }
 
-    if (dbName) {
-      result.dbName = dbName;
-    }
-
-    if (dbHost) {
-      result.dbHost = dbHost;
-    }
-
-    if (dbPort) {
-      result.dbPort = dbPort;
-    }
-
-    if (dbUser) {
-      result.dbUser = dbUser;
-    }
-
     if (s3Bucket) {
       result.s3Bucket = s3Bucket;
     }
 
     if (supportedLanguages?.length) {
       result.supportedLanguages = JSON.parse(supportedLanguages);
-    }
-
-    if (dbPassword) {
-      if (!argv.aesSecret && process.env.NODE_ENV === 'production') {
-        throw new AppsembleError(
-          'Missing aes secret env variable. This is insecure and should be allowed only in development!',
-        );
-      }
-      result.dbPassword = encrypt(
-        dbPassword,
-        argv.aesSecret || 'Local Appsemble development AES secret',
-      );
     }
 
     if (controllerCode !== undefined) {

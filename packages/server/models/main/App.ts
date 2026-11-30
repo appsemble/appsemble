@@ -3,6 +3,7 @@ import { AppsembleError, logger } from '@appsemble/node-utils';
 import {
   type AppLock,
   type AppLoginRoleMapping,
+  type AppSettingSource,
   type AppsembleMessages,
   type App as AppType,
   type AppTotp,
@@ -10,9 +11,10 @@ import {
   type ProjectImplementations,
 } from '@appsemble/types';
 import { omit } from 'lodash-es';
-import { type DestroyOptions } from 'sequelize';
+import { type CreateOptions, type DestroyOptions } from 'sequelize';
 import {
   AllowNull,
+  AfterCreate,
   AfterDestroy,
   AutoIncrement,
   BeforeCreate,
@@ -35,6 +37,7 @@ import {
 import { stringify } from 'yaml';
 
 import { resolveIconUrl } from '../../utils/app.js';
+import { resolveAppSetting } from '../../utils/appSettings.js';
 import { argv } from '../../utils/argv.js';
 import { encrypt } from '../../utils/crypto.js';
 import {
@@ -44,6 +47,7 @@ import {
   AppScreenshot,
   AppSnapshot,
   closeAppDB,
+  connectAppDatabaseServer,
   Organization,
 } from '../index.js';
 
@@ -265,6 +269,21 @@ export class App extends Model {
   @Column(DataType.BLOB)
   declare dbPassword: Buffer;
 
+  /**
+   * Whether the connection to the app database uses TLS. Without a value, it uses TLS when the
+   * connection of the server does.
+   */
+  @Column(DataType.BOOLEAN)
+  declare dbSsl?: boolean | null;
+
+  /**
+   * The level whose database server got the app database when the app was created.
+   *
+   * Apps created before the levels existed have none.
+   */
+  @Column(DataType.STRING)
+  declare dbSource?: AppSettingSource | null;
+
   @Index({ name: 'App_s3Bucket_key', unique: true })
   @Column(DataType.STRING)
   declare s3Bucket: string;
@@ -396,6 +415,35 @@ export class App extends Model {
     }
   }
 
+  @AfterCreate
+  static async afterCreateHook(instance: App, { transaction }: CreateOptions): Promise<void> {
+    // The resolver loads the app by its ID, so it runs once the app exists. It reads in the
+    // transaction which creates the app, which also keeps concurrent creations from waiting for
+    // each other's connections.
+    const { secrets, source, value } = (await resolveAppSetting(
+      'database',
+      instance.id,
+      transaction,
+    ))!;
+    // The connection of the server's own database server comes from beforeCreateHook.
+    await instance.update(
+      source === 'server'
+        ? { dbSource: source }
+        : {
+            dbHost: value.host,
+            dbPort: value.port,
+            dbUser: value.user,
+            dbPassword: encrypt(
+              secrets.password!,
+              argv.aesSecret || 'Local Appsemble development AES secret',
+            ),
+            dbSsl: value.ssl,
+            dbSource: source,
+          },
+      { transaction },
+    );
+  }
+
   @AfterDestroy
   static async afterDestroyHook(instance: App, options: DestroyOptions = {}): Promise<void> {
     if (!options.force) {
@@ -403,8 +451,9 @@ export class App extends Model {
     }
 
     const mainDatabaseHost = argv.databaseHost || process.env.DATABASE_HOST || 'localhost';
+    const ownServer = instance.dbSource != null && instance.dbSource !== 'server';
 
-    if (!instance.dbHost || instance.dbHost !== mainDatabaseHost) {
+    if (!ownServer && (!instance.dbHost || instance.dbHost !== mainDatabaseHost)) {
       logger.info(
         `Skipping app database cleanup for app ${instance.id}. App database host is external.`,
       );
@@ -415,7 +464,7 @@ export class App extends Model {
     const escapedAppDatabaseName = appDatabaseName.replaceAll('"', '""');
 
     const dropDatabase = async (): Promise<void> => {
-      const { sequelize } = instance;
+      const sequelize = ownServer ? connectAppDatabaseServer(instance) : instance.sequelize;
 
       if (!sequelize) {
         logger.warn(
@@ -441,6 +490,10 @@ export class App extends Model {
       } catch (error) {
         logger.error(`Failed to drop app database ${appDatabaseName} for app ${instance.id}.`);
         logger.error(error);
+      } finally {
+        if (ownServer) {
+          await sequelize.close();
+        }
       }
     };
 

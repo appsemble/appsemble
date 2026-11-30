@@ -26,6 +26,7 @@ import { pathItems as appsAppIdAuthTotpVerifySetup } from './apps/appId/auth/tot
 import { pathItems as appsAppIdBroadcast } from './apps/appId/broadcast.js';
 import { pathItems as appsAppIdClonableAssets } from './apps/appId/clonable-assets.js';
 import { pathItems as appsAppIdClonableResources } from './apps/appId/clonable-resources.js';
+import { pathItems as appsAppIdDatabase } from './apps/appId/database.js';
 import { pathItems as appsAppIdDemoGroups } from './apps/appId/demo-groups.js';
 import { pathItems as appsAppIdDemoMembers } from './apps/appId/demo-members.js';
 import { pathItems as appsAppIdEmail } from './apps/appId/email.js';
@@ -215,6 +216,7 @@ export const paths = {
   '/api/apps/{appId}/assets/{assetId}': appsAppIdAssetsAssetId,
   '/api/apps/{appId}/assets': appsAppIdAssets,
   '/api/apps/{appId}/broadcast': appsAppIdBroadcast,
+  '/api/apps/{appId}/database': appsAppIdDatabase,
   '/api/apps/{appId}/demo-groups': appsAppIdDemoGroups,
   '/api/apps/{appId}/demo-members': appsAppIdDemoMembers,
   '/api/apps/{appId}/email': appsAppIdEmail,

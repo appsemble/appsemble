@@ -1,8 +1,15 @@
 {{- $server := dict "groups" .Values.appSettings "directory" "/run/appsemble-app-settings/server" }}
 {{- $organizations := dict }}
-{{- range $organizationId, $groups := .Values.organizationAppSettings }}
-{{- $_ := set $organizations $organizationId (dict "groups" $groups "directory" (printf "/run/appsemble-app-settings/organizations/%s" $organizationId)) }}
+{{- $apps := dict }}
+{{- range $key, $groups := .Values.organizationAppSettings }}
+{{- /* A key <organization>/<path> holds the settings of the app with that path. */}}
+{{- if contains "/" $key }}
+{{- $_ := set $apps $key (dict "groups" $groups "directory" (printf "/run/appsemble-app-settings/apps/%s" $key)) }}
+{{- else }}
+{{- $_ := set $organizations $key (dict "groups" $groups "directory" (printf "/run/appsemble-app-settings/organizations/%s" $key)) }}
 {{- end }}
+{{- end }}
+{{- $levels := merge (dict) $organizations $apps }}
 apiVersion: v1
 kind: ConfigMap
 metadata:
@@ -11,9 +18,12 @@ metadata:
     {{ include "appsemble.labels" . }}
 data:
   configuration.yaml: |
-    {{- $configuration := dict "server" (include "appsemble.appSettings.file" $server | fromYaml) "organizations" (dict) }}
+    {{- $configuration := dict "server" (include "appsemble.appSettings.file" $server | fromYaml) "organizations" (dict) "apps" (dict) }}
     {{- range $organizationId, $level := $organizations }}
     {{- $_ := set $configuration.organizations $organizationId (include "appsemble.appSettings.file" $level | fromYaml) }}
+    {{- end }}
+    {{- range $key, $level := $apps }}
+    {{- $_ := set $configuration.apps $key (include "appsemble.appSettings.file" $level | fromYaml) }}
     {{- end }}
     {{- toYaml $configuration | nindent 4 }}
 ---
@@ -75,7 +85,7 @@ spec:
             {{- with include "appsemble.appSettings.volumeMounts" $server }}
             {{- . | trim | nindent 12 }}
             {{- end }}
-            {{- range $organizationId, $level := $organizations }}
+            {{- range $key, $level := $levels }}
             {{- with include "appsemble.appSettings.volumeMounts" $level }}
             {{- . | trim | nindent 12 }}
             {{- end }}
@@ -88,7 +98,7 @@ spec:
         {{- with include "appsemble.appSettings.volumes" $server }}
         {{- . | trim | nindent 8 }}
         {{- end }}
-        {{- range $organizationId, $level := $organizations }}
+        {{- range $key, $level := $levels }}
         {{- with include "appsemble.appSettings.volumes" $level }}
         {{- . | trim | nindent 8 }}
         {{- end }}

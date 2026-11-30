@@ -47,6 +47,12 @@ const responses: Record<string, unknown> = {
       incomplete: true,
     },
   ],
+  'get /api/apps/1/database': {
+    source: 'server',
+    host: 'postgresql.example.com',
+    port: 5432,
+    name: 'app-1',
+  },
   'get /api/apps/1/secrets/saml': [],
   'get /api/apps/1/secrets/scim': { enabled: true, incomplete: true },
 };

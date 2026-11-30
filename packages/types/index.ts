@@ -493,26 +493,6 @@ export interface App {
   version?: number;
 
   /**
-   * The name of the app database.
-   */
-  dbName: string;
-
-  /**
-   * The host of the app database.
-   */
-  dbHost: string;
-
-  /**
-   * The port of the app database.
-   */
-  dbPort: number;
-
-  /**
-   * The user of the app database.
-   */
-  dbUser: string;
-
-  /**
    * The languages supported by an app.
    */
   supportedLanguages?: string[];

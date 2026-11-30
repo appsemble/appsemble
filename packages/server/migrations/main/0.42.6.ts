@@ -17,6 +17,7 @@ export async function up(transaction: Transaction, db: Sequelize): Promise<void>
         onUpdate: 'CASCADE',
         onDelete: 'CASCADE',
       },
+      path: { type: DataTypes.STRING },
       group: { type: DataTypes.STRING, allowNull: false },
       value: { type: DataTypes.JSONB },
       secrets: { type: DataTypes.BLOB },
@@ -28,6 +29,12 @@ export async function up(transaction: Transaction, db: Sequelize): Promise<void>
   );
   await queryInterface.addIndex('DeploymentAppSetting', ['OrganizationId', 'group'], {
     name: 'DeploymentAppSetting_OrganizationId_group_key',
+    unique: true,
+    where: { path: null },
+    transaction,
+  });
+  await queryInterface.addIndex('DeploymentAppSetting', ['OrganizationId', 'path', 'group'], {
+    name: 'DeploymentAppSetting_OrganizationId_path_group_key',
     unique: true,
     transaction,
   });
@@ -47,9 +54,17 @@ export async function up(transaction: Transaction, db: Sequelize): Promise<void>
   await db.query('UPDATE "App" SET "emailName" = NULL WHERE "emailName" = \'null\'', {
     transaction,
   });
+
+  logger.info('Add columns `dbSource` and `dbSsl` to table `App`');
+  await queryInterface.addColumn('App', 'dbSource', { type: DataTypes.STRING }, { transaction });
+  await queryInterface.addColumn('App', 'dbSsl', { type: DataTypes.BOOLEAN }, { transaction });
 }
 
 export async function down(transaction: Transaction, db: Sequelize): Promise<void> {
+  logger.info('Remove columns `dbSource` and `dbSsl` from table `App`');
+  await db.getQueryInterface().removeColumn('App', 'dbSsl', { transaction });
+  await db.getQueryInterface().removeColumn('App', 'dbSource', { transaction });
+
   logger.info('Remove column `App.inheritedLoginRoleMappings`');
   await db.getQueryInterface().removeColumn('App', 'inheritedLoginRoleMappings', { transaction });
 

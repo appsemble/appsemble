@@ -30,11 +30,6 @@ interface UpdateAppArguments extends BaseArguments {
   googleAnalyticsId: string;
   metaPixelId: string;
   msClarityId: string;
-  dbName: string;
-  dbHost: string;
-  dbPort: number;
-  dbUser: string;
-  dbPassword: string;
   s3Bucket?: string;
   domain?: string;
   password?: string;
@@ -132,22 +127,6 @@ export function builder(yargs: Argv): Argv<any> {
     .option('sentry-environment', {
       describe: 'The environment for the custom Sentry DSN for the app.',
       implies: ['sentry-dsn'],
-    })
-    .option('db-name', {
-      describe: 'The name of the external app database.',
-    })
-    .option('db-host', {
-      describe: 'The host of the external app database.',
-    })
-    .option('db-port', {
-      describe: 'The port of the external app database.',
-      type: 'number',
-    })
-    .option('db-user', {
-      describe: 'The user of the external app database.',
-    })
-    .option('db-password', {
-      describe: 'The password of the external app database.',
     })
     .option('s3-bucket', {
       describe: 'The pre-provisioned S3 bucket that holds the app’s assets.',
