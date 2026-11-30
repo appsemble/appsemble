@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
 
-import { down, up } from './0.42.4.js';
+import { down, up } from './0.42.6.js';
 import { App, getDB, Organization } from '../../models/index.js';
 
-describe('migration 0.42.4', () => {
+describe('migration 0.42.6', () => {
   it('should clear app email names stored as the text null', async () => {
     await Organization.create({ id: 'org' });
     const names = ['null', 'Parking permits', null];

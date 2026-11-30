@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { appendFile, cp, mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { appendFile, cp, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -3713,26 +3713,37 @@ describe('app', () => {
   });
 
   describe('writeAppMessages', () => {
+    let appPath: string;
+
+    beforeEach(async () => {
+      appPath = join(await mkdtemp(join(tmpdir(), 'appsemble-messages-')), 'test-messages');
+      await cp(resolveFixture('apps/test-messages'), appPath, { recursive: true });
+    });
+
+    afterEach(async () => {
+      await rm(join(appPath, '..'), { recursive: true, force: true });
+    });
+
+    async function readMessages(language: string): Promise<unknown> {
+      return JSON.parse(await readFile(join(appPath, 'i18n', `${language}.json`), 'utf8'));
+    }
+
     it('should extract messages from app-definition and write to file in i18n directory', async () => {
-      const initialMessages = await readFixture('apps/test-messages/i18n/nl.json');
-      expect(JSON.parse(String(initialMessages))).toMatchObject({
+      expect(await readMessages('nl')).toMatchObject({
         app: {},
       });
-      await writeAppMessages(resolveFixture('apps/test-messages'), ['nl'], [], 'json');
-      const messages = JSON.parse(String(await readFixture('apps/test-messages/i18n/nl.json')));
-      expect(messages).toMatchObject({
+      await writeAppMessages(appPath, ['nl'], [], 'json');
+      expect(await readMessages('nl')).toMatchObject({
         app: {
           description: '',
           name: '',
           'pages.test-page': '',
         },
       });
-      await writeFile(resolveFixture('apps/test-messages/i18n/nl.json'), initialMessages);
     });
 
     it('should not delete the email messages', async () => {
-      const initialMessages = await readFixture('apps/test-messages/i18n/en.json');
-      expect(JSON.parse(String(initialMessages))).toMatchObject({
+      expect(await readMessages('en')).toMatchObject({
         app: {
           'emails.appInvite.body': 'test invite body',
           description: '',
@@ -3740,9 +3751,8 @@ describe('app', () => {
           'pages.test-page': 'Test Page',
         },
       });
-      await writeAppMessages(resolveFixture('apps/test-messages'), ['en'], [], 'json');
-      const messages = JSON.parse(String(await readFixture('apps/test-messages/i18n/en.json')));
-      expect(messages).toMatchObject({
+      await writeAppMessages(appPath, ['en'], [], 'json');
+      expect(await readMessages('en')).toMatchObject({
         app: {
           'emails.appInvite.body': 'test invite body',
           description: '',
@@ -3750,31 +3760,26 @@ describe('app', () => {
           'pages.test-page': 'Test Page',
         },
       });
-      await writeFile(resolveFixture('apps/test-messages/i18n/en.json'), initialMessages);
     });
 
     it('should throw if the language file does not exist', async () => {
-      await expect(() =>
-        writeAppMessages(resolveFixture('apps/test-messages'), ['hr'], [], 'json'),
-      ).rejects.toThrow('Missing translations file');
+      await expect(() => writeAppMessages(appPath, ['hr'], [], 'json')).rejects.toThrow(
+        'Missing translations file',
+      );
     });
 
     it('should throw if there are empty messages in a verified file', async () => {
-      const initialMessages = JSON.parse(
-        String(await readFixture('apps/test-messages/i18n/nl.json')),
-      );
-      expect(initialMessages).toMatchObject({
+      expect(await readMessages('nl')).toMatchObject({
         app: {},
       });
-      await expect(() =>
-        writeAppMessages(resolveFixture('apps/test-messages'), ['nl'], ['nl'], 'json'),
-      ).rejects.toThrow('Missing translation');
+      await expect(() => writeAppMessages(appPath, ['nl'], ['nl'], 'json')).rejects.toThrow(
+        'Missing translation',
+      );
     });
 
     it('should not require route segments in a verified file', async () => {
-      const initialMessages = await readFixture('apps/test-messages/i18n/nl.json');
       await writeFile(
-        resolveFixture('apps/test-messages/i18n/nl.json'),
+        join(appPath, 'i18n', 'nl.json'),
         JSON.stringify({
           app: {
             description: 'Dutch description',
@@ -3784,13 +3789,8 @@ describe('app', () => {
           },
         }),
       );
-      try {
-        await writeAppMessages(resolveFixture('apps/test-messages'), ['nl'], ['nl'], 'json');
-        const messages = JSON.parse(String(await readFixture('apps/test-messages/i18n/nl.json')));
-        expect(messages).toMatchObject({ app: { 'routes.Login': '' } });
-      } finally {
-        await writeFile(resolveFixture('apps/test-messages/i18n/nl.json'), initialMessages);
-      }
+      await writeAppMessages(appPath, ['nl'], ['nl'], 'json');
+      expect(await readMessages('nl')).toMatchObject({ app: { 'routes.Login': '' } });
     });
 
     it('should throw if app definition does not exist in the app folder', async () => {
