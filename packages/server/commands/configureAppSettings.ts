@@ -2,6 +2,7 @@ import { readFile } from 'node:fs/promises';
 
 import { logger } from '@appsemble/node-utils';
 import { type InheritedAppSettingGroup } from '@appsemble/types';
+import { normalized } from '@appsemble/utils';
 import { parse } from 'yaml';
 import { type Argv } from 'yargs';
 
@@ -94,8 +95,8 @@ export async function handler({ config }: { config: string }): Promise<void> {
   // its key, nothing else.
   const apps = await Promise.all(
     Object.entries(configuration.apps ?? {}).map(async ([key, groups]) => {
-      const [organizationId, path] = key.split('/');
-      if (!path) {
+      const [organizationId, path, ...rest] = key.split('/');
+      if (rest.length || !normalized.test(path ?? '')) {
         throw new Error(`The app key ${key} must be \`<organization ID>/<app path>\`.`);
       }
       const parsed = await parseAppSettings(groups ?? {}, `app ${key}`);

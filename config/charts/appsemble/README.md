@@ -255,8 +255,10 @@ sets the server value the same way, with a `value` and an optional `locked`.
 `database` is the PostgreSQL server on which the server creates the databases of new apps. Its
 server value is the connection of `postgresql`, so `appSettings.database` only takes `locked`. A key
 `<organization>/<app path>` in `organizationAppSettings` gives the app which gets that path in that
-organization a database server of its own. It takes only `database`, without `locked`. Apps cannot
-choose a database server themselves.
+organization a database server of its own. It takes only `database`, without `locked`. App paths are
+unique across the installation and follow from the app name, so a new app whose path another app
+already holds gets another one, such as `payroll-2`, and its organization's database server. Apps
+cannot choose a database server themselves.
 
 ```yaml
 organizationAppSettings:
@@ -284,8 +286,9 @@ organizationAppSettings:
 
 The `user` needs the `CREATEDB` attribute and no other rights: the server connects to the `postgres`
 database as this user to create and drop app databases, and apps connect to their database as the
-same user. The server picks the database server when it creates an app, and the app keeps that
-connection, password included, so a changed or locked value moves no existing database.
+same user. App databases are named after the app ID, so a database server serves one installation.
+The server picks the database server when it creates an app, and the app keeps that connection,
+password included, so a changed or locked value moves no existing database.
 
 A Job stores both values in the database with the server command `configure-app-settings` after each
 install, upgrade and rollback; each organization must exist. Removing an organization or a group

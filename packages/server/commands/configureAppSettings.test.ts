@@ -365,6 +365,16 @@ describe('configure-app-settings', () => {
       'The app key amsterdam must be `<organization ID>/<app path>`.',
     ],
     [
+      'an app key with a path which no app can have',
+      () => ({ apps: { 'amsterdam/Payroll': { database: { value: database('db.example') } } } }),
+      'The app key amsterdam/Payroll must be `<organization ID>/<app path>`.',
+    ],
+    [
+      'an app key with more than one path',
+      () => ({ apps: { 'amsterdam/a/b': { database: { value: database('db.example') } } } }),
+      'The app key amsterdam/a/b must be `<organization ID>/<app path>`.',
+    ],
+    [
       'an app setting other than the database',
       () => ({ apps: { 'amsterdam/payroll': { email: { value: email() } } } }),
       'The app amsterdam/payroll takes only a database setting, not email.',

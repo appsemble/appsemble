@@ -173,7 +173,9 @@ server which the app resolves then: a locked server or organization value, else 
 app, else the value of its organization, else the PostgreSQL server of the installation. The
 configuration of `configure-app-settings` holds the values for single apps in `apps`, keyed by
 `<organization ID>/<app path>`. Such a value takes only `database`, without `locked`. It applies to
-the app which gets that path in that organization when it is created. The Helm chart takes these
+the app which gets that path in that organization when it is created. App paths are unique across
+the installation and follow from the app name, so a new app whose path another app already holds
+gets another one, such as `payroll-2`, and the value does not reach it. The Helm chart takes these
 keys in `organizationAppSettings`.
 
 ```yaml
@@ -200,7 +202,8 @@ apps:
 The `user` needs the `CREATEDB` attribute and nothing more, since the server creates no roles. The
 server connects to the `postgres` database as this user to create the app database, which the user
 then owns, and to drop it when the app is deleted for good. The app connects to its database as the
-same user. `ssl` makes these connections use TLS.
+same user. `ssl` makes these connections use TLS. App databases are named after the app ID, so a
+database server serves one installation.
 
 Each app records the connection of its database, password included, when it is created. Changing,
 locking or removing a value therefore moves no database, and a new password of the user does not
