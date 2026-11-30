@@ -186,6 +186,8 @@ async function getLogins(): Promise<unknown[]> {
 async function authorize(appId = app.id): Promise<{ code: string; cookie: string; state: string }> {
   const response = await request.post<{ authorizationUrl: string }>(
     `/api/apps/${appId}/login-provider/login`,
+    null,
+    { headers: { origin: 'http://localhost' } },
   );
   const url = new URL(response.data.authorizationUrl);
   const state = url.searchParams.get('state')!;
@@ -356,6 +358,14 @@ describe('inherited login provider', () => {
     vi.setSystemTime(Date.now() + 11 * 60 * 1000);
 
     expect((await verify(flow)).status).toBe(401);
+  });
+
+  it('should refuse a login which a page of another origin starts', async () => {
+    const response = await request.post(`/api/apps/${app.id}/login-provider/login`, null, {
+      headers: { origin: 'https://example.com' },
+    });
+
+    expect(response.status).toBe(403);
   });
 
   it('should refuse a code which a page of another origin posts', async () => {

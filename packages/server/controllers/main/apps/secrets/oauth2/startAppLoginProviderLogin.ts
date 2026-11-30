@@ -4,9 +4,11 @@ import { type Context } from 'koa';
 import { App } from '../../../../../models/index.js';
 import { appLoginFlowCookie, getAppLoginConfiguration } from '../../../../../utils/appLogin.js';
 import { resolveAppSetting } from '../../../../../utils/appSettings.js';
+import { assertSameOrigin } from '../../../../../utils/auth.js';
 import { startOidcAuthorization } from '../../../../../utils/organizationOidc.js';
 
 export async function startAppLoginProviderLogin(ctx: Context): Promise<void> {
+  assertSameOrigin(ctx);
   const { appId } = ctx.pathParams;
 
   const app = await App.findByPk(appId, { attributes: ['id'] });
