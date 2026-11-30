@@ -156,6 +156,11 @@ const parseMultipart = async (
       Promise.allSettled(fileWrites).then(() => reject(error));
     }
 
+    function onFormError(error: Error): void {
+      // Busboy only fails on a malformed form, which the client can fix.
+      onError(Object.assign(error, { status: 400 }));
+    }
+
     bb.on('file', (fieldName, stream, { filename, mimeType: mime }) => {
       const path = join(tmpdir(), `${Date.now()}-${randomUUID()}`);
       paths.push(path);
@@ -169,7 +174,7 @@ const parseMultipart = async (
         );
         stream.pipe(fileWriteStream);
 
-        stream.on('error', onError);
+        stream.on('error', onFormError);
         fileWriteStream.on('error', onError);
       } catch (error) {
         onError(error as Error);
@@ -199,7 +204,7 @@ const parseMultipart = async (
         bb.removeAllListeners();
         Promise.all(fileWrites).then(() => resolve(), onError);
       })
-      .on('error', onError)
+      .on('error', onFormError)
       .on('partsLimit', onError)
       .on('filesLimit', onError)
       .on('fieldsLimit', onError);

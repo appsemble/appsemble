@@ -234,13 +234,13 @@ describe('createAppAsset', () => {
 
     it('should remove the uploaded file if the form is incomplete', async () => {
       authorizeStudio();
-      await request.post(
+      const response = await request.post(
         `/api/apps/${app.id}/assets`,
         '--boundary\r\nContent-Disposition: form-data; name="file"; filename="test.txt"\r\n\r\ntest',
         { headers: { 'content-type': 'multipart/form-data; boundary=boundary' } },
       );
 
-      expect(readdirSync(tempDirectory)).toStrictEqual([]);
+      expect([response.status, readdirSync(tempDirectory)]).toStrictEqual([400, []]);
     });
   });
 
