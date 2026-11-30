@@ -1160,18 +1160,25 @@ describe('Mailer', () => {
       expect(serverSmtp.message).toContain('Subject: Your permit');
     });
 
-    it('should send through the organization when the app has an SMTP host without a user and password', async () => {
-      const smtp = await receiveEmail();
-      await setOrganizationConnection(smtp.port);
-      vi.stubEnv('SSRF_ALLOW_IP_ADDRESS_LIST', '127.0.0.1');
-      const appSmtp = await receiveEmail();
-      await app.update({ emailHost: '127.0.0.1', emailPort: appSmtp.port });
+    it.each([
+      { missing: 'a user and password', values: {} },
+      { missing: 'a password', values: { emailUser: 'permits@example.com' } },
+      { missing: 'a user', values: { emailPassword: encrypt('secret', baseArgv.aesSecret!) } },
+    ])(
+      'should send through the organization when the app has an SMTP host without $missing',
+      async ({ values }) => {
+        const smtp = await receiveEmail();
+        await setOrganizationConnection(smtp.port);
+        vi.stubEnv('SSRF_ALLOW_IP_ADDRESS_LIST', '127.0.0.1');
+        const appSmtp = await receiveEmail();
+        await app.update({ emailHost: '127.0.0.1', emailPort: appSmtp.port, ...values });
 
-      await sendAppEmail();
+        await sendAppEmail();
 
-      expect(smtp.message).toContain('From: City of Amsterdam <apps@amsterdam.example>');
-      expect(appSmtp.message).toBe('');
-    });
+        expect(smtp.message).toContain('From: City of Amsterdam <apps@amsterdam.example>');
+        expect(appSmtp.message).toBe('');
+      },
+    );
 
     it('should name an email after the email action, else the app, else the connection', async () => {
       const smtp = await receiveEmail();
