@@ -7,6 +7,7 @@ import { serializer as koaSerializer } from 'koas-serializer';
 import {
   createStreamParser,
   csvParser,
+  removeTempFiles,
   type UploadResolver,
   xWwwFormUrlencodedParser,
 } from './parsers.js';
@@ -30,7 +31,7 @@ interface BodyParserOptions {
 }
 
 function bodyParser({ resolveUpload }: BodyParserOptions = {}): Plugin {
-  return koaBodyParser({
+  const plugin = koaBodyParser({
     ignore: ['acceptPayment', 'acceptAppPayment'],
     parsers: {
       'application/scim+json': jsonParser,
@@ -40,6 +41,16 @@ function bodyParser({ resolveUpload }: BodyParserOptions = {}): Plugin {
       '*/*': bufferParser,
     },
   });
+  return (options) => {
+    const middleware = plugin(options);
+    return async (ctx, next) => {
+      try {
+        await middleware(ctx, next);
+      } finally {
+        await removeTempFiles(ctx);
+      }
+    };
+  };
 }
 
 export { bodyParser, serializer };
