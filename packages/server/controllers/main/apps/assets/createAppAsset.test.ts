@@ -1,4 +1,6 @@
 import { createHash } from 'node:crypto';
+import { once } from 'node:events';
+import { type IncomingMessage, request as httpRequest } from 'node:http';
 
 import * as nodeUtils from '@appsemble/node-utils';
 import {
@@ -160,6 +162,22 @@ describe('createAppAsset', () => {
         "statusCode": 403,
       }
     `);
+  });
+
+  it('should refuse an anonymous upload before receiving it', async () => {
+    // The announced body is never sent, so only a response that does not wait for it arrives.
+    const upload = httpRequest(new URL(`/api/apps/${app.id}/assets`, request.defaults.baseURL), {
+      method: 'POST',
+      headers: {
+        'content-length': 2 ** 20,
+        'content-type': 'multipart/form-data; boundary=boundary',
+      },
+    });
+    upload.flushHeaders();
+    const [response] = (await once(upload, 'response')) as [IncomingMessage];
+    upload.destroy();
+
+    expect(response.statusCode).toBe(401);
   });
 
   it('should accept empty files', async () => {
