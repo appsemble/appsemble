@@ -17,6 +17,7 @@ import {
   AppSnapshot,
   BlockAsset,
   BlockVersion,
+  DeploymentAppSetting,
   getAppDB,
   Organization,
   OrganizationMember,
@@ -1465,8 +1466,110 @@ describe('patchApp', () => {
         "emailPort": 123,
         "emailSecure": false,
         "emailUser": "user",
+        "setting": {
+          "locked": false,
+          "source": "app",
+          "value": {
+            "host": "smtp.google.com",
+            "port": 123,
+            "secure": false,
+            "user": "user",
+          },
+        },
       }
     `);
+  });
+
+  it('should refuse an SMTP server of the app when its organization locks its own', async () => {
+    const app = await App.create({
+      definition: { name: 'Test App', defaultPage: 'Test Page' },
+      path: 'test-app',
+      vapidPublicKey: 'a',
+      vapidPrivateKey: 'b',
+      OrganizationId: organization.id,
+    });
+    await DeploymentAppSetting.create({
+      OrganizationId: organization.id,
+      group: 'email',
+      value: { host: 'smtp.example.com', port: 587, secure: false, user: 'apps@example.com' },
+      locked: true,
+    });
+
+    authorizeStudio(user);
+    const response = await request.patch(
+      `/api/apps/${app.id}`,
+      createFormData({
+        emailHost: 'smtp.google.com',
+        emailUser: 'user',
+        emailPassword: 'password',
+      }),
+    );
+    await app.reload();
+
+    expect(response.status).toBe(403);
+    expect(app.emailHost).toBeNull();
+  });
+
+  it('should not tell a user outside the organization whether the SMTP server of an app is locked', async () => {
+    const otherOrganization = await Organization.create({ id: 'other' });
+    const app = await App.create({
+      definition: { name: 'Test App', defaultPage: 'Test Page' },
+      path: 'test-app',
+      vapidPublicKey: 'a',
+      vapidPrivateKey: 'b',
+      OrganizationId: otherOrganization.id,
+    });
+    await DeploymentAppSetting.create({
+      OrganizationId: otherOrganization.id,
+      group: 'email',
+      value: { host: 'smtp.example.com', port: 587, secure: false, user: 'apps@example.com' },
+      locked: true,
+    });
+
+    authorizeStudio(user);
+    const response = await request.patch(
+      `/api/apps/${app.id}`,
+      createFormData({ emailHost: 'smtp.google.com' }),
+    );
+
+    expect(response.data).toMatchObject({
+      statusCode: 403,
+      message: 'User is not a member of this organization.',
+    });
+  });
+
+  it('should keep the app’s own SMTP server while it changes its email name under a lock', async () => {
+    const app = await App.create({
+      definition: { name: 'Test App', defaultPage: 'Test Page' },
+      path: 'test-app',
+      vapidPublicKey: 'a',
+      vapidPrivateKey: 'b',
+      OrganizationId: organization.id,
+      emailHost: 'smtp.google.com',
+      emailUser: 'user',
+      emailPassword: encrypt('password', argv.aesSecret),
+    });
+    await DeploymentAppSetting.create({
+      OrganizationId: organization.id,
+      group: 'email',
+      value: { host: 'smtp.example.com', port: 587, secure: false, user: 'apps@example.com' },
+      locked: true,
+    });
+
+    authorizeStudio(user);
+    const response = await request.patch(
+      `/api/apps/${app.id}`,
+      createFormData({ emailName: 'Parking permits' }),
+    );
+    const stored = await App.findByPk(app.id);
+
+    expect(response.status).toBe(200);
+    expect(stored).toMatchObject({
+      emailName: 'Parking permits',
+      emailHost: 'smtp.google.com',
+      emailUser: 'user',
+    });
+    expect(decrypt(stored!.emailPassword!, argv.aesSecret)).toBe('password');
   });
 
   it('should not update a non-existent app', async () => {

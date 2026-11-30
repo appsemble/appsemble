@@ -40,6 +40,7 @@ import {
   hashAppPassword,
 } from '../../../utils/app.js';
 import { argv } from '../../../utils/argv.js';
+import { resolveAppSetting } from '../../../utils/appSettings.js';
 import { checkUserOrganizationPermissions } from '../../../utils/authorization.js';
 import { findAppMemberByRole } from '../../../utils/appMember.js';
 import { getBlockVersions } from '../../../utils/block.js';
@@ -440,6 +441,19 @@ export async function patchApp(ctx: Context): Promise<void> {
       organizationId: dbApp.OrganizationId,
       requiredPermissions: permissionsToCheck,
     });
+
+    if (
+      [emailHost, emailUser, emailPassword, emailPort, emailSecure].some(
+        (value) => value !== undefined,
+      )
+    ) {
+      assertKoaCondition(
+        !(await resolveAppSetting('email', dbApp.id))?.locked,
+        ctx,
+        403,
+        'The SMTP server of this app is fixed by the system administrator',
+      );
+    }
 
     if (s3Bucket) {
       await assertAppS3Bucket(ctx, s3Bucket, dbApp.id);

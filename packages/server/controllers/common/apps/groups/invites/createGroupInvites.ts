@@ -31,11 +31,6 @@ export async function createGroupInvites(ctx: Context): Promise<void> {
       'domain',
       'skipGroupInvites',
       'emailName',
-      'emailPort',
-      'emailUser',
-      'emailHost',
-      'emailPassword',
-      'emailSecure',
     ],
   });
   assertKoaCondition(app != null, ctx, 404, 'App not found');

@@ -792,6 +792,8 @@ validate snippets:
     - if: $CI_COMMIT_TAG
   variables:
     FF_NETWORK_PER_BUILD: 'true'
+    # The e2e tests which apply app settings use the database and the AES key of the server.
+    AES_SECRET: secret
     DATABASE_HOST: database
     DATABASE_PORT: 5432
     DATABASE_NAME: appsemble

@@ -196,6 +196,53 @@ and `oidc`, the organization's own provider, and defaults to all of them. Group 
 exactly, and permissions from multiple mapped roles combine across the organization. Staff without a
 matching group have no organization access.
 
+### Inherited app settings
+
+Apps inherit some settings unless they set their own. A setting has three levels: the server, the
+organization and the app. `appSettings` holds the server level of the whole installation, and
+`organizationAppSettings` holds the organization level, keyed by organization ID. Each level holds
+setting groups, each with a `value` and an optional `locked`. A secret in a value is a reference to
+a Kubernetes Secret, such as `passwordRef` for `password`.
+
+```yaml
+appSettings:
+  email:
+    locked: false
+
+organizationAppSettings:
+  example:
+    email:
+      value:
+        host: smtp.example.com
+        port: 587
+        secure: false
+        user: apps@example.com
+        passwordRef:
+          name: example-smtp
+          key: password
+        from: noreply@example.com
+        name: Example
+      locked: true
+```
+
+An app uses its own value, else its organization's, else the server's. A locked level wins over the
+levels below it: the API then refuses an app value of its own, and the server ignores app values
+stored earlier until the level is unlocked. A level always replaces a whole group, so a password and
+its user come from the same level.
+
+`email` is the SMTP connection for app emails. `from` is the sender address and defaults to `user`.
+`user` and `passwordRef` are optional together, for a relay without authentication; such a relay
+needs `from`. `name` is the sender name of emails which neither the app nor the email action names.
+An organization connection may use a private address. The server value of `email` is the connection
+in `smtpSecret`, so `appSettings.email` only takes `locked`, which requires the `host` of
+`smtpSecret`.
+
+A Job stores both values in the database with the server command `configure-app-settings` after each
+install, upgrade and rollback; each organization must exist. Removing an organization or a group
+from the map makes its apps inherit the server value again. Studio shows app developers which value
+an app uses and where it comes from, never a secret. See
+[Inherited app settings](https://appsemble.app/docs/deployment/app-settings).
+
 ### Upgrading
 
 ```sh
@@ -792,6 +839,8 @@ upgrade; it needs network access to `remote`, and the install or upgrade fails w
 | `oauthSecret`                               | `nil`                          | The secret which holds client ids and client secrets for OAuth2 providers.                                                                |
 | `organizationSso`                           | `{}`                           | Deployment-managed organization SSO settings and Kubernetes client-secret references.                                                     |
 | `organizationSsoIssuers`                    | `[]`                           | OpenID Connect issuers which organization Owners may configure for single sign-on in Studio.                                              |
+| `appSettings`                               | `{}`                           | The server values and locks of the settings which apps inherit. See [Inherited app settings](#inherited-app-settings).                    |
+| `organizationAppSettings`                   | `{}`                           | Settings which the apps of an organization inherit. See [Inherited app settings](#inherited-app-settings).                                |
 | `provision`                                 | `nil`                          | The organization, service account and user to provision. See [Provisioning](#provisioning).                                               |
 | `sentry.allowedDomains`                     | `[]`                           | A list of domains on which Sentry integration will be enabled. Wildcards are supported.                                                   |
 | `sentry.secret`                             | `nil`                          | The secret from which to read the [Sentry] DSN.                                                                                           |

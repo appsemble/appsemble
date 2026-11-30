@@ -455,6 +455,102 @@
         }
       }
     },
+    "appSettings": {
+      "description": "The server values and locks of the settings which apps inherit. See the Inherited app settings section of the README.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "email": {
+          "description": "The server value of the SMTP connection for app emails is the connection of `smtpSecret`, so this only locks it.",
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "locked": {
+              "description": "Send all app emails through the SMTP connection of `smtpSecret`.",
+              "type": "boolean"
+            }
+          }
+        }
+      }
+    },
+    "organizationAppSettings": {
+      "description": "Settings which the apps of an organization use unless they set their own, keyed by organization ID.",
+      "type": "object",
+      "propertyNames": {
+        "pattern": "^[0-9a-z]+(-[0-9a-z]+)*$",
+        "maxLength": 30
+      },
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "email": {
+            "description": "The SMTP connection for app emails.",
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["value"],
+            "properties": {
+              "value": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["host", "port", "secure"],
+                "anyOf": [{ "required": ["user"] }, { "required": ["from"] }],
+                "dependencies": {
+                  "user": ["passwordRef"],
+                  "passwordRef": ["user"]
+                },
+                "properties": {
+                  "host": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "port": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 65535
+                  },
+                  "secure": {
+                    "type": "boolean"
+                  },
+                  "user": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "passwordRef": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": ["name", "key"],
+                    "properties": {
+                      "name": {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      "key": {
+                        "type": "string",
+                        "minLength": 1
+                      }
+                    }
+                  },
+                  "from": {
+                    "description": "The sender address. Defaults to `user`.",
+                    "type": "string",
+                    "format": "email"
+                  },
+                  "name": {
+                    "type": "string",
+                    "minLength": 1
+                  }
+                }
+              },
+              "locked": {
+                "description": "Refuse the apps of the organization an SMTP connection of their own.",
+                "type": "boolean"
+              }
+            }
+          }
+        }
+      }
+    },
     "organizationSsoIssuers": {
       "type": "array",
       "description": "OpenID Connect issuers which organization Owners may configure for single sign-on in Studio. Settings in `organizationSso` may use any issuer.",

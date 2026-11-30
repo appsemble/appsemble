@@ -94,6 +94,7 @@ import { BlockAsset } from './main/BlockAsset.js';
 import { BlockMessages } from './main/BlockMessages.js';
 import { BlockVersion } from './main/BlockVersion.js';
 import { Coupon } from './main/Coupon.js';
+import { DeploymentAppSetting } from './main/DeploymentAppSetting.js';
 import { EmailAuthorization } from './main/EmailAuthorization.js';
 import { Invoice } from './main/Invoice.js';
 import { InvoiceTransaction } from './main/InvoiceTransaction.js';
@@ -164,6 +165,7 @@ export {
   BlockMessages,
   BlockVersion,
   Coupon,
+  DeploymentAppSetting,
   EmailAuthorization,
   Meta,
   type OAuth2AuthorizationCode,
@@ -230,6 +232,7 @@ export function initDB({
       BlockMessages,
       BlockVersion,
       Coupon,
+      DeploymentAppSetting,
       OrganizationSubscription,
       Invoice,
       InvoiceTransaction,
