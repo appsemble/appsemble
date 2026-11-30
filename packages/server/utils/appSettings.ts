@@ -379,10 +379,8 @@ export async function resolveAppSetting<G extends InheritedAppSettingGroup>(
   transaction?: Transaction | null,
 ): Promise<AppSettingWithSecrets<G> | null> {
   const definition = appSettingGroups[group];
-  // A soft-deleted app keeps its settings, such as the database server it was created with.
   const app = await App.findByPk(appId, {
     attributes: ['OrganizationId', 'path', ...definition.attributes],
-    paranoid: false,
     rejectOnEmpty: true,
     transaction,
   });
