@@ -1,11 +1,15 @@
 import { createHash } from 'node:crypto';
+import { mkdtemp, readdir, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 
 import { type AppDefinition } from '@appsemble/lang-sdk';
 import { getAppAssetLocation, getS3FileBuffer, readFixture } from '@appsemble/node-utils';
 import { type App as AppType, PredefinedOrganizationRole } from '@appsemble/types';
+import { S3Client } from '@aws-sdk/client-s3';
 import { request, setTestApp } from 'axios-test-instance';
 import JSZip from 'jszip';
-import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { stringify } from 'yaml';
 
 import {
@@ -761,5 +765,99 @@ describe('importApp', () => {
       }
     `);
     expect(await App.count()).toBe(0);
+  });
+
+  describe('zip file contents', () => {
+    let temporaryDirectory: string;
+
+    beforeEach(async () => {
+      temporaryDirectory = await mkdtemp(join(tmpdir(), 'appsemble-import-'));
+      vi.stubEnv('TMPDIR', temporaryDirectory);
+    });
+
+    afterEach(async () => {
+      vi.unstubAllEnvs();
+      await rm(temporaryDirectory, { force: true, recursive: true });
+    });
+
+    async function importAppWithFiles(files: Record<string, Buffer>): Promise<number> {
+      const zip = new JSZip();
+      zip.file(
+        'app-definition.yaml',
+        stringify({
+          name: 'Test App',
+          defaultPage: 'Test Page',
+          pages: [{ name: 'Test Page', blocks: [{ type: 'test', version: '0.0.0' }] }],
+        }),
+      );
+      for (const [path, contents] of Object.entries(files)) {
+        zip.file(path, contents);
+      }
+      vi.useRealTimers();
+      authorizeStudio();
+
+      const { status } = await request.post(
+        `/api/organizations/${organization.id}/apps/import`,
+        zip.generateNodeStream(),
+        { headers: { 'Content-Type': 'application/zip' } },
+      );
+      return status;
+    }
+
+    it('should remove temporary asset files after uploading the assets', async () => {
+      expect(await importAppWithFiles({ 'assets/10x50.png': await readFixture('10x50.png') })).toBe(
+        201,
+      );
+      expect(await readdir(temporaryDirectory)).toStrictEqual([]);
+    });
+
+    it('should remove temporary asset files if uploading an asset fails', async () => {
+      vi.spyOn(S3Client.prototype, 'send').mockRejectedValueOnce(new Error('S3 unavailable'));
+
+      expect(await importAppWithFiles({ 'assets/10x50.png': await readFixture('10x50.png') })).toBe(
+        500,
+      );
+      expect(await readdir(temporaryDirectory)).toStrictEqual([]);
+    });
+
+    it('should remove temporary screenshot files if storing a screenshot fails', async () => {
+      // The English screenshot fails first, so the Dutch one is never read.
+      const status = await importAppWithFiles({
+        'screenshots/en/0.png': Buffer.from('not an image'),
+        'screenshots/nl/0.png': await readFixture('standing.png'),
+      });
+
+      expect(status).toBe(500);
+      expect(await readdir(temporaryDirectory)).toStrictEqual([]);
+    });
+
+    it('should keep screenshots with the same filename apart', async () => {
+      const first = await readFixture('standing.png');
+      const second = await readFixture('en-standing.png');
+
+      const status = await importAppWithFiles({
+        'screenshots/first/0.png': first,
+        'screenshots/second/0.png': second,
+      });
+
+      expect(status).toBe(201);
+      const screenshots = await AppScreenshot.findAll({ order: [['index', 'ASC']] });
+      expect(screenshots.map(({ screenshot }) => screenshot)).toStrictEqual([first, second]);
+    });
+
+    it('should remove uploaded assets if the import fails', async () => {
+      const upload = vi.spyOn(await import('@appsemble/node-utils'), 'uploadS3File');
+
+      const status = await importAppWithFiles({
+        'assets/10x50.png': await readFixture('10x50.png'),
+        'screenshots/0.png': Buffer.from('not an image'),
+      });
+
+      expect(status).toBe(500);
+      const [[bucket, key]] = upload.mock.calls;
+      await expect(getS3FileBuffer(bucket, key)).rejects.toThrow(
+        'The specified key does not exist.',
+      );
+    });
   });
 });

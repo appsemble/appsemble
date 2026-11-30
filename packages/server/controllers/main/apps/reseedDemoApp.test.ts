@@ -858,4 +858,29 @@ describe('reseedDemoApp', () => {
       { name: 'unhashed', sha256: null },
     ]);
   });
+
+  it('should not leave a stream open if reading the asset stats fails', async () => {
+    vi.useRealTimers();
+    authorizeStudio();
+    const { id: appId } = await App.create({
+      demoMode: true,
+      definition: { name: 'Test App', defaultPage: 'Test Page' },
+      vapidPublicKey: 'a',
+      vapidPrivateKey: 'b',
+      OrganizationId: organization.id,
+    });
+    const { Asset } = await getAppDB(appId);
+    const { id: seedAssetId } = await Asset.create({ name: 'tasks', seed: true });
+    const { bucket, key } = getAppAssetLocation({ id: appId }, seedAssetId);
+    await uploadS3File(bucket, key, createFixtureStream('standing.png'));
+    const nodeUtils = await import('@appsemble/node-utils');
+    const getFile = vi.spyOn(nodeUtils, 'getS3File');
+    vi.spyOn(nodeUtils, 'getS3FileStats').mockRejectedValueOnce(new Error('S3 unavailable'));
+
+    const { status } = await request.post(`/api/apps/${appId}/reseed`);
+
+    expect(status).toBe(500);
+    const streams = await Promise.all(getFile.mock.results.map(({ value }) => value));
+    expect(streams.every(({ destroyed }) => destroyed)).toBe(true);
+  });
 });
