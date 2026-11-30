@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 import { mkdtemp, readdir, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { Readable } from 'node:stream';
 
 import { type AppDefinition } from '@appsemble/lang-sdk';
 import { getAppAssetLocation, getS3FileBuffer, readFixture } from '@appsemble/node-utils';
@@ -859,5 +860,43 @@ describe('importApp', () => {
         'The specified key does not exist.',
       );
     });
+  });
+
+  it.each([
+    ['entries together unpack to more than 256 MB', ['README.md', 'README.nl.md'], 128],
+    ['asset unpacks to more than 1 GB', ['assets/data.bin'], 1024],
+  ])('should refuse a zip whose %s', async (scenario, paths, megabytes) => {
+    const zip = new JSZip();
+    zip.file(
+      'app-definition.yaml',
+      stringify({
+        name: 'Test App',
+        defaultPage: 'Test Page',
+        pages: [{ name: 'Test Page', blocks: [{ type: 'test', version: '0.0.0' }] }],
+      }),
+    );
+    // Streaming the entries keeps the test from holding their unpacked bytes in memory.
+    const megabyte = Buffer.alloc(2 ** 20);
+    for (const path of paths) {
+      zip.file(
+        path,
+        Readable.from([...Array.from({ length: megabytes }, () => megabyte), Buffer.alloc(1)]),
+      );
+    }
+    vi.useRealTimers();
+    const content = await zip.generateAsync({
+      type: 'nodebuffer',
+      compression: 'DEFLATE',
+      compressionOptions: { level: 1 },
+    });
+    authorizeStudio();
+
+    const response = await request.post(
+      `/api/organizations/${organization.id}/apps/import`,
+      content,
+      { headers: { 'Content-Type': 'application/zip' } },
+    );
+
+    expect([response.status, await App.count()]).toStrictEqual([413, 0]);
   });
 });
