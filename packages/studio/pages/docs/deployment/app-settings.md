@@ -38,11 +38,11 @@ secrets of an inherited value.
 
 ## Setting groups
 
-| Group   | Server value                        | Organization value         | App value                                           |
-| ------- | ----------------------------------- | -------------------------- | --------------------------------------------------- |
-| `email` | The SMTP server of the installation | An SMTP server             | [Email settings](../guides/smtp.md) of an app       |
-| `login` | An OpenID Connect provider          | An OpenID Connect provider | The [OAuth2 secrets](../guides/oauth2.md) of an app |
-| `sentry` | A Sentry DSN | A Sentry DSN | [Settings](../app/index.md#settings) of an app |
+| Group    | Server value                        | Organization value         | App value                                           |
+| -------- | ----------------------------------- | -------------------------- | --------------------------------------------------- |
+| `email`  | The SMTP server of the installation | An SMTP server             | [Email settings](../guides/smtp.md) of an app       |
+| `login`  | An OpenID Connect provider          | An OpenID Connect provider | The [OAuth2 secrets](../guides/oauth2.md) of an app |
+| `sentry` | A Sentry DSN                        | A Sentry DSN               | [Settings](../app/index.md#settings) of an app      |
 
 The `email` group of an organization has these fields.
 
