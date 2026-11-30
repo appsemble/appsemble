@@ -90,7 +90,7 @@ its organizations does not exist.
 The [Helm chart](helm.md) runs the command after each install, upgrade and rollback, with the file
 it writes from its values `appSettings` and `organizationAppSettings`, and a Kubernetes Secret
 reference in place of each secret file: `passwordRef` in place of `passwordFile`. The
-[chart README](https://gitlab.com/appsemble/appsemble/-/tree/main/config/charts/appsemble#organization-app-settings)
+[chart README](https://gitlab.com/appsemble/appsemble/-/tree/main/config/charts/appsemble#inherited-app-settings)
 describes the values. With [Docker Compose](docker-compose.md), run the command in the Appsemble
 image with the database settings, `AES_SECRET` and `SMTP_HOST` of the server.
 

@@ -456,7 +456,7 @@
       }
     },
     "appSettings": {
-      "description": "The server values and locks of the settings which apps inherit. See the Organization app settings section of the README.",
+      "description": "The server values and locks of the settings which apps inherit. See the Inherited app settings section of the README.",
       "type": "object",
       "additionalProperties": false,
       "properties": {
