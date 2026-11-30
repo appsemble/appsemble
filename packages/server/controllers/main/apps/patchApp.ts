@@ -150,19 +150,6 @@ export async function patchApp(ctx: Context): Promise<void> {
     'TOTP cannot be enabled for demo mode apps',
   );
 
-  if (
-    [emailHost, emailUser, emailPassword, emailPort, emailSecure].some(
-      (value) => value !== undefined,
-    )
-  ) {
-    assertKoaCondition(
-      !(await resolveAppSetting('email', dbApp.id))?.locked,
-      ctx,
-      403,
-      'The SMTP server of this app is fixed by the system administrator',
-    );
-  }
-
   try {
     if (sentryDsn !== undefined) {
       assertKoaCondition(!sentryDsn || isValidSentryDsn(sentryDsn), ctx, 400, 'Invalid Sentry DSN');
@@ -454,6 +441,19 @@ export async function patchApp(ctx: Context): Promise<void> {
       organizationId: dbApp.OrganizationId,
       requiredPermissions: permissionsToCheck,
     });
+
+    if (
+      [emailHost, emailUser, emailPassword, emailPort, emailSecure].some(
+        (value) => value !== undefined,
+      )
+    ) {
+      assertKoaCondition(
+        !(await resolveAppSetting('email', dbApp.id))?.locked,
+        ctx,
+        403,
+        'The SMTP server of this app is fixed by the system administrator',
+      );
+    }
 
     if (s3Bucket) {
       await assertAppS3Bucket(ctx, s3Bucket, dbApp.id);
