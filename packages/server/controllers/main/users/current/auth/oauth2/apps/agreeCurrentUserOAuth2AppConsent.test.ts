@@ -236,6 +236,31 @@ describe('agreeCurrentUserOAuth2AppConsent', () => {
     });
   });
 
+  it('should let an invited member of an invite-only app link the Appsemble account', async () => {
+    const app = await App.create({
+      OrganizationId: organization.id,
+      path: 'app',
+      definition: {
+        security: { default: { role: 'User', policy: 'invite' }, roles: { User: {} } },
+      },
+      vapidPublicKey: '',
+      vapidPrivateKey: '',
+    });
+    const { AppMember } = await getAppDB(app.id);
+    await AppMember.create({ email: user.primaryEmail, role: 'User' });
+
+    authorizeStudio();
+    const response = await request.post(
+      `/api/users/current/auth/oauth2/apps/${app.id}/consent/agree`,
+      {
+        redirectUri: 'http://app.org.localhost:9999',
+        scope: 'openid',
+      },
+    );
+
+    expect(response.status).toBe(409);
+  });
+
   it('should return 404 for non-existent apps', async () => {
     authorizeStudio();
     const response = await request.post('/api/users/current/auth/oauth2/apps/346/consent/agree', {

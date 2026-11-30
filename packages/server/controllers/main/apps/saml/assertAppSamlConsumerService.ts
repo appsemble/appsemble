@@ -14,7 +14,7 @@ import {
   getAppDB,
 } from '../../../../models/index.js';
 import { argv } from '../../../../utils/argv.js';
-import { checkAppSecurityPolicy, handleUniqueAppMemberEmailIndex } from '../../../../utils/auth.js';
+import { handleUniqueAppMemberEmailIndex, mayJoinApp } from '../../../../utils/auth.js';
 import {
   hasLoginRoleMappings,
   resolveLoginRoleMappings,
@@ -48,14 +48,6 @@ export async function assertAppSamlConsumerService(ctx: Context): Promise<void> 
   });
 
   assertKoaCondition(app != null, ctx, 404, 'App not found');
-
-  assertKoaCondition(
-    await checkAppSecurityPolicy(app, authSubject?.id, ctx),
-    ctx,
-    401,
-    'User is not allowed to login due to the app’s security policy',
-    { isAllowed: false },
-  );
 
   const {
     AppMember,
@@ -258,6 +250,13 @@ export async function assertAppSamlConsumerService(ctx: Context): Promise<void> 
       if (appMember) {
         await handleAuthorization(appMember);
       } else {
+        assertKoaCondition(
+          await mayJoinApp(app, email, authSubject?.id, ctx),
+          ctx,
+          401,
+          'User is not allowed to login due to the app’s security policy',
+          { isAllowed: false },
+        );
         const role = app.definition.security?.default?.role;
         try {
           appMember = await AppMember.create({

@@ -8,10 +8,7 @@ import {
   User,
   UserAppAccount,
 } from '../../../../../../../models/index.js';
-import {
-  checkAppSecurityPolicy,
-  handleUniqueAppMemberEmailIndex,
-} from '../../../../../../../utils/auth.js';
+import { handleUniqueAppMemberEmailIndex, mayJoinApp } from '../../../../../../../utils/auth.js';
 import { createAppOAuth2AuthorizationCode } from '../../../../../../../utils/oauth2.js';
 
 export async function agreeCurrentUserOAuth2AppConsent(ctx: Context): Promise<void> {
@@ -49,17 +46,16 @@ export async function agreeCurrentUserOAuth2AppConsent(ctx: Context): Promise<vo
     },
   });
 
-  assertKoaCondition(
-    await checkAppSecurityPolicy(app, authSubject!.id, ctx),
-    ctx,
-    401,
-    'User is not allowed to login due to the app’s security policy',
-    { isAllowed: false },
-  );
-
   if (appMember) {
     await appMember.update({ consent: new Date() });
   } else {
+    assertKoaCondition(
+      await mayJoinApp(app, user.primaryEmail, authSubject!.id, ctx),
+      ctx,
+      401,
+      'User is not allowed to login due to the app’s security policy',
+      { isAllowed: false },
+    );
     const emailAuthorization = await EmailAuthorization.findOne({
       where: {
         email: user.primaryEmail,

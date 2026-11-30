@@ -88,18 +88,21 @@ security definition also determines how the default role is assigned. The securi
 also specify permissions for unauthenticated users with the `guest` property.
 
 The `policy` property can be set to `everyone` to give everyone the default role or `organization`
-to only do this for users being in the same organization as the app.
+to only do this for users being in the same organization as the app. The policy decides who may
+become an app member. Existing app members log in through every login method which the app turns on.
 
-> **Important**: When [OAuth2](../guides/oauth2.md) or [SAML2.0](../guides/saml.md) is used in the
-> app, you must set the policy to `everyone`. This will specifically allow every configured
-> authentication method on the secrets page to be used as login method. If you do not want other
-> Appsemble user accounts to be able to log in, you must `disable` the `appsemble login` options
-> (including the Appsemble OAuth2 option) in the secrets page. If this option is enabled, any
-> Appsemble user account is able to log in to the app and will receive the default role.
+> **Important**: When new users join the app through [OAuth2](../guides/oauth2.md) or
+> [SAML2.0](../guides/saml.md), you must set the policy to `everyone`. This will specifically allow
+> every configured authentication method on the secrets page to be used as login method. If you do
+> not want other Appsemble user accounts to be able to log in, you must `disable` the
+> `appsemble login` options (including the Appsemble OAuth2 option) in the secrets page. If this
+> option is enabled, any Appsemble user account is able to log in to the app and will receive the
+> default role.
 
-The `policy` can also be set to `invite`, which means only app members, explicitly invited to the
-app with a specific role, can create an account and login to the app. Setting the app’s security
-policy to `invite` disables all app login methods except the password login.
+The `policy` can also be set to `invite`, which means only users explicitly invited to the app with
+a specific role can become app members. An invited member who logs in through another login method,
+such as OAuth2 or SAML2.0, links it to the invited account. The login page of an invite-only app
+offers only the password login.
 
 > **Important**: When a user is invited to an app group, and they go to the app to accept the
 > invitation, they are prompted to login or create an account. Setting the app’s security policy to

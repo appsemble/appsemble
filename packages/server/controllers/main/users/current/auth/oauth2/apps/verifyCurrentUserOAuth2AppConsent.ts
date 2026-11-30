@@ -1,8 +1,8 @@
 import { assertKoaCondition } from '@appsemble/node-utils';
 import { type Context } from 'koa';
 
-import { App, getAppDB, UserAppAccount } from '../../../../../../../models/index.js';
-import { checkAppSecurityPolicy } from '../../../../../../../utils/auth.js';
+import { App, getAppDB, User, UserAppAccount } from '../../../../../../../models/index.js';
+import { mayJoinApp } from '../../../../../../../utils/auth.js';
 import { createAppOAuth2AuthorizationCode } from '../../../../../../../utils/oauth2.js';
 
 export async function verifyCurrentUserOAuth2AppConsent(ctx: Context): Promise<void> {
@@ -31,7 +31,17 @@ export async function verifyCurrentUserOAuth2AppConsent(ctx: Context): Promise<v
     'Appsemble OAuth2 login is disabled for this app',
   );
 
-  const isAllowed = await checkAppSecurityPolicy(app, authSubject!.id, ctx);
+  const { AppMember } = await getAppDB(appId);
+  const appMember = await AppMember.findOne({ where: { userId: authSubject!.id } });
+  // The security policy decides who may become an app member, not who may log in as one.
+  const isAllowed =
+    appMember != null ||
+    (await mayJoinApp(
+      app,
+      (await User.findByPk(authSubject!.id, { attributes: ['primaryEmail'] }))?.primaryEmail,
+      authSubject!.id,
+      ctx,
+    ));
 
   assertKoaCondition(
     isAllowed,
@@ -43,9 +53,6 @@ export async function verifyCurrentUserOAuth2AppConsent(ctx: Context): Promise<v
       appName: app.definition.name,
     },
   );
-
-  const { AppMember } = await getAppDB(appId);
-  const appMember = await AppMember.findOne({ where: { userId: authSubject!.id } });
 
   assertKoaCondition(
     appMember != null && appMember.consent != null,
