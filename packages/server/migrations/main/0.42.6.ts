@@ -17,6 +17,7 @@ export async function up(transaction: Transaction, db: Sequelize): Promise<void>
         onUpdate: 'CASCADE',
         onDelete: 'CASCADE',
       },
+      path: { type: DataTypes.STRING },
       group: { type: DataTypes.STRING, allowNull: false },
       value: { type: DataTypes.JSONB },
       secrets: { type: DataTypes.BLOB },
@@ -28,6 +29,12 @@ export async function up(transaction: Transaction, db: Sequelize): Promise<void>
   );
   await queryInterface.addIndex('DeploymentAppSetting', ['OrganizationId', 'group'], {
     name: 'DeploymentAppSetting_OrganizationId_group_key',
+    unique: true,
+    where: { path: null },
+    transaction,
+  });
+  await queryInterface.addIndex('DeploymentAppSetting', ['OrganizationId', 'path', 'group'], {
+    name: 'DeploymentAppSetting_OrganizationId_path_group_key',
     unique: true,
     transaction,
   });
@@ -45,30 +52,6 @@ export async function up(transaction: Transaction, db: Sequelize): Promise<void>
 
   logger.info('Clear the app email names which Studio stored as the text `null`');
   await db.query('UPDATE "App" SET "emailName" = NULL WHERE "emailName" = \'null\'', {
-    transaction,
-  });
-
-  logger.info('Add the level of an app path to table `DeploymentAppSetting`');
-  await queryInterface.addColumn(
-    'DeploymentAppSetting',
-    'path',
-    { type: DataTypes.STRING },
-    { transaction },
-  );
-  await queryInterface.removeIndex(
-    'DeploymentAppSetting',
-    'DeploymentAppSetting_OrganizationId_group_key',
-    { transaction },
-  );
-  await queryInterface.addIndex('DeploymentAppSetting', ['OrganizationId', 'group'], {
-    name: 'DeploymentAppSetting_OrganizationId_group_key',
-    unique: true,
-    where: { path: null },
-    transaction,
-  });
-  await queryInterface.addIndex('DeploymentAppSetting', ['OrganizationId', 'path', 'group'], {
-    name: 'DeploymentAppSetting_OrganizationId_path_group_key',
-    unique: true,
     transaction,
   });
 
