@@ -1877,7 +1877,7 @@ describe('indexHandler', () => {
       });
     });
 
-    it('should report to the server value of the app settings file', async () => {
+    it('should report to the server value for apps', async () => {
       await setServerSentry(false);
       await createApp();
 
@@ -1936,8 +1936,22 @@ describe('indexHandler', () => {
       expect(await getSentry()).toStrictEqual(serverSentry);
     });
 
-    it('should report to an inherited DSN only on the allowed domains', async () => {
+    it('should report to the server value only on the allowed domains', async () => {
       updateArgv({ sentryAllowedDomains: '*.appsemble.example' });
+      await setServerSentry(false);
+      await createApp();
+
+      expect(await getSentry()).toStrictEqual({
+        sentryDsn: undefined,
+        sentryEnvironment: undefined,
+        reportUri: undefined,
+        connectSrc: ['*', 'blob:', 'data:'],
+      });
+    });
+
+    it('should report to the organization DSN on any domain', async () => {
+      updateArgv({ sentryAllowedDomains: '*.appsemble.example' });
+      await setServerSentry(false);
       await DeploymentAppSetting.create({
         OrganizationId: 'test',
         group: 'sentry',
@@ -1945,7 +1959,7 @@ describe('indexHandler', () => {
       });
       await createApp();
 
-      expect((await getSentry()).sentryDsn).toBeUndefined();
+      expect(await getSentry()).toStrictEqual(organizationSentry);
     });
   });
 });

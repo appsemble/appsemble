@@ -73,9 +73,10 @@ works. These options range from enabling external analytics checkers to deleting
 - **Sentry DSN & Sentry Environment:** Sentry monitoring and error tracking will be applied to your
   app. For more information on what to put in here, see https://sentry.io/welcome/. Without a DSN of
   its own, the app reports to the DSN of its organization or of the Appsemble installation, if
-  either has one. Above these fields, Studio shows which DSN the app uses and where it comes from,
-  with a button that removes the app's own DSN again. When the system administrator fixes the DSN,
-  the app cannot set its own. See [Inherited app settings](../deployment/app-settings.md).
+  either has one. The DSN of the installation may apply only on some domains. Above these fields,
+  Studio shows which DSN the app uses and where it comes from, with a button that removes the app's
+  own DSN again. When the system administrator fixes the DSN, the app cannot set its own. See
+  [Inherited app settings](../deployment/app-settings.md).
 
 There are also two buttons at the bottom:
 

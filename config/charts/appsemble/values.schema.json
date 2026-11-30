@@ -627,7 +627,7 @@
       "properties": {
         "allowedDomains": {
           "type": "array",
-          "description": "Domains on which Studio and apps without a Sentry DSN of their own report to Sentry. Wildcards are supported.",
+          "description": "Domains on which Studio, and apps that use the server value of `appSettings.sentry`, report to Sentry. Wildcards are supported.",
           "items": {
             "type": "string"
           }

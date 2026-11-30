@@ -221,8 +221,8 @@ in `smtpSecret`, so `appSettings.email` only takes `locked`, which requires the 
 
 `sentry` is the Sentry project to which apps report client-side errors: its `dsn` and an optional
 `environment`. A DSN is not a secret, because every browser which opens an app receives it. Apps
-never report to the DSN in `sentry.secret`, and they report to an inherited DSN only on the domains
-in `sentry.allowedDomains`.
+never report to the DSN in `sentry.secret`. Apps report to the server value only on the domains in
+`sentry.allowedDomains`, and to the DSN of their organization or their own DSN on any domain.
 
 A Job stores both values in the database with the server command `configure-app-settings` after each
 install, upgrade and rollback; each organization must exist. Removing an organization or a group
@@ -828,7 +828,7 @@ upgrade; it needs network access to `remote`, and the install or upgrade fails w
 | `appSettings`                               | `{}`                           | The server values and locks of the settings which apps inherit. See [Organization app settings](#organization-app-settings).              |
 | `organizationAppSettings`                   | `{}`                           | Settings which the apps of an organization inherit. See [Organization app settings](#organization-app-settings).                          |
 | `provision`                                 | `nil`                          | The organization, service account and user to provision. See [Provisioning](#provisioning).                                               |
-| `sentry.allowedDomains`                     | `[]`                           | Domains on which Studio and apps without a Sentry DSN of their own report to Sentry. Wildcards are supported.                             |
+| `sentry.allowedDomains`                     | `[]`                           | Domains on which Studio, and apps that use the server value of `appSettings.sentry`, report to Sentry. Wildcards are supported.           |
 | `sentry.secret`                             | `nil`                          | The secret from which to read the [Sentry] DSN.                                                                                           |
 | `sentry.environment`                        | `nil`                          | The environment to send with Sentry error reports.                                                                                        |
 | `secretSecret`                              | `appsemble`                    | The Kubernetes secret which holds the `SECRET` environment variable.                                                                      |

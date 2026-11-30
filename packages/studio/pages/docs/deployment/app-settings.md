@@ -65,10 +65,12 @@ The `sentry` group is the Sentry project to which apps report client-side errors
 | `environment` | No       | The Sentry environment of the events.                            |
 
 It is separate from the Sentry DSN of the installation itself, to which the server and Studio report
-errors. Apps never report to that DSN: an app without a DSN at any level reports nowhere. An app
-reports to an inherited DSN only on the domains in `sentry.allowedDomains` of the Helm chart
-(`SENTRY_ALLOWED_DOMAINS`), and to a DSN of its own on any domain. A DSN is not a secret, because
-every browser which opens an app receives it, so Studio shows the inherited DSN in full.
+errors. Apps never report to that DSN: an app without a DSN at any level reports nowhere. The server
+value is a project of the installation, so an app reports to it only on the domains in
+`sentry.allowedDomains` of the Helm chart (`SENTRY_ALLOWED_DOMAINS`). An organization chooses its
+DSN for its apps, so they report to it on any domain, custom domains included, and so does a DSN of
+the app itself. A DSN is not a secret, because every browser which opens an app receives it, so
+Studio shows the inherited DSN in full.
 
 ## Configuration
 

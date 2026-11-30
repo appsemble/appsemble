@@ -123,8 +123,9 @@ export function getSentryClientSettings(domain: string): SentrySettings {
 /**
  * Get the client-side Sentry settings of an app.
  *
- * An inherited DSN applies only on the domains which `sentryAllowedDomains` allows. Apps never
- * report to the server's own DSN.
+ * The server value applies only on the domains which `sentryAllowedDomains` allows, because it is
+ * a project of the installation. A DSN of the organization or the app applies on any domain. Apps
+ * never report to the server's own DSN.
  *
  * @param appId The ID of the app.
  * @param domain The domain name on which the app is served.
@@ -137,7 +138,7 @@ export async function getAppSentryClientSettings(
   const setting = await resolveAppSetting('sentry', appId);
   if (
     !setting ||
-    (setting.source !== 'app' && !isSentryAllowedDomain(domain)) ||
+    (setting.source === 'server' && !isSentryAllowedDomain(domain)) ||
     !isValidSentryDsn(setting.value.dsn)
   ) {
     return {};
