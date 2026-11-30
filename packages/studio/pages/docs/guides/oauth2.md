@@ -57,8 +57,8 @@ App members are identified by the issuer and the subject of the provider. A memb
 through an OAuth2 secret of the app whose token URL is the token endpoint of the inherited provider
 keeps their app account at their first login through the inherited provider, if the provider gives
 them the same subject. The subject is the same for the same client, but providers with a subject per
-client, such as Microsoft Entra ID, give another client a different subject. Deleting the last
-OAuth2 secret of the app keeps these members the same way.
+client, such as Microsoft Entra ID, give another client a different subject. Deleting an OAuth2
+secret of the app keeps these members the same way.
 
 The [security policy](../app/security.md#security-definition) of the app, `security.default.policy`,
 decides which new users the inherited provider admits:

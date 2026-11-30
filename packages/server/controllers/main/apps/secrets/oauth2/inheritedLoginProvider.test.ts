@@ -624,6 +624,18 @@ describe('inherited login provider', () => {
     expect(await getMemberId(await login())).toBe(memberId);
   });
 
+  it('should keep a member of a deleted own OAuth2 secret while another one remains', async () => {
+    const id = await createOwnSecret();
+    const memberId = await getMemberId(await loginWithOwnSecret(id));
+    const otherId = await createOwnSecret(otherProvider());
+    authorizeStudio(user);
+    await request.delete(`/api/apps/${app.id}/secrets/oauth2/${id}`);
+    await request.delete(`/api/apps/${app.id}/secrets/oauth2/${otherId}`);
+    unauthorize();
+
+    expect(await getMemberId(await login())).toBe(memberId);
+  });
+
   it('should not keep a member of a deleted own OAuth2 secret at another provider', async () => {
     const id = await createOwnSecret(otherProvider());
     const own = await loginWithOwnSecret(id);

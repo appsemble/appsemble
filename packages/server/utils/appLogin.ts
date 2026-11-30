@@ -43,9 +43,9 @@ export function getAppLoginConfiguration({
 /**
  * Delete OAuth2 secrets of an app.
  *
- * When no OAuth2 secret remains, the app returns to the login provider it inherits. A member who
- * logged in through a deleted secret at the token endpoint of that provider gets an identity there
- * with the subject of the secret, so the member keeps the app account.
+ * A member who logged in through a deleted secret at the token endpoint of the login provider which
+ * the app inherits gets an identity there with the subject of the secret, so the member keeps the
+ * app account at a login through that provider.
  *
  * @param appId The ID of the app.
  * @param ids The IDs of the secrets to delete, or `undefined` to delete all of them.
@@ -55,10 +55,9 @@ export async function deleteAppOAuth2Secrets(appId: number, ids?: number[]): Pro
     await getAppDB(appId);
   const provider = await resolveInheritedAppSetting('login', appId);
   // Discovery requests the provider, so it happens before the transaction.
-  const tokenUrl =
-    provider && !(ids && (await AppOAuth2Secret.count({ where: { id: { [Op.notIn]: ids } } })))
-      ? (await getAppLoginConfiguration(provider)).serverMetadata().token_endpoint
-      : undefined;
+  const tokenUrl = provider
+    ? (await getAppLoginConfiguration(provider)).serverMetadata().token_endpoint
+    : undefined;
   await sequelize.transaction(async (transaction) => {
     const secrets = await AppOAuth2Secret.findAll({
       attributes: ['id', 'tokenUrl'],
