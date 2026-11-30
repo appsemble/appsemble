@@ -1,11 +1,9 @@
 import {
   AllowNull,
-  AutoIncrement,
   Column,
   CreatedAt,
   DataType,
   Default,
-  Index,
   Model,
   PrimaryKey,
   type Sequelize,
@@ -19,8 +17,6 @@ import { type AppMember, type AppModels } from '../index.js';
  * A user of the OpenID Connect provider which an app inherits, identified by issuer and subject.
  */
 export class AppOAuth2IdentityGlobal extends Model {
-  declare id: number;
-
   declare issuer: string;
 
   declare subject: string;
@@ -51,17 +47,12 @@ export function createAppOAuth2IdentityModel(sequelize: Sequelize): typeof AppOA
   @Table({ tableName: 'AppOAuth2Identity' })
   class AppOAuth2Identity extends AppOAuth2IdentityGlobal {
     @PrimaryKey
-    @AutoIncrement
-    @Column(DataType.INTEGER)
-    declare id: number;
-
     @AllowNull(false)
-    @Index({ name: 'AppOAuth2Identity_issuer_subject_key', unique: true })
     @Column(DataType.TEXT)
     declare issuer: string;
 
+    @PrimaryKey
     @AllowNull(false)
-    @Index({ name: 'AppOAuth2Identity_issuer_subject_key', unique: true })
     @Column(DataType.STRING)
     declare subject: string;
 

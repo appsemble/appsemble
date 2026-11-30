@@ -46,7 +46,7 @@ export async function linkCurrentAppMember(ctx: Context): Promise<void> {
                   email,
                   AppMemberId: null,
                 },
-                attributes: ['id', 'emailVerified'],
+                attributes: ['issuer', 'subject', 'emailVerified'],
               })
             : null;
         assertNotNull(identity, 'OAuth2 identity');

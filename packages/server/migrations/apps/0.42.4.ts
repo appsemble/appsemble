@@ -17,9 +17,8 @@ export async function up(transaction: Transaction, db: Sequelize): Promise<void>
   await queryInterface.createTable(
     'AppOAuth2Identity',
     {
-      id: { type: DataTypes.INTEGER, autoIncrement: true, primaryKey: true },
-      issuer: { type: DataTypes.TEXT, allowNull: false },
-      subject: { type: DataTypes.STRING, allowNull: false },
+      issuer: { type: DataTypes.TEXT, allowNull: false, primaryKey: true },
+      subject: { type: DataTypes.STRING, allowNull: false, primaryKey: true },
       email: { type: DataTypes.STRING, allowNull: false },
       emailVerified: { type: DataTypes.BOOLEAN, allowNull: false, defaultValue: false },
       AppMemberId: {
@@ -34,11 +33,6 @@ export async function up(transaction: Transaction, db: Sequelize): Promise<void>
     },
     { transaction },
   );
-  await queryInterface.addIndex('AppOAuth2Identity', ['issuer', 'subject'], {
-    name: 'AppOAuth2Identity_issuer_subject_key',
-    unique: true,
-    transaction,
-  });
 }
 
 /**
