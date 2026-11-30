@@ -588,6 +588,18 @@ describe('inherited login provider', () => {
     expect((await login()).status).toBe(200);
   });
 
+  it('should refuse logins while the own OAuth2 secrets with role mappings lack a client secret', async () => {
+    await createOwnSecret({
+      clientSecret: '',
+      roleMappings: [{ group: 'officers', role: 'Officer' }],
+    });
+    account.groups = ['officers'];
+
+    const response = await login();
+
+    expect([response.status, response.data.data]).toStrictEqual([403, { error: 'access_denied' }]);
+  });
+
   it('should keep a member of an own OAuth2 secret at the first login under a lock', async () => {
     const memberId = await getMemberId(await loginWithOwnSecret(await createOwnSecret()));
     await setProvider({ locked: true });

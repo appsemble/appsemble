@@ -68,16 +68,16 @@ export async function verifyAppLoginProviderCode(ctx: Context): Promise<void> {
     AppOAuth2Secret,
   } = await getAppDB(appId);
   const roleMappings = app.inheritedLoginRoleMappings;
-  // A lock never drops the group gating of the app's own OAuth2 secrets.
+  // Inheriting the provider never drops the group gating of the app's own OAuth2 secrets, such as
+  // under a lock or while they lack a client secret.
   assertKoaCondition(
-    !provider.locked ||
-      hasLoginRoleMappings(roleMappings) ||
+    hasLoginRoleMappings(roleMappings) ||
       !(await AppOAuth2Secret.findAll({ attributes: ['roleMappings'] })).some((secret) =>
         hasLoginRoleMappings(secret.roleMappings),
       ),
     ctx,
     403,
-    'The app needs role mappings for its fixed login provider before its members can log in',
+    'The app needs role mappings for its inherited login provider before its members can log in',
     { error: 'access_denied' },
   );
 

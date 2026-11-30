@@ -43,7 +43,9 @@ provider the app uses, whether it comes from the organization or the installatio
 locked, with its name, issuer, client ID, scope and group claim, but never its client secret. Define
 the app's **Role mappings** for the inherited provider there. They map the groups in the group claim
 to app roles, as for an OAuth2 secret of the app. Once role mappings exist, users without a matching
-group cannot log in.
+group cannot log in. An app whose OAuth2 secrets have role mappings refuses logins through the
+inherited provider until it has role mappings for that provider, also under a lock or while the
+OAuth2 secrets lack a client secret.
 
 A complete OAuth2 secret of the app takes precedence over the inherited provider, unless the
 provider is locked. To return to the inherited provider, click the button that names it, such as
@@ -78,10 +80,8 @@ such as after an issuer change or with a subject per client.
 The system administrator can lock the inherited provider for every app of an organization or of the
 installation. The **OAuth2** segment then says so, the Studio refuses to create or update OAuth2
 secrets, and the app logs users in through the inherited provider. The OAuth2 secrets of the app
-stay stored, unused, and work again once the provider is unlocked. An app whose OAuth2 secrets have
-role mappings refuses logins through the locked provider until it has role mappings for that
-provider, so a lock never drops the group check of an app. A lock leaves the other login methods on,
-such as SAML, Appsemble login and password login.
+stay stored, unused, and work again once the provider is unlocked. A lock leaves the other login
+methods on, such as SAML, Appsemble login and password login.
 
 ### Issuer change
 
