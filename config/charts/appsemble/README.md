@@ -75,7 +75,7 @@ kubectl create secret generic oauth2 \
 Appsemble integrates with [Sentry] for error reporting. This requires to configure a Sentry DSN.
 This is read from a secret. The server and Studio report their errors to this DSN. Apps report to
 the DSN in `appSettings.sentry` or of their organization instead, see
-[Organization app settings](#organization-app-settings).
+[Inherited app settings](#inherited-app-settings).
 
 ```sh
 kubectl create secret generic sentry \
