@@ -103,20 +103,10 @@ export const appSettingGroups: {
       },
       secrets: { password: argv.databasePassword },
     }),
-    attributes: ['dbHost', 'dbPassword', 'dbPort', 'dbSsl', 'dbUser'],
-    // The connection which the app records for its database.
-    app: ({ dbHost, dbPassword, dbPort, dbSsl, dbUser }) =>
-      dbHost
-        ? {
-            value: {
-              host: dbHost,
-              port: dbPort,
-              user: dbUser,
-              ssl: dbSsl ?? Boolean(argv.databaseSsl),
-            },
-            secrets: { password: decrypt(dbPassword, argv.aesSecret) },
-          }
-        : null,
+    // Apps never choose their database server. The deployment configuration may give one to the
+    // path of a new app, which the path level holds.
+    attributes: [],
+    app: () => null,
   },
   email: {
     schema: {

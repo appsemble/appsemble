@@ -216,8 +216,8 @@ in `smtpSecret`, so `appSettings.email` only takes `locked`, which requires the 
 `database` is the PostgreSQL server on which the server creates the databases of new apps. Its
 server value is the connection of `postgresql`, so `appSettings.database` only takes `locked`. A key
 `<organization>/<app path>` in `organizationAppSettings` gives the app which gets that path in that
-organization a database server of its own. It takes only `database`, without `locked`, and app
-developers cannot set it in Studio.
+organization a database server of its own. It takes only `database`, without `locked`. Apps cannot
+choose a database server themselves.
 
 ```yaml
 organizationAppSettings:
@@ -246,8 +246,7 @@ organizationAppSettings:
 The `user` needs the `CREATEDB` attribute and no other rights: the server connects to the `postgres`
 database as this user to create and drop app databases, and apps connect to their database as the
 same user. The server picks the database server when it creates an app, and the app keeps that
-connection, password included, so a changed or locked value moves no existing database. A lock makes
-the API refuse the database values of apps.
+connection, password included, so a changed or locked value moves no existing database.
 
 A Job stores both values in the database with the server command `configure-app-settings` after each
 install, upgrade and rollback; each organization must exist. Removing an organization or a group

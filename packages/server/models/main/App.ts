@@ -272,7 +272,7 @@ export class App extends Model {
   /**
    * The level whose database server got the app database when the app was created.
    *
-   * Apps which name a database server of their own through the API have none.
+   * Apps created before the levels existed have none.
    */
   @Column(DataType.STRING)
   declare dbSource?: AppSettingSource | null;
@@ -327,50 +327,6 @@ export class App extends Model {
 
   @BeforeCreate
   static beforeCreateHook(instance: App): void {
-    // An app which names a database server of its own through the API takes the connection of the
-    // server for what it leaves out. Other apps get their database server in afterCreateHook.
-    if (instance.dbHost || instance.dbPort || instance.dbUser || instance.dbPassword) {
-      App.applyServerDatabase(instance);
-    }
-  }
-
-  @AfterCreate
-  static async afterCreateHook(instance: App, { transaction }: CreateOptions): Promise<void> {
-    if (instance.dbHost) {
-      return;
-    }
-    // The resolver loads the app by its ID, so it runs once the app exists. It reads in the
-    // transaction which creates the app, which also keeps concurrent creations from waiting for
-    // each other's connections.
-    const { secrets, source, value } = (await resolveAppSetting(
-      'database',
-      instance.id,
-      transaction,
-    ))!;
-    if (source === 'server') {
-      App.applyServerDatabase(instance);
-    } else {
-      instance.set({
-        dbHost: value.host,
-        dbPort: value.port,
-        dbUser: value.user,
-        dbPassword: encrypt(
-          secrets.password,
-          argv.aesSecret || 'Local Appsemble development AES secret',
-        ),
-        dbSsl: value.ssl,
-      });
-    }
-    instance.set({ dbSource: source });
-    await instance.save({ transaction });
-  }
-
-  /**
-   * Fill in the connection of the server's own database server where the app has none.
-   *
-   * @param instance The app to fill in.
-   */
-  static applyServerDatabase(instance: App): void {
     if (!instance.dbHost) {
       let dbHost;
       if (argv.databaseHost) {
@@ -450,6 +406,35 @@ export class App extends Model {
         argv.aesSecret || 'Local Appsemble development AES secret',
       );
     }
+  }
+
+  @AfterCreate
+  static async afterCreateHook(instance: App, { transaction }: CreateOptions): Promise<void> {
+    // The resolver loads the app by its ID, so it runs once the app exists. It reads in the
+    // transaction which creates the app, which also keeps concurrent creations from waiting for
+    // each other's connections.
+    const { secrets, source, value } = (await resolveAppSetting(
+      'database',
+      instance.id,
+      transaction,
+    ))!;
+    // The connection of the server's own database server comes from beforeCreateHook.
+    instance.set(
+      source === 'server'
+        ? { dbSource: source }
+        : {
+            dbHost: value.host,
+            dbPort: value.port,
+            dbUser: value.user,
+            dbPassword: encrypt(
+              secrets.password,
+              argv.aesSecret || 'Local Appsemble development AES secret',
+            ),
+            dbSsl: value.ssl,
+            dbSource: source,
+          },
+    );
+    await instance.save({ transaction });
   }
 
   @AfterDestroy

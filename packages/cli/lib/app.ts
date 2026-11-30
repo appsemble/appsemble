@@ -1269,31 +1269,6 @@ interface PublishAppParams {
   sentryEnvironment?: string;
 
   /**
-   * The name of the external app database.
-   */
-  dbName?: string;
-
-  /**
-   * The host of the external app database.
-   */
-  dbHost?: string;
-
-  /**
-   * The port of the external app database.
-   */
-  dbPort?: number;
-
-  /**
-   * The user of the external app database.
-   */
-  dbUser?: string;
-
-  /**
-   * The password of the external app database.
-   */
-  dbPassword?: string;
-
-  /**
    * The pre-provisioned S3 bucket that holds the app’s assets.
    */
   s3Bucket?: string;
@@ -1389,15 +1364,10 @@ export async function publishApp({
   const members = appsembleContext.members ?? options.members;
   const supportedLanguages = appsembleContext.supportedLanguages ?? options.supportedLanguages;
   const appLock = appsembleContext.appLock || 'unlocked';
-  const dbName = appsembleContext.dbName ?? options.dbName;
-  const dbHost = appsembleContext.dbHost ?? options.dbHost;
-  const dbPort = appsembleContext.dbPort ?? options.dbPort;
-  const dbUser = appsembleContext.dbUser ?? options.dbUser;
   const s3Bucket = appsembleContext.s3Bucket ?? options.s3Bucket;
   const domain = appsembleContext.domain ?? options.domain;
   const skipGroupInvites = appsembleContext.skipGroupInvites ?? options.skipGroupInvites ?? false;
   const totp = appsembleContext.totp ?? options.totp;
-  const { dbPassword } = options;
 
   logger.verbose(`App remote: ${remote}`);
   logger.verbose(`App organization: ${organizationId}`);
@@ -1418,26 +1388,6 @@ export async function publishApp({
   formData.append('iconBackground', iconBackground);
   formData.append('locked', appLock);
   formData.append('skipGroupInvites', String(skipGroupInvites));
-
-  if (dbName) {
-    formData.append('dbName', dbName);
-  }
-
-  if (dbHost) {
-    formData.append('dbHost', dbHost);
-  }
-
-  if (dbPort) {
-    formData.append('dbPort', dbPort);
-  }
-
-  if (dbUser) {
-    formData.append('dbUser', dbUser);
-  }
-
-  if (dbPassword) {
-    formData.append('dbPassword', dbPassword);
-  }
 
   if (s3Bucket) {
     formData.append('s3Bucket', s3Bucket);
@@ -1731,31 +1681,6 @@ interface UpdateAppParams {
   sentryEnvironment?: string;
 
   /**
-   * The name of the external app database.
-   */
-  dbName?: string;
-
-  /**
-   * The host of the external app database.
-   */
-  dbHost?: string;
-
-  /**
-   * The port of the external app database.
-   */
-  dbPort?: number;
-
-  /**
-   * The user of the external app database.
-   */
-  dbUser?: string;
-
-  /**
-   * The password of the external app database.
-   */
-  dbPassword?: string;
-
-  /**
    * The pre-provisioned S3 bucket that holds the app’s assets.
    */
   s3Bucket?: string;
@@ -1851,14 +1776,9 @@ export async function updateApp({
   const supportedLanguages = appsembleContext.supportedLanguages ?? options.supportedLanguages;
   const assets = appsembleContext.assets ?? options.assets;
   const { appLock } = appsembleContext;
-  const dbName = appsembleContext.dbName ?? options.dbName;
-  const dbHost = appsembleContext.dbHost ?? options.dbHost;
-  const dbPort = appsembleContext.dbPort ?? options.dbPort;
-  const dbUser = appsembleContext.dbUser ?? options.dbUser;
   const s3Bucket = appsembleContext.s3Bucket ?? options.s3Bucket;
   const domain = appsembleContext.domain ?? options.domain;
   const totp = appsembleContext.totp ?? options.totp;
-  const { dbPassword } = options;
 
   logger.info(`App id: ${id}`);
   logger.verbose(`App remote: ${remote}`);
@@ -1876,26 +1796,6 @@ export async function updateApp({
   formData.append('demoMode', String(demoMode));
   formData.append('visibility', visibility);
   formData.append('iconBackground', iconBackground);
-
-  if (dbName) {
-    formData.append('dbName', dbName);
-  }
-
-  if (dbHost) {
-    formData.append('dbHost', dbHost);
-  }
-
-  if (dbPort) {
-    formData.append('dbPort', dbPort);
-  }
-
-  if (dbUser) {
-    formData.append('dbUser', dbUser);
-  }
-
-  if (dbPassword) {
-    formData.append('dbPassword', dbPassword);
-  }
 
   if (s3Bucket) {
     formData.append('s3Bucket', s3Bucket);

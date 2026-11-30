@@ -166,9 +166,9 @@ same user. `ssl` makes these connections use TLS.
 Each app records the connection of its database, password included, when it is created. Changing,
 locking or removing a value therefore moves no database, and a new password of the user does not
 reach the apps which already use it. Moving a database to another server is a task for the system
-administrator. A lock makes the API refuse the `db*` values of an app, such as the `--db-host`
-option of `appsemble app publish`. Studio shows app developers where the database of an app lives
-and which level put it there, never the user or its password.
+administrator. Apps cannot choose a database server: the API and the CLI take no database values.
+Studio shows app developers where the database of an app lives and which level put it there, never
+the user or its password.
 
 The commands which work on app databases connect to each database with the connection the app
 records: `migrate`, `backup-production-data` and the cleanup jobs cover the databases on every

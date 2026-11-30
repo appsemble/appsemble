@@ -26,7 +26,7 @@ export async function getAppDatabase(ctx: Context): Promise<void> {
   ctx.body = {
     // The database stays where the server created it, so the source is the level which the app
     // got it from then. Apps without a recorded source got their database before the levels
-    // existed, or named a database server of their own through the API.
+    // existed: on the server's own database server, or on one of their own.
     source:
       app.dbSource ??
       (app.dbHost === argv.databaseHost && app.dbPort === argv.databasePort ? 'server' : 'app'),

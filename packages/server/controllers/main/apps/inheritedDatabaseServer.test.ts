@@ -17,7 +17,7 @@ import { setArgv } from '../../../utils/argv.js';
 import { createServer } from '../../../utils/createServer.js';
 import { encrypt } from '../../../utils/crypto.js';
 import { authorizeStudio, createTestUser } from '../../../utils/test/authorization.js';
-import { createTestDBWithUser, getRootDB } from '../../../utils/test/testSchema.js';
+import { getRootDB } from '../../../utils/test/testSchema.js';
 
 const argv = { host: 'http://localhost', secret: 'test', aesSecret: 'testSecret' };
 const host = process.env.DATABASE_HOST || 'localhost';
@@ -197,20 +197,19 @@ describe('inherited database server', () => {
     expect(await databaseOwners()).toStrictEqual({ [`app-${app.id}`]: serverUser });
   });
 
-  it('should tell apps which name their own database server apart from those on the server', async () => {
+  it('should tell apps from before the levels on the server apart from those elsewhere', async () => {
     setArgv({ ...argv, databaseHost: host, databasePort: port });
     const apps = await Promise.all(
-      [host, 'db.example.com'].map((dbHost, index) =>
-        App.create({
+      [host, 'db.example.com'].map(async (dbHost, index) => {
+        const app = await App.create({
           OrganizationId: 'testorganization',
           path: `app-${index}`,
           definition: { name: 'Test App' },
           vapidPublicKey: 'a',
           vapidPrivateKey: 'b',
-          dbHost,
-          dbPort: port,
-        }),
-      ),
+        });
+        return app.update({ dbHost, dbPort: port, dbSource: null });
+      }),
     );
 
     const responses = await Promise.all(
@@ -220,37 +219,29 @@ describe('inherited database server', () => {
     expect(responses.map(({ data }) => data.source)).toStrictEqual(['server', 'app']);
   });
 
-  it('should show a database server which an app names through the API as its own', async () => {
-    await DeploymentAppSetting.create({
-      OrganizationId: 'testorganization',
-      ...databaseServer(organizationUser),
-    });
-    const app = await createApp('testorganization', 'Test App');
-    const external = await createTestDBWithUser({
-      dbName: 'external',
+  it('should ignore database values which an app sends', async () => {
+    const values = {
+      dbHost: 'db.example.com',
+      dbPort: 6543,
       dbUser: 'external',
       dbPassword: password,
-    });
+      dbName: 'external',
+    };
 
-    await request.patch(`/api/apps/${app.id}`, createFormData({ dbHost: otherHost, dbPort: port }));
-    const { data: unchanged } = await request.get(`/api/apps/${app.id}/database`);
-    await request.patch(
-      `/api/apps/${app.id}`,
-      createFormData({ ...external, dbPassword: password }),
+    const { data: app } = await request.post<AppType>(
+      '/api/apps',
+      appForm('testorganization', 'Test App', values),
     );
-    const { data } = await request.get(`/api/apps/${app.id}/database`);
+    const { data: created } = await request.get(`/api/apps/${app.id}/database`);
+    const { status } = await request.patch(`/api/apps/${app.id}`, createFormData(values));
+    const { data: patched } = await request.get(`/api/apps/${app.id}/database`);
 
-    expect(unchanged).toMatchObject({ source: 'organization', host: otherHost });
-    expect(data).toStrictEqual({
-      source: 'app',
-      host,
-      port,
-      name: external!.dbName,
-      locked: false,
-    });
+    const database = { source: 'server', host, port, name: `app-${app.id}`, locked: false };
+    expect([created, status, patched]).toStrictEqual([database, 200, database]);
+    expect(await databaseOwners()).toStrictEqual({ [`app-${app.id}`]: serverUser });
   });
 
-  it('should refuse database values of apps when the organization fixed its database server', async () => {
+  it('should create the database of a new app on the locked database server of its organization', async () => {
     await DeploymentAppSetting.create({
       OrganizationId: 'testorganization',
       locked: true,
@@ -264,13 +255,6 @@ describe('inherited database server', () => {
 
     const app = await createApp('testorganization', 'Payroll');
     const { data } = await request.get(`/api/apps/${app.id}/database`);
-    const refusals = await Promise.all([
-      request.post(
-        '/api/apps',
-        appForm('testorganization', 'Archive', { dbHost: 'db.example.com' }),
-      ),
-      request.patch(`/api/apps/${app.id}`, createFormData({ dbName: 'payroll' })),
-    ]);
 
     expect(data).toStrictEqual({
       source: 'organization',
@@ -280,10 +264,6 @@ describe('inherited database server', () => {
       locked: true,
     });
     expect(await databaseOwners()).toStrictEqual({ [`app-${app.id}`]: organizationUser });
-    expect(refusals.map(({ data: body, status }) => [status, body.message])).toStrictEqual([
-      [403, 'The database server of this app is fixed by the system administrator'],
-      [403, 'The database server of this app is fixed by the system administrator'],
-    ]);
   });
 
   it('should create the databases of new apps on its own server when the server fixed it', async () => {
