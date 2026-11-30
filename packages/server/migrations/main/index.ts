@@ -65,7 +65,7 @@ import * as m0_41_5 from './0.41.5.js';
 import * as m0_41_7 from './0.41.7.js';
 import * as m0_41_8 from './0.41.8.js';
 import * as m0_41_9 from './0.41.9.js';
-import * as m0_42_4 from './0.42.4.js';
+import * as m0_42_6 from './0.42.6.js';
 import { type Migration } from '../../utils/migrate.js';
 
 export const migrations: Migration[] = [
@@ -136,5 +136,5 @@ export const migrations: Migration[] = [
   m0_41_7,
   m0_41_8,
   m0_41_9,
-  m0_42_4,
+  m0_42_6,
 ];

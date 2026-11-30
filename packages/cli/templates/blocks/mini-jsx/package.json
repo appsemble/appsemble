@@ -5,7 +5,7 @@
     "*.css"
   ],
   "dependencies": {
-    "@appsemble/sdk": "0.42.3",
+    "@appsemble/sdk": "0.42.5",
     "mini-jsx": "^4.0.0"
   }
 }

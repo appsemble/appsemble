@@ -368,6 +368,15 @@ describe('uploadS3File', () => {
     expect(Buffer.concat(parts).equals(content)).toBe(true);
   });
 
+  it('closes a stream that could not be uploaded', async () => {
+    const error = s3Error('AccessDenied');
+    send.mockRejectedValue(error);
+    const stream = Readable.from('payload');
+
+    await expect(uploadS3File('app-1216', 'asset-id', stream, 7)).rejects.toBe(error);
+    expect(stream.destroyed).toBe(true);
+  });
+
   it('fails if a stream upload loses its bucket after consuming the stream', async () => {
     const error = s3Error('NoSuchBucket');
     send.mockImplementation(async (command: Command) => {

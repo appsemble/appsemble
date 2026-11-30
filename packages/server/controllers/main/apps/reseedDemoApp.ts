@@ -79,8 +79,8 @@ export async function reseedDemoApp(ctx: Context): Promise<void> {
     });
     const source = getAppAssetLocation(app, id);
     const target = getAppAssetLocation(app, created.id);
-    const stream = await getS3File(source.bucket, source.key);
     const stats = await getS3FileStats(source.bucket, source.key);
+    const stream = await getS3File(source.bucket, source.key);
     await uploadS3File(target.bucket, target.key, stream, stats.size);
   }
 

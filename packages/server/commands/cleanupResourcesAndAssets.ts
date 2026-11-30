@@ -84,8 +84,8 @@ export async function cleanupResourcesAndAssets(): Promise<void> {
         });
         const source = getAppAssetLocation(demoApp, id);
         const target = getAppAssetLocation(demoApp, created.id);
-        const stream = await getS3File(source.bucket, source.key);
         const stats = await getS3FileStats(source.bucket, source.key);
+        const stream = await getS3File(source.bucket, source.key);
         await uploadS3File(target.bucket, target.key, stream, stats.size);
       }
 
