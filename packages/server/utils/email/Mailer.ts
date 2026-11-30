@@ -125,7 +125,7 @@ export interface SendMailOptions {
   /**
    * The app which sends the email.
    */
-  app?: Pick<App, 'emailName' | 'id'>;
+  app?: Pick<App, 'id'>;
 }
 
 type MailerArgs = Partial<
@@ -472,6 +472,9 @@ export class Mailer {
     to,
   }: SendMailOptions): Promise<void> {
     const setting = app ? await resolveAppSetting('email', app.id) : null;
+    const emailName = app
+      ? (await App.findByPk(app.id, { attributes: ['emailName'], rejectOnEmpty: true })).emailName
+      : undefined;
     // The connection of an app or organization serves this email only.
     const ownConnection = setting && setting.source !== 'server';
     const transport = ownConnection
@@ -502,7 +505,7 @@ export class Mailer {
     }
 
     const sender = {
-      name: from || app?.emailName || setting?.value.name || 'Appsemble',
+      name: from || emailName || setting?.value.name || 'Appsemble',
       address: (setting
         ? (setting.value.from ?? setting.value.user)
         : (addrs.parseOneAddress(argv.smtpFrom) as ParsedMailbox | null)?.address) as string,
