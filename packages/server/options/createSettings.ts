@@ -1,4 +1,4 @@
-import { type AppDefinition } from '@appsemble/lang-sdk';
+import { type AppDefinition, type IconReference } from '@appsemble/lang-sdk';
 import {
   type CreateSettingsParams,
   createSettings as createUtilsSettings,
@@ -10,6 +10,7 @@ import { parse } from 'yaml';
 
 import { App, AppBuildSnapshot, AppSnapshot, getAppDB, transactional } from '../models/index.js';
 import { getAppPasswordToken } from '../utils/app.js';
+import { resolveAppSetting } from '../utils/appSettings.js';
 import {
   createAppBuildManifest,
   getMissingBlockManifestIdentifiers,
@@ -18,7 +19,6 @@ import {
 } from '../utils/appBuildManifest.js';
 import { getSettingsBlockFileUrls } from '../utils/blockAssets.js';
 import { createGtagCode, createMetaPixelCode, createMSClarityCode } from '../utils/render.js';
-import { isSecretIncomplete } from '../utils/secrets.js';
 import { getAppSentryClientSettings } from '../utils/sentry.js';
 
 function sanitizeAppDefinitionForPublicSettings(
@@ -111,7 +111,7 @@ export async function createSettings({
   languages,
   nonce,
 }: CreateSettingsParams): Promise<[digest: string, script: string]> {
-  const { AppOAuth2Secret, AppSamlSecret, Asset } = await getAppDB(app.id!);
+  const { AppSamlSecret, Asset } = await getAppDB(app.id!);
 
   const persistedApp = (await App.findOne({
     attributes: [
@@ -206,9 +206,13 @@ export async function createSettings({
   // Public URLs embed deployment configuration, so derive them from stable storage keys per request.
   const blockFileUrls = await getSettingsBlockFileUrls(blockManifests ?? []);
 
-  const appOAuth2Secrets = (
-    await AppOAuth2Secret.findAll({ attributes: ['clientSecret', 'icon', 'id', 'name'] })
-  ).filter(({ clientSecret }) => !isSecretIncomplete(clientSecret));
+  const login = await resolveAppSetting('login', app.id!);
+  const appOAuth2Secrets =
+    login?.source === 'app'
+      ? login.value
+      : login
+        ? [{ icon: login.value.icon as IconReference, id: 'inherited', name: login.value.name }]
+        : [];
   const appSamlSecrets = await AppSamlSecret.findAll({ attributes: ['icon', 'id', 'name'] });
 
   // The assets the app shell addresses by name are also offered by id, which addresses fixed bytes

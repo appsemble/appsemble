@@ -29,7 +29,7 @@ import {
   User,
 } from '../../../models/index.js';
 import { argv } from '../../../utils/argv.js';
-import { processEmailAuthorization } from '../../../utils/auth.js';
+import { assertSameOrigin, processEmailAuthorization } from '../../../utils/auth.js';
 import { checkUserOrganizationPermissions } from '../../../utils/authorization.js';
 import { decrypt, encrypt } from '../../../utils/crypto.js';
 import { createOAuth2ClientCredentials } from '../../../utils/oauth2.js';
@@ -38,6 +38,7 @@ import {
   type OrganizationSsoFlow,
   organizationSsoFlowCookie,
   startOrganizationSsoAuthorization,
+  takeOidcFlow,
 } from '../../../utils/organizationOidc.js';
 import {
   applyOrganizationSsoConfiguration,
@@ -55,23 +56,6 @@ interface CandidateConfiguration {
   expectedUpdated: string | null;
   userId: string;
   organizationId: string;
-}
-
-function assertSameOrigin(ctx: Context): void {
-  let origin = ctx.get('origin');
-  if (!origin && ctx.get('referer')) {
-    try {
-      origin = new URL(ctx.get('referer')).origin;
-    } catch {
-      throwKoaError(ctx, 403, 'The login request origin is invalid');
-    }
-  }
-  assertKoaCondition(
-    origin === new URL(argv.host).origin,
-    ctx,
-    403,
-    'The login request origin is invalid',
-  );
 }
 
 export async function getOrganizationSsoLogin(ctx: Context): Promise<void> {
@@ -181,20 +165,8 @@ export async function startOrganizationSsoLogin(ctx: Context): Promise<void> {
 export async function completeOrganizationSsoLogin(ctx: Context): Promise<void> {
   assertSameOrigin(ctx);
   const { organizationId } = ctx.pathParams;
-  const cookie = ctx.cookies.get(organizationSsoFlowCookie, { signed: false });
-  ctx.cookies.set(organizationSsoFlowCookie, null, {
-    signed: false,
-    path: `/api/organizations/${organizationId}/sso`,
-    overwrite: true,
-  });
-  let flow: OrganizationSsoFlow;
-  try {
-    flow = JSON.parse(
-      decrypt(Buffer.from(cookie!, 'base64url'), argv.aesSecret),
-    ) as OrganizationSsoFlow;
-  } catch {
-    throwKoaError(ctx, 401, 'The organization SSO login has expired');
-  }
+  const flow = takeOidcFlow<OrganizationSsoFlow>(ctx, organizationSsoFlowCookie(organizationId));
+  assertKoaCondition(flow != null, ctx, 401, 'The organization SSO login has expired');
   assertKoaCondition(
     flow.organizationId === organizationId &&
       flow.expires > Date.now() &&

@@ -509,6 +509,7 @@ describe('actions', () => {
                     email: {
                       type: 'email',
                       to: [{ prop: 'to' }],
+                      from: [{ prop: 'from' }],
                       cc: [{ prop: 'cc' }],
                       bcc: [{ prop: 'bcc' }],
                       subject: [{ static: 'Test title' }],
@@ -537,6 +538,19 @@ describe('actions', () => {
       expect(smtp.message).toContain('Subject: Test title');
       expect(smtp.message).toContain('<p>Body</p>');
       expect(smtp.message).not.toContain('Content-Disposition: attachment');
+    });
+
+    it('should name the sender after the action over the app', async () => {
+      await App.update({ emailName: 'Parking permits' }, { where: { id: 1 } });
+
+      const response = await request.post('/api/apps/1/actions/pages.0.blocks.0.actions.email', {
+        body: 'Body',
+        from: 'Permit desk',
+        to: 'test@example.com',
+      });
+
+      expect(response).toMatchInlineSnapshot('HTTP/1.1 204 No Content');
+      expect(smtp.message).toContain('From: Permit desk <noreply@example.com>');
     });
 
     it('should send mails using CC', async () => {

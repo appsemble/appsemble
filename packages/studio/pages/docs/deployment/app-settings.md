@@ -1,8 +1,8 @@
 # Inherited app settings
 
 Some settings are the same for nearly every app of an installation, such as the SMTP server that
-sends app emails. Apps inherit these settings, so a system administrator configures them once for
-all apps.
+sends app emails or the login provider of app members. Apps inherit these settings, so a system
+administrator configures them once for all apps.
 
 ## Table of contents
 
@@ -38,10 +38,11 @@ secrets of an inherited value.
 
 ## Setting groups
 
-| Group    | Server value                        | Organization value | App value                                      |
-| -------- | ----------------------------------- | ------------------ | ---------------------------------------------- |
-| `email`  | The SMTP server of the installation | An SMTP server     | [Email settings](../guides/smtp.md) of an app  |
-| `sentry` | A Sentry DSN                        | A Sentry DSN       | [Settings](../app/index.md#settings) of an app |
+| Group   | Server value                        | Organization value         | App value                                           |
+| ------- | ----------------------------------- | -------------------------- | --------------------------------------------------- |
+| `email` | The SMTP server of the installation | An SMTP server             | [Email settings](../guides/smtp.md) of an app       |
+| `login` | An OpenID Connect provider          | An OpenID Connect provider | The [OAuth2 secrets](../guides/oauth2.md) of an app |
+| `sentry` | A Sentry DSN | A Sentry DSN | [Settings](../app/index.md#settings) of an app |
 
 The `email` group of an organization has these fields.
 
@@ -56,6 +57,37 @@ The `email` group of an organization has these fields.
 | `name`     | No       | The sender name of emails which neither the app nor the email action names. |
 
 An organization SMTP server may use a private address.
+
+The `login` group has these fields at both levels.
+
+| Field          | Required | Description                                                                                         |
+| -------------- | -------- | --------------------------------------------------------------------------------------------------- |
+| `issuer`       | Yes      | The OpenID Connect issuer. The server discovers the endpoints of the provider from it.              |
+| `clientId`     | Yes      | The client ID of the apps at the provider.                                                          |
+| `clientSecret` | Yes      | The client secret of the apps at the provider.                                                      |
+| `name`         | Yes      | The label of the login button.                                                                      |
+| `icon`         | No       | The Font Awesome icon of the login button. Defaults to `user`.                                      |
+| `scope`        | No       | The scope to request, which must contain `openid`. Defaults to `openid email profile`.              |
+| `groupClaim`   | No       | The claim which holds the groups of the user. Defaults to `groups`.                                 |
+| `trustEmail`   | No       | Whether a user logs in as the app member with the same verified email address. Defaults to `false`. |
+
+Register `https://<studio-host>/callback` as a redirect URI of the client at the provider, where
+`<studio-host>` is the host of Appsemble Studio. The server logs users in with the authorization
+code flow and PKCE, keeps the state and nonce of a login in an encrypted cookie on the Studio host,
+and validates the issuer, audience and nonce of the ID token. It reads the user info endpoint when
+the provider has one. The provider must return the email address of the user.
+
+Without `trustEmail`, a user whose email address belongs to an app member is asked to link the
+accounts by logging in once with another login method of that member. `trustEmail: true` skips this
+when both the provider and the app member verified the email address: the user logs in as that
+member. It keeps members whom the provider gives another subject, such as after an issuer change, or
+when Microsoft Entra ID gives the inherited client another subject than the app's own OAuth2 secret.
+Only set it for a provider which verifies the email addresses of its users.
+
+A locked `login` makes every app of its level log users in through the provider. It leaves the other
+login methods of the apps on, such as SAML, Appsemble login and password login.
+[Inherited login provider](../guides/oauth2.md#inherited-login-provider) describes how apps use the
+provider, which users it admits and what a changed `issuer` means for app members.
 
 The `sentry` group is the Sentry project to which apps report client-side errors.
 
@@ -78,12 +110,18 @@ The server command `configure-app-settings` stores the server and organization l
 database, from the YAML file in `--config`. The file holds the setting groups of the server in
 `server`, and those of each organization in `organizations`, keyed by organization ID. Each group
 has a `value` and an optional `locked`. A secret in a value is a file: `passwordFile` holds the path
-of a file with the `password`.
+of a file with the `password`, and `clientSecretFile` the path of a file with the `clientSecret`.
 
 ```yaml
 server:
   email:
     locked: true
+  login:
+    value:
+      issuer: https://login.example.com/realms/apps
+      clientId: appsemble-apps
+      clientSecretFile: /run/secrets/login-client-secret
+      name: Example account
 organizations:
   example:
     email:
@@ -105,7 +143,8 @@ its organizations does not exist.
 
 The [Helm chart](helm.md) runs the command after each install, upgrade and rollback, with the file
 it writes from its values `appSettings` and `organizationAppSettings`, and a Kubernetes Secret
-reference in place of each secret file: `passwordRef` in place of `passwordFile`. The
+reference in place of each secret file: `passwordRef` in place of `passwordFile` and
+`clientSecretRef` in place of `clientSecretFile`. The
 [chart README](https://gitlab.com/appsemble/appsemble/-/tree/main/config/charts/appsemble#inherited-app-settings)
 describes the values. With [Docker Compose](docker-compose.md), run the command in the Appsemble
 image with the database settings, `AES_SECRET` and `SMTP_HOST` of the server.

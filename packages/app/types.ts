@@ -59,7 +59,7 @@ export interface User extends UserInfo {
 
 export interface Login {
   icon: IconReference;
-  id: number;
+  id: number | 'inherited';
   name: string;
   type: 'oauth2' | 'saml';
 }

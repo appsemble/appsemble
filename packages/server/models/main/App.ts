@@ -2,6 +2,7 @@ import { type AppDefinition, type CompanionContainerDefinition } from '@appsembl
 import { AppsembleError, logger } from '@appsemble/node-utils';
 import {
   type AppLock,
+  type AppLoginRoleMapping,
   type AppsembleMessages,
   type App as AppType,
   type AppTotp,
@@ -178,6 +179,12 @@ export class App extends Model {
   @Default(true)
   @Column(DataType.BOOLEAN)
   declare emailSecure: boolean;
+
+  /**
+   * The exact external-group to app-role mappings of the login provider which the app inherits.
+   */
+  @Column(DataType.JSONB)
+  declare inheritedLoginRoleMappings?: AppLoginRoleMapping[] | null;
 
   @Column(DataType.STRING)
   declare googleAnalyticsID?: string;
