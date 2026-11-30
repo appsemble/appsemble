@@ -40,6 +40,9 @@ vi.mock('../models/index.js', () => ({
   App: {
     findAll: vi.fn(() => Promise.resolve([])),
   },
+  DeploymentAppSetting: {
+    destroy: vi.fn(() => Promise.resolve(0)),
+  },
   initDB: vi.fn(() => ({
     close: vi.fn(() => Promise.resolve()),
   })),

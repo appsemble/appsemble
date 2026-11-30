@@ -8,7 +8,7 @@ import { type Argv } from 'yargs';
 
 import { backupsBuilder } from './builder/backups.js';
 import { databaseBuilder } from './builder/database.js';
-import { App, initDB } from '../models/index.js';
+import { App, DeploymentAppSetting, initDB } from '../models/index.js';
 import { argv } from '../utils/argv.js';
 import { encrypt } from '../utils/crypto.js';
 import { buildPostgresUri, getDirectPostgresConnection } from '../utils/database.js';
@@ -220,6 +220,10 @@ export async function restoreDataFromBackup({
     failed = true;
     logger.error('Failed to restore main database:', err);
   }
+
+  // The deployment-managed app settings belong to the installation the backup comes from. This
+  // installation applies its own with the next run of `configure-app-settings`.
+  await DeploymentAppSetting.destroy({ truncate: true });
 
   // Restore app databases
   const apps = await App.findAll({

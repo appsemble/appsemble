@@ -212,4 +212,6 @@ the user or its password.
 The commands which work on app databases connect to each database with the connection the app
 records: `migrate`, `backup-production-data` and the cleanup jobs cover the databases on every
 server. `restore-data-from-backup` restores all app databases onto the PostgreSQL server of the
+installation it runs on. It removes the deployment-managed values, which belong to the installation
+the backup comes from, until the next run of `configure-app-settings` applies those of the
 installation it runs on.
