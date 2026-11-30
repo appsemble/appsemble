@@ -115,6 +115,7 @@ function mockProvider(issuer: string): void {
 }
 
 async function setProvider({
+  groupClaim = 'groups',
   issuer = amsterdam,
   locked = false,
   trustEmail = false,
@@ -129,7 +130,7 @@ async function setProvider({
       name: 'Amsterdam account',
       icon: 'building',
       scope: 'openid email profile',
-      groupClaim: 'groups',
+      groupClaim,
       trustEmail,
     },
     secrets: encrypt(JSON.stringify({ clientSecret: 'amsterdam-secret' }), argv.aesSecret),
@@ -374,6 +375,18 @@ describe('inherited login provider', () => {
     expect(response.status).toBe(403);
   });
 
+  it('should refuse a code which a request with a malformed referer posts', async () => {
+    const { code, cookie, state } = await authorize();
+
+    const response = await request.post(
+      `/api/apps/${app.id}/login-provider/verify`,
+      { code, state, redirectUri, scope: 'openid', timezone: 'Europe/Amsterdam' },
+      { headers: { cookie, referer: 'localhost' } },
+    );
+
+    expect(response.status).toBe(403);
+  });
+
   it('should refuse an ID token with the nonce of another login', async () => {
     idTokenClaims = { nonce: 'another-login' };
 
@@ -419,6 +432,40 @@ describe('inherited login provider', () => {
       403,
       { error: 'access_denied', error_description: 'noRoleMatch' },
     ]);
+  });
+
+  it('should remove the mapped roles of a member who is in no group which the app maps', async () => {
+    authorizeStudio(user);
+    await request.patch(`/api/apps/${app.id}/login-provider`, {
+      roleMappings: [{ group: 'officers', role: 'Officer' }],
+    });
+    unauthorize();
+    account.groups = ['officers'];
+    const memberId = await getMemberId(await login());
+    account.groups = [];
+
+    const response = await login();
+
+    const { AppMember } = await getAppDB(app.id);
+    expect([response.status, (await AppMember.findByPk(memberId))?.roles]).toStrictEqual([403, []]);
+  });
+
+  it('should map only the groups in the group claim which the provider names', async () => {
+    await setProvider({ groupClaim: 'roles' });
+    authorizeStudio(user);
+    await request.patch(`/api/apps/${app.id}/login-provider`, {
+      roleMappings: [{ group: 'officers', role: 'Officer' }],
+    });
+    unauthorize();
+    account.groups = ['officers'];
+
+    const refused = await login();
+    idTokenClaims = { roles: ['officers'] };
+    const memberId = await getMemberId(await login());
+
+    const { AppMember } = await getAppDB(app.id);
+    expect(refused.status).toBe(403);
+    expect((await AppMember.findByPk(memberId))?.roles).toStrictEqual(['Officer']);
   });
 
   it('should show the provider which the app uses without its client secret', async () => {
@@ -484,10 +531,13 @@ describe('inherited login provider', () => {
 
     const conflict = await login();
     const claimed = await link(other, conflict.data.data);
+    const claimedByEmail = await link(other, { ...conflict.data.data, email: 'other@example.com' });
     const linked = await link(jane, conflict.data.data);
     unauthorize();
 
-    expect([conflict.status, claimed.status, linked.status]).toStrictEqual([409, 404, 200]);
+    expect([conflict.status, claimed.status, claimedByEmail.status, linked.status]).toStrictEqual([
+      409, 404, 404, 200,
+    ]);
     expect(await getMemberId(await login())).toBe(jane.id);
   });
 
@@ -508,6 +558,17 @@ describe('inherited login provider', () => {
     expect(await getMemberId(await login())).toBe(memberId);
   });
 
+  it('should not link a pending login of a former issuer', async () => {
+    const jane = await createTestAppMember(app.id, 'jane@example.com');
+    const conflict = await login();
+    await setProvider({ issuer: 'https://login.amsterdam.example/realms/residents' });
+
+    const linked = await link(jane, conflict.data.data);
+    unauthorize();
+
+    expect([conflict.status, linked.status]).toStrictEqual([409, 404]);
+  });
+
   it('should log in a member by email address only through a provider trusted with it', async () => {
     const jane = await createTestAppMember(app.id, 'jane@example.com');
     await jane.update({ emailVerified: true });
@@ -516,6 +577,19 @@ describe('inherited login provider', () => {
     await setProvider({ trustEmail: true });
 
     expect([untrusted.status, await getMemberId(await login())]).toStrictEqual([409, jane.id]);
+  });
+
+  it('should not log in a demo member by email address through a provider trusted with it', async () => {
+    const { AppMember } = await getAppDB(app.id);
+    const demo = await AppMember.create({
+      email: 'jane@example.com',
+      emailVerified: true,
+      ephemeral: true,
+      role: 'Resident',
+    });
+    await setProvider({ trustEmail: true });
+
+    expect(await getMemberId(await login())).not.toBe(demo.id);
   });
 
   it('should not log in a member by an unverified email address', async () => {
@@ -546,6 +620,20 @@ describe('inherited login provider', () => {
     );
 
     expect([response.status, response.data.data.logins]).toStrictEqual([409, 'oauth2:inherited']);
+  });
+
+  it('should not offer the login of a former issuer to link an account', async () => {
+    account.email = 'test@example.com';
+    await login();
+    await setProvider({ issuer: 'https://login.amsterdam.example/realms/residents' });
+    authorizeStudio(user);
+
+    const response = await request.post(
+      `/api/users/current/auth/oauth2/apps/${app.id}/consent/agree`,
+      { redirectUri, scope: 'openid' },
+    );
+
+    expect([response.status, response.data.data.logins]).toStrictEqual([409, '']);
   });
 
   it('should ignore the own OAuth2 secrets under a lock and use them again after it', async () => {
