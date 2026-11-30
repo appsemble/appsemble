@@ -18,11 +18,12 @@ export async function deleteAppResources(ctx: Context): Promise<void> {
     queryParams: { selectedGroupId },
     request: { body },
   } = ctx;
-  const { Resource } = await getAppDB(appId);
   const app = await App.findByPk(appId, {
     attributes: ['definition', 'id'],
   });
   assertKoaCondition(app != null, ctx, 404, 'App not found');
+
+  const { Resource } = await getAppDB(appId);
 
   const requiredPermissions: CustomAppPermission[] = [`$resource:${resourceType}:delete`];
 

@@ -1,6 +1,7 @@
 import { createHash, randomBytes } from 'node:crypto';
 
 import { getAppBlocks, type IdentifiableBlock } from '@appsemble/lang-sdk';
+import { type App } from '@appsemble/types';
 import { createThemeURL, defaultLocale, detectLocale, mergeThemes } from '@appsemble/utils';
 import { type Context, type Middleware } from 'koa';
 
@@ -21,11 +22,11 @@ function hash(value: unknown): string {
   return createHash('sha256').update(JSON.stringify(value)).digest('base64url');
 }
 
-function getAppUpdated(app: Awaited<ReturnType<Options['getApp']>>): string {
+function getAppUpdated(app: App): string {
   return app.$updated ?? '';
 }
 
-function getAppSnapshotId(app: Awaited<ReturnType<Options['getApp']>>): number | string {
+function getAppSnapshotId(app: App): number | string {
   return app.version ?? 'none';
 }
 
@@ -36,7 +37,7 @@ function getSettingsCacheKey({
   identifiableBlocks,
   languages,
 }: {
-  app: Awaited<ReturnType<Options['getApp']>>;
+  app: App;
   host: string;
   hostname: string;
   identifiableBlocks: IdentifiableBlock[];
@@ -57,7 +58,7 @@ function getSettingsCacheKey({
   ].join(':');
 }
 
-function getMessagesCacheKey({ app }: { app: Awaited<ReturnType<Options['getApp']>> }): string {
+function getMessagesCacheKey({ app }: { app: App }): string {
   return ['app-messages', app.id, getAppUpdated(app)].join(':');
 }
 
