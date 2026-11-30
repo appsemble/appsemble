@@ -426,7 +426,7 @@ export class App extends Model {
       transaction,
     ))!;
     // The connection of the server's own database server comes from beforeCreateHook.
-    instance.set(
+    await instance.update(
       source === 'server'
         ? { dbSource: source }
         : {
@@ -440,8 +440,8 @@ export class App extends Model {
             dbSsl: value.ssl,
             dbSource: source,
           },
+      { transaction },
     );
-    await instance.save({ transaction });
   }
 
   @AfterDestroy
