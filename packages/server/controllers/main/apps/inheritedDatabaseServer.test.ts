@@ -183,6 +183,22 @@ describe('inherited database server', () => {
     });
   });
 
+  it('should give the database server of an app key only to the app with that path in that organization', async () => {
+    await DeploymentAppSetting.create({
+      OrganizationId: 'other',
+      path: 'payroll',
+      ...databaseServer(appUser),
+    });
+
+    const app = await createApp('testorganization', 'Payroll');
+    const other = await createApp('other', 'Other App');
+
+    expect(await databaseOwners()).toStrictEqual({
+      [`app-${app.id}`]: serverUser,
+      [`app-${other.id}`]: serverUser,
+    });
+  });
+
   it('should keep the database of an app where it is when its organization gets a database server', async () => {
     const app = await createApp('testorganization', 'Test App');
     await DeploymentAppSetting.create({
@@ -199,7 +215,11 @@ describe('inherited database server', () => {
   it('should tell apps from before the levels on the server apart from those elsewhere', async () => {
     setArgv({ ...argv, databaseHost: host, databasePort: port });
     const apps = await Promise.all(
-      [host, 'db.example.com'].map(async (dbHost, index) => {
+      [
+        { dbHost: host, dbPort: port },
+        { dbHost: 'db.example.com', dbPort: port, dbName: 'external' },
+        { dbHost: host, dbPort: port + 1 },
+      ].map(async (database, index) => {
         const app = await App.create({
           OrganizationId: 'testorganization',
           path: `app-${index}`,
@@ -207,7 +227,7 @@ describe('inherited database server', () => {
           vapidPublicKey: 'a',
           vapidPrivateKey: 'b',
         });
-        return app.update({ dbHost, dbPort: port, dbSource: null });
+        return app.update({ ...database, dbSource: null });
       }),
     );
 
@@ -215,7 +235,23 @@ describe('inherited database server', () => {
       apps.map(({ id }) => request.get(`/api/apps/${id}/database`)),
     );
 
-    expect(responses.map(({ data }) => data.source)).toStrictEqual(['server', 'app']);
+    expect(responses.map(({ data }) => [data.source, data.name])).toStrictEqual([
+      ['server', `app-${apps[0].id}`],
+      ['app', 'external'],
+      ['app', `app-${apps[2].id}`],
+    ]);
+  });
+
+  it('should not show the database server of an app to members who may not read its settings', async () => {
+    const app = await createApp('testorganization', 'Test App');
+    await OrganizationMember.update(
+      { role: PredefinedOrganizationRole.AppTranslator },
+      { where: { OrganizationId: 'testorganization', UserId: user.id } },
+    );
+
+    const { status } = await request.get(`/api/apps/${app.id}/database`);
+
+    expect(status).toBe(403);
   });
 
   it('should ignore database values which an app sends', async () => {
@@ -275,8 +311,13 @@ describe('inherited database server', () => {
       OrganizationId: 'testorganization',
       ...databaseServer(organizationUser),
     });
+    await DeploymentAppSetting.create({
+      OrganizationId: 'testorganization',
+      path: 'payroll',
+      ...databaseServer(appUser),
+    });
 
-    const app = await createApp('testorganization', 'Test App');
+    const app = await createApp('testorganization', 'Payroll');
     const { data } = await request.get(`/api/apps/${app.id}/database`);
 
     expect(data).toStrictEqual({

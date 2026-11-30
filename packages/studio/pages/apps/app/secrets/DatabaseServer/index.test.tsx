@@ -69,3 +69,14 @@ it('should show that the app database is on a database server of its own', async
     await screen.findByText('The database of this app is on a database server of its own.'),
   ).toBeDefined();
 });
+
+it('should show that the app database is on the database server of the installation', async () => {
+  database = { source: 'server', host: 'localhost', port: 5432, name: 'app-42' };
+  renderDatabaseServer();
+
+  expect(
+    await screen.findByText(
+      'The database of this app is on the database server of this Appsemble installation.',
+    ),
+  ).toBeDefined();
+});
