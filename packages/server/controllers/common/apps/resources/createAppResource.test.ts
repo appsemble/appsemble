@@ -93,6 +93,15 @@ describe('createAppResource', () => {
     expect(response.headers.etag).toBeDefined();
   });
 
+  it('should refuse a body larger than 10 MB', async () => {
+    authorizeStudio();
+    const response = await request.post(`/api/apps/${app.id}/resources/testResource`, {
+      foo: 'a'.repeat(10 * 2 ** 20),
+    });
+
+    expect(response.status).toBe(413);
+  });
+
   it('should apply schema property defaults for properties missing from the request', async () => {
     const definition = {
       ...app.definition,

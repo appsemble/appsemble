@@ -1,13 +1,16 @@
 import { convertToCsv } from '@appsemble/utils';
 import { type Context } from 'koa';
-import { bufferParser, jsonParser, bodyParser as koaBodyParser } from 'koas-body-parser';
+import { bodyParser as koaBodyParser } from 'koas-body-parser';
 import { type Plugin } from 'koas-core';
 import { serializer as koaSerializer } from 'koas-serializer';
 
 import {
+  bufferParser,
   createStreamParser,
   csvParser,
+  jsonParser,
   removeTempFiles,
+  textParser,
   type UploadResolver,
   xWwwFormUrlencodedParser,
 } from './parsers.js';
@@ -34,10 +37,12 @@ function bodyParser({ resolveUpload }: BodyParserOptions = {}): Plugin {
   const plugin = koaBodyParser({
     ignore: ['acceptPayment', 'acceptAppPayment', 'importApp'],
     parsers: {
+      'application/json': jsonParser,
       'application/scim+json': jsonParser,
       'application/x-www-form-urlencoded': xWwwFormUrlencodedParser,
       'text/csv': csvParser,
       'multipart/form-data': createStreamParser(resolveUpload),
+      'text/plain': textParser,
       '*/*': bufferParser,
     },
   });

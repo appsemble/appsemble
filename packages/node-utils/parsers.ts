@@ -10,9 +10,10 @@ import { noop } from '@appsemble/utils';
 import busboy from 'busboy';
 import { parse as parseCSV } from 'csv-parse';
 import { type Context } from 'koa';
-import { bufferParser, type Parser } from 'koas-body-parser';
+import { type Parser } from 'koas-body-parser';
 import { SchemaValidationError } from 'koas-core';
 import { type OpenAPIV3 } from 'openapi-types';
+import raw from 'raw-body';
 import { is } from 'type-is';
 
 import { logger } from './logger.js';
@@ -29,6 +30,24 @@ export async function removeTempFiles(ctx: Context): Promise<void> {
   await Promise.all((tempFilePaths.get(ctx) ?? []).map((path) => rm(path, { force: true })));
 }
 
+/**
+ * The largest request body the server reads into memory. Uploaded files stream to disk instead.
+ */
+export const maxBodySize = '10mb';
+
+export const bufferParser: Parser<Buffer> = (body, mediaTypeObject, options, ctx) =>
+  raw(body, { length: ctx.request.length, limit: maxBodySize });
+
+export const textParser: Parser<string> = (body, mediaTypeObject, options, ctx) =>
+  raw(body, {
+    encoding: ctx.request.charset || 'utf8',
+    length: ctx.request.length,
+    limit: maxBodySize,
+  });
+
+export const jsonParser: Parser<unknown> = async (body, mediaTypeObject, options, ctx) =>
+  JSON.parse(await textParser(body, mediaTypeObject, options, ctx));
+
 export const xWwwFormUrlencodedParser: Parser<unknown> = async (
   body,
   mediaTypeObject,
@@ -39,25 +58,26 @@ export const xWwwFormUrlencodedParser: Parser<unknown> = async (
   return parse(String(buffer));
 };
 
-export const csvParser: Parser<unknown[]> = (body, mediaTypeObject, options, ctx) =>
-  new Promise((resolve, reject) => {
-    body.pipe(
-      parseCSV(
-        {
-          bom: true,
-          columns: true,
-          delimiter: ctx.queryParams?.delimiter?.replace(/\\t/g, '\t') ?? ',',
-        },
-        (error, records) => {
-          if (error) {
-            reject(error);
-          } else {
-            resolve(records);
-          }
-        },
-      ),
+export const csvParser: Parser<unknown[]> = async (body, mediaTypeObject, options, ctx) => {
+  const content = await textParser(body, mediaTypeObject, options, ctx);
+  return new Promise((resolve, reject) => {
+    parseCSV(
+      content,
+      {
+        bom: true,
+        columns: true,
+        delimiter: ctx.queryParams?.delimiter?.replace(/\\t/g, '\t') ?? ',',
+      },
+      (error, records) => {
+        if (error) {
+          reject(error);
+        } else {
+          resolve(records);
+        }
+      },
     );
   });
+};
 
 /**
  * Parse a raw string value based on a JSON schema.
