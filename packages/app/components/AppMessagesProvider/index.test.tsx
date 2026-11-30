@@ -7,6 +7,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { AppMessagesProvider, useAppMessages } from './index.js';
 import * as appDefinitionProvider from '../AppDefinitionProvider/index.js';
+import { IconTestWrapper } from '../../utils/test-utils.js';
 import { useLocationString } from '../../utils/useLocationString.js';
 
 const { axiosGet } = vi.hoisted(() => ({ axiosGet: vi.fn() }));
@@ -68,6 +69,7 @@ function renderProvider(initialEntry = '/en'): void {
         </Route>
       </Switch>
     </>,
+    { wrapper: IconTestWrapper },
   );
 }
 
@@ -121,6 +123,14 @@ describe('AppMessagesProvider', () => {
     await resolveLanguage('en', 'English name');
     expect(screen.getByText('ready')).not.toBeNull();
     expect(screen.getByText('Dutch name')).not.toBeNull();
+  });
+
+  it('should show a load error when the messages response is empty', async () => {
+    axiosGet.mockResolvedValue({ data: '' });
+    renderProvider();
+    await waitFor(() =>
+      expect(screen.getByText('There was a problem loading the app.')).not.toBeNull(),
+    );
   });
 
   it('should keep the path when adding the language to a page URL in any language', async () => {
