@@ -38,9 +38,4 @@ export const messages = defineMessages({
     defaultMessage: 'Database',
     id: 'studio.jjTzIr',
   },
-  locked: {
-    defaultMessage:
-      'The system administrator fixed the database server, so the app cannot name one of its own.',
-    id: 'studio.AjgbBu',
-  },
 });

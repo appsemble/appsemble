@@ -24,11 +24,6 @@ export const pathItems: OpenAPIV3.PathItemObject = {
                 host: { type: 'string', description: 'The host of the database server.' },
                 port: { type: 'integer', description: 'The port of the database server.' },
                 name: { type: 'string', description: 'The name of the database of the app.' },
-                locked: {
-                  type: 'boolean',
-                  description:
-                    'Whether the system administrator fixed the database server, so the app cannot name one of its own.',
-                },
               },
             },
           },

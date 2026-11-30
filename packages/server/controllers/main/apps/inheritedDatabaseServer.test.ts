@@ -147,8 +147,8 @@ describe('inherited database server', () => {
     );
 
     expect(responses.map(({ data }) => data)).toStrictEqual([
-      { source: 'organization', host: otherHost, port, name: `app-${app.id}`, locked: false },
-      { source: 'server', host, port, name: `app-${other.id}`, locked: false },
+      { source: 'organization', host: otherHost, port, name: `app-${app.id}` },
+      { source: 'server', host, port, name: `app-${other.id}` },
     ]);
     expect(await databaseOwners()).toStrictEqual({
       [`app-${app.id}`]: organizationUser,
@@ -176,7 +176,6 @@ describe('inherited database server', () => {
       host: otherHost,
       port,
       name: `app-${app.id}`,
-      locked: false,
     });
     expect(await databaseOwners()).toStrictEqual({
       [`app-${app.id}`]: appUser,
@@ -236,7 +235,7 @@ describe('inherited database server', () => {
     const { status } = await request.patch(`/api/apps/${app.id}`, createFormData(values));
     const { data: patched } = await request.get(`/api/apps/${app.id}/database`);
 
-    const database = { source: 'server', host, port, name: `app-${app.id}`, locked: false };
+    const database = { source: 'server', host, port, name: `app-${app.id}` };
     expect([created, status, patched]).toStrictEqual([database, 200, database]);
     expect(await databaseOwners()).toStrictEqual({ [`app-${app.id}`]: serverUser });
   });
@@ -261,7 +260,6 @@ describe('inherited database server', () => {
       host: otherHost,
       port,
       name: `app-${app.id}`,
-      locked: true,
     });
     expect(await databaseOwners()).toStrictEqual({ [`app-${app.id}`]: organizationUser });
   });
@@ -286,7 +284,6 @@ describe('inherited database server', () => {
       host,
       port,
       name: `app-${app.id}`,
-      locked: true,
     });
     expect(await databaseOwners()).toStrictEqual({ [`app-${app.id}`]: serverUser });
   });

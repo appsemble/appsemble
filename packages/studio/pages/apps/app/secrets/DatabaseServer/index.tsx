@@ -13,7 +13,6 @@ export interface AppDatabase {
   host: string;
   port: number;
   name: string;
-  locked: boolean;
 }
 
 const sourceMessages = {
@@ -36,7 +35,7 @@ export function DatabaseServer(): ReactNode {
         loadingMessage={<FormattedMessage {...messages.loading} />}
         result={result}
       >
-        {({ host, locked, name, port, source }) => (
+        {({ host, name, port, source }) => (
           <Message>
             <p>
               <FormattedMessage {...sourceMessages[source]} />
@@ -59,11 +58,6 @@ export function DatabaseServer(): ReactNode {
                 ))}
               </tbody>
             </table>
-            {locked ? (
-              <p>
-                <FormattedMessage {...messages.locked} />
-              </p>
-            ) : null}
           </Message>
         )}
       </AsyncDataView>

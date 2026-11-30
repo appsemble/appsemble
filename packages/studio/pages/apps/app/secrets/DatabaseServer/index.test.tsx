@@ -44,7 +44,6 @@ it('should show the database server of the organization which holds the app data
     host: 'db.example.com',
     port: 5432,
     name: 'app-42',
-    locked: false,
   };
   renderDatabaseServer();
 
@@ -60,19 +59,13 @@ it('should show the database server of the organization which holds the app data
     ['Port', '5432'],
     ['Database', 'app-42'],
   ]);
-  expect(screen.queryByText(/The system administrator fixed the database server/)).toBeNull();
 });
 
-it('should show that the system administrator fixed the database server', async () => {
-  database = { source: 'app', host: 'db.example.com', port: 5432, name: 'app-42', locked: true };
+it('should show that the app database is on a database server of its own', async () => {
+  database = { source: 'app', host: 'db.example.com', port: 5432, name: 'app-42' };
   renderDatabaseServer();
 
   expect(
     await screen.findByText('The database of this app is on a database server of its own.'),
-  ).toBeDefined();
-  expect(
-    screen.getByText(
-      'The system administrator fixed the database server, so the app cannot name one of its own.',
-    ),
   ).toBeDefined();
 });

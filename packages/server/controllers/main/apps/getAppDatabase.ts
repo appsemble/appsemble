@@ -3,7 +3,6 @@ import { OrganizationPermission } from '@appsemble/types';
 import { type Context } from 'koa';
 
 import { App } from '../../../models/index.js';
-import { resolveAppSetting } from '../../../utils/appSettings.js';
 import { argv } from '../../../utils/argv.js';
 import { checkUserOrganizationPermissions } from '../../../utils/authorization.js';
 
@@ -33,6 +32,5 @@ export async function getAppDatabase(ctx: Context): Promise<void> {
     host: app.dbHost,
     port: app.dbPort,
     name: app.dbName || `app-${app.id}`,
-    locked: Boolean((await resolveAppSetting('database', app.id))?.locked),
   };
 }

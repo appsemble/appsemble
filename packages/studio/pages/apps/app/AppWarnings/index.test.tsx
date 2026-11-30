@@ -52,7 +52,6 @@ const responses: Record<string, unknown> = {
     host: 'postgresql.example.com',
     port: 5432,
     name: 'app-1',
-    locked: false,
   },
   'get /api/apps/1/secrets/saml': [],
   'get /api/apps/1/secrets/scim': { enabled: true, incomplete: true },
