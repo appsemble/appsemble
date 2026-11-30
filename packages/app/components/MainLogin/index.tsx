@@ -16,7 +16,6 @@ import {
   showAppsembleLogin,
   showAppsembleOAuth2Login,
 } from '../../utils/settings.js';
-import { useAppDefinition } from '../AppDefinitionProvider/index.js';
 import { useAppMember } from '../AppMemberProvider/index.js';
 import { useAppMessages } from '../AppMessagesProvider/index.js';
 import { OpenIDLogin, type OpenIDLoginProps } from '../OpenIDLogin/index.js';
@@ -31,7 +30,6 @@ export function MainLogin(): VNode {
   const push = useMessages();
   const qs = useQuery();
 
-  const { definition } = useAppDefinition();
   const { cancelTotpLogin, completeTotpLogin, logout, passwordLogin, totpLogin, totpPending } =
     useAppMember();
   const { getAppMessage } = useAppMessages();
@@ -131,7 +129,7 @@ export function MainLogin(): VNode {
 
   return (
     <>
-      {linking && definition.security?.default?.policy !== 'invite' ? (
+      {linking ? (
         <Message>
           <FormattedMessage {...messages.link} values={{ email: linking.email }} />
         </Message>
@@ -144,20 +142,16 @@ export function MainLogin(): VNode {
           resetPasswordLink={`/${lang}/${getRouteSegment('Reset-Password', getAppMessage)}`}
         />
       ) : null}
-      {definition.security?.default?.policy === 'invite' ? null : (
-        <>
-          <OpenIDLogin {...openIDLoginProps} />
-          {linking ? (
-            <Button
-              className={`is-fullwidth my-2 ${styles.button}`}
-              icon="arrow-left"
-              onClick={handleReturn}
-            >
-              <FormattedMessage {...messages.return} />
-            </Button>
-          ) : null}
-        </>
-      )}
+      <OpenIDLogin {...openIDLoginProps} />
+      {linking ? (
+        <Button
+          className={`is-fullwidth my-2 ${styles.button}`}
+          icon="arrow-left"
+          onClick={handleReturn}
+        >
+          <FormattedMessage {...messages.return} />
+        </Button>
+      ) : null}
     </>
   );
 }
