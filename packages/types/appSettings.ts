@@ -1,3 +1,5 @@
+import { type IconReference } from '@appsemble/lang-sdk';
+
 /**
  * Where the active value of an app setting group comes from.
  *
@@ -67,20 +69,76 @@ export interface AppEmailConnection {
 }
 
 /**
+ * The OpenID Connect provider through which app members log in, without its client secret.
+ */
+export interface AppLoginProvider {
+  /**
+   * The issuer, from which the endpoints are discovered.
+   */
+  issuer: string;
+
+  /**
+   * The client ID of the apps at the provider.
+   */
+  clientId: string;
+
+  /**
+   * The label of the login button.
+   */
+  name: string;
+
+  /**
+   * The icon of the login button.
+   */
+  icon: string;
+
+  /**
+   * The scope to request.
+   */
+  scope: string;
+
+  /**
+   * The claim which holds the groups of the user, which role mappings match.
+   */
+  groupClaim: string;
+
+  /**
+   * Whether a login whose verified email address belongs to an app member logs in as that member.
+   */
+  trustEmail: boolean;
+}
+
+/**
  * The values of the app setting groups which apps inherit, without their secrets.
  */
 export interface InheritedAppSettings {
   database: AppDatabaseServer;
   email: AppEmailConnection;
+  login: AppLoginProvider;
 }
 
 export type InheritedAppSettingGroup = keyof InheritedAppSettings;
 
 /**
- * The value an app uses for a setting group, without its secrets.
+ * The values of the app setting groups which an app sets itself, without their secrets.
  */
-export interface AppSetting<G extends InheritedAppSettingGroup> {
-  source: AppSettingSource;
+export interface OwnAppSettings extends Pick<InheritedAppSettings, 'email'> {
+  /**
+   * The database server which the deployment configuration gives the path of the app.
+   */
+  database: AppDatabaseServer;
+
+  /**
+   * The login buttons of the app's own OAuth2 secrets which have a client secret.
+   */
+  login: { icon: IconReference; id: number; name: string }[];
+}
+
+/**
+ * The value an app inherits for a setting group, without its secrets.
+ */
+export interface InheritedAppSetting<G extends InheritedAppSettingGroup> {
+  source: Exclude<AppSettingSource, 'app'>;
   value: InheritedAppSettings[G];
 
   /**
@@ -88,3 +146,9 @@ export interface AppSetting<G extends InheritedAppSettingGroup> {
    */
   locked: boolean;
 }
+
+/**
+ * The value an app uses for a setting group, without its secrets.
+ */
+export type AppSetting<G extends InheritedAppSettingGroup> =
+  InheritedAppSetting<G> | { source: 'app'; value: OwnAppSettings[G]; locked: false };

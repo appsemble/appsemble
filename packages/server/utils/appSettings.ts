@@ -1,17 +1,20 @@
 import { readFile } from 'node:fs/promises';
 
 import {
-  type AppSetting,
+  type InheritedAppSetting,
   type InheritedAppSettingGroup,
   type InheritedAppSettings,
+  type OwnAppSettings,
 } from '@appsemble/types';
 import addrs, { type ParsedMailbox } from 'email-addresses';
 import { type Schema, Validator } from 'jsonschema';
 import { Op, type Transaction } from 'sequelize';
+import { type Promisable } from 'type-fest';
 
 import { argv } from './argv.js';
 import { decrypt } from './crypto.js';
-import { App, DeploymentAppSetting } from '../models/index.js';
+import { isSecretIncomplete } from './secrets.js';
+import { App, DeploymentAppSetting, getAppDB } from '../models/index.js';
 
 /**
  * The secret values of the app setting groups. They never leave the server.
@@ -19,6 +22,7 @@ import { App, DeploymentAppSetting } from '../models/index.js';
 export interface AppSettingSecrets {
   database: { password: string };
   email: { password?: string };
+  login: { clientSecret: string };
 }
 
 /**
@@ -30,10 +34,24 @@ export interface AppSettingValue<G extends InheritedAppSettingGroup> {
 }
 
 /**
+ * The value an app inherits for a setting group, secrets included.
+ */
+export interface InheritedAppSettingWithSecrets<G extends InheritedAppSettingGroup>
+  extends AppSettingValue<G>, InheritedAppSetting<G> {}
+
+/**
+ * The app's own value of a setting group, secrets included.
+ */
+interface OwnAppSettingValue<G extends InheritedAppSettingGroup> {
+  value: OwnAppSettings[G];
+  secrets: Partial<AppSettingSecrets[G]>;
+}
+
+/**
  * The value an app uses for a setting group, secrets included.
  */
-export interface AppSettingWithSecrets<G extends InheritedAppSettingGroup>
-  extends AppSetting<G>, AppSettingValue<G> {}
+export type AppSettingWithSecrets<G extends InheritedAppSettingGroup> =
+  InheritedAppSettingWithSecrets<G> | (OwnAppSettingValue<G> & { source: 'app'; locked: false });
 
 /**
  * A setting group of one level of the deployment configuration.
@@ -58,6 +76,11 @@ interface AppSettingGroupDefinition<G extends InheritedAppSettingGroup> {
   secrets: (keyof AppSettingSecrets[G])[];
 
   /**
+   * The values of the optional properties which a value leaves out.
+   */
+  defaults?: Partial<InheritedAppSettings[G]>;
+
+  /**
    * The server value, for a group whose server value comes from the server configuration. The
    * deployment configuration can then only lock it.
    */
@@ -74,7 +97,7 @@ interface AppSettingGroupDefinition<G extends InheritedAppSettingGroup> {
    * @param app The app, loaded with `attributes`.
    * @returns The app's own value, or `null` if the app has no usable value.
    */
-  app: (app: App) => AppSettingValue<G> | null;
+  app: (app: App) => Promisable<OwnAppSettingValue<G> | null>;
 }
 
 export const appSettingGroups: {
@@ -104,7 +127,7 @@ export const appSettingGroups: {
       secrets: { password: argv.databasePassword },
     }),
     // Apps never choose their database server. The deployment configuration may give one to the
-    // path of a new app, which the path level holds.
+    // path of a new app, which resolveAppSetting takes as the app's value.
     attributes: [],
     app: () => null,
   },
@@ -150,6 +173,55 @@ export const appSettingGroups: {
           }
         : null,
   },
+  login: {
+    schema: {
+      type: 'object',
+      required: [
+        'issuer',
+        'clientId',
+        'clientSecret',
+        'name',
+        'icon',
+        'scope',
+        'groupClaim',
+        'trustEmail',
+      ],
+      additionalProperties: false,
+      properties: {
+        issuer: { type: 'string', format: 'uri' },
+        clientId: { type: 'string', minLength: 1 },
+        clientSecret: { type: 'string', minLength: 1 },
+        name: { type: 'string', minLength: 1 },
+        icon: { type: 'string', minLength: 1 },
+        scope: { type: 'string', pattern: '(^|\\s)openid(\\s|$)' },
+        groupClaim: { type: 'string', minLength: 1 },
+        trustEmail: { type: 'boolean' },
+      },
+    },
+    secrets: ['clientSecret'],
+    defaults: {
+      icon: 'user',
+      scope: 'openid email profile',
+      groupClaim: 'groups',
+      trustEmail: false,
+    },
+    attributes: ['id'],
+    async app({ id }) {
+      const { AppOAuth2Secret } = await getAppDB(id);
+      const secrets = (
+        await AppOAuth2Secret.findAll({
+          attributes: ['clientSecret', 'icon', 'id', 'name'],
+          order: [['id', 'ASC']],
+        })
+      ).filter(({ clientSecret }) => !isSecretIncomplete(clientSecret));
+      return secrets.length
+        ? {
+            value: secrets.map(({ icon, id: secretId, name }) => ({ icon, id: secretId, name })),
+            secrets: {},
+          }
+        : null;
+    },
+  },
 };
 
 const validator = new Validator();
@@ -159,7 +231,7 @@ const validator = new Validator();
  *
  * Each group is a mapping of an optional `value` and an optional `locked`. A property of a value
  * whose name ends in `File` names the file which holds the property without the suffix, such as
- * `passwordFile` for `password`.
+ * `passwordFile` for `password`. A value gets the defaults of the properties it leaves out.
  *
  * @param groups The setting groups as parsed from YAML.
  * @param level The level of the groups in error messages, such as `organization example`.
@@ -176,12 +248,13 @@ export async function parseAppSettings(groups: unknown, level: string): Promise<
           if (!Object.hasOwn(appSettingGroups, group)) {
             throw new Error(`Unknown app setting group ${group} for ${level}.`);
           }
-          const { schema, secrets } = appSettingGroups[group as InheritedAppSettingGroup];
+          const { defaults, schema, secrets } = appSettingGroups[group as InheritedAppSettingGroup];
           const definition = setting?.value;
           const value =
             definition && typeof definition === 'object'
-              ? Object.fromEntries(
-                  await Promise.all(
+              ? Object.fromEntries([
+                  ...Object.entries(defaults ?? {}),
+                  ...(await Promise.all(
                     Object.entries(definition).map(async ([key, property]) =>
                       key.endsWith('File')
                         ? [
@@ -190,8 +263,8 @@ export async function parseAppSettings(groups: unknown, level: string): Promise<
                           ]
                         : [key, property],
                     ),
-                  ),
-                )
+                  )),
+                ])
               : definition;
           const result = validator.validate(
             { ...setting, value },
@@ -227,10 +300,70 @@ export async function parseAppSettings(groups: unknown, level: string): Promise<
 }
 
 /**
- * Resolve the value which an app uses for a setting group.
+ * Resolve the value which an app inherits for a setting group, ignoring the app's own value.
  *
  * A level replaces the whole group, so all values of a group always come from the same level. A
- * locked server value wins, then a locked organization value, then the app's own value, then the
+ * locked server value wins, then the organization's value, then the server's.
+ *
+ * @param group The setting group.
+ * @param app The app, loaded with its `OrganizationId`.
+ * @param transaction The transaction to read the deployment values in.
+ * @returns The value the app inherits, or `null` if no level has one.
+ */
+async function resolveInherited<G extends InheritedAppSettingGroup>(
+  group: G,
+  app: App,
+  transaction?: Transaction | null,
+): Promise<InheritedAppSettingWithSecrets<G> | null> {
+  const definition = appSettingGroups[group];
+  const rows = await DeploymentAppSetting.findAll({
+    attributes: ['OrganizationId', 'value', 'secrets', 'locked'],
+    where: { group, OrganizationId: { [Op.or]: [null, app.OrganizationId] }, path: null },
+    transaction,
+  });
+  const read = ({ secrets, value }: DeploymentAppSetting): AppSettingValue<G> => ({
+    value: value as unknown as InheritedAppSettings[G],
+    secrets: secrets ? JSON.parse(decrypt(secrets, argv.aesSecret)) : {},
+  });
+  const serverRow = rows.find(({ OrganizationId }) => !OrganizationId);
+  const organizationRow = rows.find(({ OrganizationId }) => OrganizationId);
+  const serverValue = definition.server
+    ? definition.server()
+    : serverRow?.value
+      ? read(serverRow)
+      : null;
+  const server: InheritedAppSettingWithSecrets<G> | null = serverValue && {
+    source: 'server',
+    ...serverValue,
+    locked: Boolean(serverRow?.locked),
+  };
+  if (server?.locked || !organizationRow) {
+    return server;
+  }
+  return { source: 'organization', ...read(organizationRow), locked: organizationRow.locked };
+}
+
+/**
+ * Resolve the value which an app inherits for a setting group, ignoring the app's own value.
+ *
+ * @param group The setting group.
+ * @param appId The ID of the app.
+ * @returns The value the app inherits, or `null` if no level has one.
+ */
+export async function resolveInheritedAppSetting<G extends InheritedAppSettingGroup>(
+  group: G,
+  appId: number,
+): Promise<InheritedAppSettingWithSecrets<G> | null> {
+  return resolveInherited(
+    group,
+    await App.findByPk(appId, { attributes: ['OrganizationId'], rejectOnEmpty: true }),
+  );
+}
+
+/**
+ * Resolve the value which an app uses for a setting group.
+ *
+ * A locked server value wins, then a locked organization value, then the app's own value, then the
  * value which the deployment configuration gives the app's path, then the organization's, then the
  * server's. A locked level ignores the app's own value without removing it, so the app uses it
  * again once the level is unlocked.
@@ -253,46 +386,25 @@ export async function resolveAppSetting<G extends InheritedAppSettingGroup>(
     rejectOnEmpty: true,
     transaction,
   });
-  const rows = await DeploymentAppSetting.findAll({
-    attributes: ['OrganizationId', 'path', 'value', 'secrets', 'locked'],
-    where: {
-      group,
-      [Op.or]: [
-        { OrganizationId: null },
-        { OrganizationId: app.OrganizationId, path: { [Op.or]: [null, app.path] } },
-      ],
-    },
-    transaction,
-  });
-  const read = ({ secrets, value }: DeploymentAppSetting): AppSettingValue<G> => ({
-    value: value as unknown as InheritedAppSettings[G],
-    secrets: secrets ? JSON.parse(decrypt(secrets, argv.aesSecret)) : {},
-  });
-  const serverRow = rows.find(({ OrganizationId }) => !OrganizationId);
-  const organizationRow = rows.find(({ OrganizationId, path }) => OrganizationId && !path);
-  const pathRow = rows.find(({ path }) => path);
-  const serverValue = definition.server
-    ? definition.server()
-    : serverRow?.value
-      ? read(serverRow)
-      : null;
-  const server: AppSettingWithSecrets<G> | null = serverValue && {
-    source: 'server',
-    ...serverValue,
-    locked: Boolean(serverRow?.locked),
-  };
-  if (server?.locked) {
-    return server;
+  const inherited = await resolveInherited(group, app, transaction);
+  if (inherited?.locked) {
+    return inherited;
   }
-  const organization: AppSettingWithSecrets<G> | null = organizationRow
-    ? { source: 'organization', ...read(organizationRow), locked: organizationRow.locked }
-    : null;
-  if (organization?.locked) {
-    return organization;
-  }
-  const own = definition.app(app) ?? (pathRow && read(pathRow));
+  const own = await definition.app(app);
   if (own) {
     return { source: 'app', ...own, locked: false };
   }
-  return organization ?? server;
+  const pathRow = await DeploymentAppSetting.findOne({
+    attributes: ['value', 'secrets'],
+    where: { group, OrganizationId: app.OrganizationId, path: app.path },
+    transaction,
+  });
+  return pathRow
+    ? {
+        source: 'app',
+        value: pathRow.value as unknown as OwnAppSettings[G],
+        secrets: pathRow.secrets ? JSON.parse(decrypt(pathRow.secrets, argv.aesSecret)) : {},
+        locked: false,
+      }
+    : inherited;
 }

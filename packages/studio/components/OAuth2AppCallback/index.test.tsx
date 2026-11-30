@@ -1,5 +1,5 @@
 import { render } from '@testing-library/react';
-import axios, { AxiosError } from 'axios';
+import axios, { AxiosError, type InternalAxiosRequestConfig } from 'axios';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 
@@ -76,3 +76,57 @@ it.each([
     });
   },
 );
+
+it('should complete a login through the inherited provider with its state and issuer', async () => {
+  let request: InternalAxiosRequestConfig;
+  axios.defaults.adapter = (config) => {
+    request = config;
+    return Promise.resolve({
+      config,
+      data: { code: 'app-code' },
+      headers: {},
+      status: 200,
+      statusText: '',
+    });
+  };
+
+  render(
+    <MemoryRouter
+      initialEntries={['/callback?code=provider-code&state=provider-state&iss=https://idp.example']}
+    >
+      <OAuth2AppCallback
+        session={{
+          appRequest: String(
+            new URLSearchParams({
+              client_id: 'app:42',
+              redirect_uri: 'https://app.example/Callback',
+              scope: 'email openid',
+              state: 'app-state',
+            }),
+          ),
+          authorizationUrl: 'https://idp.example/authorize?state=provider-state',
+          id: 'inherited',
+          redirect: '',
+          state: 'provider-state',
+        }}
+      />
+    </MemoryRouter>,
+  );
+
+  await vi.waitFor(() => {
+    expect(window.location.assign).toHaveBeenCalledWith(
+      'https://app.example/Callback?code=app-code&state=app-state',
+    );
+  });
+  expect([request!.url, JSON.parse(request!.data)]).toStrictEqual([
+    '/api/apps/42/login-provider/verify',
+    {
+      code: 'provider-code',
+      iss: 'https://idp.example',
+      redirectUri: 'https://app.example/Callback',
+      scope: 'email openid',
+      state: 'provider-state',
+      timezone: expect.any(String),
+    },
+  ]);
+});

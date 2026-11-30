@@ -40,6 +40,7 @@ import {
   type AppMemberAssignedRole,
   type AppModels,
   type AppOAuth2Authorization,
+  type AppOAuth2Identity,
   type AppSamlAuthorization,
   type GroupMember,
   type OAuth2AuthorizationCode,
@@ -109,6 +110,8 @@ export class AppMemberGlobal extends Model {
   declare GroupMembers: GroupMember[];
 
   declare AppOAuth2Authorizations: AppOAuth2Authorization[];
+
+  declare AppOAuth2Identities: AppOAuth2Identity[];
 
   declare OAuth2AuthorizationCodes: OAuth2AuthorizationCode[];
 
@@ -563,6 +566,7 @@ export function createAppMemberModel(sequelize: Sequelize): typeof AppMemberGlob
       });
       AppMember.hasMany(models.GroupMember);
       AppMember.hasMany(models.AppOAuth2Authorization);
+      AppMember.hasMany(models.AppOAuth2Identity);
       AppMember.hasMany(models.AppMemberEmailAuthorization);
       AppMember.hasMany(models.OAuth2AuthorizationCode, {
         onDelete: 'CASCADE',

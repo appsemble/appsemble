@@ -481,6 +481,73 @@
               "type": "boolean"
             }
           }
+        },
+        "login": {
+          "description": "The OpenID Connect provider through which app members log in.",
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["value"],
+          "properties": {
+            "value": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["issuer", "clientId", "clientSecretRef", "name"],
+              "properties": {
+                "issuer": {
+                  "description": "The OpenID Connect issuer, from which the endpoints are discovered.",
+                  "type": "string",
+                  "format": "uri"
+                },
+                "clientId": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "clientSecretRef": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": ["name", "key"],
+                  "properties": {
+                    "name": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "key": {
+                      "type": "string",
+                      "minLength": 1
+                    }
+                  }
+                },
+                "name": {
+                  "description": "The label of the login button.",
+                  "type": "string",
+                  "minLength": 1
+                },
+                "icon": {
+                  "description": "The Font Awesome icon of the login button. Defaults to `user`.",
+                  "type": "string",
+                  "minLength": 1
+                },
+                "scope": {
+                  "description": "The scope to request, which must contain `openid`. Defaults to `openid email profile`.",
+                  "type": "string",
+                  "pattern": "(^|\\s)openid(\\s|$)"
+                },
+                "groupClaim": {
+                  "description": "The claim which holds the groups of the user. Defaults to `groups`.",
+                  "type": "string",
+                  "minLength": 1
+                },
+                "trustEmail": {
+                  "description": "Log in a user whose verified email address belongs to an app member as that member. Defaults to `false`.",
+                  "type": "boolean"
+                }
+              }
+            },
+            "locked": {
+              "description": "Log in the members of all apps through this provider.",
+              "type": "boolean"
+            }
+          }
         }
       }
     },
@@ -607,6 +674,73 @@
               },
               "locked": {
                 "description": "Refuse the apps of the organization an SMTP connection of their own.",
+                "type": "boolean"
+              }
+            }
+          },
+          "login": {
+            "description": "The OpenID Connect provider through which app members log in.",
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["value"],
+            "properties": {
+              "value": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["issuer", "clientId", "clientSecretRef", "name"],
+                "properties": {
+                  "issuer": {
+                    "description": "The OpenID Connect issuer, from which the endpoints are discovered.",
+                    "type": "string",
+                    "format": "uri"
+                  },
+                  "clientId": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "clientSecretRef": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": ["name", "key"],
+                    "properties": {
+                      "name": {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      "key": {
+                        "type": "string",
+                        "minLength": 1
+                      }
+                    }
+                  },
+                  "name": {
+                    "description": "The label of the login button.",
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "icon": {
+                    "description": "The Font Awesome icon of the login button. Defaults to `user`.",
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "scope": {
+                    "description": "The scope to request, which must contain `openid`. Defaults to `openid email profile`.",
+                    "type": "string",
+                    "pattern": "(^|\\s)openid(\\s|$)"
+                  },
+                  "groupClaim": {
+                    "description": "The claim which holds the groups of the user. Defaults to `groups`.",
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "trustEmail": {
+                    "description": "Log in a user whose verified email address belongs to an app member as that member. Defaults to `false`.",
+                    "type": "boolean"
+                  }
+                }
+              },
+              "locked": {
+                "description": "Log in the members of all apps of the organization through this provider.",
                 "type": "boolean"
               }
             }
