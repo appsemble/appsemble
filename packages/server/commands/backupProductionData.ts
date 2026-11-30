@@ -44,7 +44,8 @@ export function builder(yargs: Argv): Argv {
  * @param path The file to write the gzipped dump to.
  */
 async function dumpDatabase(connectionString: string, path: string): Promise<void> {
-  const dump = spawn('pg_dump', [`--dbname=${connectionString}`], {
+  // A dump without owners restores onto a server which lacks the roles of the source server.
+  const dump = spawn('pg_dump', [`--dbname=${connectionString}`, '--no-owner'], {
     stdio: ['ignore', 'pipe', 'pipe'],
   });
 
