@@ -500,6 +500,7 @@ describe('inherited login provider', () => {
 
   it('should log in a member by email address only through a provider trusted with it', async () => {
     const jane = await createTestAppMember(app.id, 'jane@example.com');
+    await jane.update({ emailVerified: true });
 
     const untrusted = await login();
     await setProvider({ trustEmail: true });
@@ -508,11 +509,20 @@ describe('inherited login provider', () => {
   });
 
   it('should not log in a member by an unverified email address', async () => {
-    await createTestAppMember(app.id, 'jane@example.com');
+    const jane = await createTestAppMember(app.id, 'jane@example.com');
+    await jane.update({ emailVerified: true });
     await setProvider({ trustEmail: true });
     idTokenClaims = { email_verified: false };
 
     expect((await login()).status).toBe(403);
+  });
+
+  it('should not log in a member by an email address which the member did not verify', async () => {
+    // Anyone can register an app member with the email address of someone else.
+    await createTestAppMember(app.id, 'jane@example.com');
+    await setProvider({ trustEmail: true });
+
+    expect((await login()).status).toBe(409);
   });
 
   it('should offer the inherited login to link an account of a member who used it', async () => {

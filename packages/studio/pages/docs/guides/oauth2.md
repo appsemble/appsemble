@@ -69,9 +69,9 @@ A user whose email address belongs to an app member, such as an invited member, 
 accounts: they log in once with another login method of that member. Linking requires an email
 address that the inherited provider verified. Once linked, the user logs in through the inherited
 provider directly. If the system administrator sets `trustEmail` for the provider, the accounts are
-linked without asking: a user whose verified email address belongs to an app member logs in as that
-member. This also keeps the members whom the provider gives another subject, such as after an issuer
-change or with a subject per client.
+linked without asking: a user whose verified email address belongs to an app member who verified it
+too logs in as that member. This also keeps the members whom the provider gives another subject,
+such as after an issuer change or with a subject per client.
 
 ### Locked login provider
 

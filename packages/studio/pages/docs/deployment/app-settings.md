@@ -59,16 +59,16 @@ An organization SMTP server may use a private address.
 
 The `login` group has these fields at both levels.
 
-| Field          | Required | Description                                                                                                       |
-| -------------- | -------- | ----------------------------------------------------------------------------------------------------------------- |
-| `issuer`       | Yes      | The OpenID Connect issuer. The server discovers the endpoints of the provider from it.                            |
-| `clientId`     | Yes      | The client ID of the apps at the provider.                                                                        |
-| `clientSecret` | Yes      | The client secret of the apps at the provider.                                                                    |
-| `name`         | Yes      | The label of the login button.                                                                                    |
-| `icon`         | No       | The Font Awesome icon of the login button. Defaults to `user`.                                                    |
-| `scope`        | No       | The scope to request, which must contain `openid`. Defaults to `openid email profile`.                            |
-| `groupClaim`   | No       | The claim which holds the groups of the user. Defaults to `groups`.                                               |
-| `trustEmail`   | No       | Whether a user whose verified email address belongs to an app member logs in as that member. Defaults to `false`. |
+| Field          | Required | Description                                                                                         |
+| -------------- | -------- | --------------------------------------------------------------------------------------------------- |
+| `issuer`       | Yes      | The OpenID Connect issuer. The server discovers the endpoints of the provider from it.              |
+| `clientId`     | Yes      | The client ID of the apps at the provider.                                                          |
+| `clientSecret` | Yes      | The client secret of the apps at the provider.                                                      |
+| `name`         | Yes      | The label of the login button.                                                                      |
+| `icon`         | No       | The Font Awesome icon of the login button. Defaults to `user`.                                      |
+| `scope`        | No       | The scope to request, which must contain `openid`. Defaults to `openid email profile`.              |
+| `groupClaim`   | No       | The claim which holds the groups of the user. Defaults to `groups`.                                 |
+| `trustEmail`   | No       | Whether a user logs in as the app member with the same verified email address. Defaults to `false`. |
 
 Register `https://<studio-host>/callback` as a redirect URI of the client at the provider, where
 `<studio-host>` is the host of Appsemble Studio. The server logs users in with the authorization
@@ -78,10 +78,10 @@ the provider has one. The provider must return the email address of the user.
 
 Without `trustEmail`, a user whose email address belongs to an app member is asked to link the
 accounts by logging in once with another login method of that member. `trustEmail: true` skips this
-when the provider verified the email address, as `trustEmail` of a Keycloak identity provider does.
-It keeps members whom the provider gives another subject, such as after an issuer change, or when
-Microsoft Entra ID gives the inherited client another subject than the app's own OAuth2 secret. Only
-set it for a provider which verifies the email addresses of its users.
+when both the provider and the app member verified the email address: the user logs in as that
+member. It keeps members whom the provider gives another subject, such as after an issuer change, or
+when Microsoft Entra ID gives the inherited client another subject than the app's own OAuth2 secret.
+Only set it for a provider which verifies the email addresses of its users.
 
 A locked `login` makes every app of its level log users in through the provider. It leaves the other
 login methods of the apps on, such as SAML, Appsemble login and password login.

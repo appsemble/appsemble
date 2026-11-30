@@ -137,11 +137,14 @@ export async function verifyAppLoginProviderCode(ctx: Context): Promise<void> {
         order: [['created', 'ASC']],
       })
     )?.AppMember;
-  // A provider trusted with email addresses finds a member by a verified email address.
+  // A provider trusted with email addresses finds a member by an email address which both the
+  // provider and the member verified.
   if (!appMember && provider.value.trustEmail && emailVerified) {
     appMember =
-      (await AppMember.findOne({ where: { email, ephemeral: false }, attributes: ['id'] })) ??
-      undefined;
+      (await AppMember.findOne({
+        where: { email, emailVerified: true, ephemeral: false },
+        attributes: ['id'],
+      })) ?? undefined;
   }
 
   function saveIdentity(member?: AppMember): Promise<unknown> {
