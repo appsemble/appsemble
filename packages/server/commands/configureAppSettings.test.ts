@@ -7,7 +7,12 @@ import { promisify } from 'node:util';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { App, getDB, Organization } from '../models/index.js';
-import { type AppSettingWithSecrets, resolveAppSetting } from '../utils/appSettings.js';
+import {
+  type AppSettingWithSecrets,
+  type InheritedAppSettingWithSecrets,
+  resolveAppSetting,
+  resolveInheritedAppSetting,
+} from '../utils/appSettings.js';
 import { setArgv } from '../utils/argv.js';
 
 const aesSecret = 'app-settings-test-key';
@@ -95,6 +100,28 @@ async function resolveEmail(
   }
 }
 
+/**
+ * Resolve the login provider which an app of an organization inherits.
+ *
+ * @param OrganizationId The organization of the app.
+ * @returns The login provider the app inherits.
+ */
+async function resolveLogin(
+  OrganizationId: string,
+): Promise<InheritedAppSettingWithSecrets<'login'> | null> {
+  const app = await App.create({
+    OrganizationId,
+    definition: { name: 'Parking permits', defaultPage: 'Home' },
+    vapidPublicKey: 'a',
+    vapidPrivateKey: 'b',
+  });
+  try {
+    return await resolveInheritedAppSetting('login', app.id);
+  } finally {
+    await app.destroy({ force: true });
+  }
+}
+
 describe('configure-app-settings', () => {
   beforeEach(async () => {
     setArgv({ aesSecret, smtpHost: 'smtp.appsemble.example' });
@@ -159,6 +186,63 @@ describe('configure-app-settings', () => {
       source: 'server',
       locked: true,
       value: { host: 'smtp.appsemble.example' },
+    });
+  });
+
+  it('gives all apps the login provider of the server with its defaults', async () => {
+    await configure({
+      server: {
+        login: {
+          value: {
+            issuer: 'https://login.appsemble.example/realms/apps',
+            clientId: 'appsemble-apps',
+            clientSecretFile: passwordFile,
+            name: 'Appsemble account',
+          },
+          locked: true,
+        },
+      },
+    });
+
+    expect(await resolveLogin('amsterdam')).toStrictEqual({
+      source: 'server',
+      locked: true,
+      value: {
+        issuer: 'https://login.appsemble.example/realms/apps',
+        clientId: 'appsemble-apps',
+        name: 'Appsemble account',
+        icon: 'user',
+        scope: 'openid email profile',
+        groupClaim: 'groups',
+        trustEmail: false,
+      },
+      secrets: { clientSecret: 'smtp-password' },
+    });
+  });
+
+  it('gives the apps of an organization its login provider', async () => {
+    await configure({
+      organizations: {
+        amsterdam: {
+          login: {
+            value: {
+              issuer: 'https://login.amsterdam.example/realms/apps',
+              clientId: 'amsterdam-apps',
+              clientSecretFile: passwordFile,
+              name: 'Amsterdam account',
+              icon: 'building',
+              scope: 'openid email',
+              groupClaim: 'roles',
+              trustEmail: true,
+            },
+          },
+        },
+      },
+    });
+
+    expect(await resolveLogin('amsterdam')).toMatchObject({
+      source: 'organization',
+      value: { icon: 'building', scope: 'openid email', groupClaim: 'roles', trustEmail: true },
     });
   });
 

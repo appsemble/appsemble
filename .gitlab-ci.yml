@@ -1121,6 +1121,13 @@ e2e studio oidc:
     - printf '%s' "$APPSEMBLE_SSL_CRT_E2E" | base64 -d >> /tmp/keycloak.crt
     - export NODE_EXTRA_CA_CERTS=/tmp/keycloak.crt
 
+e2e inherited oidc:
+  extends: e2e studio oidc
+  variables:
+    KEYCLOAK_PROTOCOL: inherited-oidc
+    # The test applies the app settings with the database and the AES key of the server.
+    AES_SECRET: secret
+
 # Apps under SLA are supported through Appsemble core changes
 e2e SLA apps:
   allow_failure: false

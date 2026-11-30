@@ -22,6 +22,10 @@ import {
   createAppOAuth2AuthorizationModel,
 } from './apps/AppOAuth2Authorization.js';
 import {
+  type AppOAuth2IdentityGlobal as AppOAuth2Identity,
+  createAppOAuth2IdentityModel,
+} from './apps/AppOAuth2Identity.js';
+import {
   type AppOAuth2SecretGlobal as AppOAuth2Secret,
   createAppOAuth2SecretModel,
 } from './apps/AppOAuth2Secret.js';
@@ -148,6 +152,7 @@ export {
   AppEmailQuotaLog,
   type AppInvite,
   type AppOAuth2Authorization,
+  type AppOAuth2Identity,
   type AppOAuth2Secret,
   type AppMemberEmailAuthorization,
   AppRating,
@@ -314,6 +319,7 @@ export interface AppModels {
   AppMemberAssignedRole: Repository<AppMemberAssignedRole>;
   AppMemberEmailAuthorization: Repository<AppMemberEmailAuthorization>;
   AppOAuth2Authorization: Repository<AppOAuth2Authorization>;
+  AppOAuth2Identity: Repository<AppOAuth2Identity>;
   AppOAuth2Secret: Repository<AppOAuth2Secret>;
   AppSamlAuthorization: Repository<AppSamlAuthorization>;
   AppSamlSecret: Repository<AppSamlSecret>;
@@ -518,6 +524,7 @@ export async function initAppDB(
       AppMemberEmailAuthorization: createAppMemberEmailAuthorizationModel(appDB),
       Meta: createAppMetaModel(appDB),
       AppOAuth2Authorization: createAppOAuth2AuthorizationModel(appDB),
+      AppOAuth2Identity: createAppOAuth2IdentityModel(appDB),
       AppOAuth2Secret: createAppOAuth2SecretModel(appDB),
       AppSamlAuthorization: createAppSamlAuthorizationModel(appDB),
       AppSamlSecret: createAppSamlSecretModel(appDB),

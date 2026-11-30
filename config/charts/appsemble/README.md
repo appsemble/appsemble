@@ -202,7 +202,7 @@ Apps inherit some settings unless they set their own. A setting has three levels
 organization and the app. `appSettings` holds the server level of the whole installation, and
 `organizationAppSettings` holds the organization level, keyed by organization ID. Each level holds
 setting groups, each with a `value` and an optional `locked`. A secret in a value is a reference to
-a Kubernetes Secret, such as `passwordRef` for `password`.
+a Kubernetes Secret, such as `passwordRef` for `password` and `clientSecretRef` for `clientSecret`.
 
 ```yaml
 appSettings:
@@ -223,6 +223,15 @@ organizationAppSettings:
         from: noreply@example.com
         name: Example
       locked: true
+    login:
+      value:
+        issuer: https://login.example.com/realms/example
+        clientId: appsemble
+        clientSecretRef:
+          name: example-login
+          key: client-secret
+        name: Example account
+        groupClaim: roles
 ```
 
 An app uses its own value, else its organization's, else the server's. A locked level wins over the
@@ -236,6 +245,12 @@ needs `from`. `name` is the sender name of emails which neither the app nor the 
 An organization connection may use a private address. The server value of `email` is the connection
 in `smtpSecret`, so `appSettings.email` only takes `locked`, which requires the `host` of
 `smtpSecret`.
+
+`login` is the OpenID Connect provider through which app members log in. It requires `issuer`,
+`clientId`, `clientSecretRef` and `name`, the label of the login button, and takes `icon`, `scope`,
+`groupClaim` and `trustEmail`. With `trustEmail: true`, a login whose verified email address belongs
+to an app member logs in as that member instead of asking to link the accounts. `appSettings.login`
+sets the server value the same way, with a `value` and an optional `locked`.
 
 A Job stores both values in the database with the server command `configure-app-settings` after each
 install, upgrade and rollback; each organization must exist. Removing an organization or a group
