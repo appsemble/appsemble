@@ -32,7 +32,7 @@ interface BodyParserOptions {
 
 function bodyParser({ resolveUpload }: BodyParserOptions = {}): Plugin {
   const plugin = koaBodyParser({
-    ignore: ['acceptPayment', 'acceptAppPayment'],
+    ignore: ['acceptPayment', 'acceptAppPayment', 'importApp'],
     parsers: {
       'application/scim+json': jsonParser,
       'application/x-www-form-urlencoded': xWwwFormUrlencodedParser,

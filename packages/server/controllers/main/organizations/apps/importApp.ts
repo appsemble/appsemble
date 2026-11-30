@@ -87,7 +87,6 @@ function createUnpacker(
 export async function importApp(ctx: Context): Promise<void> {
   const {
     pathParams: { organizationId },
-    request: { body: importFile },
   } = ctx;
 
   await checkUserOrganizationPermissions({
@@ -95,6 +94,8 @@ export async function importApp(ctx: Context): Promise<void> {
     organizationId,
     requiredPermissions: [OrganizationPermission.CreateApps],
   });
+  // The body parser skips this operation, so the zip is only buffered for permitted users.
+  const importFile = await buffer(ctx.req);
 
   let result: Partial<App> = {};
   const unpack = createUnpacker(ctx, maxUnpackedSize);

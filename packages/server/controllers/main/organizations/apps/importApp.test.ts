@@ -1,5 +1,7 @@
 import { createHash } from 'node:crypto';
+import { once } from 'node:events';
 import { mkdtemp, readdir, rm } from 'node:fs/promises';
+import { type IncomingMessage, request as httpRequest } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { Readable } from 'node:stream';
@@ -110,6 +112,29 @@ describe('importApp', () => {
         "statusCode": 403,
       }
     `);
+  });
+
+  it('should refuse a user with insufficient permissions before receiving the zip', async () => {
+    vi.useRealTimers();
+    await OrganizationMember.update({ role: 'Member' }, { where: { UserId: user.id } });
+    const { access_token: accessToken } = authorizeStudio();
+    // The announced body is never sent, so only a response that does not wait for it arrives.
+    const upload = httpRequest(
+      new URL(`/api/organizations/${organization.id}/apps/import`, request.defaults.baseURL),
+      {
+        method: 'POST',
+        headers: {
+          authorization: `Bearer ${accessToken}`,
+          'content-length': 2 ** 20,
+          'content-type': 'application/zip',
+        },
+      },
+    );
+    upload.flushHeaders();
+    const [response] = (await once(upload, 'response')) as [IncomingMessage];
+    upload.destroy();
+
+    expect(response.statusCode).toBe(403);
   });
 
   it('should allow a user with sufficient permissions to import an App', async () => {
