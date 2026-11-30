@@ -135,7 +135,7 @@ export const appSettingGroups: {
               secure: Boolean(argv.smtpSecure),
               ...(argv.smtpUser ? { user: argv.smtpUser } : {}),
               ...(argv.smtpFrom
-                ? { from: (addrs.parseOneAddress(argv.smtpFrom) as ParsedMailbox).address }
+                ? { from: (addrs.parseOneAddress(argv.smtpFrom) as ParsedMailbox | null)?.address }
                 : {}),
             },
             secrets: argv.smtpPass ? { password: argv.smtpPass } : {},

@@ -196,7 +196,7 @@ and `oidc`, the organization's own provider, and defaults to all of them. Group 
 exactly, and permissions from multiple mapped roles combine across the organization. Staff without a
 matching group have no organization access.
 
-### Organization app settings
+### Inherited app settings
 
 Apps inherit some settings unless they set their own. A setting has three levels: the server, the
 organization and the app. `appSettings` holds the server level of the whole installation, and
@@ -226,7 +226,7 @@ organizationAppSettings:
 ```
 
 An app uses its own value, else its organization's, else the server's. A locked level wins over the
-levels below it: Studio then refuses an app value of its own, and the server ignores app values
+levels below it: the API then refuses an app value of its own, and the server ignores app values
 stored earlier until the level is unlocked. A level always replaces a whole group, so a password and
 its user come from the same level.
 
@@ -874,8 +874,8 @@ upgrade; it needs network access to `remote`, and the install or upgrade fails w
 | `oauthSecret`                               | `nil`                          | The secret which holds client ids and client secrets for OAuth2 providers.                                                                |
 | `organizationSso`                           | `{}`                           | Deployment-managed organization SSO settings and Kubernetes client-secret references.                                                     |
 | `organizationSsoIssuers`                    | `[]`                           | OpenID Connect issuers which organization Owners may configure for single sign-on in Studio.                                              |
-| `appSettings`                               | `{}`                           | The server values and locks of the settings which apps inherit. See [Organization app settings](#organization-app-settings).              |
-| `organizationAppSettings`                   | `{}`                           | Settings which the apps of an organization, or a single app, inherit. See [Organization app settings](#organization-app-settings).        |
+| `appSettings`                               | `{}`                           | The server values and locks of the settings which apps inherit. See [Inherited app settings](#inherited-app-settings).                    |
+| `organizationAppSettings`                   | `{}`                           | Settings which the apps of an organization, or a single app, inherit. See [Inherited app settings](#inherited-app-settings).              |
 | `provision`                                 | `nil`                          | The organization, service account and user to provision. See [Provisioning](#provisioning).                                               |
 | `sentry.allowedDomains`                     | `[]`                           | A list of domains on which Sentry integration will be enabled. Wildcards are supported.                                                   |
 | `sentry.secret`                             | `nil`                          | The secret from which to read the [Sentry] DSN.                                                                                           |

@@ -1152,6 +1152,14 @@ describe('Mailer', () => {
       expect(serverSmtp.message).toContain('From: Appsemble <noreply@appsemble.example>');
     });
 
+    it('should send email of an app through the server when the server sender address is unparsable', async () => {
+      setArgv({ ...argv, smtpFrom: 'Appsemble <noreply@appsemble.example' });
+
+      await sendAppEmail();
+
+      expect(serverSmtp.message).toContain('Subject: Your permit');
+    });
+
     it('should send through the organization when the app has an SMTP host without a user and password', async () => {
       const smtp = await receiveEmail();
       await setOrganizationConnection(smtp.port);
