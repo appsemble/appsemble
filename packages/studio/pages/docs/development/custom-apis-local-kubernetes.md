@@ -147,7 +147,7 @@ Finally we can install the chart.
 helm install \
     --namespace appsemble \
     appsemble `# name with which the deployment will be registered in helm` \
-    appsemble/appsemble \
+    oci://registry.gitlab.com/appsemble/appsemble/charts/appsemble \
     --set 'ingress.host=appsemble' `# absolutely necessary, this is the hostname you'll access the studio from` \
     `# if you don’t want to use SSL locally` \
     --set  'ingress.annotations.nginx\.ingress\.kubernetes\.io/ssl-redirect="false"' \
@@ -395,7 +395,7 @@ pages:
   - name: Test
     blocks:
       - type: button-list
-        version: 0.42.3
+        version: 0.42.5
         actions:
           handle:
             type: request

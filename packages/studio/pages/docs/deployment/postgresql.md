@@ -124,7 +124,8 @@ Both are the chart defaults, so the chart needs no PostgreSQL values at all:
 ```sh copy
 kubectl apply -f cluster.yaml
 kubectl wait --for=condition=Ready cluster.postgresql.cnpg.io/appsemble-postgresql --timeout=10m
-helm install my-appsemble appsemble/appsemble --set 'ingress.host=my-appsemble.example.com'
+helm install my-appsemble oci://registry.gitlab.com/appsemble/appsemble/charts/appsemble \
+  --set 'ingress.host=my-appsemble.example.com'
 ```
 
 Use another cluster name, database or owner by setting the matching `postgresql` values.

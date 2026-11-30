@@ -73,7 +73,7 @@ pages:
   - name: Updates
     blocks:
       - type: html
-        version: 0.42.3
+        version: 0.42.5
         parameters:
           placeholders:
             headerContent: Grand Restaurant
