@@ -137,6 +137,28 @@ describe('importApp', () => {
     expect(response.statusCode).toBe(403);
   });
 
+  it('should refuse a file that is not a zip', async () => {
+    vi.useRealTimers();
+    authorizeStudio();
+
+    const response = await request.post(
+      `/api/organizations/${organization.id}/apps/import`,
+      'not a zip',
+      { headers: { 'Content-Type': 'application/zip' } },
+    );
+
+    expect(response).toMatchInlineSnapshot(`
+      HTTP/1.1 400 Bad Request
+      Content-Type: application/json; charset=utf-8
+
+      {
+        "error": "Bad Request",
+        "message": "The imported file is not a valid zip file",
+        "statusCode": 400,
+      }
+    `);
+  });
+
   it('should allow a user with sufficient permissions to import an App', async () => {
     const appDefinition = {
       name: 'Test App',

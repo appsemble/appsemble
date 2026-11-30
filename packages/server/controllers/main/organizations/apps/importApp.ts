@@ -17,6 +17,7 @@ import {
   hashFile,
   replaceAssetFunctions,
   type TempFile,
+  throwKoaError,
   uploadS3File,
 } from '@appsemble/node-utils';
 import {
@@ -100,7 +101,9 @@ export async function importApp(ctx: Context): Promise<void> {
   let result: Partial<App> = {};
   const unpack = createUnpacker(ctx, maxUnpackedSize);
   // TODO: assert that some file/folder structure is present in the zip file
-  const zip = await JSZip.loadAsync(importFile);
+  const zip = await JSZip.loadAsync(importFile).catch(() =>
+    throwKoaError(ctx, 400, 'The imported file is not a valid zip file'),
+  );
   try {
     const definitionFile = zip.file('app-definition.yaml');
     assertKoaCondition(
