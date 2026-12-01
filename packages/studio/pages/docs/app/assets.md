@@ -124,8 +124,7 @@ patch resources, and on the assets and resources pages of the Studio, they send 
 chunks until the rest of the request fits in one chunk.
 
 A chunk that fails is sent again from where the server left off, for about two minutes, so an upload
-outlasts a restart of the server or a brief loss of the network. When an optimistic resource update
-retries, it sends the files it uploaded without uploading them again.
+outlasts a restart of the server or a brief loss of the network.
 
 ## SDK
 
