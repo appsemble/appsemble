@@ -59,7 +59,7 @@ export interface User extends UserInfo {
 
 export interface Login {
   icon: IconReference;
-  id: number;
+  id: number | 'inherited';
   name: string;
   type: 'oauth2' | 'saml';
 }
@@ -82,7 +82,7 @@ declare global {
       staticAssets?: string[];
       pageManifests: ProjectImplementations;
       vapidPublicKey: string;
-      iconAssetIds: Record<string, string>;
+      assetIds: Record<string, string>;
       id: number;
       definition: AppDefinition;
       demoMode: boolean;

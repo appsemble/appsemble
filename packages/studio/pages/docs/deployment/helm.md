@@ -53,6 +53,13 @@ must contain the external service's password. See the
 [chart's Valkey setup](https://gitlab.com/appsemble/appsemble/-/tree/main/config/charts/appsemble#valkey)
 for both secret contracts and an external service example.
 
+## Provisioning
+
+The chart can create an organization with a [service account](../studio/service-accounts.md) for CI
+deployments, and optionally a first user, after each install and upgrade. It reads their credentials
+from a Kubernetes secret, so the Helm values hold none. See the
+[chart's provisioning settings](https://gitlab.com/appsemble/appsemble/-/tree/main/config/charts/appsemble#provisioning).
+
 ## Cert-manager
 
 Cert-manager is manages TLS certificates in Kubernetes. It can be used to automatically provision
@@ -112,11 +119,11 @@ documentation for more information.
 
 After cert-manager is installed, it will generate secrets with the TLS certificates. Those follow
 the naming convention `<ingress-name>-tls` and `<ingress-name>-tls-wildcard`. In the helm chart,
-ingresses are usually named after the release name, so if you installed Appsemble with
-`--name my-appsemble`, the secrets will be named `my-appsemble-tls` and `my-appsemble-tls-wildcard`.
+ingresses are usually named after the release name, so if you installed Appsemble as `my-appsemble`,
+the secrets will be named `my-appsemble-tls` and `my-appsemble-tls-wildcard`.
 
 ```sh
-helm install --name my-appsemble appsemble/appsemble \
+helm install my-appsemble oci://registry.gitlab.com/appsemble/appsemble/charts/appsemble \
 --set "ingress.clusterIssuer=letsencrypt-prod" \
 --set "ingress.enabled=true" \
 --set "ingress.host=example.com" \
@@ -137,7 +144,7 @@ record on `ingress.host` no longer resolves anything below it. Set the `dns` val
 create an `A` and `AAAA` record for both host names of every organization:
 
 ```sh
-helm install my-appsemble appsemble/appsemble \
+helm install my-appsemble oci://registry.gitlab.com/appsemble/appsemble/charts/appsemble \
 --set "dns.provider=desec" \
 --set "dns.zone=example.com" \
 --set "dns.secret=appsemble-dns" \
@@ -162,7 +169,7 @@ or you’re using a service like Cloudflare), you can force Appsemble to use HTT
 URLs by setting the `forceProtocolHttps` value to `true`.
 
 ```sh
-helm install --name my-appsemble appsemble/appsemble \
+helm install my-appsemble oci://registry.gitlab.com/appsemble/appsemble/charts/appsemble \
 --set "forceProtocolHttps=true"
 # ...
 ```

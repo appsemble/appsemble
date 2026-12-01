@@ -11,6 +11,7 @@ import * as cleanupDemoAppMembers from './commands/cleanupDemoAppMembers.js';
 import * as cleanupExpiredDomains from './commands/cleanupExpiredDomains.js';
 import * as cleanupResourcesAndAssets from './commands/cleanupResourcesAndAssets.js';
 import * as cleanupSoftDeletedRecords from './commands/cleanupSoftDeletedRecords.js';
+import * as configureAppSettings from './commands/configureAppSettings.js';
 import * as configureOrganizationSso from './commands/configureOrganizationSso.js';
 import * as fuzzMigrations from './commands/fuzzMigrations.js';
 import * as health from './commands/health.js';
@@ -24,6 +25,7 @@ import * as restoreDataFromBackup from './commands/restoreDataFromBackup.js';
 import * as runCronJobs from './commands/runCronJobs.js';
 import * as scaleContainers from './commands/scaleContainers.js';
 import * as start from './commands/start.js';
+import * as syncOrganizationBlocks from './commands/syncOrganizationBlocks.js';
 import './types.js';
 import { setArgv } from './utils/argv.js';
 
@@ -109,6 +111,7 @@ const parser = yargs()
   })
   .middleware([setArgv as (...args: Parameters<typeof setArgv>) => void, configureLogger])
   .command(cleanup as CommandModule)
+  .command(configureAppSettings as unknown as CommandModule)
   .command(configureOrganizationSso as unknown as CommandModule)
   .command(reconcile as CommandModule)
   .command(cleanupResourcesAndAssets as CommandModule)
@@ -130,6 +133,7 @@ const parser = yargs()
   .command(backupProductionData as CommandModule)
   .command(cleanupExpiredDomains as CommandModule)
   .command(restoreDataFromBackup as CommandModule)
+  .command(syncOrganizationBlocks as unknown as CommandModule)
   .fail(handleError)
   .help('help', 'Show this help message.')
   .alias('h', 'help')

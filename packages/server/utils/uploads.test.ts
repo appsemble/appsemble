@@ -468,6 +468,14 @@ describe('uploads', () => {
     expect(response.status).toBe(201);
   });
 
+  it('should refuse metadata that does not follow the protocol', async () => {
+    const response = await request.post(`/api/apps/${app.id}/uploads`, undefined, {
+      headers: { ...tus, 'upload-length': '1024', 'upload-metadata': 'filename not-base64!' },
+    });
+
+    expect(response.status).toBe(400);
+  });
+
   it('should refuse uploads above the maximum size', async () => {
     setArgv({ host: 'http://localhost', secret: 'test', uploadMaxSize: 1024 });
 

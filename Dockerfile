@@ -101,7 +101,7 @@ RUN --mount=type=cache,target=/var/cache/apt,sharing=locked \
   && apt-get install --yes --no-install-recommends ca-certificates postgresql-common \
   && /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y \
   && apt-get update \
-  && apt-get install --yes --no-install-recommends postgresql-client-18=18.7-1.pgdg13+2 \
+  && apt-get install --yes --no-install-recommends postgresql-client-18=18.7-1.pgdg13+5 \
     libaom3 libarchive13t64 libcgif0 libde265-0 libexif12 libexpat1 libfontconfig1 \
     libglib2.0-0t64 libhwy1t64 libimagequant0 libjpeg62-turbo liblcms2-2 \
     libpango-1.0-0 libpangocairo-1.0-0 libpng16-16t64 librsvg2-2 \
@@ -126,7 +126,7 @@ ENTRYPOINT ["appsemble-server"]
 CMD ["start"]
 HEALTHCHECK CMD ["appsemble-server", "health"]
 EXPOSE 9999
-ARG version=0.41.0
+ARG version=0.42.5
 ARG date
 ARG commit
 # Reported by `/version`.
@@ -135,7 +135,7 @@ ENV BUILD_TIME="${date}"
 LABEL io.artifacthub.package.alternative-locations="registry.gitlab.com/appsemble/appsemble:${version}"
 LABEL io.artifacthub.package.keywords="app,apps,appsemble,framework,low-code,lowcode"
 LABEL io.artifacthub.package.license="LGPL-3.0-only"
-LABEL io.artifacthub.package.logo-url="https://charts.appsemble.com/icon.svg"
+LABEL io.artifacthub.package.logo-url="https://gitlab.com/appsemble/appsemble/-/raw/${version}/config/assets/logo.svg"
 LABEL io.artifacthub.package.readme-url="https://gitlab.com/appsemble/appsemble/-/raw/${version}/packages/server/README.md"
 LABEL org.opencontainers.image.created="${date}"
 LABEL org.opencontainers.image.description="The open source low-code app building platform"

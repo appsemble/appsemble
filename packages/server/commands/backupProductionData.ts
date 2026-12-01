@@ -44,7 +44,8 @@ export function builder(yargs: Argv): Argv {
  * @param path The file to write the gzipped dump to.
  */
 async function dumpDatabase(connectionString: string, path: string): Promise<void> {
-  const dump = spawn('pg_dump', [`--dbname=${connectionString}`], {
+  // A dump without owners restores onto a server which lacks the roles of the source server.
+  const dump = spawn('pg_dump', [`--dbname=${connectionString}`, '--no-owner'], {
     stdio: ['ignore', 'pipe', 'pipe'],
   });
 
@@ -182,7 +183,7 @@ export async function handler(): Promise<void> {
   // Backup app databases
   // Soft-deleted apps keep their database, which a restore must be able to bring back.
   const apps = await App.findAll({
-    attributes: ['id', 'dbName', 'dbUser', 'dbPassword', 'dbHost', 'dbPort'],
+    attributes: ['id', 'dbName', 'dbUser', 'dbPassword', 'dbHost', 'dbPort', 'dbSsl'],
     paranoid: false,
   });
 
@@ -197,7 +198,7 @@ export async function handler(): Promise<void> {
         dbName: app.dbName ?? `app-${app.id}`,
         dbPassword: decrypt(app.dbPassword, argv.aesSecret),
         dbUser: app.dbUser,
-        ssl: argv.databaseSsl,
+        ssl: app.dbSsl ?? argv.databaseSsl,
       });
 
       const key = `sql/apps/${app.id}/${argv.backupsFilename}_${timestamp}.sql.gz`;

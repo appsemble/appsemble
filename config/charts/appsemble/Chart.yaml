@@ -1,11 +1,11 @@
 apiVersion: v2
 name: appsemble
-version: 0.41.0
-appVersion: 0.41.0
+version: 0.42.5
+appVersion: 0.42.5
 kubeVersion: '>=1.21.0'
 type: application
 description: The open source low-code app building platform
-icon: https://charts.appsemble.com/icon.svg
+icon: https://gitlab.com/appsemble/appsemble/-/raw/main/config/assets/logo.svg
 home: https://appsemble.com
 keywords:
   - app
@@ -32,16 +32,17 @@ dependencies:
     condition: valkey.enabled
 annotations:
   artifacthub.io/changes: >
-    - kind: added
-      description: "Server: Add organization sign-on, identity management and
-        group-based access."
-    - kind: added
-      description: "Studio: Add organization single sign-on and linked identity management."
-    - kind: removed
-      description: "Types: Remove the Training and TrainingChapter types."
-    - kind: fixed
-      description: "Types: Grant resource history and webhook invocation to the
-        matching organization roles."
+    - kind: changed
+      description: "E2e: Resource deletion fixtures no longer fail if the resource
+        delete call returns Not found."
+    - kind: changed
+      description: "E2e: Tracked resources now account for resources that get deleted
+        by the browser."
+    - kind: deprecated
+      description: "Server: Deprecate the Helm repository
+        https://charts.appsemble.com, which stops serving on 1 February 2027.
+        Install the Helm chart from
+        oci://registry.gitlab.com/appsemble/appsemble/charts/appsemble."
   artifacthub.io/license: LGPL-3.0-only
   artifacthub.io/links: |
     - name: Appsemble Studio

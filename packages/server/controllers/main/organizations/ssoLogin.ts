@@ -2,20 +2,17 @@ import { createHash, randomUUID } from 'node:crypto';
 
 import { assertKoaCondition, logger, throwKoaError } from '@appsemble/node-utils';
 import {
+  ORGANIZATION_SSO_RECENT_SIGN_IN_REQUIRED,
   OrganizationPermission,
   type OrganizationSsoConfiguration,
   PredefinedOrganizationRole,
 } from '@appsemble/types';
+import { parseISO } from 'date-fns';
 import { type Context } from 'koa';
 import {
   authorizationCodeGrant,
-  buildAuthorizationUrl,
-  calculatePKCECodeChallenge,
   fetchUserInfo,
   type IDToken,
-  randomNonce,
-  randomPKCECodeVerifier,
-  randomState,
   type TokenEndpointResponse,
   type TokenEndpointResponseHelpers,
 } from 'openid-client';
@@ -32,10 +29,17 @@ import {
   User,
 } from '../../../models/index.js';
 import { argv } from '../../../utils/argv.js';
-import { processEmailAuthorization } from '../../../utils/auth.js';
+import { assertSameOrigin, processEmailAuthorization } from '../../../utils/auth.js';
 import { checkUserOrganizationPermissions } from '../../../utils/authorization.js';
 import { decrypt, encrypt } from '../../../utils/crypto.js';
-import { getOrganizationOidcConfiguration } from '../../../utils/organizationOidc.js';
+import { createOAuth2ClientCredentials } from '../../../utils/oauth2.js';
+import {
+  getOrganizationOidcConfiguration,
+  type OrganizationSsoFlow,
+  organizationSsoFlowCookie,
+  startOrganizationSsoAuthorization,
+  takeOidcFlow,
+} from '../../../utils/organizationOidc.js';
 import {
   applyOrganizationSsoConfiguration,
   getOrganizationMemberRoles,
@@ -47,19 +51,6 @@ import {
 import { createOrganizationSsoTokenResponse } from '../../../utils/organizationSsoSession.js';
 import { getValkeyClient } from '../../../utils/valkey.js';
 
-const flowCookie = 'organization-oidc';
-
-interface LoginFlow {
-  organizationId: string;
-  configurationUpdated: number;
-  state: string;
-  nonce: string;
-  codeVerifier: string;
-  expires: number;
-  linkUserId?: string;
-  candidateId?: string;
-}
-
 interface CandidateConfiguration {
   configuration: OrganizationSsoConfiguration;
   expectedUpdated: string | null;
@@ -67,25 +58,10 @@ interface CandidateConfiguration {
   organizationId: string;
 }
 
-function assertSameOrigin(ctx: Context): void {
-  let origin = ctx.get('origin');
-  if (!origin && ctx.get('referer')) {
-    try {
-      origin = new URL(ctx.get('referer')).origin;
-    } catch {
-      throwKoaError(ctx, 403, 'The login request origin is invalid');
-    }
-  }
-  assertKoaCondition(
-    origin === new URL(argv.host).origin,
-    ctx,
-    403,
-    'The login request origin is invalid',
-  );
-}
-
 export async function getOrganizationSsoLogin(ctx: Context): Promise<void> {
-  const sso = await OrganizationSso.findByPk(ctx.pathParams.organizationId);
+  const sso = await OrganizationSso.findByPk(ctx.pathParams.organizationId, {
+    include: [{ model: Organization, attributes: [], required: true }],
+  });
   assertKoaCondition(sso != null, ctx, 404, 'Organization SSO is not configured');
   ctx.body = {
     name: sso.name,
@@ -97,8 +73,10 @@ export async function getOrganizationSsoLogin(ctx: Context): Promise<void> {
 export async function startOrganizationSsoLogin(ctx: Context): Promise<void> {
   assertSameOrigin(ctx);
   const { organizationId } = ctx.pathParams;
-  const current = await OrganizationSso.findByPk(organizationId);
-  const { configuration, link } = ctx.request.body;
+  const current = await OrganizationSso.findByPk(organizationId, {
+    include: [{ model: Organization, attributes: [], required: true }],
+  });
+  const { configuration, email, link } = ctx.request.body;
   assertKoaCondition(
     !link || ctx.user != null,
     ctx,
@@ -119,6 +97,7 @@ export async function startOrganizationSsoLogin(ctx: Context): Promise<void> {
       ctx,
       403,
       'Sign in again before changing single sign-on settings',
+      { code: ORGANIZATION_SSO_RECENT_SIGN_IN_REQUIRED },
     );
     assertKoaCondition(
       current?.managedBy !== 'deployment',
@@ -174,57 +153,20 @@ export async function startOrganizationSsoLogin(ctx: Context): Promise<void> {
     });
   }
   assertKoaCondition(sso != null, ctx, 404, 'Organization SSO is not configured');
-  const config = await getOrganizationOidcConfiguration(sso);
-  const codeVerifier = randomPKCECodeVerifier();
-  const flow: LoginFlow = {
-    organizationId: sso.OrganizationId,
-    configurationUpdated: sso.configurationUpdated.getTime(),
-    state: randomState(),
-    nonce: randomNonce(),
-    codeVerifier,
-    expires: Date.now() + 10 * 60 * 1000,
-    ...(link ? { linkUserId: ctx.user!.id } : {}),
-    ...(candidateId ? { candidateId } : {}),
+  ctx.body = {
+    authorizationUrl: await startOrganizationSsoAuthorization(ctx, sso, {
+      ...(email ? { email: email.toLowerCase() } : {}),
+      ...(link ? { linkUserId: ctx.user!.id } : {}),
+      ...(candidateId ? { candidateId } : {}),
+    }),
   };
-  const authorizationUrl = buildAuthorizationUrl(config, {
-    redirect_uri: String(new URL('/callback', argv.host)),
-    scope: sso.scope,
-    state: flow.state,
-    nonce: flow.nonce,
-    // eslint-disable-next-line @typescript-eslint/naming-convention
-    code_challenge: await calculatePKCECodeChallenge(codeVerifier),
-    // eslint-disable-next-line @typescript-eslint/naming-convention
-    code_challenge_method: 'S256',
-    // eslint-disable-next-line @typescript-eslint/naming-convention
-    ...(link ? { max_age: '0' } : {}),
-  });
-  ctx.cookies.set(flowCookie, encrypt(JSON.stringify(flow), argv.aesSecret).toString('base64url'), {
-    httpOnly: true,
-    secure: new URL(argv.host).protocol === 'https:',
-    sameSite: 'lax',
-    signed: false,
-    path: `/api/organizations/${sso.OrganizationId}/sso`,
-    maxAge: 10 * 60 * 1000,
-    overwrite: true,
-  });
-  ctx.body = { authorizationUrl: String(authorizationUrl) };
 }
 
 export async function completeOrganizationSsoLogin(ctx: Context): Promise<void> {
   assertSameOrigin(ctx);
   const { organizationId } = ctx.pathParams;
-  const cookie = ctx.cookies.get(flowCookie, { signed: false });
-  ctx.cookies.set(flowCookie, null, {
-    signed: false,
-    path: `/api/organizations/${organizationId}/sso`,
-    overwrite: true,
-  });
-  let flow: LoginFlow;
-  try {
-    flow = JSON.parse(decrypt(Buffer.from(cookie!, 'base64url'), argv.aesSecret)) as LoginFlow;
-  } catch {
-    throwKoaError(ctx, 401, 'The organization SSO login has expired');
-  }
+  const flow = takeOidcFlow<OrganizationSsoFlow>(ctx, organizationSsoFlowCookie(organizationId));
+  assertKoaCondition(flow != null, ctx, 401, 'The organization SSO login has expired');
   assertKoaCondition(
     flow.organizationId === organizationId &&
       flow.expires > Date.now() &&
@@ -238,6 +180,12 @@ export async function completeOrganizationSsoLogin(ctx: Context): Promise<void> 
     ctx,
     401,
     'Sign in to the account which initiated SSO linking',
+  );
+  assertKoaCondition(
+    !flow.credentials || flow.credentials.userId === ctx.user?.id,
+    ctx,
+    401,
+    'Sign in to the account which requested the client credentials',
   );
   let candidate: CandidateConfiguration | undefined;
   let selectedSso = await OrganizationSso.findByPk(organizationId);
@@ -316,6 +264,50 @@ export async function completeOrganizationSsoLogin(ctx: Context): Promise<void> 
   const identity = await OrganizationSsoIdentity.findOne({
     where: { issuer: sso.issuer, subject: claims.sub },
   });
+  if (flow.credentials) {
+    const { description, expires, scopes, userId } = flow.credentials;
+    assertKoaCondition(
+      identity?.UserId === userId,
+      ctx,
+      403,
+      'Authorize with the provider account linked to your Appsemble account',
+    );
+    assertKoaCondition(
+      tokens.refresh_token != null,
+      ctx,
+      503,
+      'The identity provider did not grant offline access',
+    );
+    ctx.body = await getDB().transaction(async (transaction) => {
+      const session = await OrganizationSsoSession.create(
+        {
+          OrganizationId: organizationId,
+          OrganizationSsoIdentityId: identity.id,
+          refreshToken: encrypt(tokens.refresh_token!, argv.aesSecret),
+          // No Studio session uses this grant.
+          refreshTokenHash: '',
+          interactiveRevoked: true,
+          accessTokenExpires: new Date(Date.now() + Math.min(tokens.expires_in!, 3600) * 1000),
+          expires: new Date(),
+          configurationUpdated: sso.configurationUpdated,
+          groups,
+        },
+        { transaction },
+      );
+      return createOAuth2ClientCredentials(
+        {
+          description,
+          expires: expires ? parseISO(expires) : undefined,
+          scopes,
+          UserId: userId,
+          loginMethod: 'oidc',
+          OrganizationSsoSessionId: session.id,
+        },
+        transaction,
+      );
+    });
+    return;
+  }
   if (candidate) {
     assertKoaCondition(
       resolveOrganizationSsoRoles(groups, sso.roleMappings).includes(
@@ -346,7 +338,15 @@ export async function completeOrganizationSsoLogin(ctx: Context): Promise<void> 
         'This SSO identity is linked to another Appsemble account',
       );
       const memberUserId = flow.linkUserId ?? linkedIdentity?.UserId;
-      await Organization.findByPk(organizationId, { transaction, lock: transaction.LOCK.UPDATE });
+      assertKoaCondition(
+        (await Organization.findByPk(organizationId, {
+          transaction,
+          lock: transaction.LOCK.UPDATE,
+        })) != null,
+        ctx,
+        404,
+        'Organization not found.',
+      );
       const saved = await OrganizationSso.findByPk(organizationId, {
         transaction,
         lock: transaction.LOCK.UPDATE,
@@ -405,9 +405,13 @@ export async function completeOrganizationSsoLogin(ctx: Context): Promise<void> 
       if (!user) {
         assertKoaCondition(!memberUserId, ctx, 401, 'The linked Appsemble account is unavailable');
         const email = typeof info.email === 'string' ? info.email.toLowerCase() : undefined;
-        if (email) {
-          const existingEmail = await EmailAuthorization.findByPk(email, { transaction });
-          const existingUser = await User.findOne({ where: { primaryEmail: email }, transaction });
+        const emails = [email, flow.email].filter((address) => address !== undefined);
+        if (emails.length) {
+          const existingEmail = await EmailAuthorization.findOne({
+            where: { email: emails },
+            transaction,
+          });
+          const existingUser = await User.findOne({ where: { primaryEmail: emails }, transaction });
           assertKoaCondition(
             !existingEmail && !existingUser,
             ctx,
@@ -434,9 +438,15 @@ export async function completeOrganizationSsoLogin(ctx: Context): Promise<void> 
           );
         }
       }
-      if (!linkedIdentity) {
+      const username =
+        [info.email, info.preferred_username].find(
+          (claim): claim is string => typeof claim === 'string' && claim !== '',
+        ) ?? null;
+      if (linkedIdentity) {
+        await linkedIdentity.update({ username }, { transaction });
+      } else {
         linkedIdentity = await OrganizationSsoIdentity.create(
-          { issuer: sso.issuer, subject: claims.sub, UserId: user.id },
+          { issuer: sso.issuer, subject: claims.sub, UserId: user.id, username },
           { transaction },
         );
       }
@@ -469,7 +479,9 @@ export async function completeOrganizationSsoLogin(ctx: Context): Promise<void> 
       const response = createOrganizationSsoTokenResponse(
         { id: sessionId, expires },
         user.id,
-        typeof claims.auth_time === 'number' ? claims.auth_time : 0,
+        typeof claims.auth_time === 'number'
+          ? Math.min(claims.auth_time, Math.floor(Date.now() / 1000))
+          : 0,
       );
       await OrganizationSsoSession.create(
         {
@@ -478,6 +490,7 @@ export async function completeOrganizationSsoLogin(ctx: Context): Promise<void> 
           OrganizationSsoIdentityId: linkedIdentity.id,
           refreshToken: tokens.refresh_token ? encrypt(tokens.refresh_token, argv.aesSecret) : null,
           refreshTokenHash: createHash('sha256').update(response.refresh_token!).digest('hex'),
+          idToken: encrypt(tokens.id_token!, argv.aesSecret),
           accessTokenExpires: new Date(Date.now() + Math.min(tokens.expires_in!, 3600) * 1000),
           expires,
           configurationUpdated: activeSso.configurationUpdated,

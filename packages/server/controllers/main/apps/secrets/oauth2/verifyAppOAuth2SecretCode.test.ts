@@ -88,7 +88,7 @@ describe('verifyAppOAuth2SecretCode', () => {
     vi.useRealTimers();
   });
 
-  it('should throw 400 if the referer is missing', async () => {
+  it('should throw 403 if the referer is missing', async () => {
     authorizeStudio();
     const response = await request.post(`/api/apps/9999/secrets/oauth2/${secret.id}/verify`, {
       code: 'authorization_code',
@@ -97,33 +97,37 @@ describe('verifyAppOAuth2SecretCode', () => {
       timezone: 'Europe/Amsterdam',
     });
     expect(response).toMatchInlineSnapshot(`
-      HTTP/1.1 400 Bad Request
+      HTTP/1.1 403 Forbidden
       Content-Type: application/json; charset=utf-8
 
       {
-        "error": "Bad Request",
-        "message": "The referer header is invalid",
-        "statusCode": 400,
+        "error": "Forbidden",
+        "message": "The login request origin is invalid",
+        "statusCode": 403,
       }
     `);
   });
 
-  it('should throw 400 if the referer is invalid', async () => {
+  it('should throw 403 if the referer is invalid', async () => {
     authorizeStudio();
-    const response = await request.post(`/api/apps/9999/secrets/oauth2/${secret.id}/verify`, {
-      code: 'authorization_code',
-      redirectUri: 'http://localhost',
-      scope: 'resources:manage',
-      timezone: 'Europe/Amsterdam',
-    });
+    const response = await request.post(
+      `/api/apps/9999/secrets/oauth2/${secret.id}/verify`,
+      {
+        code: 'authorization_code',
+        redirectUri: 'http://localhost',
+        scope: 'resources:manage',
+        timezone: 'Europe/Amsterdam',
+      },
+      { headers: { referer: 'https://example.com' } },
+    );
     expect(response).toMatchInlineSnapshot(`
-      HTTP/1.1 400 Bad Request
+      HTTP/1.1 403 Forbidden
       Content-Type: application/json; charset=utf-8
 
       {
-        "error": "Bad Request",
-        "message": "The referer header is invalid",
-        "statusCode": 400,
+        "error": "Forbidden",
+        "message": "The login request origin is invalid",
+        "statusCode": 403,
       }
     `);
   });
@@ -174,6 +178,27 @@ describe('verifyAppOAuth2SecretCode', () => {
         "statusCode": 404,
       }
     `);
+  });
+
+  it('should refuse the code exchange while the client secret has no value', async () => {
+    await secret.update({ clientSecret: '' });
+    authorizeStudio();
+    const response = await request.post(
+      `/api/apps/${app.id}/secrets/oauth2/${secret.id}/verify`,
+      {
+        code: 'authorization_code',
+        redirectUri: 'http://test-app.testorganization.localhost',
+        scope: 'resources:manage',
+        timezone: 'Europe/Amsterdam',
+      },
+      { headers: { referer: 'http://localhost' } },
+    );
+
+    expect(response.data).toStrictEqual({
+      error: 'Service Unavailable',
+      message: 'OAuth2 secret is incomplete',
+      statusCode: 503,
+    });
   });
 
   it('should trade the authorization code for an Appsemble authorization code', async () => {
@@ -609,7 +634,10 @@ describe('verifyAppOAuth2SecretCode', () => {
       { headers: { referer: 'http://localhost' } },
     );
 
-    expect(unmappedResponse.status).toBe(403);
+    expect(unmappedResponse).toMatchObject({
+      status: 403,
+      data: { data: { error: 'access_denied', error_description: 'noRoleMatch' } },
+    });
 
     await member?.reload();
     expect(member?.roles).toStrictEqual([]);
@@ -658,6 +686,10 @@ describe('verifyAppOAuth2SecretCode', () => {
       Content-Type: application/json; charset=utf-8
 
       {
+        "data": {
+          "error": "access_denied",
+          "error_description": "noRoleMatch",
+        },
         "error": "Forbidden",
         "message": "User is not allowed to login because no external group matched an app role.",
         "statusCode": 403,

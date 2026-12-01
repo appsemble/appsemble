@@ -22,6 +22,10 @@ import {
   createAppOAuth2AuthorizationModel,
 } from './apps/AppOAuth2Authorization.js';
 import {
+  type AppOAuth2IdentityGlobal as AppOAuth2Identity,
+  createAppOAuth2IdentityModel,
+} from './apps/AppOAuth2Identity.js';
+import {
   type AppOAuth2SecretGlobal as AppOAuth2Secret,
   createAppOAuth2SecretModel,
 } from './apps/AppOAuth2Secret.js';
@@ -94,6 +98,7 @@ import { BlockAsset } from './main/BlockAsset.js';
 import { BlockMessages } from './main/BlockMessages.js';
 import { BlockVersion } from './main/BlockVersion.js';
 import { Coupon } from './main/Coupon.js';
+import { DeploymentAppSetting } from './main/DeploymentAppSetting.js';
 import { EmailAuthorization } from './main/EmailAuthorization.js';
 import { Invoice } from './main/Invoice.js';
 import { InvoiceTransaction } from './main/InvoiceTransaction.js';
@@ -104,6 +109,7 @@ import { Organization } from './main/Organization.js';
 import { OrganizationInvite } from './main/OrganizationInvite.js';
 import { OrganizationMember } from './main/OrganizationMember.js';
 import { OrganizationSso } from './main/OrganizationSso.js';
+import { OrganizationSsoDomain } from './main/OrganizationSsoDomain.js';
 import { OrganizationSsoIdentity } from './main/OrganizationSsoIdentity.js';
 import { OrganizationSsoSession } from './main/OrganizationSsoSession.js';
 import { OrganizationSubscription } from './main/OrganizationSubscription.js';
@@ -111,6 +117,7 @@ import { ResetPasswordToken } from './main/ResetPasswordToken.js';
 import { Theme } from './main/Theme.js';
 import { TrainingCompleted } from './main/TrainingCompleted.js';
 import { User } from './main/User.js';
+import { UserAppAccount } from './main/UserAppAccount.js';
 import { migrations } from '../migrations/apps/index.js';
 import { argv } from '../utils/argv.js';
 import { decrypt } from '../utils/crypto.js';
@@ -145,6 +152,7 @@ export {
   AppEmailQuotaLog,
   type AppInvite,
   type AppOAuth2Authorization,
+  type AppOAuth2Identity,
   type AppOAuth2Secret,
   type AppMemberEmailAuthorization,
   AppRating,
@@ -162,6 +170,7 @@ export {
   BlockMessages,
   BlockVersion,
   Coupon,
+  DeploymentAppSetting,
   EmailAuthorization,
   Meta,
   type OAuth2AuthorizationCode,
@@ -171,6 +180,7 @@ export {
   OrganizationInvite,
   OrganizationMember,
   OrganizationSso,
+  OrganizationSsoDomain,
   OrganizationSsoIdentity,
   OrganizationSsoSession,
   ResetPasswordToken,
@@ -185,6 +195,7 @@ export {
   Theme,
   type SamlLoginRequest,
   User,
+  UserAppAccount,
   TrainingCompleted,
   type Resource,
 };
@@ -226,6 +237,7 @@ export function initDB({
       BlockMessages,
       BlockVersion,
       Coupon,
+      DeploymentAppSetting,
       OrganizationSubscription,
       Invoice,
       InvoiceTransaction,
@@ -237,11 +249,13 @@ export function initDB({
       OrganizationInvite,
       OrganizationMember,
       OrganizationSso,
+      OrganizationSsoDomain,
       OrganizationSsoIdentity,
       OrganizationSsoSession,
       ResetPasswordToken,
       Theme,
       User,
+      UserAppAccount,
       TrainingCompleted,
     ],
     ...(schema
@@ -305,6 +319,7 @@ export interface AppModels {
   AppMemberAssignedRole: Repository<AppMemberAssignedRole>;
   AppMemberEmailAuthorization: Repository<AppMemberEmailAuthorization>;
   AppOAuth2Authorization: Repository<AppOAuth2Authorization>;
+  AppOAuth2Identity: Repository<AppOAuth2Identity>;
   AppOAuth2Secret: Repository<AppOAuth2Secret>;
   AppSamlAuthorization: Repository<AppSamlAuthorization>;
   AppSamlSecret: Repository<AppSamlSecret>;
@@ -418,6 +433,30 @@ function closeWhenIdle(appId: number, sequelize: Sequelize): void {
   interval.unref();
 }
 
+/**
+ * Connect to the database server of an app whose database lives on the database server of its
+ * organization or of the app itself.
+ *
+ * @param app The app, with its database connection.
+ * @param aesSecret The key which encrypts the database password of the app.
+ * @returns A connection to the `postgres` database of the server, as the user of the app.
+ */
+export function connectAppDatabaseServer(app: App, aesSecret?: string): Sequelize {
+  return new Sequelize({
+    database: 'postgres',
+    host: app.dbHost,
+    port: app.dbPort,
+    username: app.dbUser,
+    password: decrypt(
+      app.dbPassword,
+      aesSecret || argv.aesSecret || 'Local Appsemble development AES secret',
+    ),
+    logging: logSQL,
+    dialect: 'postgres',
+    dialectOptions: { ssl: app.dbSsl && { rejectUnauthorized: false } },
+  });
+}
+
 export async function initAppDB(
   appId: number,
   rootDB?: RootSequelize,
@@ -439,7 +478,18 @@ export async function initAppDB(
 
   // Soft-deleted apps keep their database, so it can be migrated and the app restored.
   const app = (await mainDB.models.App.findOne({
-    attributes: ['id', 'dbName', 'dbHost', 'dbPort', 'dbUser', 'dbPassword', 'definition'],
+    attributes: [
+      'id',
+      'dbName',
+      'dbHost',
+      'dbPort',
+      'dbUser',
+      'dbPassword',
+      'dbSource',
+      'dbSsl',
+      'definition',
+      'demoMode',
+    ],
     where: { id: appId },
     paranoid: false,
     transaction,
@@ -450,25 +500,31 @@ export async function initAppDB(
   }
 
   const appDBName = app.dbName || `app-${app.id}`;
+  const ownServer = app.dbSource != null && app.dbSource !== 'server';
 
-  if (app.dbHost === (argv.databaseHost || process.env.DATABASE_HOST || 'localhost')) {
+  if (ownServer || app.dbHost === (argv.databaseHost || process.env.DATABASE_HOST || 'localhost')) {
     // The database should be dynamically created and managed by appsemble
+    const server = ownServer ? connectAppDatabaseServer(app, aesSecret) : mainDB;
     try {
-      const [[{ exists }]] = (await mainDB.query(
+      const [[{ exists }]] = (await server.query(
         `SELECT EXISTS (SELECT FROM pg_database WHERE datname = '${appDBName}');`,
       )) as { exists: boolean }[][];
 
       if (!exists) {
-        const [[{ exists: templateExists }]] = (await mainDB.query(
+        const [[{ exists: templateExists }]] = (await server.query(
           "SELECT EXISTS (SELECT FROM pg_database WHERE datname = 'app_template');",
         )) as { exists: boolean }[][];
 
-        await mainDB.query(
+        await server.query(
           `CREATE DATABASE "${appDBName}" ${templateExists ? 'WITH TEMPLATE app_template' : ''}`,
         );
       }
     } catch (err) {
       logger.error(err);
+    } finally {
+      if (ownServer) {
+        await server.close();
+      }
     }
   }
 
@@ -487,7 +543,7 @@ export async function initAppDB(
       benchmark: argv.databaseBenchmark,
       dialect: 'postgres',
       dialectOptions: {
-        ssl: argv.databaseSsl && { rejectUnauthorized: false },
+        ssl: (app.dbSsl ?? argv.databaseSsl) && { rejectUnauthorized: false },
       },
     });
 
@@ -500,6 +556,7 @@ export async function initAppDB(
       AppMemberEmailAuthorization: createAppMemberEmailAuthorizationModel(appDB),
       Meta: createAppMetaModel(appDB),
       AppOAuth2Authorization: createAppOAuth2AuthorizationModel(appDB),
+      AppOAuth2Identity: createAppOAuth2IdentityModel(appDB),
       AppOAuth2Secret: createAppOAuth2SecretModel(appDB),
       AppSamlAuthorization: createAppSamlAuthorizationModel(appDB),
       AppSamlSecret: createAppSamlSecretModel(appDB),

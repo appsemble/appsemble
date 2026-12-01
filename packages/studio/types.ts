@@ -14,7 +14,18 @@ export interface OrganizationMember {
   role: PredefinedOrganizationRole | null;
   roles: PredefinedOrganizationRole[];
   ssoRoles: PredefinedOrganizationRole[];
+  ssoUsernames?: string[];
   guest: boolean;
+}
+
+export interface OrganizationServiceAccount {
+  id: string;
+  secret?: string;
+  description: string;
+  role: PredefinedOrganizationRole;
+  scopes: string[];
+  expires?: string;
+  created: string;
 }
 
 export interface Organization {
