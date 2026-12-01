@@ -35,7 +35,6 @@ import { decrypt } from '../../../utils/crypto.js';
 import { resourcePartitionName } from '../../../utils/resourcePartition.js';
 import { getResourceUniqueIndexName } from '../../../utils/resourceUniqueIndexes.js';
 import { authorizeStudio, createTestUser } from '../../../utils/test/authorization.js';
-import { createTestDBWithUser } from '../../../utils/test/testSchema.js';
 
 let organization: Organization;
 let user: User;
@@ -3262,38 +3261,6 @@ describe('createApp', () => {
     );
 
     expect(response.status).toBe(400);
-  });
-
-  it('should use passed database parameters if present', async () => {
-    vi.useRealTimers();
-    authorizeStudio();
-    const dbUser = 'app-admin';
-    const dbPassword = 'app-password';
-    const dbName = 'app-db';
-    const appDB = await createTestDBWithUser({ dbUser, dbPassword, dbName });
-    const response = await request.post<AppType>(
-      '/api/apps',
-      createFormData({
-        OrganizationId: organization.id,
-        icon: createFixtureStream('nodejs-logo.png'),
-        yaml: stripIndent(`
-          name: Test App
-          defaultPage: Test Page
-          pages:
-            - name: Test Page
-              blocks:
-                - type: test
-                  version: 0.0.0
-        `),
-        ...appDB,
-        dbPassword,
-      }),
-    );
-    const app = await App.findByPk(response.data.id, {
-      attributes: ['dbName', 'dbHost', 'dbPort', 'dbUser', 'dbPassword'],
-    });
-    expect(app?.get()).toStrictEqual(expect.objectContaining(appDB));
-    expect(decrypt(app!.dbPassword, 'testSecret')).toBe(dbPassword);
   });
 
   it('should not create a new app using a template when app limit is reached', async () => {

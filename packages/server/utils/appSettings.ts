@@ -8,7 +8,7 @@ import {
 } from '@appsemble/types';
 import addrs, { type ParsedMailbox } from 'email-addresses';
 import { type Schema, Validator } from 'jsonschema';
-import { Op } from 'sequelize';
+import { Op, type Transaction } from 'sequelize';
 import { type Promisable } from 'type-fest';
 
 import { argv } from './argv.js';
@@ -20,6 +20,7 @@ import { App, DeploymentAppSetting, getAppDB } from '../models/index.js';
  * The secret values of the app setting groups. They never leave the server.
  */
 export interface AppSettingSecrets {
+  database: { password: string };
   email: { password?: string };
   login: { clientSecret: string };
   sentry: Record<never, never>;
@@ -103,6 +104,34 @@ interface AppSettingGroupDefinition<G extends InheritedAppSettingGroup> {
 export const appSettingGroups: {
   [G in InheritedAppSettingGroup]: AppSettingGroupDefinition<G>;
 } = {
+  database: {
+    schema: {
+      type: 'object',
+      required: ['host', 'port', 'user', 'password', 'ssl'],
+      additionalProperties: false,
+      properties: {
+        host: { type: 'string', minLength: 1 },
+        port: { type: 'integer', minimum: 1, maximum: 65_535 },
+        user: { type: 'string', minLength: 1 },
+        password: { type: 'string', minLength: 1 },
+        ssl: { type: 'boolean' },
+      },
+    },
+    secrets: ['password'],
+    server: () => ({
+      value: {
+        host: argv.databaseHost,
+        port: argv.databasePort,
+        user: argv.databaseUser,
+        ssl: Boolean(argv.databaseSsl),
+      },
+      secrets: { password: argv.databasePassword },
+    }),
+    // Apps never choose their database server. The deployment configuration may give one to the
+    // path of a new app, which resolveAppSetting takes as the app's value.
+    attributes: [],
+    app: () => null,
+  },
   email: {
     schema: {
       type: 'object',
@@ -302,16 +331,19 @@ export async function parseAppSettings(groups: unknown, level: string): Promise<
  *
  * @param group The setting group.
  * @param app The app, loaded with its `OrganizationId`.
+ * @param transaction The transaction to read the deployment values in.
  * @returns The value the app inherits, or `null` if no level has one.
  */
 async function resolveInherited<G extends InheritedAppSettingGroup>(
   group: G,
   app: App,
+  transaction?: Transaction | null,
 ): Promise<InheritedAppSettingWithSecrets<G> | null> {
   const definition = appSettingGroups[group];
   const rows = await DeploymentAppSetting.findAll({
     attributes: ['OrganizationId', 'value', 'secrets', 'locked'],
-    where: { group, OrganizationId: { [Op.or]: [null, app.OrganizationId] } },
+    where: { group, OrganizationId: { [Op.or]: [null, app.OrganizationId] }, path: null },
+    transaction,
   });
   const read = ({ secrets, value }: DeploymentAppSetting): AppSettingValue<G> => ({
     value: value as unknown as InheritedAppSettings[G],
@@ -356,26 +388,49 @@ export async function resolveInheritedAppSetting<G extends InheritedAppSettingGr
  * Resolve the value which an app uses for a setting group.
  *
  * A locked server value wins, then a locked organization value, then the app's own value, then the
- * organization's, then the server's. A locked level ignores the app's own value without removing
- * it, so the app uses it again once the level is unlocked.
+ * value which the deployment configuration gives the app's path, then the organization's, then the
+ * server's. A locked level ignores the app's own value without removing it, so the app uses it
+ * again once the level is unlocked.
  *
  * @param group The setting group.
  * @param appId The ID of the app.
+ * @param transaction The transaction to read the app and the deployment values in.
  * @returns The value the app uses, or `null` if no level has one.
  */
 export async function resolveAppSetting<G extends InheritedAppSettingGroup>(
   group: G,
   appId: number,
+  transaction?: Transaction | null,
 ): Promise<AppSettingWithSecrets<G> | null> {
   const definition = appSettingGroups[group];
+  // A soft-deleted app keeps its settings, such as the database server it was created with.
   const app = await App.findByPk(appId, {
-    attributes: ['OrganizationId', ...definition.attributes],
+    attributes: ['OrganizationId', 'path', ...definition.attributes],
+    paranoid: false,
     rejectOnEmpty: true,
+    transaction,
   });
-  const inherited = await resolveInherited(group, app);
+  const inherited = await resolveInherited(group, app, transaction);
   if (inherited?.locked) {
     return inherited;
   }
   const own = await definition.app(app);
-  return own ? { source: 'app', ...own, locked: false } : inherited;
+  if (own) {
+    return { source: 'app', ...own, locked: false };
+  }
+  const pathRow =
+    app.path &&
+    (await DeploymentAppSetting.findOne({
+      attributes: ['value', 'secrets'],
+      where: { group, OrganizationId: app.OrganizationId, path: app.path },
+      transaction,
+    }));
+  return pathRow
+    ? {
+        source: 'app',
+        value: pathRow.value as unknown as OwnAppSettings[G],
+        secrets: pathRow.secrets ? JSON.parse(decrypt(pathRow.secrets, argv.aesSecret)) : {},
+        locked: false,
+      }
+    : inherited;
 }

@@ -19,7 +19,7 @@ import { Organization } from './Organization.js';
 
 /**
  * A setting group which apps inherit unless they set their own, at the server level or the level of
- * an organization.
+ * an organization, or which the app with a path in an organization gets.
  *
  * The command `configure-app-settings` manages these rows from the deployment configuration.
  */
@@ -34,12 +34,30 @@ export class DeploymentAppSetting extends Model {
    * The organization whose apps inherit the value, or `null` for the server level.
    */
   @ForeignKey(() => Organization)
-  @Index({ name: 'DeploymentAppSetting_OrganizationId_group_key', unique: true })
+  @Index({
+    name: 'DeploymentAppSetting_OrganizationId_group_key',
+    unique: true,
+    where: { path: null },
+  })
+  @Index({ name: 'DeploymentAppSetting_OrganizationId_path_group_key', unique: true })
   @Column(DataType.STRING)
   declare OrganizationId: string | null;
 
+  /**
+   * The path of the app in the organization which gets the value when it is created, or `null` for
+   * the server and organization levels.
+   */
+  @Index({ name: 'DeploymentAppSetting_OrganizationId_path_group_key', unique: true })
+  @Column(DataType.STRING)
+  declare path: string | null;
+
   @AllowNull(false)
-  @Index({ name: 'DeploymentAppSetting_OrganizationId_group_key', unique: true })
+  @Index({
+    name: 'DeploymentAppSetting_OrganizationId_group_key',
+    unique: true,
+    where: { path: null },
+  })
+  @Index({ name: 'DeploymentAppSetting_OrganizationId_path_group_key', unique: true })
   @Index({
     name: 'DeploymentAppSetting_group_server_key',
     unique: true,

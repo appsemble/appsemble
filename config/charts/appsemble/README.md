@@ -258,6 +258,44 @@ in `smtpSecret`, so `appSettings.email` only takes `locked`, which requires the 
 to an app member logs in as that member instead of asking to link the accounts. `appSettings.login`
 sets the server value the same way, with a `value` and an optional `locked`.
 
+`database` is the PostgreSQL server on which the server creates the databases of new apps. Its
+server value is the connection of `postgresql`, so `appSettings.database` only takes `locked`. A key
+`<organization>/<app path>` in `organizationAppSettings` gives the app which gets that path in that
+organization a database server of its own. It takes only `database`, without `locked`. App paths are
+unique across the installation and follow from the app name, so a new app whose path another app
+already holds gets another one, such as `payroll-2`, and its organization's database server. Apps
+cannot choose a database server themselves.
+
+```yaml
+organizationAppSettings:
+  example:
+    database:
+      value:
+        host: postgresql.example.com
+        port: 5432
+        user: example-apps
+        passwordRef:
+          name: example-postgresql
+          key: password
+        ssl: true
+  example/payroll:
+    database:
+      value:
+        host: payroll-postgresql.example.com
+        port: 5432
+        user: payroll
+        passwordRef:
+          name: payroll-postgresql
+          key: password
+        ssl: true
+```
+
+The `user` needs the `CREATEDB` attribute and no other rights: the server connects to the `postgres`
+database as this user to create and drop app databases, and apps connect to their database as the
+same user. App databases are named after the app ID, so a database server serves one installation.
+The server picks the database server when it creates an app, and the app keeps that connection,
+password included, so a changed or locked value moves no existing database.
+
 `sentry` is the Sentry project to which apps report client-side errors: its `dsn` and an optional
 `environment`. A DSN is not a secret, because every browser which opens an app receives it. Apps
 never report to the DSN in `sentry.secret`. Apps report to the server value only on the domains in
@@ -866,7 +904,7 @@ upgrade; it needs network access to `remote`, and the install or upgrade fails w
 | `organizationSso`                           | `{}`                           | Deployment-managed organization SSO settings and Kubernetes client-secret references.                                                     |
 | `organizationSsoIssuers`                    | `[]`                           | OpenID Connect issuers which organization Owners may configure for single sign-on in Studio.                                              |
 | `appSettings`                               | `{}`                           | The server values and locks of the settings which apps inherit. See [Inherited app settings](#inherited-app-settings).                    |
-| `organizationAppSettings`                   | `{}`                           | Settings which the apps of an organization inherit. See [Inherited app settings](#inherited-app-settings).                                |
+| `organizationAppSettings`                   | `{}`                           | Settings which the apps of an organization, or a single app, inherit. See [Inherited app settings](#inherited-app-settings).              |
 | `provision`                                 | `nil`                          | The organization, service account and user to provision. See [Provisioning](#provisioning).                                               |
 | `sentry.allowedDomains`                     | `[]`                           | Domains on which Studio, and apps that use the server value of `appSettings.sentry`, report to Sentry. Wildcards are supported.           |
 | `sentry.secret`                             | `nil`                          | The secret from which to read the [Sentry] DSN.                                                                                           |

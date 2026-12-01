@@ -2016,6 +2016,22 @@ describe('queryAppResources', () => {
     `);
   });
 
+  it('should return 404 if the app does not exist', async () => {
+    authorizeStudio();
+    const response = await request.get('/api/apps/404/resources/testResource');
+
+    expect(response).toMatchInlineSnapshot(`
+      HTTP/1.1 404 Not Found
+      Content-Type: application/json; charset=utf-8
+
+      {
+        "error": "Not Found",
+        "message": "App not found",
+        "statusCode": 404,
+      }
+    `);
+  });
+
   it('should return 404 for non-existing resource views', async () => {
     const { AppMember } = await getAppDB(app.id);
     const member = await AppMember.create({

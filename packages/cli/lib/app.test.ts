@@ -9,14 +9,7 @@ import {
   readFixture,
   resolveFixture,
 } from '@appsemble/node-utils';
-import {
-  createServer,
-  createTestDBWithUser,
-  createTestUser,
-  decrypt,
-  models,
-  setArgv,
-} from '@appsemble/server';
+import { createServer, createTestUser, models, setArgv } from '@appsemble/server';
 import { PredefinedOrganizationRole } from '@appsemble/types';
 import { ISODateTimePattern } from '@appsemble/utils';
 import { type AxiosTestInstance, setTestApp } from 'axios-test-instance';
@@ -998,10 +991,6 @@ describe('app', () => {
         'apps:write resources:write assets:write',
         testApp,
       );
-      const dbUser = 'app-admin';
-      const dbPassword = 'app-password';
-      const dbName = 'app-db';
-      const appDB = await createTestDBWithUser({ dbUser, dbPassword, dbName });
       await publishApp({
         path: resolveFixture('apps/test'),
         organization: organization.id,
@@ -1012,10 +1001,6 @@ describe('app', () => {
         iconBackground: '#ffffff',
         // Define context
         context: 'test',
-        // Provide db params
-        // Need to be dynamic in tests because we create a database to connect to
-        ...appDB,
-        dbPassword,
       });
       vi.useFakeTimers();
       const app = (await App.findOne())!;
@@ -1125,8 +1110,6 @@ describe('app', () => {
         }
       `,
       );
-      expect(app.get()).toStrictEqual(expect.objectContaining(appDB));
-      expect(decrypt(app.dbPassword, argv.aesSecret)).toBe(dbPassword);
       expect(app.icon).toStrictEqual(await readFixture('apps/test/icon.png'));
       expect(app.maskableIcon).toStrictEqual(await readFixture('apps/test/maskable-icon.png'));
       const { AppBlockStyle, Asset, Resource } = await getAppDB(app.id);

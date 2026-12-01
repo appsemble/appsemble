@@ -9,6 +9,31 @@ import { type IconReference } from '@appsemble/lang-sdk';
 export type AppSettingSource = 'app' | 'organization' | 'server';
 
 /**
+ * The PostgreSQL server on which the server creates app databases, without the password.
+ */
+export interface AppDatabaseServer {
+  /**
+   * The host of the database server.
+   */
+  host: string;
+
+  /**
+   * The port of the database server.
+   */
+  port: number;
+
+  /**
+   * The user which creates the app databases, and as which apps connect to them.
+   */
+  user: string;
+
+  /**
+   * Whether the connection uses TLS.
+   */
+  ssl: boolean;
+}
+
+/**
  * The outgoing email connection of an app, without its password.
  */
 export interface AppEmailConnection {
@@ -102,6 +127,7 @@ export interface AppLoginProvider {
  * The values of the app setting groups which apps inherit, without their secrets.
  */
 export interface InheritedAppSettings {
+  database: AppDatabaseServer;
   email: AppEmailConnection;
   login: AppLoginProvider;
   sentry: AppSentrySettings;
@@ -113,6 +139,11 @@ export type InheritedAppSettingGroup = keyof InheritedAppSettings;
  * The values of the app setting groups which an app sets itself, without their secrets.
  */
 export interface OwnAppSettings extends Pick<InheritedAppSettings, 'email' | 'sentry'> {
+  /**
+   * The database server which the deployment configuration gives the path of the app.
+   */
+  database: AppDatabaseServer;
+
   /**
    * The login buttons of the app's own OAuth2 secrets which have a client secret.
    */

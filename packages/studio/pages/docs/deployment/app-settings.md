@@ -12,6 +12,7 @@ administrator configures them once for all apps.
 - [Server values](#server-values)
 - [Organization values](#organization-values)
 - [App values](#app-values)
+- [Database servers](#database-servers)
 
 ## Levels
 
@@ -22,6 +23,9 @@ A setting is resolved at three levels.
 | Server       | System administrator | The command `configure-app-settings`, or the Helm chart |
 | Organization | System administrator | The command `configure-app-settings`, or the Helm chart |
 | App          | App developer        | Studio, per app                                         |
+
+The database server is the exception: the system administrator also sets its app level, with the
+command `configure-app-settings`. See [Database servers](#database-servers).
 
 An app uses its own value, else the value of its organization, else the value of the server. A
 system administrator can lock a group at the server or organization level, and a locked level wins
@@ -38,11 +42,12 @@ secrets of an inherited value.
 
 ## Setting groups
 
-| Group    | Server value                        | Organization value         | App value                                           |
-| -------- | ----------------------------------- | -------------------------- | --------------------------------------------------- |
-| `email`  | The SMTP server of the installation | An SMTP server             | [Email settings](../guides/smtp.md) of an app       |
-| `login`  | An OpenID Connect provider          | An OpenID Connect provider | The [OAuth2 secrets](../guides/oauth2.md) of an app |
-| `sentry` | A Sentry DSN                        | A Sentry DSN               | [Settings](../app/index.md#settings) of an app      |
+| Group      | Server value                              | Organization value         | App value                                                      |
+| ---------- | ----------------------------------------- | -------------------------- | -------------------------------------------------------------- |
+| `database` | The PostgreSQL server of the installation | A PostgreSQL server        | A PostgreSQL server, see [Database servers](#database-servers) |
+| `email`    | The SMTP server of the installation       | An SMTP server             | [Email settings](../guides/smtp.md) of an app                  |
+| `login`    | An OpenID Connect provider                | An OpenID Connect provider | The [OAuth2 secrets](../guides/oauth2.md) of an app            |
+| `sentry`   | A Sentry DSN                              | A Sentry DSN               | [Settings](../app/index.md#settings) of an app                 |
 
 The `email` group of an organization has these fields.
 
@@ -136,10 +141,11 @@ organizations:
       locked: true
 ```
 
-The command replaces all server and organization values, so a group which the file leaves out has no
-value at that level, and its apps inherit from the level above. It encrypts secrets with the
-`AES_SECRET` of the server, and refuses the whole file when one of its values is invalid or one of
-its organizations does not exist.
+The command replaces all values, also those for single apps (see
+[Database servers](#database-servers)), so a group which the file leaves out has no value at that
+level, and its apps inherit from the level above. It encrypts secrets with the `AES_SECRET` of the
+server, and refuses the whole file when one of its values is invalid or one of its organizations
+does not exist.
 
 The [Helm chart](helm.md) runs the command after each install, upgrade and rollback, with the file
 it writes from its values `appSettings` and `organizationAppSettings`, and a Kubernetes Secret
@@ -156,6 +162,15 @@ level. The server value of `email` is the SMTP server of the installation, confi
 `smtpSecret` of the [Helm chart](helm.md), or with the `SMTP_*` variables of
 [Docker Compose](docker-compose.md). Locking it sends all app emails through it, and the command
 refuses the lock without `SMTP_HOST`.
+
+The server value of `database` is the [PostgreSQL server](postgresql.md) of the installation. To
+create the databases of all new apps on it:
+
+```yaml
+server:
+  database:
+    locked: true
+```
 
 The server value of `sentry` is a Sentry DSN in the file:
 
@@ -177,3 +192,56 @@ organization.
 
 App developers set an app's own value in Studio. It replaces the organization value and the server
 value, unless one of them is locked.
+
+## Database servers
+
+Each app has a database of its own. The server creates it when it creates the app, on the database
+server which the app resolves then: a locked server or organization value, else the value for the
+app, else the value of its organization, else the PostgreSQL server of the installation. The
+configuration of `configure-app-settings` holds the values for single apps in `apps`, keyed by
+`<organization ID>/<app path>`. Such a value takes only `database`, without `locked`. It applies to
+the app which gets that path in that organization when it is created. App paths are unique across
+the installation and follow from the app name, so a new app whose path another app already holds
+gets another one, such as `payroll-2`, and the value does not reach it. The Helm chart takes these
+keys in `organizationAppSettings`.
+
+```yaml
+organizations:
+  example:
+    database:
+      value:
+        host: postgresql.example.com
+        port: 5432
+        user: example-apps
+        passwordFile: /run/secrets/example-postgresql-password
+        ssl: true
+apps:
+  example/payroll:
+    database:
+      value:
+        host: payroll-postgresql.example.com
+        port: 5432
+        user: payroll
+        passwordFile: /run/secrets/payroll-postgresql-password
+        ssl: true
+```
+
+The `user` needs the `CREATEDB` attribute and nothing more, since the server creates no roles. The
+server connects to the `postgres` database as this user to create the app database, which the user
+then owns, and to drop it when the app is deleted for good. The app connects to its database as the
+same user. `ssl` makes these connections use TLS. App databases are named after the app ID, so a
+database server serves one installation.
+
+Each app records the connection of its database, password included, when it is created. Changing,
+locking or removing a value therefore moves no database, and a new password of the user does not
+reach the apps which already use it. Moving a database to another server is a task for the system
+administrator. Apps cannot choose a database server: the API and the CLI take no database values.
+Studio shows app developers where the database of an app lives and which level put it there, never
+the user or its password.
+
+The commands which work on app databases connect to each database with the connection the app
+records: `migrate`, `backup-production-data` and the cleanup jobs cover the databases on every
+server. `restore-data-from-backup` restores all app databases onto the PostgreSQL server of the
+installation it runs on. It removes the deployment-managed values, which belong to the installation
+the backup comes from, until the next run of `configure-app-settings` applies those of the
+installation it runs on.

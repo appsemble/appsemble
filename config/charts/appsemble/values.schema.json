@@ -460,6 +460,17 @@
       "type": "object",
       "additionalProperties": false,
       "properties": {
+        "database": {
+          "description": "The server value of the database server for app databases is the connection of `postgresql`, so this only locks it.",
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "locked": {
+              "description": "Create the databases of all new apps on the PostgreSQL server of `postgresql`.",
+              "type": "boolean"
+            }
+          }
+        },
         "email": {
           "description": "The server value of the SMTP connection for app emails is the connection of `smtpSecret`, so this only locks it.",
           "type": "object",
@@ -569,16 +580,68 @@
       }
     },
     "organizationAppSettings": {
-      "description": "Settings which the apps of an organization use unless they set their own, keyed by organization ID.",
+      "description": "Settings which the apps of an organization use unless they set their own, keyed by organization ID. A key `<organization ID>/<app path>` holds the database server of a single app.",
       "type": "object",
       "propertyNames": {
-        "pattern": "^[0-9a-z]+(-[0-9a-z]+)*$",
-        "maxLength": 30
+        "pattern": "^[0-9a-z]+(-[0-9a-z]+)*(/[0-9a-z]+(-[0-9a-z]+)*)?$",
+        "maxLength": 61
       },
       "additionalProperties": {
         "type": "object",
         "additionalProperties": false,
         "properties": {
+          "database": {
+            "description": "The PostgreSQL server on which the server creates the databases of new apps.",
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["value"],
+            "properties": {
+              "value": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["host", "port", "user", "passwordRef", "ssl"],
+                "properties": {
+                  "host": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "port": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 65535
+                  },
+                  "user": {
+                    "description": "A user with the `CREATEDB` attribute, which creates the app databases and as which apps connect to them.",
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "passwordRef": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": ["name", "key"],
+                    "properties": {
+                      "name": {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      "key": {
+                        "type": "string",
+                        "minLength": 1
+                      }
+                    }
+                  },
+                  "ssl": {
+                    "description": "Whether to connect over TLS.",
+                    "type": "boolean"
+                  }
+                }
+              },
+              "locked": {
+                "description": "Create the databases of all new apps of the organization on this server. Not allowed for a single app.",
+                "type": "boolean"
+              }
+            }
+          },
           "email": {
             "description": "The SMTP connection for app emails.",
             "type": "object",

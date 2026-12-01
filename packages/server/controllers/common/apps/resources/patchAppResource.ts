@@ -42,11 +42,12 @@ export async function patchAppResource(ctx: Context): Promise<void> {
     user: authSubject,
   } = ctx;
   const groupId = getSingleGroupId(selectedGroupId);
-  const { Asset, Resource, ResourceVersion, sequelize } = await getAppDB(appId);
   const app = await App.findByPk(appId, {
     attributes: ['definition', 'demoMode', 'id', 's3Bucket'],
   });
   assertKoaCondition(app != null, ctx, 404, 'App not found');
+
+  const { Asset, Resource, ResourceVersion, sequelize } = await getAppDB(appId);
 
   const lockWhere = {
     id: resourceId,
