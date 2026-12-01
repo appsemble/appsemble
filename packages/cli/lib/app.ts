@@ -563,55 +563,49 @@ export async function publishSeedAssets(
   }
 
   const assetsUrl = `/api/apps/${app.id}/assets`;
-  try {
-    let serverAssets: Asset[] = [];
-    if (app.demoMode) {
-      // The asset endpoints only reach the ephemeral copies of a demo app, and the cleanup job
-      // gives those new ids on every run, so their seed assets can't be compared one by one.
-      logger.info(`Deleting existing seed assets from app ${app.id}`);
-      await axios.delete(assetsUrl, { data: [], baseURL: remote, params: { seed: true } });
-    } else {
-      ({ data: serverAssets } = await axios.get<Asset[]>(assetsUrl, {
-        baseURL: remote,
-        params: { named: true },
-      }));
-    }
+  let serverAssets: Asset[] = [];
+  if (app.demoMode) {
+    // The asset endpoints only reach the ephemeral copies of a demo app, and the cleanup job
+    // gives those new ids on every run, so their seed assets can't be compared one by one.
+    logger.info(`Deleting existing seed assets from app ${app.id}`);
+    await axios.delete(assetsUrl, { data: [], baseURL: remote, params: { seed: true } });
+  } else {
+    ({ data: serverAssets } = await axios.get<Asset[]>(assetsUrl, {
+      baseURL: remote,
+      params: { named: true },
+    }));
+  }
 
-    const serverAssetsByName = new Map(serverAssets.map((asset) => [asset.name, asset]));
-    for (const [name, file] of files) {
-      const serverAsset = serverAssetsByName.get(name);
-      if (serverAsset) {
-        if (
-          serverAsset.sha256 === (await hashFile(file)) &&
-          serverAsset.clonable === assetsClonable
-        ) {
-          logger.info(`Keeping unchanged asset ${name}`);
-          continue;
-        }
-        await axios.delete(assetsUrl, { data: [serverAsset.id], baseURL: remote });
-      }
-      await publishAsset({
-        name,
-        // @ts-expect-error 2322 null is not assignable to type (strictNullChecks)
-        appId: app.id,
-        path: file,
-        remote,
-        seed: true,
-        clonable: assetsClonable,
-        chunkSize,
-      });
+  const serverAssetsByName = new Map(serverAssets.map((asset) => [asset.name, asset]));
+  for (const [name, file] of files) {
+    const serverAsset = serverAssetsByName.get(name);
+    if (
+      serverAsset &&
+      serverAsset.sha256 === (await hashFile(file)) &&
+      serverAsset.clonable === assetsClonable
+    ) {
+      logger.info(`Keeping unchanged asset ${name}`);
+      continue;
     }
+    await publishAsset({
+      name,
+      // @ts-expect-error 2322 null is not assignable to type (strictNullChecks)
+      appId: app.id,
+      path: file,
+      remote,
+      replaces: serverAsset?.id,
+      seed: true,
+      clonable: assetsClonable,
+      chunkSize,
+    });
+  }
 
-    const removedSeedAssetIds = serverAssets
-      .filter(({ name, seed }) => seed && !files.has(name!))
-      .map(({ id }) => id);
-    if (removedSeedAssetIds.length) {
-      logger.info(`Deleting ${removedSeedAssetIds.length} seed asset(s) without a local file`);
-      await axios.delete(assetsUrl, { data: removedSeedAssetIds, baseURL: remote });
-    }
-  } catch (error: unknown) {
-    logger.error('Something went wrong when creating assets:');
-    logger.error(error);
+  const removedSeedAssetIds = serverAssets
+    .filter(({ name, seed }) => seed && !files.has(name!))
+    .map(({ id }) => id);
+  if (removedSeedAssetIds.length) {
+    logger.info(`Deleting ${removedSeedAssetIds.length} seed asset(s) without a local file`);
+    await axios.delete(assetsUrl, { data: removedSeedAssetIds, baseURL: remote });
   }
 }
 

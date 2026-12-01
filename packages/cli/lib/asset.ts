@@ -44,6 +44,11 @@ interface PublishAssetParams {
    * The largest number of bytes to send in one request. A larger file is sent in chunks.
    */
   chunkSize?: number;
+
+  /**
+   * The ID of the asset with the same name that the published asset replaces.
+   */
+  replaces?: string;
 }
 
 export async function publishAsset({
@@ -53,17 +58,23 @@ export async function publishAsset({
   name,
   path,
   remote,
+  replaces,
   seed,
 }: PublishAssetParams): Promise<void> {
   try {
     const formData = new FormData();
     const { size } = await stat(path);
+    // Asset names are unique, so a replacement is uploaded before the asset it replaces is deleted.
+    // The replaced asset stays if the upload fails.
     formData.append(
       'file',
-      size > chunkSize
+      size > chunkSize || replaces
         ? await uploadAssetFile({ appId, chunkSize, path, remote })
         : createReadStream(path),
     );
+    if (replaces) {
+      await axios.delete(`/api/apps/${appId}/assets`, { data: [replaces], baseURL: remote });
+    }
     formData.append('clonable', String(clonable));
     if (name) {
       formData.append('name', normalize(name));

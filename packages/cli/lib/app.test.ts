@@ -54,6 +54,11 @@ let organization: models.Organization;
 let testApp: AxiosTestInstance;
 let requests: { length: number; path: string }[];
 
+/**
+ * The path of an endpoint the server answers with 404, as a server without that endpoint would.
+ */
+let missingEndpoint: string | undefined;
+
 const parsedAppMembers = [
   {
     demo: true,
@@ -187,6 +192,7 @@ describe('app', () => {
     vi.clearAllTimers();
     vi.setSystemTime(0);
     requests = [];
+    missingEndpoint = undefined;
     const server = await createServer({
       middleware(ctx, next) {
         // A body of undeclared length may be of any size.
@@ -194,6 +200,10 @@ describe('app', () => {
           ctx.request.length ??
           (ctx.request.get('transfer-encoding') ? Number.POSITIVE_INFINITY : 0);
         requests.push({ length, path: ctx.path });
+        if (missingEndpoint && ctx.path.startsWith(missingEndpoint)) {
+          ctx.status = 404;
+          return;
+        }
         return next();
       },
     });
@@ -506,7 +516,7 @@ describe('app', () => {
       expect((await findAssets()).map((asset) => asset.id)).toStrictEqual([id]);
     });
 
-    it('deletes nothing if an upload fails', async () => {
+    it('fails and deletes nothing if an upload fails', async () => {
       await writeAsset('foo.txt', 'foo');
       await writeAsset('bar.txt', 'bar');
       await publish();
@@ -515,9 +525,23 @@ describe('app', () => {
       await rm(join(path, 'assets', 'bar.txt'));
       await writeAsset('broken.png', 'not an image');
 
-      await publish();
-
+      await expect(publish()).rejects.toThrow('Request failed with status code 400');
       expect((await findAssets()).map((asset) => asset.id)).toStrictEqual(ids);
+    });
+
+    it('fails and keeps the asset of a changed file if its replacement cannot be uploaded', async () => {
+      await writeAsset('foo.txt', 'old');
+      await publish();
+      const [{ id }] = await findAssets();
+      missingEndpoint = `/api/apps/${app.id}/uploads`;
+
+      await writeAsset('foo.txt', 'new');
+
+      await expect(publish()).rejects.toThrow('response code: 404');
+      const assets = await findAssets();
+      expect(assets.map((asset) => asset.id)).toStrictEqual([id]);
+      const { bucket, key } = getAppAssetLocation({ id: app.id }, id);
+      expect(String(await getS3FileBuffer(bucket, key))).toBe('old');
     });
 
     it('keeps an unchanged clonable asset', async () => {
@@ -1700,23 +1724,25 @@ describe('app', () => {
       }
     });
 
-    it('should not change the assets of an app without the assets:write scope', async () => {
+    it('should fail and not change the assets of an app without the assets:write scope', async () => {
       vi.useRealTimers();
       const { Asset } = await getAppDB(app.id);
       const { id } = await Asset.create({ name: 'tux', mime: 'text/plain', seed: true });
       const clientCredentials = await authorizeCLI('apps:write', testApp);
 
-      await updateApp({
-        id: app.id,
-        path: resolveFixture('apps/test'),
-        remote: testApp.defaults.baseURL!,
-        clientCredentials,
-        assets: true,
-        // Required defaults
-        visibility: 'unlisted',
-        iconBackground: '#ffffff',
-        force: false,
-      });
+      await expect(
+        updateApp({
+          id: app.id,
+          path: resolveFixture('apps/test'),
+          remote: testApp.defaults.baseURL!,
+          clientCredentials,
+          assets: true,
+          // Required defaults
+          visibility: 'unlisted',
+          iconBackground: '#ffffff',
+          force: false,
+        }),
+      ).rejects.toThrow('Request failed with status code 401');
       vi.useFakeTimers();
 
       // Updating an app replaces its app database instance and closes the old one once idle.

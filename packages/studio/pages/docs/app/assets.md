@@ -68,7 +68,8 @@ renamed from `data.txt` to `data.json` with the same content is still served as 
 other asset is replaced by the local file, even if it was uploaded in Appsemble Studio. A named
 `seed` asset without a local file is deleted, other assets stay. The command stops with an error
 before changing anything if two files normalize to the same asset name, or if a file name normalizes
-to an empty name.
+to an empty name. If a file can't be uploaded, the command stops with an error and the asset it
+replaces stays.
 
 Demo apps skip this comparison: all of their `seed` assets are deleted and every file in the assets
 directory is uploaded again. The asset API of a demo app only reaches its `ephemeral` copies, which
