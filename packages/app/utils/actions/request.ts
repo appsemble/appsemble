@@ -12,11 +12,11 @@ import { apiUrl, appId, uploadChunkSize } from '../settings.js';
 
 const resourceOperations = { POST: 'create', PUT: 'update', PATCH: 'patch' } as const;
 
-export const request: ActionCreator<'request'> = ({ definition, prefixIndex, remap }) => {
+export const request = (({ definition, prefixIndex, remap }) => {
   const { body, method: uncasedMethod = 'GET', proxy = true, schema, url } = definition;
   const method = uncasedMethod.toUpperCase() as HTTPMethods;
   return [
-    async (data, context) => {
+    async (data, context, uploads?: Map<Blob, string>) => {
       const req: RawAxiosRequestConfig = proxy
         ? {
             method,
@@ -96,6 +96,7 @@ export const request: ActionCreator<'request'> = ({ definition, prefixIndex, rem
                 operation: resourceOperations[method],
                 resource: req.url!.slice(resourcesUrl.length).split(/[/?]/)[0],
               },
+              uploads,
             });
           }
         }
@@ -189,4 +190,4 @@ export const request: ActionCreator<'request'> = ({ definition, prefixIndex, rem
       url: url!,
     },
   ];
-};
+}) satisfies ActionCreator<'request'>;

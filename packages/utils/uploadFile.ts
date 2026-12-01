@@ -125,15 +125,25 @@ export async function uploadFile(
  *
  * @param form The serialized resource.
  * @param options The options of the uploads. The metadata names the resource type as `resource`
- *   and the write as `operation`.
+ *   and the write as `operation`. The `uploads` map holds the IDs of the finished uploads by asset.
+ *   A refused request keeps its uploads, so a request sent again with the same map reuses them.
  */
-export async function uploadLargeAssets(form: FormData, options: UploadFileOptions): Promise<void> {
+export async function uploadLargeAssets(
+  form: FormData,
+  {
+    uploads = new Map<Blob, string>(),
+    ...options
+  }: UploadFileOptions & { uploads?: Map<Blob, string> },
+): Promise<void> {
   const assets = form.getAll('assets') as File[];
   let size = assets.reduce((total, asset) => total + asset.size, 0);
-  const uploads = new Map<File, string>();
   for (const asset of assets.toSorted((a, b) => b.size - a.size)) {
     if (size <= options.chunkSize) {
       break;
+    }
+    size -= asset.size;
+    if (uploads.has(asset)) {
+      continue;
     }
     uploads.set(
       asset,
@@ -147,7 +157,6 @@ export async function uploadLargeAssets(form: FormData, options: UploadFileOptio
         },
       }),
     );
-    size -= asset.size;
   }
   form.delete('assets');
   for (const asset of assets) {

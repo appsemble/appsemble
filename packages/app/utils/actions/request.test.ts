@@ -854,6 +854,40 @@ describe('request to the resources of the app', () => {
     expect(captureException).toHaveBeenCalledExactlyOnceWith(expect.any(Error), expect.any(Object));
   });
 
+  it.each(['resource.update', 'resource.patch'] as const)(
+    'should upload the files of an optimistic %s once across its retries',
+    async (type) => {
+      const resourceUrl = `${apiUrl}/api/apps/42/resources/video/1`;
+      let refused = false;
+      mock.resetHandlers();
+      mock.onAny(/.*/).reply((config) => {
+        if (!refused && config.url === resourceUrl && config.method !== 'get') {
+          refused = true;
+          requests.push(config);
+          // Another write changed the resource first.
+          return [412, { code: 'RESOURCE_PRECONDITION_FAILED' }, {}];
+        }
+        return api(config);
+      });
+      const action = createTestAction({
+        appDefinition,
+        definition: { type, resource: 'video', optimistic: { retries: 1 } },
+      });
+
+      await action({
+        id: 1,
+        video: new Blob([new Uint8Array(chunkSize + 1)], { type: 'video/mp4' }),
+      });
+
+      expect(requests.filter((config) => axios.getUri(config) === uploadsUrl)).toHaveLength(1);
+      expect(
+        requests
+          .filter(({ method, url }) => url === resourceUrl && method !== 'get')
+          .map(({ data }) => (data as FormData).getAll('assets')),
+      ).toStrictEqual([['1'.repeat(32)], ['1'.repeat(32)]]);
+    },
+  );
+
   it('should send a body that fits in one chunk in one request', async () => {
     const action = createTestAction({
       appDefinition,

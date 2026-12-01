@@ -357,12 +357,15 @@ export const update: ActionCreator<'resource.update'> = (args) => {
 
   return [
     async (data, context) => {
+      // A refused write keeps its uploads, so its retries reuse them.
+      const uploads = new Map<Blob, string>();
       for (let attempt = 0; ; attempt += 1) {
         const latest = await getResource(data, context);
         try {
           return await writeResource(
             mergeImplicitEtag(data, latest),
             withResourceContext(context, latest),
+            uploads,
           );
         } catch (error) {
           if (!isPreconditionFailed(error) || attempt >= retries) {
@@ -527,12 +530,15 @@ export const patch: ActionCreator<'resource.patch'> = (args) => {
 
   return [
     async (data, context) => {
+      // A refused write keeps its uploads, so its retries reuse them.
+      const uploads = new Map<Blob, string>();
       for (let attempt = 0; ; attempt += 1) {
         const latest = await getResource(data, context);
         try {
           return await writeResource(
             mergeImplicitEtag(data, latest),
             withResourceContext(context, latest),
+            uploads,
           );
         } catch (error) {
           if (!isPreconditionFailed(error) || attempt >= retries) {
