@@ -9,6 +9,7 @@ import {
   getS3ClientConfig,
   getS3FileBuffer,
   getUploadsBucket,
+  readFixture,
 } from '@appsemble/node-utils';
 import { PredefinedOrganizationRole } from '@appsemble/types';
 import { ListMultipartUploadsCommand, ListObjectsV2Command, S3Client } from '@aws-sdk/client-s3';
@@ -295,18 +296,17 @@ describe('uploads', () => {
 
   it('should take an upload only in place of the file of an asset or a resource', async () => {
     authorizeAppMember(app, await createAppMember('Uploader'));
-    const video = createVideo(1024);
-    const location = await uploadInChunks(video, {
-      filetype: 'video/mp4',
+    const location = await uploadInChunks(await readFixture('tux.png'), {
+      filetype: 'image/png',
       operation: 'create',
       resource: 'video',
     });
 
-    const picture = new FormData();
-    picture.append('picture', getUploadId(location));
-    await request.patch(`/api/apps/${app.id}/members/current`, picture);
+    const member = new FormData();
+    member.append('picture', getUploadId(location));
+    await request.patch(`/api/apps/${app.id}/members/current`, member);
     const form = new FormData();
-    form.append('resource', JSON.stringify({ video: '0' }));
+    form.append('resource', JSON.stringify({ poster: '0' }));
     form.append('assets', getUploadId(location));
     const response = await request.post(`/api/apps/${app.id}/resources/video`, form);
 
