@@ -671,20 +671,34 @@ describe('request to the resources of the app', () => {
     );
   }
 
+  let interceptor: number;
+
   beforeEach(() => {
     requests = [];
+    // Browsers declare the length of a blob. Axios turns the blobs of happy-dom into text before
+    // the mock sees them.
+    interceptor = axios.interceptors.request.use((config) => {
+      if (config.data instanceof Blob) {
+        config.headers.set('content-length', config.data.size);
+      }
+      return config;
+    });
     mock.onAny(/.*/).reply((config) => {
       requests.push(config);
       const headers = config.headers as AxiosHeaders;
       if (axios.getUri(config) === `${apiUrl}/api/apps/42/uploads`) {
         return [201, '', { location: `/api/apps/42/uploads/${'1'.repeat(32)}` }];
       }
-      if (config.method === 'patch' && config.data instanceof Blob) {
-        const offset = Number(headers.get('upload-offset')) + config.data.size;
+      if (headers.has('upload-offset')) {
+        const offset = Number(headers.get('upload-offset')) + Number(headers.get('content-length'));
         return [204, '', { 'upload-offset': String(offset) }];
       }
       return [201, { id: 1 }, {}];
     });
+  });
+
+  afterEach(() => {
+    axios.interceptors.request.eject(interceptor);
   });
 
   it('should send its largest files in chunks until the rest of the body fits in one', async () => {
@@ -705,7 +719,9 @@ describe('request to the resources of the app', () => {
       operation: 'create',
       resource: 'video',
     });
-    expect(chunks.map(({ data }) => (data as Blob).size)).toStrictEqual([chunkSize, 1]);
+    expect(
+      chunks.map(({ headers }) => Number((headers as AxiosHeaders).get('content-length'))),
+    ).toStrictEqual([chunkSize, 1]);
     // The session of the app member reaches the API with every request of the upload.
     expect(requests.map(({ withCredentials }) => withCredentials)).toStrictEqual([
       true,
@@ -727,7 +743,10 @@ describe('request to the resources of the app', () => {
   ] as const)('should upload the files of %s for that write', async (type, operation, method) => {
     const action = createTestAction({ appDefinition, definition: { type, resource: 'video' } });
 
-    await action({ id: 1, video: new Blob([new Uint8Array(chunkSize + 1)], { type: 'video/mp4' }) });
+    await action({
+      id: 1,
+      video: new Blob([new Uint8Array(chunkSize + 1)], { type: 'video/mp4' }),
+    });
 
     expect(getMetadata(requests[0])).toMatchObject({ operation, resource: 'video' });
     const resource = requests.at(-1)!;
