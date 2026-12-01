@@ -662,18 +662,25 @@ describe('request to the resources of the app', () => {
   const chunkSize = 8 * 1024 * 1024;
   let requests: AxiosRequestConfig[];
 
+  function getMetadata({ headers }: AxiosRequestConfig): Record<string, string> {
+    return Object.fromEntries(
+      String((headers as AxiosHeaders).get('upload-metadata'))
+        .split(',')
+        .map((pair) => pair.split(' '))
+        .map(([key, value]) => [key, atob(value)]),
+    );
+  }
+
   beforeEach(() => {
     requests = [];
-    let uploadLength = 0;
     mock.onAny(/.*/).reply((config) => {
       requests.push(config);
       const headers = config.headers as AxiosHeaders;
-      if (config.method === 'post' && config.url!.startsWith('/api/apps/42/uploads')) {
-        uploadLength = Number(headers.get('upload-length'));
+      if (axios.getUri(config) === `${apiUrl}/api/apps/42/uploads`) {
         return [201, '', { location: `/api/apps/42/uploads/${'1'.repeat(32)}` }];
       }
-      if (config.method === 'patch') {
-        const offset = Math.min(Number(headers.get('upload-offset')) + chunkSize, uploadLength);
+      if (config.method === 'patch' && config.data instanceof Blob) {
+        const offset = Number(headers.get('upload-offset')) + config.data.size;
         return [204, '', { 'upload-offset': String(offset) }];
       }
       return [201, { id: 1 }, {}];
@@ -692,28 +699,41 @@ describe('request to the resources of the app', () => {
 
     const [creation, ...chunks] = requests.slice(0, -1);
     expect((creation.headers as AxiosHeaders).get('upload-length')).toBe(String(video.size));
-    expect(
-      Object.fromEntries(
-        String((creation.headers as AxiosHeaders).get('upload-metadata'))
-          .split(',')
-          .map((pair) => pair.split(' '))
-          .map(([key, value]) => [key, atob(value)]),
-      ),
-    ).toStrictEqual({
+    expect(getMetadata(creation)).toStrictEqual({
       filename: 'blob',
       filetype: 'video/mp4',
       operation: 'create',
       resource: 'video',
     });
-    expect(
-      chunks.map(({ headers }) => (headers as AxiosHeaders).get('upload-offset')),
-    ).toStrictEqual(['0', String(chunkSize)]);
+    expect(chunks.map(({ data }) => (data as Blob).size)).toStrictEqual([chunkSize, 1]);
+    // The session of the app member reaches the API with every request of the upload.
+    expect(requests.map(({ withCredentials }) => withCredentials)).toStrictEqual([
+      true,
+      true,
+      true,
+      true,
+    ]);
     const resource = requests.at(-1)!;
     expect(resource.url).toBe(`${apiUrl}/api/apps/42/resources/video`);
     expect((resource.data as FormData).getAll('assets')).toStrictEqual([
       expect.any(File),
       '1'.repeat(32),
     ]);
+  });
+
+  it.each([
+    ['resource.update', 'update', 'put'],
+    ['resource.patch', 'patch', 'patch'],
+  ] as const)('should upload the files of %s for that write', async (type, operation, method) => {
+    const action = createTestAction({ appDefinition, definition: { type, resource: 'video' } });
+
+    await action({ id: 1, video: new Blob([new Uint8Array(chunkSize + 1)], { type: 'video/mp4' }) });
+
+    expect(getMetadata(requests[0])).toMatchObject({ operation, resource: 'video' });
+    const resource = requests.at(-1)!;
+    expect(resource.method).toBe(method);
+    expect(resource.url).toBe(`${apiUrl}/api/apps/42/resources/video/1`);
+    expect((resource.data as FormData).getAll('assets')).toStrictEqual(['1'.repeat(32)]);
   });
 
   it('should send a body that fits in one chunk in one request', async () => {
