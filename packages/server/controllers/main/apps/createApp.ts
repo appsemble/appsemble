@@ -37,7 +37,7 @@ import {
   setAppPath,
 } from '../../../utils/app.js';
 import { argv } from '../../../utils/argv.js';
-import { resolveAppSetting } from '../../../utils/appSettings.js';
+import { resolveOrganizationAppSetting } from '../../../utils/appSettings.js';
 import { checkUserOrganizationPermissions } from '../../../utils/authorization.js';
 import { getBlockVersions } from '../../../utils/block.js';
 import { checkAppLimit } from '../../../utils/checkAppLimit.js';
@@ -133,6 +133,15 @@ export async function createApp(ctx: Context): Promise<void> {
 
     if (sentryDsn) {
       assertKoaCondition(isValidSentryDsn(sentryDsn), ctx, 400, 'Invalid Sentry DSN');
+    }
+
+    if (sentryDsn || sentryEnvironment) {
+      assertKoaCondition(
+        !(await resolveOrganizationAppSetting('sentry', OrganizationId))?.locked,
+        ctx,
+        403,
+        'The Sentry DSN of this app is fixed by the system administrator',
+      );
     }
 
     const path = normalize(definition.name);
@@ -248,17 +257,6 @@ export async function createApp(ctx: Context): Promise<void> {
 
     const { AppMember, sequelize: appDB } = await getAppDB(createdApp.id);
     try {
-      // The resolver reads the app from the database, so the app exists before the lock is checked.
-      // A refusal removes it like any other failure below.
-      if (sentryDsn || sentryEnvironment) {
-        assertKoaCondition(
-          !(await resolveAppSetting('sentry', createdApp.id))?.locked,
-          ctx,
-          403,
-          'The Sentry DSN of this app is fixed by the system administrator',
-        );
-      }
-
       await appDB.transaction(async (appTransaction) => {
         await syncAppDefinitionIndexes({
           resources: createdApp.definition.resources,

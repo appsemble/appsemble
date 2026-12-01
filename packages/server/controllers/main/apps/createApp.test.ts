@@ -3363,33 +3363,40 @@ describe('createApp', () => {
     expect(response.status).toBe(204);
   });
 
-  it('should refuse a Sentry DSN of the app when its organization locks its own', async () => {
-    await DeploymentAppSetting.create({
-      OrganizationId: organization.id,
-      group: 'sentry',
-      value: { dsn: 'https://example@sentry.example.com/2' },
-      locked: true,
-    });
-
-    authorizeStudio();
-    const response = await request.post(
-      '/api/apps',
-      createFormData({
+  it.each([
+    { mode: 'request', config: {} },
+    { mode: 'dry run', config: { params: { dryRun: true } } },
+  ])(
+    'should refuse a Sentry DSN of the app when its organization locks its own ($mode)',
+    async ({ config }) => {
+      await DeploymentAppSetting.create({
         OrganizationId: organization.id,
-        yaml: stripIndent(`
-          name: Test App
-          defaultPage: Test Page
-          pages:
-            - name: Test Page
-              blocks:
-                - type: test
-                  version: 0.0.0
-        `),
-        sentryDsn: 'https://app@sentry.example.net/4',
-      }),
-    );
+        group: 'sentry',
+        value: { dsn: 'https://example@sentry.example.com/2' },
+        locked: true,
+      });
 
-    expect(response.status).toBe(403);
-    expect(await App.count()).toBe(0);
-  });
+      authorizeStudio();
+      const response = await request.post(
+        '/api/apps',
+        createFormData({
+          OrganizationId: organization.id,
+          yaml: stripIndent(`
+            name: Test App
+            defaultPage: Test Page
+            pages:
+              - name: Test Page
+                blocks:
+                  - type: test
+                    version: 0.0.0
+          `),
+          sentryDsn: 'https://app@sentry.example.net/4',
+        }),
+        config,
+      );
+
+      expect(response.status).toBe(403);
+      expect(await App.count()).toBe(0);
+    },
+  );
 });
