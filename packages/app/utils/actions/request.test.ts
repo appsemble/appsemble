@@ -1,6 +1,8 @@
 // With jsdom, classes such as ArrayBuffer and Blob behave the same between tests and the tested code,
 // but are not referentially equal, meaning `instanceof` checks in the tested code and in the tests will fail. happy-dom does not have this issue
 // @vitest-environment happy-dom
+import { ActionError } from '@appsemble/lang-sdk';
+import { captureException } from '@sentry/browser';
 import axios, {
   AxiosError,
   type AxiosHeaders,
@@ -18,6 +20,8 @@ import '../../components/AppMemberProvider/index.js';
 // Apps bundle the browser build of tus-js-client.
 // @ts-expect-error 7016 The browser build has no types of its own.
 vi.mock('tus-js-client', () => import('tus-js-client/lib.esm/browser/index.js'));
+
+vi.mock(import('@sentry/browser'), { spy: true });
 
 let mock: MockAdapter;
 let request: AxiosRequestConfig;
@@ -818,6 +822,36 @@ describe('request to the resources of the app', () => {
     expect(await passTime(action({ video }))).toStrictEqual({ id: 1 });
     expect(requests.filter((config) => axios.getUri(config) === uploadsUrl)).toHaveLength(1);
     expect(received).toBe(video.size);
+  });
+
+  it('should not report an upload to Sentry that fails because the network is down', async () => {
+    vi.useFakeTimers();
+    mock.resetHandlers();
+    mock.onAny(/.*/).reply(networkError);
+    const action = createTestAction({
+      appDefinition,
+      definition: { type: 'resource.create', resource: 'video' },
+    });
+
+    await expect(
+      passTime(action({ video: new Blob([new Uint8Array(chunkSize + 1)], { type: 'video/mp4' }) })),
+    ).rejects.toThrow(ActionError);
+    expect(captureException).not.toHaveBeenCalled();
+  });
+
+  it('should report an upload to Sentry that fails on a server error', async () => {
+    vi.useFakeTimers();
+    mock.resetHandlers();
+    mock.onAny(/.*/).reply(500);
+    const action = createTestAction({
+      appDefinition,
+      definition: { type: 'resource.create', resource: 'video' },
+    });
+
+    await expect(
+      passTime(action({ video: new Blob([new Uint8Array(chunkSize + 1)], { type: 'video/mp4' }) })),
+    ).rejects.toThrow(ActionError);
+    expect(captureException).toHaveBeenCalledExactlyOnceWith(expect.any(Error), expect.any(Object));
   });
 
   it('should send a body that fits in one chunk in one request', async () => {

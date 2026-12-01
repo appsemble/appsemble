@@ -1,5 +1,5 @@
 import axios from 'axios';
-import { type HttpStack, type Upload } from 'tus-js-client';
+import { type DetailedError, type HttpStack, type Upload } from 'tus-js-client';
 
 import { noop } from './noop.js';
 
@@ -108,7 +108,9 @@ export async function uploadFile(
       // of the network.
       retryDelays: [0, 1000, 3000, 5000, 10_000, 20_000, 30_000, 30_000, 30_000],
       storeFingerprintForResuming: false,
-      onError: reject,
+      // A request that does not complete fails the upload with its own error, so callers treat it as
+      // any failed request.
+      onError: (error) => reject((error as DetailedError).causingError ?? error),
       onSuccess() {
         resolve(upload.url!.split('/').at(-1)!);
       },
