@@ -134,6 +134,7 @@ test.describe('Individual app', () => {
   }) => {
     // The end-to-end server sits behind a proxy that refuses request bodies above 20 MB.
     const created = randomBytes(39 * 1024 * 1024);
+    const editedInRow = randomBytes(39 * 1024 * 1024);
     const edited = randomBytes(39 * 1024 * 1024);
     const getFileHash = async (id: string): Promise<string> => {
       const resource = await request.get(`/api/apps/${appId}/resources/document/${id}`);
@@ -155,6 +156,21 @@ test.describe('Individual app', () => {
     await expect(success).toBeVisible({ timeout: 60_000 });
     const id = (await success.textContent())!.match(/\d+/)![0];
     expect(await getFileHash(id)).toBe(sha256(created));
+
+    const row = page.getByRole('row').filter({ has: page.locator('[aria-haspopup]') });
+    await row.locator('[aria-haspopup]').click();
+    await row.getByRole('button', { name: 'Edit' }).click();
+    const editDialog = page.getByRole('dialog', { name: `Editing document ${id}` });
+    await editDialog.locator('input[type="file"]').setInputFiles({
+      name: 'edited-in-row.bin',
+      mimeType: 'application/octet-stream',
+      buffer: editedInRow,
+    });
+    await editDialog.getByRole('button', { name: 'Update' }).click();
+    await expect(page.getByText(`Successfully updated resource ${id}.`)).toBeVisible({
+      timeout: 60_000,
+    });
+    expect(await getFileHash(id)).toBe(sha256(editedInRow));
 
     await page.goto(`${new URL(page.url()).pathname}/${id}#properties`);
     await page.locator('input[type="file"]').setInputFiles({
