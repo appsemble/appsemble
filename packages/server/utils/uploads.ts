@@ -1,5 +1,6 @@
 import { randomBytes, randomUUID } from 'node:crypto';
 import { createWriteStream } from 'node:fs';
+import { rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { pipeline } from 'node:stream/promises';
@@ -27,6 +28,16 @@ import { getValkeyClient } from './valkey.js';
 const keyPrefix = 'uploads/';
 
 const uploadIdPattern = /^[\da-f]{32}$/;
+
+// The writes that stream their files to S3. Others hold files in memory, so their files stay
+// within the request body limit of the proxy in front.
+const uploadOperations = new Set([
+  'createAppAsset',
+  'createAppResource',
+  'updateAppResource',
+  'updateAppResources',
+  'patchAppResource',
+]);
 
 const uploadExpiration = 24 * 60 * 60 * 1000;
 
@@ -143,6 +154,10 @@ async function useUpload(ctx: Context, uploadId: string): Promise<TempFile> {
 
   const id = `${keyPrefix}${uploadId}`;
   const path = join(tmpdir(), `${Date.now()}-${randomUUID()}`);
+  // The copy goes with the request, also when the request fails before its files are stored.
+  ctx.res.once('close', () => {
+    rm(path, { force: true }).catch(logger.error);
+  });
   await pipeline(await getStore().read(id), createWriteStream(path));
   // A refused request can be sent again with the same upload.
   ctx.res.once('finish', () => {
@@ -167,11 +182,14 @@ async function useUpload(ctx: Context, uploadId: string): Promise<TempFile> {
  *
  * @param ctx The Koa context of the request that refers to the upload.
  * @param value The text sent in place of a file.
- * @returns The temporary file holding the content of the upload, or `undefined` if the text is
- *   not an upload ID, such as the empty text that removes a picture.
+ * @returns The temporary file holding the content of the upload, or `undefined` if the request
+ *   takes no upload or the text is not an upload ID.
  */
 export function resolveUpload(ctx: Context, value: string): Promise<TempFile> | undefined {
-  return uploadIdPattern.test(value) ? useUpload(ctx, value) : undefined;
+  return uploadOperations.has(ctx.openApi!.operationObject!.operationId!) &&
+    uploadIdPattern.test(value)
+    ? useUpload(ctx, value)
+    : undefined;
 }
 
 /**
