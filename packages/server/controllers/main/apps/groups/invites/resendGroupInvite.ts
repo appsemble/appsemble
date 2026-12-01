@@ -18,18 +18,7 @@ export async function resendGroupInvite(ctx: Context): Promise<void> {
   assertKoaCondition(group != null, ctx, 404, 'Group not found.');
 
   const app = await App.findByPk(appId, {
-    attributes: [
-      'OrganizationId',
-      'definition',
-      'domain',
-      'path',
-      'emailName',
-      'emailPort',
-      'emailUser',
-      'emailHost',
-      'emailPassword',
-      'emailSecure',
-    ],
+    attributes: ['id', 'OrganizationId', 'definition', 'domain', 'path', 'emailName'],
   });
   assertKoaCondition(app != null, ctx, 404, 'App not found');
 

@@ -1139,6 +1139,19 @@ describe('queryAppResources', () => {
     `);
   });
 
+  it('should reject sorting by a property name containing a quote', async () => {
+    authorizeStudio();
+
+    const response = await request.get(`/api/apps/${app.id}/resources/testResource`, {
+      params: { $orderby: "foo'bar" },
+    });
+
+    expect(response).toMatchObject({
+      status: 400,
+      data: { message: 'Unable to process this query' },
+    });
+  });
+
   it('should be able to filter fields when fetching resources', async () => {
     const { Resource } = await getAppDB(app.id);
     await Resource.create({
@@ -2000,6 +2013,22 @@ describe('queryAppResources', () => {
           "id": 3,
         },
       ]
+    `);
+  });
+
+  it('should return 404 if the app does not exist', async () => {
+    authorizeStudio();
+    const response = await request.get('/api/apps/404/resources/testResource');
+
+    expect(response).toMatchInlineSnapshot(`
+      HTTP/1.1 404 Not Found
+      Content-Type: application/json; charset=utf-8
+
+      {
+        "error": "Not Found",
+        "message": "App not found",
+        "statusCode": 404,
+      }
     `);
   });
 

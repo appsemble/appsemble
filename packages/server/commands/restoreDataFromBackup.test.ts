@@ -40,6 +40,9 @@ vi.mock('../models/index.js', () => ({
   App: {
     findAll: vi.fn(() => Promise.resolve([])),
   },
+  DeploymentAppSetting: {
+    destroy: vi.fn(() => Promise.resolve(0)),
+  },
   initDB: vi.fn(() => ({
     close: vi.fn(() => Promise.resolve()),
   })),
@@ -214,6 +217,8 @@ describe('restoreDataFromBackup', () => {
       dbPassword: 'encrypted:database-password:test-aes-secret',
       dbPort: baseOptions.databasePort,
       dbUser: baseOptions.databaseUser,
+      dbSsl: null,
+      dbSource: 'server',
     });
     expect(encrypt).toHaveBeenCalledWith(baseOptions.databasePassword, baseOptions.aesSecret);
   });

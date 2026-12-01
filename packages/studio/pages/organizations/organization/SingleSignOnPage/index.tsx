@@ -12,7 +12,9 @@ import {
   useMeta,
 } from '@appsemble/react-components';
 import {
+  ORGANIZATION_SSO_RECENT_SIGN_IN_REQUIRED,
   type OrganizationSsoConfiguration,
+  type OrganizationSsoDomains,
   type OrganizationSsoSettings,
   PredefinedOrganizationRole,
   organizationLoginMethods,
@@ -21,11 +23,17 @@ import {
 import { storageKey } from '@appsemble/web-utils';
 import axios from 'axios';
 import { type FormEvent, type ReactNode, useCallback, useEffect, useState } from 'react';
-import { FormattedMessage, useIntl } from 'react-intl';
+import { FormattedMessage, type MessageDescriptor, useIntl } from 'react-intl';
 import { Link, useParams } from 'react-router-dom';
 
+import styles from './index.module.css';
 import { messages } from './messages.js';
 import { messages as roleMessages } from '../MemberRow/messages.js';
+
+interface OperationError {
+  message: string;
+  requiresRecentSignIn: boolean;
+}
 
 export function SingleSignOnPage(): ReactNode {
   useMeta(messages.title);
@@ -33,10 +41,19 @@ export function SingleSignOnPage(): ReactNode {
   const { formatMessage } = useIntl();
   const url = `/api/organizations/${organizationId}/sso`;
   const { data, error, loading, setData } = useData<OrganizationSsoSettings | null>(url);
+  const {
+    data: domains,
+    error: domainsError,
+    loading: domainsLoading,
+    setData: setDomains,
+  } = useData<OrganizationSsoDomains>(`${url}/domains`);
+  const [domain, setDomain] = useState('');
+  const [changingDomain, setChangingDomain] = useState(false);
+  const [domainError, setDomainError] = useState<OperationError>();
   const [values, setValues] = useState<OrganizationSsoConfiguration>();
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
-  const [saveError, setSaveError] = useState<string>();
+  const [saveError, setSaveError] = useState<OperationError>();
   const requiresVerification =
     values != null &&
     (!data ||
@@ -76,6 +93,45 @@ export function SingleSignOnPage(): ReactNode {
     }
   }, [data, error, loading]);
 
+  const showError = useCallback(
+    (err: unknown, setError: (error: OperationError) => void, fallback: MessageDescriptor) => {
+      const response = axios.isAxiosError<{ data?: { code?: string }; message?: string }>(err)
+        ? err.response
+        : undefined;
+      setError({
+        message: response?.data?.message || formatMessage(fallback),
+        requiresRecentSignIn:
+          response?.data?.data?.code === ORGANIZATION_SSO_RECENT_SIGN_IN_REQUIRED,
+      });
+    },
+    [formatMessage],
+  );
+
+  const signInAtProvider = useCallback(
+    async (configuration?: OrganizationSsoConfiguration) => {
+      try {
+        const response = await axios.post<{ authorizationUrl: string }>(`${url}/login`, {
+          link: true,
+          configuration,
+        });
+        const { authorizationUrl } = response.data;
+        sessionStorage.setItem(
+          storageKey,
+          JSON.stringify({
+            organizationId,
+            authorizationUrl,
+            state: new URL(authorizationUrl).searchParams.get('state'),
+            redirect: `/organizations/${encodeURIComponent(organizationId)}/sso`,
+          }),
+        );
+        window.location.href = authorizationUrl;
+      } catch (err: unknown) {
+        showError(err, setSaveError, messages.saveError);
+      }
+    },
+    [organizationId, showError, url],
+  );
+
   const save = useCallback(
     async (event: FormEvent<HTMLFormElement>) => {
       if (!event.currentTarget.reportValidity()) {
@@ -91,37 +147,19 @@ export function SingleSignOnPage(): ReactNode {
           ...(clientSecret ? { clientSecret } : {}),
         };
         if (requiresVerification) {
-          const response = await axios.post<{ authorizationUrl: string }>(`${url}/login`, {
-            link: true,
-            configuration: proposed,
-          });
-          const { authorizationUrl } = response.data;
-          sessionStorage.setItem(
-            storageKey,
-            JSON.stringify({
-              organizationId,
-              authorizationUrl,
-              state: new URL(authorizationUrl).searchParams.get('state'),
-              redirect: `/organizations/${encodeURIComponent(organizationId)}/sso`,
-            }),
-          );
-          window.location.href = authorizationUrl;
+          await signInAtProvider(proposed);
           return;
         }
         const response = await axios.put<OrganizationSsoSettings>(url, proposed);
         setData(response.data);
         setSaved(true);
       } catch (err: unknown) {
-        setSaveError(
-          axios.isAxiosError<{ message?: string }>(err) && err.response?.data?.message
-            ? err.response.data.message
-            : formatMessage(messages.saveError),
-        );
+        showError(err, setSaveError, messages.saveError);
       } finally {
         setSaving(false);
       }
     },
-    [formatMessage, organizationId, requiresVerification, setData, url, values],
+    [requiresVerification, setData, showError, signInAtProvider, url, values],
   );
 
   const remove = useConfirmation({
@@ -135,14 +173,37 @@ export function SingleSignOnPage(): ReactNode {
         setData(null);
         setSaved(false);
       } catch (err: unknown) {
-        setSaveError(
-          axios.isAxiosError<{ message?: string }>(err) && err.response?.data?.message
-            ? err.response.data.message
-            : formatMessage(messages.saveError),
-        );
+        showError(err, setSaveError, messages.saveError);
       }
     },
   });
+
+  const updateDomain = useCallback(
+    async (action: 'add' | 'remove', value: string) => {
+      setChangingDomain(true);
+      setDomainError(undefined);
+      try {
+        if (action === 'add') {
+          const response = await axios.post<OrganizationSsoDomains>(`${url}/domains`, {
+            domain: value,
+          });
+          setDomains(response.data);
+          setDomain('');
+        } else {
+          await axios.delete(`${url}/domains/${encodeURIComponent(value)}`);
+          setDomains((current) => ({
+            ...current,
+            domains: current.domains.filter((entry) => entry !== value),
+          }));
+        }
+      } catch (err: unknown) {
+        showError(err, setDomainError, messages.domainError);
+      } finally {
+        setChangingDomain(false);
+      }
+    },
+    [setDomains, showError, url],
+  );
 
   if (loading || (!values && !error)) {
     return <Loader />;
@@ -156,6 +217,13 @@ export function SingleSignOnPage(): ReactNode {
   }
 
   const managed = data?.managedBy === 'deployment';
+  const signInAgain = data ? (
+    <div className="mt-3">
+      <Button color="primary" onClick={() => signInAtProvider()}>
+        <FormattedMessage {...messages.signInAgain} values={{ name: data.name }} />
+      </Button>
+    </div>
+  ) : null;
 
   return (
     <>
@@ -167,7 +235,12 @@ export function SingleSignOnPage(): ReactNode {
           <FormattedMessage {...messages.managed} />
         </Message>
       ) : null}
-      {saveError ? <Message color="danger">{saveError}</Message> : null}
+      {saveError ? (
+        <Message color="danger">
+          {saveError.message}
+          {saveError.requiresRecentSignIn ? signInAgain : null}
+        </Message>
+      ) : null}
       {saved ? (
         <Message color="success">
           <FormattedMessage {...messages.saved} />
@@ -364,6 +437,82 @@ export function SingleSignOnPage(): ReactNode {
         <Button className="mt-4" color="danger" onClick={remove}>
           <FormattedMessage {...messages.remove} />
         </Button>
+      ) : null}
+      {data ? (
+        <section className="mt-5">
+          <Title level={2} size={4}>
+            <FormattedMessage {...messages.domains} />
+          </Title>
+          {domainsError || domainError ? (
+            <Message color="danger">
+              <span role="alert">
+                {domainError?.message || <FormattedMessage {...messages.domainError} />}
+              </span>
+              {domainError?.requiresRecentSignIn ? signInAgain : null}
+            </Message>
+          ) : null}
+          {domainsLoading ? (
+            <Loader />
+          ) : domainsError ? null : (
+            <>
+              <ul>
+                {domains.domains.map((value) => (
+                  <li className="box" key={value}>
+                    <strong>{value}</strong>
+                    {managed ? (
+                      <p>
+                        <FormattedMessage {...messages.domainManaged} />
+                      </p>
+                    ) : (
+                      <Button
+                        className="ml-3"
+                        color="danger"
+                        disabled={changingDomain}
+                        onClick={() => updateDomain('remove', value)}
+                      >
+                        <FormattedMessage {...messages.removeDomain} values={{ domain: value }} />
+                      </Button>
+                    )}
+                  </li>
+                ))}
+              </ul>
+              {managed ? null : (
+                <Form
+                  onSubmit={(event) => {
+                    if (event.currentTarget.reportValidity()) {
+                      updateDomain('add', domain);
+                    }
+                  }}
+                >
+                  <p className="mb-3">
+                    <FormattedMessage
+                      {...messages.domainHelp}
+                      values={{
+                        name: (
+                          <code className={styles.record}>
+                            _appsemble-sso.{domain || 'example.com'}
+                          </code>
+                        ),
+                        value: <code className={styles.record}>{domains.recordValue}</code>,
+                      }}
+                    />
+                  </p>
+                  <InputField
+                    disabled={changingDomain}
+                    label={<FormattedMessage {...messages.domain} />}
+                    name="domain"
+                    onChange={(event) => setDomain(event.currentTarget.value)}
+                    required
+                    value={domain}
+                  />
+                  <Button color="primary" loading={changingDomain} type="submit">
+                    <FormattedMessage {...messages.verifyAndAddDomain} />
+                  </Button>
+                </Form>
+              )}
+            </>
+          )}
+        </section>
       ) : null}
     </>
   );

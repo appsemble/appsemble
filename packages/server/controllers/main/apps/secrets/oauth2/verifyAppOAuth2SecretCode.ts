@@ -7,8 +7,9 @@ import {
   type AppOAuth2Authorization,
   getAppDB,
 } from '../../../../../models/index.js';
+import { resolveAppSetting } from '../../../../../utils/appSettings.js';
 import { argv } from '../../../../../utils/argv.js';
-import { handleUniqueAppMemberEmailIndex } from '../../../../../utils/auth.js';
+import { assertSameOrigin, handleUniqueAppMemberEmailIndex } from '../../../../../utils/auth.js';
 import {
   createAppOAuth2AuthorizationCode,
   getAccessToken,
@@ -19,27 +20,16 @@ import {
   resolveLoginRoleMappings,
   syncLoginRoleMappings,
 } from '../../../../../utils/loginRoleMappings.js';
+import { isSecretIncomplete } from '../../../../../utils/secrets.js';
 
 export async function verifyAppOAuth2SecretCode(ctx: Context): Promise<void> {
   const {
-    headers,
     pathParams: { appId, appOAuth2SecretId },
     request: {
       body: { code, redirectUri, scope, timezone },
     },
   } = ctx;
-  // XXX Replace this with an imported language array when supporting more languages
-  try {
-    const referer = new URL(headers.referer!);
-    assertKoaCondition(
-      referer.origin === new URL(argv.host).origin,
-      ctx,
-      400,
-      'The referer header is invalid',
-    );
-  } catch {
-    throwKoaError(ctx, 400, 'The referer header is invalid');
-  }
+  assertSameOrigin(ctx);
 
   const app = await App.findByPk(appId, {
     // It is VERY important to include domain here
@@ -66,6 +56,18 @@ export async function verifyAppOAuth2SecretCode(ctx: Context): Promise<void> {
   assertKoaCondition(appOAuth2Secrets.length > 0, ctx, 404, 'OAuth2 secret not found');
 
   const [secret] = appOAuth2Secrets;
+  assertKoaCondition(
+    !isSecretIncomplete(secret.clientSecret),
+    ctx,
+    503,
+    'OAuth2 secret is incomplete',
+  );
+  assertKoaCondition(
+    (await resolveAppSetting('login', appId))?.source === 'app',
+    ctx,
+    403,
+    'The login provider of this app is fixed by the system administrator',
+  );
   const {
     access_token: accessToken,
     id_token: idToken,
@@ -113,20 +115,15 @@ export async function verifyAppOAuth2SecretCode(ctx: Context): Promise<void> {
   }
 
   let appMember = authorization?.AppMember;
-  if (shouldSyncRoleMappings && appMember && !resolvedRoleMappings.length) {
-    await syncLoginRoleMappings(AppMemberAssignedRole, appMember, []);
+  if (shouldSyncRoleMappings && !resolvedRoleMappings.length) {
+    if (appMember) {
+      await syncLoginRoleMappings(AppMemberAssignedRole, appMember, []);
+    }
     throwKoaError(
       ctx,
       403,
       'User is not allowed to login because no external group matched an app role.',
-    );
-  }
-
-  if (!appMember && shouldSyncRoleMappings && !resolvedRoleMappings.length) {
-    throwKoaError(
-      ctx,
-      403,
-      'User is not allowed to login because no external group matched an app role.',
+      { error: 'access_denied', error_description: 'noRoleMatch' },
     );
   }
 

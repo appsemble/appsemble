@@ -356,6 +356,22 @@ describe('deleteAppResource', () => {
     `);
   });
 
+  it('should return 404 if the app does not exist', async () => {
+    authorizeStudio();
+    const response = await request.delete('/api/apps/404/resources/testResource/1');
+
+    expect(response).toMatchInlineSnapshot(`
+      HTTP/1.1 404 Not Found
+      Content-Type: application/json; charset=utf-8
+
+      {
+        "error": "Not Found",
+        "message": "App not found",
+        "statusCode": 404,
+      }
+    `);
+  });
+
   it('should not be possible to delete an existing resource through another resource', async () => {
     const { Resource } = await getAppDB(app.id);
     const resource = await Resource.create({

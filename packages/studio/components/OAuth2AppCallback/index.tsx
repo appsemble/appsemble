@@ -24,27 +24,29 @@ export function OAuth2AppCallback({ session }: OAuth2AppCallbackProps): ReactNod
       return;
     }
     const [, appId] = appRequest.get('client_id').split(':');
+    const inherited = session.id === 'inherited';
 
     axios
-      .post<Record<string, string>>(`/api/apps/${appId}/secrets/oauth2/${session.id}/verify`, {
-        code,
-        scope: appRequest.get('scope'),
-        redirectUri: appRequest.get('redirect_uri'),
-        timezone,
-      })
+      .post<Record<string, string>>(
+        inherited
+          ? `/api/apps/${appId}/login-provider/verify`
+          : `/api/apps/${appId}/secrets/oauth2/${session.id}/verify`,
+        {
+          code,
+          scope: appRequest.get('scope'),
+          redirectUri: appRequest.get('redirect_uri'),
+          timezone,
+          ...(inherited ? { state, iss: qs.get('iss') ?? undefined } : {}),
+        },
+      )
       .then(({ data }) => oauth2Redirect(appRequest, data))
       .catch((err) => {
-        // In case of a conflict navigate the user back to the login page to link,
-        // an existing account with any of the already associated login methods.
-        if (axios.isAxiosError(err) && err.response.status === 409) {
-          return oauth2Redirect(appRequest, { ...err.response.data.data });
+        if (!axios.isAxiosError(err) || err.response.status >= 500) {
+          return oauth2Redirect(appRequest, { error: 'server_error' });
         }
-        return oauth2Redirect(appRequest, {
-          code:
-            axios.isAxiosError(err) && err.response.status < 500
-              ? 'invalid_request'
-              : 'server_error',
-        });
+        // A rejected login may carry the parameters to send to the app: the existing account to
+        // link on a conflict, or the OAuth2 error of a login that matches no app role.
+        return oauth2Redirect(appRequest, err.response.data.data ?? { error: 'invalid_request' });
       });
   }, [qs, session]);
 

@@ -1,4 +1,4 @@
-import { type AppDefinition } from '@appsemble/lang-sdk';
+import { type AppDefinition, type IconReference } from '@appsemble/lang-sdk';
 import {
   type CreateSettingsParams,
   createSettings as createUtilsSettings,
@@ -10,6 +10,7 @@ import { parse } from 'yaml';
 
 import { App, AppBuildSnapshot, AppSnapshot, getAppDB, transactional } from '../models/index.js';
 import { getAppPasswordToken } from '../utils/app.js';
+import { resolveAppSetting } from '../utils/appSettings.js';
 import { argv } from '../utils/argv.js';
 import {
   createAppBuildManifest,
@@ -104,13 +105,14 @@ function sanitizeAppDefinitionForPublicSettings(
 
 export async function createSettings({
   app,
+  context,
   host,
   hostname,
   identifiableBlocks,
   languages,
   nonce,
 }: CreateSettingsParams): Promise<[digest: string, script: string]> {
-  const { AppOAuth2Secret, AppSamlSecret, Asset } = await getAppDB(app.id!);
+  const { AppSamlSecret, Asset } = await getAppDB(app.id!);
 
   const persistedApp = (await App.findOne({
     attributes: [
@@ -207,20 +209,27 @@ export async function createSettings({
   // Public URLs embed deployment configuration, so derive them from stable storage keys per request.
   const blockFileUrls = await getSettingsBlockFileUrls(blockManifests ?? []);
 
-  const appOAuth2Secrets = await AppOAuth2Secret.findAll({ attributes: ['icon', 'id', 'name'] });
+  const login = await resolveAppSetting('login', app.id!);
+  const appOAuth2Secrets =
+    login?.source === 'app'
+      ? login.value
+      : login
+        ? [{ icon: login.value.icon as IconReference, id: 'inherited', name: login.value.name }]
+        : [];
   const appSamlSecrets = await AppSamlSecret.findAll({ attributes: ['icon', 'id', 'name'] });
 
-  // Icons are requested by asset id, which addresses fixed bytes the browser may cache for good.
-  // Names resolve to the asset the asset endpoint serves for them, limited to app-level assets
-  // because the icon registry applies to the whole app.
-  const iconAssetNames = Object.values(persistedApp.definition.icons ?? {}).map(
-    ({ asset }) => asset,
-  );
-  const iconAssets = iconAssetNames.length
+  // The assets the app shell addresses by name are also offered by id, which addresses fixed bytes
+  // the browser may cache for good. Names resolve to the asset the asset endpoint serves for them,
+  // limited to app-level assets because the icon registry and the logo apply to the whole app.
+  const namedAssets = Object.values(persistedApp.definition.icons ?? {}).map(({ asset }) => asset);
+  if (persistedApp.definition.layout?.logo?.position === 'navbar') {
+    namedAssets.push(persistedApp.definition.layout.logo.asset || 'logo');
+  }
+  const assets = namedAssets.length
     ? await Asset.findAll({
         attributes: ['id', 'name'],
         where: {
-          name: iconAssetNames,
+          name: namedAssets,
           GroupId: null,
           ...(persistedApp.demoMode ? { seed: false, ephemeral: true } : {}),
         },
@@ -250,11 +259,11 @@ export async function createSettings({
       staticAssets: staticAssets.map(({ name }) => name),
       appControllerCode: persistedApp.controllerCode,
       appControllerImplementations: persistedApp.controllerImplementations,
+      assetIds: Object.fromEntries(assets.map(({ id, name }) => [name, id])),
       blockManifests: (blockManifests ?? []).map((blockManifest) => {
         const fileUrls = blockFileUrls[`${blockManifest.name}@${blockManifest.version}`];
         return fileUrls ? { ...blockManifest, fileUrls } : blockManifest;
       }),
-      iconAssetIds: Object.fromEntries(iconAssets.map(({ id, name }) => [name, id])),
       id: persistedApp.id,
       languages,
       logins: [
@@ -285,7 +294,7 @@ export async function createSettings({
       enableSelfRegistration: persistedApp.enableSelfRegistration ?? true,
       showDemoLogin: persistedApp.demoMode ?? false,
       totp: persistedApp.totp ?? 'disabled',
-      passwordToken: getAppPasswordToken(persistedApp),
+      passwordToken: getAppPasswordToken(context, persistedApp),
       sentryDsn,
       sentryEnvironment,
       appUpdated: persistedApp.updated.toISOString(),

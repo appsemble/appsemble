@@ -11,7 +11,6 @@ export const pathItems: OpenAPIV3.PathItemObject = {
     parameters: [
       { $ref: '#/components/parameters/$skip' },
       { $ref: '#/components/parameters/$top' },
-      { $ref: '#/components/parameters/seed' },
       {
         name: 'named',
         in: 'query',

@@ -2,7 +2,10 @@ import {
   createUser as createStudioUser,
   deleteUser as deleteStudioUser,
 } from '@appsemble/node-utils';
-import { PredefinedOrganizationRole } from '@appsemble/types';
+import {
+  ORGANIZATION_SSO_RECENT_SIGN_IN_REQUIRED,
+  PredefinedOrganizationRole,
+} from '@appsemble/types';
 import { type Page } from '@playwright/test';
 
 import { authenticatedTest as test, expect } from '../../../index.js';
@@ -22,9 +25,9 @@ const clientSecret = 'studio-e2e-secret';
 const password = 'studio-e2e-password';
 
 async function signInWithPassword(page: Page, email: string): Promise<string> {
-  await page.goto('/en/login');
+  await page.goto('/en/login?personal=1');
   await page.getByRole('textbox', { name: 'Email', exact: true }).fill(email);
-  await page.getByLabel('Password').fill(password);
+  await page.getByLabel('Password', { exact: true }).fill(password);
   const response = page.waitForResponse('**/api/auth/email/login');
   await page.getByRole('button', { name: 'Login', exact: true }).click();
   const login = await response;
@@ -35,7 +38,7 @@ async function signInWithPassword(page: Page, email: string): Promise<string> {
 
 async function submitKeycloakPassword(page: Page, organizationId: string): Promise<string> {
   const callback = page.waitForResponse(`**/api/organizations/${organizationId}/sso/callback`);
-  await page.getByRole('textbox', { name: 'Password', exact: true }).fill(password);
+  await page.getByLabel('Password', { exact: true }).fill(password);
   await page.getByRole('button', { name: /sign in/i }).click();
   const response = await callback;
   expect(response.status()).toBe(200);
@@ -76,6 +79,7 @@ test.describe('Studio organization Keycloak OIDC', () => {
     await createUpstreamOidcClient(token, KEYCLOAK_REALM, {
       clientId,
       clientSecret,
+      postLogoutRedirectUris: [new URL('/', baseURL).href],
       redirectUris: [new URL('/callback', baseURL).href],
       requirePkce: true,
     });
@@ -138,6 +142,27 @@ test.describe('Studio organization Keycloak OIDC', () => {
       ownerAccessToken = await signInAtKeycloak(page, ownerEmail, organization.id);
       await expect(page).toHaveURL(new RegExp(`/organizations/${organization.id}(?:/|$)`));
       await page.goto(`/en/organizations/${organization.id}/sso`);
+      const settings = `**/api/organizations/${organization.id}/sso`;
+      // The Owner signed in moments ago, so the refusal of an old sign-in is simulated.
+      await page.route(settings, (route) =>
+        route.request().method() === 'PUT'
+          ? route.fulfill({
+              status: 403,
+              json: {
+                data: { code: ORGANIZATION_SSO_RECENT_SIGN_IN_REQUIRED },
+                message: 'Sign in again before changing single sign-on settings.',
+              },
+            })
+          : route.fallback(),
+      );
+      await page.getByRole('button', { name: 'Save single sign-on settings', exact: true }).click();
+      await page
+        .getByRole('button', { name: 'Sign in again with Staff Keycloak', exact: true })
+        .click();
+      await page.unroute(settings);
+      await page.waitForURL(`${KEYCLOAK_BASE_URL}/**`);
+      await submitKeycloakPassword(page, organization.id);
+      await expect(page).toHaveURL(new RegExp(`/organizations/${organization.id}/sso$`));
       await page
         .getByRole('combobox', { name: 'Organization sign-in policy', exact: true })
         .selectOption('required');
@@ -165,9 +190,7 @@ test.describe('Studio organization Keycloak OIDC', () => {
       });
       try {
         await firstStaffPage.goto(`/en/login?organization=${organization.id}`);
-        await expect(
-          firstStaffPage.getByRole('textbox', { name: 'Password', exact: true }),
-        ).toBeHidden();
+        await expect(firstStaffPage.getByLabel('Password', { exact: true })).toBeHidden();
         await firstStaffPage
           .getByRole('button', { name: 'Login with Staff Keycloak', exact: true })
           .click();
@@ -179,6 +202,10 @@ test.describe('Studio organization Keycloak OIDC', () => {
         const firstStaffRow = firstStaffPage.getByRole('row', { name: /Studio Staff/ });
         await expect(firstStaffRow).toContainText('AppTranslator');
         await expect(firstStaffRow).toContainText('AppContentsManager');
+        await page.goto(`/en/organizations/${organization.id}/members`);
+        await expect(page.getByRole('row', { name: /Studio Staff/ })).toContainText(
+          `Single sign-on account: ${staffEmail}`,
+        );
 
         await requestKc(
           `/admin/realms/${KEYCLOAK_REALM}/users/${staff}/groups/${contentManagers}`,
@@ -188,21 +215,85 @@ test.describe('Studio organization Keycloak OIDC', () => {
             token: await getAdminToken(),
           },
         );
-        const returningPage = await returningContext.newPage();
-        await returningPage.goto(`/en/login?organization=${organization.id}`);
-        await returningPage
-          .getByRole('button', { name: 'Login with Staff Keycloak', exact: true })
-          .click();
-        await signInAtKeycloak(returningPage, staffEmail, organization.id);
-        await expect(returningPage).toHaveURL(
-          new RegExp(`/organizations/${organization.id}(?:/|$)`),
-        );
-        await returningPage.goto(`/en/organizations/${organization.id}/members`);
-        const returningStaffRow = returningPage.getByRole('row', { name: /Studio Staff/ });
-        await expect(returningStaffRow).toContainText('AppTranslator');
-        await expect(returningStaffRow).not.toContainText('AppContentsManager');
+        const realm = await requestKc(`/admin/realms/${KEYCLOAK_REALM}`, {
+          expectedStatuses: [200],
+          method: 'GET',
+          token: await getAdminToken(),
+        });
+        const { accessTokenLifespan } = (await realm.json()) as { accessTokenLifespan: number };
+        // Provider grants from here on need renewing within seconds, so the CLI token request below
+        // depends on a grant that is still valid at Keycloak.
+        await requestKc(`/admin/realms/${KEYCLOAK_REALM}`, {
+          body: JSON.stringify({ accessTokenLifespan: 10 }),
+          expectedStatuses: [204],
+          method: 'PUT',
+          token: await getAdminToken(),
+        });
+        try {
+          const returningPage = await returningContext.newPage();
+          await returningPage.goto(`/en/login?organization=${organization.id}`);
+          await returningPage
+            .getByRole('button', { name: 'Login with Staff Keycloak', exact: true })
+            .click();
+          await signInAtKeycloak(returningPage, staffEmail, organization.id);
+          await expect(returningPage).toHaveURL(
+            new RegExp(`/organizations/${organization.id}(?:/|$)`),
+          );
+          await returningPage.goto(`/en/organizations/${organization.id}/members`);
+          const returningStaffRow = returningPage.getByRole('row', { name: /Studio Staff/ });
+          await expect(returningStaffRow).toContainText('AppTranslator');
+          await expect(returningStaffRow).not.toContainText('AppContentsManager');
+
+          await returningPage.goto('/en/settings/client-credentials');
+          await returningPage.getByRole('button', { name: 'Register', exact: true }).click();
+          await returningPage.getByRole('textbox', { name: /^Description/ }).fill('Staff CLI');
+          await returningPage.getByText('Create and manage organizations', { exact: true }).click();
+          await returningPage.getByRole('button', { name: 'Create', exact: true }).click();
+          const cliCredentials = await returningPage
+            .getByRole('textbox', { name: /^Client credentials/ })
+            .inputValue();
+          const authorized = Date.now();
+          await returningPage.goto(
+            `${KEYCLOAK_BASE_URL}/realms/${KEYCLOAK_REALM}/protocol/openid-connect/logout?client_id=${clientId}`,
+          );
+          await returningPage.getByRole('button', { name: 'Logout', exact: true }).click();
+          await expect(
+            returningPage.getByRole('heading', { name: 'You are logged out' }),
+          ).toBeVisible();
+          await new Promise((resolve) => {
+            setTimeout(resolve, authorized + 11_000 - Date.now());
+          });
+          const cliToken = await request.post('/auth/oauth2/token', {
+            form: { grant_type: 'client_credentials', scope: 'organizations:write' },
+            headers: { authorization: `Basic ${Buffer.from(cliCredentials).toString('base64')}` },
+          });
+          expect(cliToken.status()).toBe(200);
+        } finally {
+          await requestKc(`/admin/realms/${KEYCLOAK_REALM}`, {
+            body: JSON.stringify({ accessTokenLifespan }),
+            expectedStatuses: [204],
+            method: 'PUT',
+            token: await getAdminToken(),
+          });
+        }
         await firstStaffPage.reload();
         await expect(firstStaffRow).not.toContainText('AppContentsManager');
+
+        await firstStaffPage
+          .getByRole('button')
+          .filter({
+            has: firstStaffPage.getByRole('img', { name: 'Profile picture', exact: true }),
+          })
+          .click();
+        await firstStaffPage.getByRole('button', { name: 'Logout', exact: true }).click();
+        await firstStaffPage.waitForURL(new URL('/', baseURL).href);
+        await firstStaffPage.goto(`/en/login?organization=${organization.id}`);
+        await firstStaffPage
+          .getByRole('button', { name: 'Login with Staff Keycloak', exact: true })
+          .click();
+        await expect(
+          firstStaffPage.getByRole('textbox', { name: /username or email/i }),
+        ).toBeVisible();
 
         const personalPage = await personalContext.newPage();
         const personalToken = await signInWithPassword(personalPage, unlinkEmail);

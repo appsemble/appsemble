@@ -59,6 +59,9 @@ export async function handler(): Promise<void> {
     }
   }
 
+  // The app database is reached through the App model, which matches the latest main migration.
+  await migrate(db, 'next', migrations);
+
   await db.query(`
     INSERT INTO "Organization" ("id", "created", "updated")
     VALUES ('appsemble', NOW(), NOW());

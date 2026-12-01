@@ -219,6 +219,14 @@ export async function handler({ webpackConfigs }: AdditionalArguments = {}): Pro
       // It is thrown by `ctx.throw()` or `ctx.assert()`.
       return;
     }
+    if (
+      err.headerSent &&
+      (err.code === 'ERR_STREAM_PREMATURE_CLOSE' ||
+        (err.syscall && ['ECONNRESET', 'EPIPE'].includes(err.code)))
+    ) {
+      // The client closed the connection while the response was being sent.
+      return;
+    }
     logger.error(err);
     captureException(err, {
       tags: {

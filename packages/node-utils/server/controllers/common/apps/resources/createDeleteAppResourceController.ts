@@ -18,6 +18,8 @@ export function createDeleteAppResourceController(options: Options): Middleware 
       query: { attributes: ['demoMode', 'id'], where: { id: appId } },
     });
 
+    assertKoaCondition(app != null, ctx, 404, 'App not found');
+
     const findOptions: FindOptions = {
       where: {
         id: resourceId,
