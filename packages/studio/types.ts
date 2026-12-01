@@ -90,6 +90,7 @@ declare global {
         id: number;
         realHost: string;
       };
+      uploadChunkSize: number;
     };
   }
 }

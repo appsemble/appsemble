@@ -119,8 +119,9 @@ app. We can mark those assets with the clonable property. This can be achieved b
 than 8 MiB in resumable chunks, so a proxy in front of Appsemble that refuses large request bodies
 lets it through. Set the size of the chunks with `--chunk-size`, below the body limit of the proxy.
 
-Apps do the same when they create, update or patch resources of their own with files, using the
-chunk size the server is configured with.
+Apps and the Studio use the chunk size the server is configured with. When apps create, update or
+patch resources, and on the assets and resources pages of the Studio, they send the largest files in
+chunks until the rest of the request fits in one chunk.
 
 ## SDK
 

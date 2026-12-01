@@ -25,6 +25,7 @@ import { messages } from './messages.js';
 import { JSONSchemaEditor } from '../../../../../../../components/JSONSchemaEditor/index.js';
 import { useApp } from '../../../../index.js';
 import { ResourceCell } from '../ResourceCell/index.js';
+import { uploadLargeResourceAssets } from '../../../../../../../utils/uploads.js';
 
 interface ResourceRowProps {
   /**
@@ -141,9 +142,11 @@ export function ResourceRow({
 
   const onEditSubmit = useCallback(async () => {
     try {
+      const body = serializeResource(editingResource);
+      await uploadLargeResourceAssets(body, app.id, resourceName, 'update');
       const { data } = await axios.put<Resource>(
         `/api/apps/${app.id}/resources/${resourceName}/${resource.id}`,
-        serializeResource(editingResource),
+        body,
       );
       push({
         body: formatMessage(messages.updateSuccess, { id: resource.id }),

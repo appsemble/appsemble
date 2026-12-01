@@ -29,6 +29,7 @@ vi.hoisted(() => {
     ],
     sentryDsn: '',
     sentryEnvironment: '',
+    uploadChunkSize: 8 * 1024 * 1024,
   };
 });
 
