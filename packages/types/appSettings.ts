@@ -69,6 +69,21 @@ export interface AppEmailConnection {
 }
 
 /**
+ * The Sentry project to which the app reports client-side errors.
+ */
+export interface AppSentrySettings {
+  /**
+   * The Sentry DSN.
+   */
+  dsn: string;
+
+  /**
+   * The Sentry environment to attach to events.
+   */
+  environment?: string;
+}
+
+/**
  * The OpenID Connect provider through which app members log in, without its client secret.
  */
 export interface AppLoginProvider {
@@ -115,6 +130,7 @@ export interface InheritedAppSettings {
   database: AppDatabaseServer;
   email: AppEmailConnection;
   login: AppLoginProvider;
+  sentry: AppSentrySettings;
 }
 
 export type InheritedAppSettingGroup = keyof InheritedAppSettings;
@@ -122,7 +138,7 @@ export type InheritedAppSettingGroup = keyof InheritedAppSettings;
 /**
  * The values of the app setting groups which an app sets itself, without their secrets.
  */
-export interface OwnAppSettings extends Pick<InheritedAppSettings, 'email'> {
+export interface OwnAppSettings extends Pick<InheritedAppSettings, 'email' | 'sentry'> {
   /**
    * The database server which the deployment configuration gives the path of the app.
    */

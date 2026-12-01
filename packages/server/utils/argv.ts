@@ -397,7 +397,8 @@ export interface Argv {
   sentryEnvironment: string;
 
   /**
-   * Domain wildcards for apps where Sentry integration should be injected if Sentry is configured
+   * Domain wildcards on which Studio, and apps that use the server value of their Sentry DSN, report
+   * to Sentry.
    */
   sentryAllowedDomains?: string;
 

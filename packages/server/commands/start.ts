@@ -65,7 +65,7 @@ export function builder(yargs: Argv): Argv {
       required: true,
     })
     .option('sentry-allowed-domains', {
-      desc: 'Domains for apps where Sentry integration should be injected if Sentry is configured. Comma separated domains and wildcards are allowed.',
+      desc: 'Domains on which Studio, and apps that use the server value of their Sentry DSN, report to Sentry. Comma separated domains and wildcards are allowed.',
       default: '*',
     })
     .option('disable-registration', {

@@ -423,6 +423,15 @@ export async function patchApp(ctx: Context): Promise<void> {
       );
     }
 
+    if ([sentryDsn, sentryEnvironment].some((value) => value !== undefined)) {
+      assertKoaCondition(
+        !(await resolveAppSetting('sentry', dbApp.id))?.locked,
+        ctx,
+        403,
+        'The Sentry DSN of this app is fixed by the system administrator',
+      );
+    }
+
     if (s3Bucket) {
       await assertAppS3Bucket(ctx, s3Bucket, dbApp.id);
     }

@@ -548,6 +548,34 @@
               "type": "boolean"
             }
           }
+        },
+        "sentry": {
+          "description": "The Sentry DSN to which apps report client-side errors.",
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["value"],
+          "properties": {
+            "value": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["dsn"],
+              "properties": {
+                "dsn": {
+                  "description": "A Sentry DSN, such as `https://<key>@sentry.example.com/<project>`.",
+                  "type": "string",
+                  "pattern": "^https?://[^\\s/@]+@[^\\s/]+/([^\\s?#]*/)?\\d+/?$"
+                },
+                "environment": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              }
+            },
+            "locked": {
+              "description": "Refuse apps a Sentry DSN of their own.",
+              "type": "boolean"
+            }
+          }
         }
       }
     },
@@ -744,6 +772,34 @@
                 "type": "boolean"
               }
             }
+          },
+          "sentry": {
+            "description": "The Sentry DSN to which apps report client-side errors.",
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["value"],
+            "properties": {
+              "value": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["dsn"],
+                "properties": {
+                  "dsn": {
+                    "description": "A Sentry DSN, such as `https://<key>@sentry.example.com/<project>`.",
+                    "type": "string",
+                    "pattern": "^https?://[^\\s/@]+@[^\\s/]+/([^\\s?#]*/)?\\d+/?$"
+                  },
+                  "environment": {
+                    "type": "string",
+                    "minLength": 1
+                  }
+                }
+              },
+              "locked": {
+                "description": "Refuse the apps of the organization a Sentry DSN of their own.",
+                "type": "boolean"
+              }
+            }
           }
         }
       }
@@ -768,7 +824,7 @@
       "properties": {
         "allowedDomains": {
           "type": "array",
-          "description": "A list of domains on which Sentry integration will be enabled. Wildcards are supported.",
+          "description": "Domains on which Studio, and apps that use the server value of `appSettings.sentry`, report to Sentry. Wildcards are supported.",
           "items": {
             "type": "string"
           }

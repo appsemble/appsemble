@@ -47,6 +47,7 @@ secrets of an inherited value.
 | `database` | The PostgreSQL server of the installation | A PostgreSQL server        | A PostgreSQL server, see [Database servers](#database-servers) |
 | `email`    | The SMTP server of the installation       | An SMTP server             | [Email settings](../guides/smtp.md) of an app                  |
 | `login`    | An OpenID Connect provider                | An OpenID Connect provider | The [OAuth2 secrets](../guides/oauth2.md) of an app            |
+| `sentry`   | A Sentry DSN                              | A Sentry DSN               | [Settings](../app/index.md#settings) of an app                 |
 
 The `email` group of an organization has these fields.
 
@@ -92,6 +93,21 @@ A locked `login` makes every app of its level log users in through the provider.
 login methods of the apps on, such as SAML, Appsemble login and password login.
 [Inherited login provider](../guides/oauth2.md#inherited-login-provider) describes how apps use the
 provider, which users it admits and what a changed `issuer` means for app members.
+
+The `sentry` group is the Sentry project to which apps report client-side errors.
+
+| Field         | Required | Description                                                      |
+| ------------- | -------- | ---------------------------------------------------------------- |
+| `dsn`         | Yes      | The Sentry DSN, such as `https://<key>@sentry.example.com/<id>`. |
+| `environment` | No       | The Sentry environment of the events.                            |
+
+It is separate from the Sentry DSN of the installation itself, to which the server and Studio report
+errors. Apps never report to that DSN: an app without a DSN at any level reports nowhere. The server
+value is a project of the installation, so an app reports to it only on the domains in
+`sentry.allowedDomains` of the Helm chart (`SENTRY_ALLOWED_DOMAINS`). An organization chooses its
+DSN for its apps, so they report to it on any domain, custom domains included, and so does a DSN of
+the app itself. A DSN is not a secret, because every browser which opens an app receives it, so
+Studio shows the inherited DSN in full.
 
 ## Configuration
 
@@ -153,6 +169,17 @@ create the databases of all new apps on it:
 ```yaml
 server:
   database:
+    locked: true
+```
+
+The server value of `sentry` is a Sentry DSN in the file:
+
+```yaml
+server:
+  sentry:
+    value:
+      dsn: https://0123456789abcdef@sentry.example.com/2
+      environment: production
     locked: true
 ```
 

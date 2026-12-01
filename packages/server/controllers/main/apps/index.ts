@@ -27,6 +27,7 @@ export { exportApp } from './exportApp.js';
 export { getAppById } from './getAppById.js';
 export { getAppDatabase } from './getAppDatabase.js';
 export { getAppEmailSettings } from './getAppEmailSettings.js';
+export { getAppSentrySettings } from './getAppSentrySettings.js';
 export { getAppTemplates } from './getAppTemplates.js';
 export { getAppWarnings } from './getAppWarnings.js';
 export { patchApp } from './patchApp.js';

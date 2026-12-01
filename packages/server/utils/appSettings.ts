@@ -23,6 +23,7 @@ export interface AppSettingSecrets {
   database: { password: string };
   email: { password?: string };
   login: { clientSecret: string };
+  sentry: Record<never, never>;
 }
 
 /**
@@ -222,6 +223,29 @@ export const appSettingGroups: {
         : null;
     },
   },
+  sentry: {
+    schema: {
+      type: 'object',
+      required: ['dsn'],
+      additionalProperties: false,
+      properties: {
+        dsn: { type: 'string', pattern: String.raw`^https?://[^\s/@]+@[^\s/]+/([^\s?#]*/)?\d+/?$` },
+        environment: { type: 'string', minLength: 1 },
+      },
+    },
+    secrets: [],
+    attributes: ['sentryDsn', 'sentryEnvironment'],
+    app: ({ sentryDsn, sentryEnvironment }) =>
+      sentryDsn
+        ? {
+            value: {
+              dsn: sentryDsn,
+              ...(sentryEnvironment ? { environment: sentryEnvironment } : {}),
+            },
+            secrets: {},
+          }
+        : null,
+  },
 };
 
 const validator = new Validator();
@@ -300,25 +324,26 @@ export async function parseAppSettings(groups: unknown, level: string): Promise<
 }
 
 /**
- * Resolve the value which an app inherits for a setting group, ignoring the app's own value.
+ * Resolve the value which the apps of an organization inherit for a setting group, ignoring the
+ * own values of apps.
  *
  * A level replaces the whole group, so all values of a group always come from the same level. A
  * locked server value wins, then the organization's value, then the server's.
  *
  * @param group The setting group.
- * @param app The app, loaded with its `OrganizationId`.
+ * @param organizationId The ID of the organization of the apps.
  * @param transaction The transaction to read the deployment values in.
- * @returns The value the app inherits, or `null` if no level has one.
+ * @returns The value the apps inherit, or `null` if no level has one.
  */
-async function resolveInherited<G extends InheritedAppSettingGroup>(
+export async function resolveOrganizationAppSetting<G extends InheritedAppSettingGroup>(
   group: G,
-  app: App,
+  organizationId: string,
   transaction?: Transaction | null,
 ): Promise<InheritedAppSettingWithSecrets<G> | null> {
   const definition = appSettingGroups[group];
   const rows = await DeploymentAppSetting.findAll({
     attributes: ['OrganizationId', 'value', 'secrets', 'locked'],
-    where: { group, OrganizationId: { [Op.or]: [null, app.OrganizationId] }, path: null },
+    where: { group, OrganizationId: { [Op.or]: [null, organizationId] }, path: null },
     transaction,
   });
   const read = ({ secrets, value }: DeploymentAppSetting): AppSettingValue<G> => ({
@@ -354,10 +379,11 @@ export async function resolveInheritedAppSetting<G extends InheritedAppSettingGr
   group: G,
   appId: number,
 ): Promise<InheritedAppSettingWithSecrets<G> | null> {
-  return resolveInherited(
-    group,
-    await App.findByPk(appId, { attributes: ['OrganizationId'], rejectOnEmpty: true }),
-  );
+  const { OrganizationId } = await App.findByPk(appId, {
+    attributes: ['OrganizationId'],
+    rejectOnEmpty: true,
+  });
+  return resolveOrganizationAppSetting(group, OrganizationId);
 }
 
 /**
@@ -386,7 +412,7 @@ export async function resolveAppSetting<G extends InheritedAppSettingGroup>(
     rejectOnEmpty: true,
     transaction,
   });
-  const inherited = await resolveInherited(group, app, transaction);
+  const inherited = await resolveOrganizationAppSetting(group, app.OrganizationId, transaction);
   if (inherited?.locked) {
     return inherited;
   }

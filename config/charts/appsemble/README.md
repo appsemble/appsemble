@@ -73,7 +73,9 @@ kubectl create secret generic oauth2 \
 ```
 
 Appsemble integrates with [Sentry] for error reporting. This requires to configure a Sentry DSN.
-This is read from a secret.
+This is read from a secret. The server and Studio report their errors to this DSN. Apps report to
+the DSN in `appSettings.sentry` or of their organization instead, see
+[Inherited app settings](#inherited-app-settings).
 
 ```sh
 kubectl create secret generic sentry \
@@ -208,6 +210,10 @@ a Kubernetes Secret, such as `passwordRef` for `password` and `clientSecretRef` 
 appSettings:
   email:
     locked: false
+  sentry:
+    value:
+      dsn: https://0123456789abcdef@sentry.example.com/2
+      environment: production
 
 organizationAppSettings:
   example:
@@ -289,6 +295,11 @@ database as this user to create and drop app databases, and apps connect to thei
 same user. App databases are named after the app ID, so a database server serves one installation.
 The server picks the database server when it creates an app, and the app keeps that connection,
 password included, so a changed or locked value moves no existing database.
+
+`sentry` is the Sentry project to which apps report client-side errors: its `dsn` and an optional
+`environment`. A DSN is not a secret, because every browser which opens an app receives it. Apps
+never report to the DSN in `sentry.secret`. Apps report to the server value only on the domains in
+`sentry.allowedDomains`, and to the DSN of their organization or their own DSN on any domain.
 
 A Job stores both values in the database with the server command `configure-app-settings` after each
 install, upgrade and rollback; each organization must exist. Removing an organization or a group
@@ -898,7 +909,7 @@ upgrade; it needs network access to `remote`, and the install or upgrade fails w
 | `appSettings`                               | `{}`                           | The server values and locks of the settings which apps inherit. See [Inherited app settings](#inherited-app-settings).                    |
 | `organizationAppSettings`                   | `{}`                           | Settings which the apps of an organization, or a single app, inherit. See [Inherited app settings](#inherited-app-settings).              |
 | `provision`                                 | `nil`                          | The organization, service account and user to provision. See [Provisioning](#provisioning).                                               |
-| `sentry.allowedDomains`                     | `[]`                           | A list of domains on which Sentry integration will be enabled. Wildcards are supported.                                                   |
+| `sentry.allowedDomains`                     | `[]`                           | Domains on which Studio, and apps that use the server value of `appSettings.sentry`, report to Sentry. Wildcards are supported.           |
 | `sentry.secret`                             | `nil`                          | The secret from which to read the [Sentry] DSN.                                                                                           |
 | `sentry.environment`                        | `nil`                          | The environment to send with Sentry error reports.                                                                                        |
 | `secretSecret`                              | `appsemble`                    | The Kubernetes secret which holds the `SECRET` environment variable.                                                                      |

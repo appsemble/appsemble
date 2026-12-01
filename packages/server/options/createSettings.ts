@@ -20,7 +20,7 @@ import {
 } from '../utils/appBuildManifest.js';
 import { getSettingsBlockFileUrls } from '../utils/blockAssets.js';
 import { createGtagCode, createMetaPixelCode, createMSClarityCode } from '../utils/render.js';
-import { getSentryClientSettings } from '../utils/sentry.js';
+import { getAppSentryClientSettings } from '../utils/sentry.js';
 
 function sanitizeAppDefinitionForPublicSettings(
   definition: AppDefinition,
@@ -111,7 +111,7 @@ export async function createSettings({
   identifiableBlocks,
   languages,
   nonce,
-}: CreateSettingsParams): Promise<[digest: string, script: string]> {
+}: CreateSettingsParams): Promise<[digest: string, script: string, sentryDsn?: string]> {
   const { AppSamlSecret, Asset } = await getAppDB(app.id!);
 
   const persistedApp = (await App.findOne({
@@ -121,8 +121,6 @@ export async function createSettings({
       'icon',
       'updated',
       'OrganizationId',
-      'sentryDsn',
-      'sentryEnvironment',
       'vapidPublicKey',
       'showAppsembleLogin',
       'showAppsembleOAuth2Login',
@@ -236,10 +234,9 @@ export async function createSettings({
       })
     : [];
 
-  const { sentryDsn, sentryEnvironment } = getSentryClientSettings(
+  const { sentryDsn, sentryEnvironment } = await getAppSentryClientSettings(
+    persistedApp.id,
     hostname,
-    persistedApp.sentryDsn,
-    persistedApp.sentryEnvironment,
   );
 
   const staticAssets = await Asset.findAll({
@@ -253,7 +250,7 @@ export async function createSettings({
     },
   });
 
-  return createUtilsSettings(
+  const [digest, script] = createUtilsSettings(
     {
       apiUrl: host,
       staticAssets: staticAssets.map(({ name }) => name),
@@ -311,4 +308,5 @@ export async function createSettings({
       ...(app.msClarityID ? createMSClarityCode(app.msClarityID) : []),
     ],
   );
+  return [digest, script, sentryDsn];
 }
