@@ -439,7 +439,7 @@ export function AppRoutes(): ReactNode {
               <ProtectedRoute
                 organization={organization}
                 organizationId={app.OrganizationId}
-                permissions={[OrganizationPermission.QueryAppResources]}
+                permissions={[OrganizationPermission.UpdateApps]}
               />
             }
           >
