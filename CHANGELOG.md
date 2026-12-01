@@ -2,6 +2,190 @@
 
 All notable changes to this project will be documented in this file.
 
+## \[[0.42.5](https://gitlab.com/appsemble/appsemble/-/releases/0.42.5)] - 2026-11-29
+
+### Changed
+
+- E2e: Resource deletion fixtures no longer fail if the resource delete call returns `Not found`.
+- E2e: Tracked resources now account for resources that get deleted by the browser.
+
+### Deprecated
+
+- Server: Deprecate the Helm repository `https://charts.appsemble.com`, which stops serving on 1
+  February 2027. Install the Helm chart from
+  `oci://registry.gitlab.com/appsemble/appsemble/charts/appsemble`.
+
+## \[[0.42.4](https://gitlab.com/appsemble/appsemble/-/releases/0.42.4)] - 2026-11-29
+
+### Added
+
+- Server: Add endpoints to test the connection and a login of app OAuth2 secrets.
+- Server: Let client credentials with the `apps:write` scope list, update and delete OAuth2 and SAML
+  secrets.
+- Studio: Test the connection to an OAuth2 provider and try a login from the OAuth2 secret settings.
+
+### Changed
+
+- Server: Keep the stored OAuth2 client secret or SSL private key when an update leaves it out,
+  unless the update changes the OAuth2 token URL.
+
+### Fixed
+
+- App: Ask to log in again instead of crashing when an SSO login lost its state in the browser.
+- App: Fix requesting the messages of language `undefined` when the app navigates to its root URL.
+- Cli: Update OAuth2 and SAML secrets by name on `app update`, so app members keep their login.
+- Server: Clear the OAuth2 remapper and optional SAML attributes that a secret update leaves out.
+- Studio: Clear OAuth2 role mappings or the remapper by emptying their field.
+
+### Security
+
+- Server: Never return OAuth2 client secrets, SCIM tokens or SSL private keys from the API.
+- Studio: Hide saved OAuth2 client secrets, SCIM tokens and SSL private keys.
+
+## \[[0.42.3](https://gitlab.com/appsemble/appsemble/-/releases/0.42.3)] - 2026-11-27
+
+## \[[0.42.2](https://gitlab.com/appsemble/appsemble/-/releases/0.42.2)] - 2026-11-27
+
+### Fixed
+
+- Server: Fix companion container logs in the Helm chart when ingress is disabled.
+- Server: Keep the name of an existing organization when provisioning it.
+
+## \[[0.42.1](https://gitlab.com/appsemble/appsemble/-/releases/0.42.1)] - 2026-11-27
+
+### Added
+
+- Cli: Add `--domain` to `app publish` and `app update`.
+- Cli: Set the app domain from the `domain` field of an `.appsemblerc.yaml` context.
+- Server: Add an endpoint for organization members to reset the TOTP of an app member.
+- Studio: Show the TOTP status of app members and let organization members reset it.
+
+### Fixed
+
+- App: Fix completing TOTP on apps with a custom `Login` page.
+- React-components: Clear the timeout of a confirmation dialog on unmount.
+- Server: Accept null for nullable file properties and delete the asset it replaces.
+- Server: Allow updating app members who have properties that were removed from the app.
+- Server: Answer an error if updating the profile of an app member fails.
+- Server: Clear optional resource properties, including files, set to null in a patch.
+- Server: Fix companion containers in the Helm chart when ingress is disabled.
+- Server: Fix updating app members using SCIM.
+- Server: Keep the custom properties of an app member on password reset and change.
+- Server: Keep the files of properties a resource patch leaves out.
+- Server: Only accept ephemeral resources in app member properties of demo apps.
+
+### Security
+
+- Server: Reject used pending TOTP tokens when starting TOTP setup.
+
+## \[[0.42.0](https://gitlab.com/appsemble/appsemble/-/releases/0.42.0)] - 2026-11-24
+
+### Added
+
+- Server: Add organization service accounts for CI and other non-interactive clients.
+- Server: Record the provider account of organization single sign-on identities at each sign-in.
+- Server: Return the identity provider end session URL when logging out of organization single
+  sign-on.
+- Studio: Create and revoke organization service accounts on the members page.
+- Studio: Show the provider account of linked organization single sign-on identities.
+- Studio: Sign out at the identity provider when signing out of organization single sign-on.
+
+### Changed
+
+- Server: Provision a service account with credentials from the `provision.existingSecret` Secret.
+
+### Fixed
+
+- E2e: Wait for the OAuth2 callback in `loginAppAppsembleOAuth` without a redirect.
+- Server: Do not create a second account when the email typed at sign-in belongs to an existing
+  account.
+- Server: Generate invoice PDFs faster and 20 times smaller.
+- Server: Keep personal client credentials from organization SSO working after signing out.
+- Server: Keep the apps of an organization when deleting the organization fails.
+- Server: List the connected apps of a user without opening the database of every app.
+- Server: Serve app requests without serializing the app definition to YAML.
+- Studio: Authorize personal client credentials of an organization SSO account at the identity
+  provider.
+- Studio: Let Owners sign in again at the provider to change single sign-on settings.
+- Studio: Show email verification success to signed-out users.
+- Studio: Show the connected apps in the user settings again.
+- Studio: Show the creation date of personal client credentials.
+- Studio: Stay signed out when the session ends while Studio loads the user.
+
+## \[[0.41.4](https://gitlab.com/appsemble/appsemble/-/releases/0.41.4)] - 2026-11-23
+
+### Added
+
+- Server: Add verified domains and operator declarations for Studio SSO discovery.
+
+### Changed
+
+- Studio: Discover organization single sign-on from email before password sign-in.
+
+### Fixed
+
+- App: Stop sending session cookies with requests to other origins.
+- React-components: Label password visibility controls for assistive technology.
+- Server: Delete the TLS secret of a domain when its ingress is deleted.
+- Server: Disable organization single sign-on when the organization is deleted.
+- Server: Do not accept an organization SSO authentication time later than the current time.
+- Service-worker: Refresh stored stylesheets of password protected apps when online.
+- Studio: Keep the new session when signing in with other Studio tabs open.
+- Studio: Send signed-in users to the apps page when a register or password page link points outside
+  Studio.
+
+### Security
+
+- Server: Expire access to password protected apps 3 days after the password is entered.
+- Server: Keep visitors on the app after they enter the app password.
+
+## \[[0.41.3](https://gitlab.com/appsemble/appsemble/-/releases/0.41.3)] - 2026-11-21
+
+### Added
+
+- Server: Copy block versions an app uses from https://appsemble.app by default in the Helm chart.
+- Server: Sync organization blocks from the remote with `syncOrganizationBlocks`.
+
+### Changed
+
+- Server: Log at `info` by default in the Helm chart, adjustable with the `verbosity` value.
+
+### Fixed
+
+- App: Tell users whose SSO groups match no app role to ask their administrator for access.
+- Node-utils: Log in again when the CLI authenticates to a remote with other client credentials.
+- Server: Create the organization of a block synchronized from the remote when it does not exist.
+
+## \[[0.41.2](https://gitlab.com/appsemble/appsemble/-/releases/0.41.2)] - 2026-11-19
+
+### Fixed
+
+- App: Follow redirects in separate tasks so they don't block the page.
+- App: Request the navbar logo by asset id so browsers cache it.
+- Server: Reject $orderby values that are not property names.
+
+## \[[0.41.1](https://gitlab.com/appsemble/appsemble/-/releases/0.41.1)] - 2026-11-18
+
+### Added
+
+- Server: Allow app requests to internal host names with the `ssrfAllowIpAddressList` Helm value.
+- Server: Reject service, OAuth2 and SCIM secrets without a value, and list them as app warnings.
+- Studio: List the app secrets that need a value at the top of the app pages.
+
+### Changed
+
+- Preact-components: Set the `Loader` test id through its `testId` prop.
+
+### Removed
+
+- Server: Remove the unused `react-components` messages from app core messages.
+
+### Fixed
+
+- Block(`table`): Show the dropdown label only as an accessible name when the dropdown has an icon.
+- Cli: Keep app secrets and variables without a file in `config` on `app update`.
+- Server: Check permissions before updating app SSL secrets.
+
 ## \[[0.41.0](https://gitlab.com/appsemble/appsemble/-/releases/0.41.0)] - 2026-11-17
 
 ### Added

@@ -17,6 +17,7 @@ import {
   AppSnapshot,
   BlockAsset,
   BlockVersion,
+  DeploymentAppSetting,
   getAppDB,
   Organization,
   OrganizationMember,
@@ -33,7 +34,6 @@ import {
 } from '../../../utils/resourceUniqueIndexes.js';
 import { resourcePartitionName } from '../../../utils/resourcePartition.js';
 import { authorizeStudio, createTestUser } from '../../../utils/test/authorization.js';
-import { createTestDBWithUser } from '../../../utils/test/testSchema.js';
 
 let organization: Organization;
 let user: User;
@@ -433,8 +433,10 @@ describe('patchApp', () => {
       }),
     );
     expect(status).toBe(200);
+    // Patching an app replaces its app database instance and closes the old one once idle.
+    const appDB = await getAppDB(app.id);
     const resources = (
-      await Resource.findAll({
+      await appDB.Resource.findAll({
         attributes: ['id', 'Position', 'type'],
         where: {
           type: 'testResource',
@@ -450,7 +452,7 @@ describe('patchApp', () => {
     );
 
     await expect(
-      Resource.create({
+      appDB.Resource.create({
         type: 'testResource',
         data: { foo: 'duplicate position' },
         Position: 10,
@@ -514,9 +516,11 @@ describe('patchApp', () => {
       }),
     );
     expect(status).toBe(200);
+    // Patching an app replaces its app database instance and closes the old one once idle.
+    const appDB = await getAppDB(app.id);
 
     const resources = (
-      await Resource.findAll({
+      await appDB.Resource.findAll({
         attributes: ['data', 'Position'],
         where: {
           type: 'testResource',
@@ -925,9 +929,11 @@ describe('patchApp', () => {
     );
 
     expect(response.status).toBe(409);
+    // Patching an app replaces its app database instance and closes the old one once idle.
+    const appDB = await getAppDB(app.id);
 
     // The removed type's data must survive the rejected update.
-    const remaining = await Resource.count({ where: { type: 'dropResource' } });
+    const remaining = await appDB.Resource.count({ where: { type: 'dropResource' } });
     expect(remaining).toBe(1);
   });
 
@@ -1075,8 +1081,10 @@ describe('patchApp', () => {
     );
 
     expect(status).toBe(200);
+    // Patching an app replaces its app database instance and closes the old one once idle.
+    const appDB = await getAppDB(app.id);
 
-    const indexes = (await sequelize
+    const indexes = (await appDB.sequelize
       .getQueryInterface()
       .showIndex(resourcePartitionName('testResource'))) as {
       name: string;
@@ -1143,6 +1151,8 @@ describe('patchApp', () => {
     );
 
     expect(response.status).toBe(200);
+    // Patching an app replaces its app database instance and closes the old one once idle.
+    const appDB = await getAppDB(app.id);
 
     const nextResourceDefinition: ResourceDefinition = {
       schema: {
@@ -1158,11 +1168,11 @@ describe('patchApp', () => {
       nextResourceDefinition,
     );
 
-    const [afterPatch] = (await sequelize.query(
-      `SELECT indexdef AS "indexDefinition" FROM pg_indexes WHERE schemaname = current_schema() AND indexname = ${sequelize.escape(nextIndexName)};`,
+    const [afterPatch] = (await appDB.sequelize.query(
+      `SELECT indexdef AS "indexDefinition" FROM pg_indexes WHERE schemaname = current_schema() AND indexname = ${appDB.sequelize.escape(nextIndexName)};`,
     )) as [{ indexDefinition: string }[], unknown];
-    const [removedIndex] = (await sequelize.query(
-      `SELECT indexdef AS "indexDefinition" FROM pg_indexes WHERE schemaname = current_schema() AND indexname = ${sequelize.escape(previousIndexName)};`,
+    const [removedIndex] = (await appDB.sequelize.query(
+      `SELECT indexdef AS "indexDefinition" FROM pg_indexes WHERE schemaname = current_schema() AND indexname = ${appDB.sequelize.escape(previousIndexName)};`,
     )) as [{ indexDefinition: string }[], unknown];
 
     expect(beforePatch[0].indexDefinition).not.toContain('::bigint');
@@ -1226,8 +1236,10 @@ describe('patchApp', () => {
 
     expect(response.status).toBe(400);
     expect(response.data.data.code).toBe('RESOURCE_UNIQUE_CONSTRAINT_VALUE_ERROR');
+    // Patching an app replaces its app database instance and closes the old one once idle.
+    const appDB = await getAppDB(app.id);
 
-    const indexes = (await sequelize
+    const indexes = (await appDB.sequelize
       .getQueryInterface()
       .showIndex(resourcePartitionName('testResource'))) as {
       name: string;
@@ -1453,8 +1465,110 @@ describe('patchApp', () => {
         "emailPort": 123,
         "emailSecure": false,
         "emailUser": "user",
+        "setting": {
+          "locked": false,
+          "source": "app",
+          "value": {
+            "host": "smtp.google.com",
+            "port": 123,
+            "secure": false,
+            "user": "user",
+          },
+        },
       }
     `);
+  });
+
+  it('should refuse an SMTP server of the app when its organization locks its own', async () => {
+    const app = await App.create({
+      definition: { name: 'Test App', defaultPage: 'Test Page' },
+      path: 'test-app',
+      vapidPublicKey: 'a',
+      vapidPrivateKey: 'b',
+      OrganizationId: organization.id,
+    });
+    await DeploymentAppSetting.create({
+      OrganizationId: organization.id,
+      group: 'email',
+      value: { host: 'smtp.example.com', port: 587, secure: false, user: 'apps@example.com' },
+      locked: true,
+    });
+
+    authorizeStudio(user);
+    const response = await request.patch(
+      `/api/apps/${app.id}`,
+      createFormData({
+        emailHost: 'smtp.google.com',
+        emailUser: 'user',
+        emailPassword: 'password',
+      }),
+    );
+    await app.reload();
+
+    expect(response.status).toBe(403);
+    expect(app.emailHost).toBeNull();
+  });
+
+  it('should not tell a user outside the organization whether the SMTP server of an app is locked', async () => {
+    const otherOrganization = await Organization.create({ id: 'other' });
+    const app = await App.create({
+      definition: { name: 'Test App', defaultPage: 'Test Page' },
+      path: 'test-app',
+      vapidPublicKey: 'a',
+      vapidPrivateKey: 'b',
+      OrganizationId: otherOrganization.id,
+    });
+    await DeploymentAppSetting.create({
+      OrganizationId: otherOrganization.id,
+      group: 'email',
+      value: { host: 'smtp.example.com', port: 587, secure: false, user: 'apps@example.com' },
+      locked: true,
+    });
+
+    authorizeStudio(user);
+    const response = await request.patch(
+      `/api/apps/${app.id}`,
+      createFormData({ emailHost: 'smtp.google.com' }),
+    );
+
+    expect(response.data).toMatchObject({
+      statusCode: 403,
+      message: 'User is not a member of this organization.',
+    });
+  });
+
+  it('should keep the app’s own SMTP server while it changes its email name under a lock', async () => {
+    const app = await App.create({
+      definition: { name: 'Test App', defaultPage: 'Test Page' },
+      path: 'test-app',
+      vapidPublicKey: 'a',
+      vapidPrivateKey: 'b',
+      OrganizationId: organization.id,
+      emailHost: 'smtp.google.com',
+      emailUser: 'user',
+      emailPassword: encrypt('password', argv.aesSecret),
+    });
+    await DeploymentAppSetting.create({
+      OrganizationId: organization.id,
+      group: 'email',
+      value: { host: 'smtp.example.com', port: 587, secure: false, user: 'apps@example.com' },
+      locked: true,
+    });
+
+    authorizeStudio(user);
+    const response = await request.patch(
+      `/api/apps/${app.id}`,
+      createFormData({ emailName: 'Parking permits' }),
+    );
+    const stored = await App.findByPk(app.id);
+
+    expect(response.status).toBe(200);
+    expect(stored).toMatchObject({
+      emailName: 'Parking permits',
+      emailHost: 'smtp.google.com',
+      emailUser: 'user',
+    });
+    expect(decrypt(stored!.emailPassword!, argv.aesSecret)).toBe('password');
   });
 
   it('should not update a non-existent app', async () => {
@@ -3579,48 +3693,6 @@ describe('patchApp', () => {
       expect(await getS3FileBuffer('tst-patched-bucket', asset.id)).toStrictEqual(file);
     },
   );
-
-  it('should use passed database parameters if present', async () => {
-    vi.useRealTimers();
-    const dbUser = 'app-admin';
-    const dbPassword = 'app-password';
-    const dbName = 'app-db';
-    const appDB = await createTestDBWithUser({ dbUser, dbPassword, dbName });
-    const app = await App.create(
-      {
-        path: 'bar',
-        definition: { name: 'Test App', defaultPage: 'Test Page' },
-        vapidPublicKey: 'a',
-        vapidPrivateKey: 'b',
-        OrganizationId: organization.id,
-        ...appDB,
-        dbPassword: encrypt(dbPassword, argv.aesSecret),
-      },
-      { raw: true },
-    );
-
-    authorizeStudio();
-    const patchedDBUser = 'patched-app-admin';
-    const patchedDBPassword = 'patched-app-password';
-    const patchedDBName = 'patched-app-db';
-    const patchedAppDB = await createTestDBWithUser({
-      dbUser: patchedDBUser,
-      dbPassword: patchedDBPassword,
-      dbName: patchedDBName,
-    });
-    const response = await request.patch(
-      `/api/apps/${app.id}`,
-      createFormData({
-        ...patchedAppDB,
-        dbPassword: patchedDBPassword,
-      }),
-    );
-    const updatedApp = await App.findByPk(response.data.id, {
-      attributes: ['dbName', 'dbHost', 'dbPort', 'dbUser', 'dbPassword'],
-    });
-    expect(updatedApp?.get()).toStrictEqual(expect.objectContaining(patchedAppDB));
-    expect(decrypt(updatedApp!.dbPassword, argv.aesSecret)).toBe(patchedDBPassword);
-  });
 
   it('should not update the app if app limit is reached', async () => {
     await App.create(

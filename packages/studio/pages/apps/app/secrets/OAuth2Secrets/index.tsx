@@ -4,6 +4,10 @@ import axios from 'axios';
 import { type ReactNode, useCallback } from 'react';
 import { FormattedMessage } from 'react-intl';
 
+import {
+  type AppLoginProviderSettings,
+  InheritedLoginProvider,
+} from './InheritedLoginProvider/index.js';
 import { messages } from './messages.js';
 import { OAuth2Modal } from './OAuth2Modal/index.js';
 import { OAuth2SecretItem } from './OAuth2SecretItem/index.js';
@@ -26,44 +30,62 @@ const initialSecret: AppOAuth2Secret = {
  * Render a CRUD interface for managing OAuth2 secrets.
  */
 export function OAuth2Secrets(): ReactNode {
-  const { app } = useApp();
+  const { app, refreshWarnings } = useApp();
   const modal = useToggle();
 
   const result = useData<AppOAuth2Secret[]>(`/api/apps/${app.id}/secrets/oauth2`);
-  const { setData: setSecrets } = result;
+  const { refresh: refreshSecrets, setData: setSecrets } = result;
+  const { data: loginProvider, refresh: refreshLoginProvider } = useData<AppLoginProviderSettings>(
+    `/api/apps/${app.id}/login-provider`,
+  );
 
   const onUpdated = useCallback(
     (newSecret: AppOAuth2Secret, oldSecret: AppOAuth2Secret) => {
       setSecrets((secrets) => secrets.map((s) => (s === oldSecret ? newSecret : s)));
+      refreshWarnings();
+      refreshLoginProvider();
     },
-    [setSecrets],
+    [refreshLoginProvider, refreshWarnings, setSecrets],
   );
 
   const create = useCallback(
-    async ({ remapper, scope, ...values }: AppOAuth2Secret) => {
+    async ({ remapper, roleMappings, scope, ...values }: AppOAuth2Secret) => {
       const { data } = await axios.post<AppOAuth2Secret>(`/api/apps/${app.id}/secrets/oauth2`, {
         ...values,
         remapper: remapper || undefined,
+        roleMappings: roleMappings ?? undefined,
         scope: [].concat(scope).sort().join(' '),
       });
       modal.disable();
       setSecrets((secrets) => [...secrets, data]);
+      refreshLoginProvider();
     },
-    [app, modal, setSecrets],
+    [app, modal, refreshLoginProvider, setSecrets],
   );
 
   const onDeleted = useCallback(
     (secret: AppOAuth2Secret) => {
       setSecrets((secrets) => secrets.filter((s) => s.id !== secret.id));
+      refreshWarnings();
+      refreshLoginProvider();
     },
-    [setSecrets],
+    [refreshLoginProvider, refreshWarnings, setSecrets],
   );
+
+  const onReverted = useCallback(() => {
+    refreshSecrets();
+    refreshLoginProvider();
+  }, [refreshLoginProvider, refreshSecrets]);
 
   return (
     <div className="mb-3">
       <HeaderControl
         control={
-          <Button disabled={app.locked !== 'unlocked'} icon="plus" onClick={modal.enable}>
+          <Button
+            disabled={app.locked !== 'unlocked' || loginProvider?.setting?.locked}
+            icon="plus"
+            onClick={modal.enable}
+          >
             <FormattedMessage {...messages.addNew} />
           </Button>
         }
@@ -71,6 +93,13 @@ export function OAuth2Secrets(): ReactNode {
       >
         <FormattedMessage {...messages.title} />
       </HeaderControl>
+      {loginProvider?.inherited && result.data ? (
+        <InheritedLoginProvider
+          hasOwnSecrets={result.data.length > 0}
+          onReverted={onReverted}
+          settings={{ ...loginProvider, inherited: loginProvider.inherited }}
+        />
+      ) : null}
       <AsyncDataView
         emptyMessage={<FormattedMessage {...messages.noSecrets} />}
         errorMessage={<FormattedMessage {...messages.error} />}

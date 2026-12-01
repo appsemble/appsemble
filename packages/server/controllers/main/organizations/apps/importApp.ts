@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
-import { createReadStream, createWriteStream, existsSync, mkdirSync } from 'node:fs';
-import { stat, writeFile } from 'node:fs/promises';
+import { createReadStream, createWriteStream } from 'node:fs';
+import { mkdtemp, rm, stat, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { basename, dirname, join } from 'node:path';
 import { pipeline } from 'node:stream/promises';
@@ -8,6 +8,7 @@ import { pipeline } from 'node:stream/promises';
 import { AppValidator, validateAppDefinition } from '@appsemble/lang-sdk';
 import {
   assertKoaCondition,
+  deleteAppAssetObjects,
   getAppAssetLocation,
   getSupportedLanguages,
   handleValidatorResult,
@@ -136,6 +137,8 @@ export async function importApp(ctx: Context): Promise<void> {
 
     let rec: App;
     let record: App | undefined;
+    const uploadsPath = await mkdtemp(join(tmpdir(), 'app-import-'));
+    const uploadedAssetIds: string[] = [];
     try {
       await transactional(async (transaction) => {
         record = await App.create(result);
@@ -237,21 +240,26 @@ export async function importApp(ctx: Context): Promise<void> {
               const { name } = jsZipObject;
 
               const tempPath = join(tmpdir(), `${Date.now()}-${randomUUID()}`);
-              const fileWriteStream = createWriteStream(tempPath);
-              await pipeline(jsZipObject.nodeStream(), fileWriteStream);
-              const stats = await stat(tempPath);
+              try {
+                const fileWriteStream = createWriteStream(tempPath);
+                await pipeline(jsZipObject.nodeStream(), fileWriteStream);
+                const stats = await stat(tempPath);
 
-              const asset = await Asset.create(
-                {
-                  filename: name,
-                  mime: lookup(name),
-                  sha256: await hashFile(tempPath),
-                },
-                { transaction: appTransaction },
-              );
+                const asset = await Asset.create(
+                  {
+                    filename: name,
+                    mime: lookup(name),
+                    sha256: await hashFile(tempPath),
+                  },
+                  { transaction: appTransaction },
+                );
 
-              const { bucket, key } = getAppAssetLocation({ id: appId }, asset.id);
-              await uploadS3File(bucket, key, createReadStream(tempPath), stats.size);
+                const { bucket, key } = getAppAssetLocation({ id: appId }, asset.id);
+                await uploadS3File(bucket, key, createReadStream(tempPath), stats.size);
+                uploadedAssetIds.push(asset.id);
+              } finally {
+                await rm(tempPath, { force: true });
+              }
             }
           }
 
@@ -297,17 +305,7 @@ export async function importApp(ctx: Context): Promise<void> {
               ? normalizedScreenshotDirectoryName
               : 'unspecified';
 
-            const uploadsPath = join(tmpdir(), 'screenshots');
-            if (!existsSync(uploadsPath)) {
-              mkdirSync(uploadsPath);
-            }
-
-            const languagePath = join(uploadsPath, language);
-            if (!existsSync(languagePath)) {
-              mkdirSync(languagePath);
-            }
-
-            const screenshotPath = join(languagePath, basename(name));
+            const screenshotPath = join(uploadsPath, randomUUID());
             await writeFile(screenshotPath, contents);
 
             screenshots.push({
@@ -327,12 +325,7 @@ export async function importApp(ctx: Context): Promise<void> {
           const { name } = jsZipObject;
           const contents = await jsZipObject.async('nodebuffer');
 
-          const uploadsPath = join(tmpdir(), 'readmes');
-          if (!existsSync(uploadsPath)) {
-            mkdirSync(uploadsPath);
-          }
-
-          const readmePath = join(uploadsPath, basename(name));
+          const readmePath = join(uploadsPath, randomUUID());
           await writeFile(readmePath, contents);
 
           readmeFiles.push({
@@ -347,9 +340,12 @@ export async function importApp(ctx: Context): Promise<void> {
     } catch (error: unknown) {
       if (record) {
         await App.destroy({ where: { id: record.id }, force: true, individualHooks: true });
+        await deleteAppAssetObjects({ id: record.id }, uploadedAssetIds);
       }
 
       throw error;
+    } finally {
+      await rm(uploadsPath, { force: true, recursive: true });
     }
     ctx.body = rec.toJSON();
     ctx.status = 201;
