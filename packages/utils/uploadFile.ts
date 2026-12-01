@@ -1,5 +1,5 @@
 import axios from 'axios';
-import { type HttpStack, type Upload } from 'tus-js-client';
+import { type DetailedError, type HttpStack, type Upload } from 'tus-js-client';
 
 import { noop } from './noop.js';
 
@@ -104,8 +104,19 @@ export async function uploadFile(
       chunkSize,
       httpStack: createHttpStack(baseURL),
       metadata,
+      // Retry for about two minutes, so an upload outlasts a restart of the server or a brief loss
+      // of the network.
+      retryDelays: [0, 1000, 3000, 5000, 10_000, 20_000, 30_000, 30_000, 30_000],
+      // Retry as tus-js-client does by default, also while the browser reports it is offline, as a
+      // phone does when it loses its network for a moment. A request without a response counts as 0.
+      onShouldRetry(error) {
+        const status = error.originalResponse?.getStatus() ?? 0;
+        return status < 400 || status >= 500 || status === 409 || status === 423;
+      },
       storeFingerprintForResuming: false,
-      onError: reject,
+      // A request that does not complete fails the upload with its own error, so callers treat it as
+      // any failed request.
+      onError: (error) => reject((error as DetailedError).causingError ?? error),
       onSuccess() {
         resolve(upload.url!.split('/').at(-1)!);
       },
@@ -120,15 +131,25 @@ export async function uploadFile(
  *
  * @param form The serialized resource.
  * @param options The options of the uploads. The metadata names the resource type as `resource`
- *   and the write as `operation`.
+ *   and the write as `operation`. The `uploads` map holds the IDs of the finished uploads by asset.
+ *   A refused request keeps its uploads, so a request sent again with the same map reuses them.
  */
-export async function uploadLargeAssets(form: FormData, options: UploadFileOptions): Promise<void> {
+export async function uploadLargeAssets(
+  form: FormData,
+  {
+    uploads = new Map<Blob, string>(),
+    ...options
+  }: UploadFileOptions & { uploads?: Map<Blob, string> },
+): Promise<void> {
   const assets = form.getAll('assets') as File[];
   let size = assets.reduce((total, asset) => total + asset.size, 0);
-  const uploads = new Map<File, string>();
   for (const asset of assets.toSorted((a, b) => b.size - a.size)) {
     if (size <= options.chunkSize) {
       break;
+    }
+    size -= asset.size;
+    if (uploads.has(asset)) {
+      continue;
     }
     uploads.set(
       asset,
@@ -142,7 +163,6 @@ export async function uploadLargeAssets(form: FormData, options: UploadFileOptio
         },
       }),
     );
-    size -= asset.size;
   }
   form.delete('assets');
   for (const asset of assets) {
