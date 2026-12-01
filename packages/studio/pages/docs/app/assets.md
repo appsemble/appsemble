@@ -123,6 +123,9 @@ Apps and the Studio use the chunk size the server is configured with. When apps 
 patch resources, and on the assets and resources pages of the Studio, they send the largest files in
 chunks until the rest of the request fits in one chunk.
 
+A chunk that fails is sent again from where the server left off, for about two minutes, so an upload
+outlasts a restart of the server or a brief loss of the network.
+
 ## SDK
 
 The Appsemble SDK allows block developers to resolve asset links using the `asset()` utility. Block

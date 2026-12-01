@@ -104,6 +104,9 @@ export async function uploadFile(
       chunkSize,
       httpStack: createHttpStack(baseURL),
       metadata,
+      // Retry for about two minutes, so an upload outlasts a restart of the server or a brief loss
+      // of the network.
+      retryDelays: [0, 1000, 3000, 5000, 10_000, 20_000, 30_000, 30_000, 30_000],
       storeFingerprintForResuming: false,
       onError: reject,
       onSuccess() {

@@ -1,7 +1,12 @@
 // With jsdom, classes such as ArrayBuffer and Blob behave the same between tests and the tested code,
 // but are not referentially equal, meaning `instanceof` checks in the tested code and in the tests will fail. happy-dom does not have this issue
 // @vitest-environment happy-dom
-import axios, { type AxiosHeaders, type AxiosRequestConfig } from 'axios';
+import axios, {
+  AxiosError,
+  type AxiosHeaders,
+  type AxiosRequestConfig,
+  type InternalAxiosRequestConfig,
+} from 'axios';
 import MockAdapter from 'axios-mock-adapter';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -660,7 +665,11 @@ describe('request to the resources of the app', () => {
     pages: [],
   };
   const chunkSize = 8 * 1024 * 1024;
+  const uploadsUrl = `${apiUrl}/api/apps/42/uploads`;
   let requests: AxiosRequestConfig[];
+  // The length of the upload and the number of its bytes the server received.
+  let length: number;
+  let received: number;
 
   function getMetadata({ headers }: AxiosRequestConfig): Record<string, string> {
     return Object.fromEntries(
@@ -669,6 +678,46 @@ describe('request to the resources of the app', () => {
         .map((pair) => pair.split(' '))
         .map(([key, value]) => [key, atob(value)]),
     );
+  }
+
+  function api(config: AxiosRequestConfig): [number, unknown, Record<string, string>] {
+    requests.push(config);
+    const headers = config.headers as AxiosHeaders;
+    if (axios.getUri(config) === uploadsUrl) {
+      length = Number(headers.get('upload-length'));
+      received = 0;
+      return [201, '', { location: `/api/apps/42/uploads/${'1'.repeat(32)}` }];
+    }
+    if (config.method === 'head') {
+      return [200, '', { 'upload-length': String(length), 'upload-offset': String(received) }];
+    }
+    if (headers.has('upload-offset')) {
+      received += Number(headers.get('content-length'));
+      return [204, '', { 'upload-offset': String(received) }];
+    }
+    return [201, { id: 1 }, {}];
+  }
+
+  function networkError(config: AxiosRequestConfig): Promise<never> {
+    return Promise.reject(
+      new AxiosError('Network Error', AxiosError.ERR_NETWORK, config as InternalAxiosRequestConfig),
+    );
+  }
+
+  async function passTime<T>(promise: Promise<T>): Promise<T> {
+    let pending = true;
+    promise.then(
+      () => {
+        pending = false;
+      },
+      () => {
+        pending = false;
+      },
+    );
+    while (pending) {
+      await vi.advanceTimersByTimeAsync(1000);
+    }
+    return promise;
   }
 
   let interceptor: number;
@@ -683,22 +732,12 @@ describe('request to the resources of the app', () => {
       }
       return config;
     });
-    mock.onAny(/.*/).reply((config) => {
-      requests.push(config);
-      const headers = config.headers as AxiosHeaders;
-      if (axios.getUri(config) === `${apiUrl}/api/apps/42/uploads`) {
-        return [201, '', { location: `/api/apps/42/uploads/${'1'.repeat(32)}` }];
-      }
-      if (headers.has('upload-offset')) {
-        const offset = Number(headers.get('upload-offset')) + Number(headers.get('content-length'));
-        return [204, '', { 'upload-offset': String(offset) }];
-      }
-      return [201, { id: 1 }, {}];
-    });
+    mock.onAny(/.*/).reply(api);
   });
 
   afterEach(() => {
     axios.interceptors.request.eject(interceptor);
+    vi.useRealTimers();
   });
 
   it('should send its largest files in chunks until the rest of the body fits in one', async () => {
@@ -753,6 +792,32 @@ describe('request to the resources of the app', () => {
     expect(resource.method).toBe(method);
     expect(resource.url).toBe(`${apiUrl}/api/apps/42/resources/video/1`);
     expect((resource.data as FormData).getAll('assets')).toStrictEqual(['1'.repeat(32)]);
+  });
+
+  it('should resume an upload where the server left off after an outage of a minute', async () => {
+    vi.useFakeTimers();
+    let outageEnd: number | undefined;
+    mock.resetHandlers();
+    mock.onAny(/.*/).reply((config) => {
+      if (outageEnd != null && Date.now() < outageEnd) {
+        return networkError(config);
+      }
+      const response = api(config);
+      // The server restarts once it received the first chunk.
+      if (outageEnd == null && received === chunkSize) {
+        outageEnd = Date.now() + 60_000;
+      }
+      return response;
+    });
+    const action = createTestAction({
+      appDefinition,
+      definition: { type: 'resource.create', resource: 'video' },
+    });
+    const video = new Blob([new Uint8Array(chunkSize + 1)], { type: 'video/mp4' });
+
+    expect(await passTime(action({ video }))).toStrictEqual({ id: 1 });
+    expect(requests.filter((config) => axios.getUri(config) === uploadsUrl)).toHaveLength(1);
+    expect(received).toBe(video.size);
   });
 
   it('should send a body that fits in one chunk in one request', async () => {
