@@ -84,7 +84,14 @@ export function isValidSentryDsn(dsn: string): boolean {
   }
 }
 
-function getDsnClientSettings(dsn: string, environment?: string): SentrySettings {
+/**
+ * Get the client-side Sentry settings of a Sentry DSN.
+ *
+ * @param dsn A valid Sentry DSN.
+ * @param environment The Sentry environment to attach to events.
+ * @returns Sentry DSN/environment/origin/report URI.
+ */
+export function getDsnClientSettings(dsn: string, environment?: string): SentrySettings {
   const { origin, pathname, username } = new URL(dsn);
 
   return {

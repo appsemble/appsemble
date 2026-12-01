@@ -16,6 +16,7 @@ export const faURL = `/fa/${faVersion}/css/all.min.css`;
 interface CachedSettings {
   settingsHash: string;
   settings: string;
+  sentryDsn?: string;
 }
 
 function hash(value: unknown): string {
@@ -152,12 +153,12 @@ export function createIndexHandler(options: Options): Middleware {
 
     const nonce = randomBytes(16).toString('base64');
 
-    const [{ settingsHash, settings }, settingsCacheStatus] = await getCachedValue<CachedSettings>(
+    const [cachedSettings, settingsCacheStatus] = await getCachedValue<CachedSettings>(
       // The settings of a password protected app hold the password token of the visitor.
       app.passwordProtected ? undefined : appServingCache,
       getSettingsCacheKey({ app, host, hostname, identifiableBlocks, languages }),
       async () => {
-        const [digest, script] = await createSettings({
+        const [digest, script, dsn] = await createSettings({
           context: ctx,
           app,
           host,
@@ -166,12 +167,13 @@ export function createIndexHandler(options: Options): Middleware {
           languages,
           nonce,
         });
-        return { settingsHash: digest, settings: script };
+        return { settingsHash: digest, settings: script, sentryDsn: dsn };
       },
     );
     ctx.set('X-Appsemble-Settings-Cache', settingsCacheStatus);
+    const { sentryDsn, settings, settingsHash } = cachedSettings;
 
-    const csp = await getCsp({ app, settingsHash, hostname, host, nonce });
+    const csp = getCsp({ app, settingsHash, hostname, host, nonce, sentryDsn });
     ctx.set('Content-Security-Policy', makeCSP(csp));
 
     const updated = app.$updated ? new Date(app.$updated) : new Date();

@@ -277,6 +277,11 @@ export interface GetCspParams {
   hostname: string;
   settingsHash: string;
   nonce: string;
+
+  /**
+   * The Sentry DSN to which the app settings report errors.
+   */
+  sentryDsn?: string;
 }
 
 export interface GetCurrentAppMemberParams {
@@ -536,8 +541,10 @@ export interface Options {
   getTheme: (params: GetThemeParams) => Promise<Theme | null>;
   createTheme: (params: CreateThemeParams) => Promise<Theme>;
   getHost: (params: GetHostParams) => string;
-  getCsp: (params: GetCspParams) => Promise<ContentSecurityPolicy>;
-  createSettings: (params: CreateSettingsParams) => Promise<[digest: string, script: string]>;
+  getCsp: (params: GetCspParams) => ContentSecurityPolicy;
+  createSettings: (
+    params: CreateSettingsParams,
+  ) => Promise<[digest: string, script: string, sentryDsn?: string]>;
   appServingCache?: AppServingCache;
   applyAppServiceSecrets: (
     params: ApplyAppServiceSecretsParams,

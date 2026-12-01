@@ -1949,6 +1949,20 @@ describe('indexHandler', () => {
       });
     });
 
+    it('should allow the DSN of the cached settings in the CSP after the DSN changes', async () => {
+      options.appServingCache = createTestCache();
+      const organizationSetting = await DeploymentAppSetting.create({
+        OrganizationId: 'test',
+        group: 'sentry',
+        value: { dsn: organizationDsn, environment: 'organization' },
+      });
+      await createApp();
+      await getSentry();
+      await organizationSetting.update({ value: { dsn: serverDsn } });
+
+      expect(await getSentry()).toStrictEqual(organizationSentry);
+    });
+
     it('should report to the organization DSN on any domain', async () => {
       updateArgv({ sentryAllowedDomains: '*.appsemble.example' });
       await setServerSentry(false);

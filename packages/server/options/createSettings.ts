@@ -110,7 +110,7 @@ export async function createSettings({
   identifiableBlocks,
   languages,
   nonce,
-}: CreateSettingsParams): Promise<[digest: string, script: string]> {
+}: CreateSettingsParams): Promise<[digest: string, script: string, sentryDsn?: string]> {
   const { AppSamlSecret, Asset } = await getAppDB(app.id!);
 
   const persistedApp = (await App.findOne({
@@ -249,7 +249,7 @@ export async function createSettings({
     },
   });
 
-  return createUtilsSettings(
+  const [digest, script] = createUtilsSettings(
     {
       apiUrl: host,
       staticAssets: staticAssets.map(({ name }) => name),
@@ -306,4 +306,5 @@ export async function createSettings({
       ...(app.msClarityID ? createMSClarityCode(app.msClarityID) : []),
     ],
   );
+  return [digest, script, sentryDsn];
 }
