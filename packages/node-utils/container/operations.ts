@@ -296,7 +296,9 @@ export async function updateCompanionContainers(
           namespace,
           body: podPatch,
         });
-        logger.verbose(`Pod updated: ${updatedPod?.metadata?.name}`);
+        logger.verbose(
+          `Pod ${updatedPod?.metadata?.name} of deployment ${existingServiceName} updated`,
+        );
       } catch (error: unknown) {
         handleKubernetesError(error);
       }
