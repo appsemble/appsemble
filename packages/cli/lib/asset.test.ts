@@ -21,6 +21,11 @@ let testApp: AxiosTestInstance;
 let requests: { length: number; method: string; offset: string; path: string }[];
 let dropRequest: ((ctx: Context) => boolean) | undefined;
 
+/**
+ * Answer a request in place of the server, as a proxy in front of it would.
+ */
+let proxy: ((ctx: Context) => boolean) | undefined;
+
 const { App, Organization, OrganizationMember, getAppDB } = models;
 
 describe('asset', () => {
@@ -34,6 +39,7 @@ describe('asset', () => {
     vi.setSystemTime(0);
     requests = [];
     dropRequest = undefined;
+    proxy = undefined;
     const server = await createServer({
       middleware(ctx, next) {
         requests.push({
@@ -44,6 +50,9 @@ describe('asset', () => {
         });
         if (dropRequest?.(ctx)) {
           ctx.req.socket.destroy();
+          return;
+        }
+        if (proxy?.(ctx)) {
           return;
         }
         return next();
@@ -197,6 +206,40 @@ describe('asset', () => {
         `POST /api/apps/${app.id}/assets`,
       );
       expect(requests.some(({ path }) => path.includes('/uploads'))).toBe(false);
+    });
+
+    it('should fail if a proxy answers the upload with a redirect', async () => {
+      vi.useRealTimers();
+      const app = await App.create({
+        path: 'test-app',
+        definition: { name: 'Test App', defaultPage: 'Test Page' },
+        vapidPublicKey: 'a',
+        vapidPrivateKey: 'b',
+        OrganizationId: organization.id,
+      });
+      await authorizeCLI('assets:write', testApp);
+      // Some proxies refuse a large request body with a redirect to their front page.
+      proxy = (ctx) => {
+        if (ctx.method === 'POST' && ctx.path === `/api/apps/${app.id}/assets`) {
+          ctx.redirect('/');
+          return true;
+        }
+        if (ctx.path === '/') {
+          ctx.body = 'Front page';
+          return true;
+        }
+        return false;
+      };
+
+      await expect(
+        publishAsset({
+          appId: app.id,
+          clonable: false,
+          path: resolveFixture('apps/tux.png'),
+          remote: testApp.defaults.baseURL!,
+          seed: false,
+        }),
+      ).rejects.toThrow('Request failed with status code 302');
     });
 
     it('should throw an error if the app does not exist', async () => {
