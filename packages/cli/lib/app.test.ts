@@ -190,7 +190,9 @@ describe('app', () => {
     const server = await createServer({
       middleware(ctx, next) {
         // A body of undeclared length may be of any size.
-        const length = ctx.request.length ?? (ctx.request.get('transfer-encoding') ? Number.POSITIVE_INFINITY : 0);
+        const length =
+          ctx.request.length ??
+          (ctx.request.get('transfer-encoding') ? Number.POSITIVE_INFINITY : 0);
         requests.push({ length, path: ctx.path });
         return next();
       },
