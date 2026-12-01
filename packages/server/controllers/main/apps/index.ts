@@ -15,6 +15,7 @@ export * from './payments/index.js';
 export * from './invites/index.js';
 export * from './webhooks/index.js';
 export * from './demo-members/index.js';
+export * from './uploads/index.js';
 
 export { createApp } from './createApp.js';
 export { createAppFromTemplate } from './createAppFromTemplate.js';

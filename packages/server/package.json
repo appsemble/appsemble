@@ -49,6 +49,8 @@
     "@odata/parser": "^0.2.0",
     "@sentry/node": "^10.0.0",
     "@sentry/profiling-node": "^10.0.0",
+    "@tus/s3-store": "2.1.0",
+    "@tus/server": "2.4.7",
     "@types/mdast": "^4.0.0",
     "@xmldom/xmldom": "^0.9.9",
     "axios": "^1.0.0",

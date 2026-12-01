@@ -5,8 +5,10 @@ import { join } from 'node:path';
 import { parse } from 'node:querystring';
 import { finished } from 'node:stream/promises';
 
+import { noop } from '@appsemble/utils';
 import busboy from 'busboy';
 import { parse as parseCSV } from 'csv-parse';
+import { type Context } from 'koa';
 import { bufferParser, type Parser } from 'koas-body-parser';
 import { SchemaValidationError } from 'koas-core';
 import { type OpenAPIV3 } from 'openapi-types';
@@ -76,14 +78,21 @@ function fromString(schema: OpenAPIV3.SchemaObject, content: string): any {
   }
 }
 
+/**
+ * Turn the ID of a finished resumable upload into a temporary file holding its content.
+ *
+ * @param ctx The request that refers to the upload.
+ * @param value The text sent in place of a file.
+ * @returns The temporary file, or `undefined` if the text is not the ID of an upload.
+ */
+export type UploadResolver = (ctx: Context, value: string) => Promise<TempFile> | undefined;
+
 // Taken from https://gitlab.com/remcohaszing/koas/-/blob/main/packages/koas-body-parser/src/parsers/formdata.ts
 // Files are passed as streams rather than buffers
-export const streamParser: Parser<Record<string, unknown>> = async (
-  body,
-  mediaTypeObject,
-  { resolveRef },
-  ctx,
-) => {
+const parseMultipart = async (
+  resolveUpload: UploadResolver | undefined,
+  ...[, mediaTypeObject, { resolveRef }, ctx]: Parameters<Parser<Record<string, unknown>>>
+): Promise<Record<string, unknown>> => {
   const bb = busboy({ headers: ctx.req.headers });
   const { encoding = {}, schema } = mediaTypeObject || {};
   const { properties = {} } = resolveRef(schema) || {};
@@ -91,6 +100,35 @@ export const streamParser: Parser<Record<string, unknown>> = async (
   const response: Record<string, any> = {};
   const tempFiles: Record<string, TempFile | TempFile[]> = {};
   const fileWrites: Promise<void>[] = [];
+
+  function addTempFile(fieldName: string, tempFile: Promise<TempFile>): void {
+    const propertySchema = resolveRef(properties[fieldName]);
+    let write: Promise<void>;
+    if (propertySchema && propertySchema.type === 'array') {
+      if (!Object.hasOwnProperty.call(response, fieldName)) {
+        response[fieldName] = [];
+      }
+      if (!Object.hasOwnProperty.call(tempFiles, fieldName)) {
+        tempFiles[fieldName] = [];
+      }
+      (response[fieldName] as string[]).push('');
+      const files = tempFiles[fieldName] as TempFile[];
+      // Keep the place of the part, because resource bodies refer to files by index.
+      const index = files.push(undefined as unknown as TempFile) - 1;
+      write = tempFile.then((file) => {
+        files[index] = file;
+      });
+    } else {
+      response[fieldName] = '';
+      write = tempFile.then((file) => {
+        tempFiles[fieldName] = file;
+      });
+    }
+    // The failure surfaces once the whole body is read. Until then it is not unhandled, which
+    // would stop the process.
+    write.catch(noop);
+    fileWrites.push(write);
+  }
 
   await new Promise<void>((resolve, reject) => {
     function onError(error: Error): void {
@@ -100,12 +138,14 @@ export const streamParser: Parser<Record<string, unknown>> = async (
     }
 
     bb.on('file', (fieldName, stream, { filename, mimeType: mime }) => {
-      const propertySchema = resolveRef(properties[fieldName]);
       const path = join(tmpdir(), `${Date.now()}-${randomUUID()}`);
 
       try {
         const fileWriteStream = createWriteStream(path);
-        fileWrites.push(finished(fileWriteStream));
+        addTempFile(
+          fieldName,
+          finished(fileWriteStream).then(() => new TempFile({ path, mime, filename })),
+        );
         stream.pipe(fileWriteStream);
 
         stream.on('error', onError);
@@ -113,24 +153,17 @@ export const streamParser: Parser<Record<string, unknown>> = async (
       } catch (error) {
         onError(error as Error);
       }
-
-      if (propertySchema && propertySchema.type === 'array') {
-        if (!Object.hasOwnProperty.call(response, fieldName)) {
-          response[fieldName] = [];
-        }
-        if (!Object.hasOwnProperty.call(tempFiles, fieldName)) {
-          tempFiles[fieldName] = [];
-        }
-        (response[fieldName] as string[]).push('');
-        (tempFiles[fieldName] as TempFile[]).push(new TempFile({ path, mime, filename }));
-      } else {
-        response[fieldName] = '';
-        tempFiles[fieldName] = new TempFile({ path, mime, filename });
-      }
     })
       .on('field', (fieldName, content) => {
         const propertySchema = resolveRef(properties[fieldName]);
-        if (propertySchema && propertySchema.type === 'array') {
+        const upload =
+          resolveRef(propertySchema?.type === 'array' ? propertySchema.items : propertySchema)
+            ?.format === 'binary'
+            ? resolveUpload?.(ctx, content)
+            : undefined;
+        if (upload) {
+          addTempFile(fieldName, upload);
+        } else if (propertySchema && propertySchema.type === 'array') {
           if (!Object.hasOwnProperty.call(response, fieldName)) {
             response[fieldName] = [];
           }
@@ -192,4 +225,16 @@ export const streamParser: Parser<Record<string, unknown>> = async (
   return Object.assign(response, tempFiles);
 };
 
-streamParser.skipValidation = true;
+/**
+ * @param resolveUpload Resolves a text part sent in place of a file part, which holds the ID of a
+ *   finished upload.
+ * @returns A parser for multipart bodies.
+ */
+export function createStreamParser(
+  resolveUpload?: UploadResolver,
+): Parser<Record<string, unknown>> {
+  const parser: Parser<Record<string, unknown>> = (...args) =>
+    parseMultipart(resolveUpload, ...args);
+  parser.skipValidation = true;
+  return parser;
+}

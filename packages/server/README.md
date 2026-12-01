@@ -55,6 +55,8 @@ passed as a command line parameter instead, if desired.
 | `VALKEY_PASSWORD`               |              | The password to use to login to the Valkey server.                                                                     |
 | `VALKEY_TLS`                    | `false`      | Use TLS when connecting to the Valkey server.                                                                          |
 | `APP_SERVING_CACHE_TTL`         | `300`        | The TTL in seconds for cached app-serving metadata. Set to `0` to disable the cache.                                   |
+| `UPLOAD_CHUNK_SIZE`             | `8388608`    | The size in bytes of the chunks in which clients send large files.                                                     |
+| `UPLOAD_MAX_SIZE`               | `1073741824` | The largest file in bytes a client may send in chunks.                                                                 |
 | `SENTRY_DSN`                    |              | The Sentry DSN to use for error reporting. See [Sentry](https://sentry.io) for details.                                |
 | `SENTRY_ENVIRONMENT`            |              | The Sentry environment to send with captured events.                                                                   |
 | `SENTRY_TRACES_SAMPLE_RATE`     | `0.2`        | The Sentry trace sampling rate between 0 and 1.                                                                        |
