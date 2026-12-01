@@ -9,7 +9,13 @@ import { OAuth2SecretTest } from './index.js';
 import { CallbackPage } from '../../../../../callback/index.js';
 
 vi.hoisted(() => {
-  window.settings = { enableRegistration: true, logins: [], sentryDsn: '', sentryEnvironment: '' };
+  window.settings = {
+    enableRegistration: true,
+    logins: [],
+    sentryDsn: '',
+    sentryEnvironment: '',
+    uploadChunkSize: 8 * 1024 * 1024,
+  };
 });
 vi.mock('../../../index.js', () => ({
   useApp: () => ({ app: { id: 42 } }),
