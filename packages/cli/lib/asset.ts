@@ -1,9 +1,12 @@
 import { createReadStream } from 'node:fs';
+import { stat } from 'node:fs/promises';
 
 import { normalize } from '@appsemble/lang-sdk';
 import { logger } from '@appsemble/node-utils';
 import axios from 'axios';
 import FormData from 'form-data';
+
+import { defaultChunkSize, uploadAssetFile } from './upload.js';
 
 interface PublishAssetParams {
   /**
@@ -36,10 +39,16 @@ interface PublishAssetParams {
    * Whether the asset should be clonable.
    */
   clonable: boolean;
+
+  /**
+   * The largest number of bytes to send in one request. A larger file is sent in chunks.
+   */
+  chunkSize?: number;
 }
 
 export async function publishAsset({
   appId,
+  chunkSize = defaultChunkSize,
   clonable,
   name,
   path,
@@ -48,8 +57,13 @@ export async function publishAsset({
 }: PublishAssetParams): Promise<void> {
   try {
     const formData = new FormData();
-    const file = createReadStream(path);
-    formData.append('file', file);
+    const { size } = await stat(path);
+    formData.append(
+      'file',
+      size > chunkSize
+        ? await uploadAssetFile({ appId, chunkSize, path, remote })
+        : createReadStream(path),
+    );
     formData.append('clonable', String(clonable));
     if (name) {
       formData.append('name', normalize(name));

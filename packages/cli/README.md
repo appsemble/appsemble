@@ -205,6 +205,10 @@ an asset named `example-asset`:
 appsemble asset publish --app-id 1 path/to/example-asset.png
 ```
 
+`asset publish`, `app publish` and `app update` send a file larger than the chunk size, 8 MiB by
+default, in resumable chunks, so a proxy in front of the server that refuses large request bodies
+lets it through. Set the chunk size with `--chunk-size`, below the body limit of that proxy.
+
 ### Resources
 
 The Appsemble CLI can be used to create a resource from a JSON file or directory:

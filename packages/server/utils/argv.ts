@@ -564,6 +564,21 @@ export interface Argv {
   blockAssetsBaseUrl: string;
 
   /**
+   * The size in bytes of the chunks in which clients send large files, and of the parts in which
+   * the server stages them in S3.
+   *
+   * @default 8388608
+   */
+  uploadChunkSize: number;
+
+  /**
+   * The largest file in bytes a client may send in chunks.
+   *
+   * @default 1073741824
+   */
+  uploadMaxSize: number;
+
+  /**
    * Enable dry run for reconcile-dns command
    *
    * @default true
@@ -824,6 +839,8 @@ const defaults: Argv = {
   s3PathStyle: true,
   // @ts-expect-error 2322 undefined is not assignable to type (strictNullChecks)
   blockAssetsBaseUrl: undefined,
+  uploadChunkSize: 8 * 1024 * 1024,
+  uploadMaxSize: 1024 * 1024 * 1024,
   dryRun: true,
   skipCustomDomains: false,
   backupsBucket: 'appsemble-backups-exampleenv',

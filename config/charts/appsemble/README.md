@@ -604,10 +604,12 @@ readiness. `/api/health` is a deprecated alias of `/health/ready`.
 ## Valkey
 
 The chart deploys one Valkey pod by default. Valkey holds the app-serving cache (with a default
-`appServingCacheTtl` of 300 seconds) and the sliding-window counters for e-mail registration and app
-password rate limits. It holds no sessions or queues. If Valkey restarts, the cache and counters
-reset; the server keeps serving requests and reconnects when Valkey returns. Cache operations fail
-fast during the outage, and registration requests and password attempts proceed without rate limits.
+`appServingCacheTtl` of 300 seconds), the sliding-window counters for e-mail registration and app
+password rate limits, and the locks that keep replicas from writing to one upload at once. It holds
+no sessions or queues. If Valkey restarts, the cache and counters reset; the server keeps serving
+requests and reconnects when Valkey returns. Cache operations fail fast during the outage,
+registration requests and password attempts proceed without rate limits, and files sent in chunks
+fail until Valkey is back.
 
 The bundled Valkey has no persistent volume because its data is disposable. It has no replicas: the
 dependency chart does not promote a replica when the primary fails, so replicas would not keep the
@@ -704,9 +706,10 @@ production.
 | ------------------------ | ----------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------ |
 | App asset                | bucket `app-<appId>`, key `<assetId>`                                                           | bucket `s3.bucket`, key `apps/<appId>/<assetId>`                                     |
 | Block asset              | bucket `appsemble-block-assets`, key `<org>/<block>/<version>/<blockVersionId>/<filename>`      | bucket `s3.bucket`, key `blocks/<org>/<block>/<version>/<blockVersionId>/<filename>` |
+| Upload in progress       | bucket `appsemble-uploads`, key `uploads/<uploadId>`                                            | bucket `s3.bucket`, key `uploads/<uploadId>`                                         |
 | Bucket creation          | at runtime by the server                                                                        | never; the bucket is pre-provisioned                                                 |
 | Block assets public read | the server sets a bucket policy on `appsemble-block-assets` when `blockAssets.publicUrl` is set | granted on `blocks/*` when provisioning the bucket; the server sets no policy        |
-| Credentials need         | create buckets, put bucket policies, object CRUD                                                | get, put, delete and list objects in the one bucket                                  |
+| Credentials need         | create buckets, put bucket policies, object CRUD, multipart uploads                             | get, put, delete and list objects and multipart uploads in the one bucket            |
 
 The single bucket suits providers that limit the number of buckets, credentials that cannot create
 buckets, and buckets claimed through Kubernetes. `blockAssets.publicUrl` serves block assets from
@@ -952,6 +955,8 @@ upgrade; it needs network access to `remote`, and the install or upgrade fails w
 | `remote`                                    | `https://appsemble.app`        | The server to copy a block version from when an app uses one this server lacks. `null` disables it.                                       |
 | `syncOrganizationBlocks`                    | `[]`                           | The organizations whose blocks are synchronized from `remote` on install and upgrade. See [Synchronizing blocks](#synchronizing-blocks).  |
 | `securityEmail`                             | `security@appsemble.com`       | The default security contact email for reporting security vulnerabilities.                                                                |
+| `uploadChunkSize`                           | `8388608`                      | The size in bytes of the chunks in which clients send large files. Keep it below the body limit of every proxy in front.                  |
+| `uploadMaxSize`                             | `1073741824`                   | The largest file in bytes a client may send in chunks.                                                                                    |
 | `verbosity`                                 | `0`                            | Log levels above `info`: 1 for `verbose`, 2 for `silly`. From `verbose` on, logs include sent emails with their links.                    |
 | `rejectBreachedPasswords`                   | `false`                        | If `true`, reject new passwords that appear in the Have I Been Pwned Pwned Passwords data set.                                            |
 | `ssrfAllowIpAddressList`                    | `[]`                           | Private IPs, CIDRs or host names apps may connect to. See [Connections to private addresses](#connections-to-private-addresses).          |

@@ -9,7 +9,13 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { AppRoutes } from '../index.js';
 
 vi.hoisted(() => {
-  window.settings = { enableRegistration: true, logins: [], sentryDsn: '', sentryEnvironment: '' };
+  window.settings = {
+    enableRegistration: true,
+    logins: [],
+    sentryDsn: '',
+    sentryEnvironment: '',
+    uploadChunkSize: 8 * 1024 * 1024,
+  };
 });
 vi.mock('../../../../components/UserProvider/index.js', () => ({
   useUser: () => ({ organizations: [{ id: 'org', roles: ['Owner'] }], userInfo: {} }),

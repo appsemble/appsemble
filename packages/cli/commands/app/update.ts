@@ -8,6 +8,7 @@ import { type Argv } from 'yargs';
 
 import { updateApp } from '../../lib/app.js';
 import { coerceFile } from '../../lib/coercers.js';
+import { defaultChunkSize } from '../../lib/upload.js';
 import { type BaseArguments } from '../../types.js';
 
 interface UpdateAppArguments extends BaseArguments {
@@ -23,6 +24,7 @@ interface UpdateAppArguments extends BaseArguments {
   resources: boolean;
   assets: boolean;
   assetsClonable: boolean;
+  chunkSize: number;
   force: boolean;
   visibility: AppVisibility;
   sentryDsn: string;
@@ -106,6 +108,12 @@ export function builder(yargs: Argv): Argv<any> {
       type: 'boolean',
       default: false,
       implies: 'assets',
+    })
+    .option('chunk-size', {
+      describe:
+        'The largest number of bytes to send in one request. Larger assets are sent in chunks.',
+      type: 'number',
+      default: defaultChunkSize,
     })
     .option('force', {
       describe: 'Whether the lock property should be ignored.',

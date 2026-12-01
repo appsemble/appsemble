@@ -1,9 +1,16 @@
 import { type HTTPMethods } from '@appsemble/lang-sdk';
-import { formatRequestAction, serializeResource, xmlToJson } from '@appsemble/utils';
+import {
+  formatRequestAction,
+  serializeResource,
+  uploadLargeAssets,
+  xmlToJson,
+} from '@appsemble/utils';
 import axios, { type RawAxiosRequestConfig } from 'axios';
 
 import { type ActionCreator } from './index.js';
-import { apiUrl, appId } from '../settings.js';
+import { apiUrl, appId, uploadChunkSize } from '../settings.js';
+
+const resourceOperations = { POST: 'create', PUT: 'update', PATCH: 'patch' } as const;
 
 export const request: ActionCreator<'request'> = ({ definition, prefixIndex, remap }) => {
   const { body, method: uncasedMethod = 'GET', proxy = true, schema, url } = definition;
@@ -76,6 +83,21 @@ export const request: ActionCreator<'request'> = ({ definition, prefixIndex, rem
             };
           }
           req.data = serializeResource(requestData);
+          const resourcesUrl = `${apiUrl}/api/apps/${appId}/resources/`;
+          if (!proxy && req.data instanceof FormData && req.url!.startsWith(resourcesUrl)) {
+            await uploadLargeAssets(req.data, {
+              baseURL: apiUrl,
+              chunkSize: uploadChunkSize,
+              endpoint: axios.getUri({
+                url: `${apiUrl}/api/apps/${appId}/uploads`,
+                params: { selectedGroupId: req.params?.selectedGroupId },
+              }),
+              metadata: {
+                operation: resourceOperations[method],
+                resource: req.url!.slice(resourcesUrl.length).split(/[/?]/)[0],
+              },
+            });
+          }
         }
       } else if (method === 'DELETE' && body) {
         req.data = remap(body, data, context);

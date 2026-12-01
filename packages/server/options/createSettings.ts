@@ -11,6 +11,7 @@ import { parse } from 'yaml';
 import { App, AppBuildSnapshot, AppSnapshot, getAppDB, transactional } from '../models/index.js';
 import { getAppPasswordToken } from '../utils/app.js';
 import { resolveAppSetting } from '../utils/appSettings.js';
+import { argv } from '../utils/argv.js';
 import {
   createAppBuildManifest,
   getMissingBlockManifestIdentifiers,
@@ -295,6 +296,7 @@ export async function createSettings({
       sentryEnvironment,
       appUpdated: persistedApp.updated.toISOString(),
       e2e: process.env.E2E,
+      uploadChunkSize: argv.uploadChunkSize,
       supportedLanguages: persistedApp.supportedLanguages ?? [
         app.definition.defaultLanguage ?? defaultLocale,
       ],

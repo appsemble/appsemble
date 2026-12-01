@@ -102,6 +102,7 @@ declare global {
       supportedLanguages: string[];
       totp: 'disabled' | 'enabled' | 'required';
       passwordToken?: string;
+      uploadChunkSize: number;
     };
   }
 }
