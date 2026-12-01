@@ -1,4 +1,3 @@
-import { logger } from '@appsemble/node-utils';
 import { Sequelize } from 'sequelize';
 
 import { initDB, type InitDBParams } from '../../models/index.js';
@@ -60,41 +59,4 @@ export async function setupTestDatabase(
   };
 
   return [db, dbName];
-}
-
-export async function createTestDBWithUser({
-  dbName,
-  dbPassword,
-  dbUser,
-}: {
-  dbName: string;
-  dbPassword: string;
-  dbUser: string;
-}): Promise<{ dbName: string; dbHost: string; dbPort: number; dbUser: string } | null> {
-  try {
-    const rootDB = getRootDB();
-
-    const escapedDBUser = getUniqueName(dbUser);
-    await rootDB.query(`CREATE USER "${escapedDBUser}" WITH PASSWORD '${dbPassword}'`);
-
-    const escapedDBName = getUniqueName(dbName);
-    const [[{ exists }]] = (await rootDB.query(
-      `SELECT EXISTS (SELECT FROM pg_database WHERE datname = '${escapedDBName}');`,
-    )) as { exists: boolean }[][];
-
-    if (!exists) {
-      await rootDB.query(`CREATE DATABASE "${escapedDBName}" OWNER "${escapedDBUser}"`);
-    }
-    logger.info(`Database "${escapedDBName}" created with user "${escapedDBUser}"`);
-
-    return {
-      dbName: escapedDBName,
-      dbHost: rootDB.config.host!,
-      dbPort: Number(rootDB.config.port!),
-      dbUser: escapedDBUser,
-    };
-  } catch (error) {
-    logger.error('Error:', error);
-  }
-  return null;
 }

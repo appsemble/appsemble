@@ -91,9 +91,64 @@ kubectl create secret generic admin-api-secret \
 Now the chart can be installed.
 
 ```sh
-helm repo add appsemble https://charts.appsemble.com
-helm repo update
-helm install my-appsemble appsemble/appsemble --set 'ingress.host=my-appsemble.example.com'
+helm install my-appsemble oci://registry.gitlab.com/appsemble/appsemble/charts/appsemble \
+  --set 'ingress.host=my-appsemble.example.com'
+```
+
+A version can be pushed again, while a digest pins the exact chart. `helm pull` prints the digest of
+a version:
+
+```sh
+helm pull oci://registry.gitlab.com/appsemble/appsemble/charts/appsemble --version <version>
+```
+
+Argo CD (3.1 and later) installs the chart by digest from a native OCI source:
+
+```yaml
+source:
+  repoURL: oci://registry.gitlab.com/appsemble/appsemble/charts/appsemble
+  path: .
+  targetRevision: sha256:<digest> # <version>
+```
+
+The release pipeline signs each chart with [Cosign](https://docs.sigstore.dev/cosign/) keyless.
+Verify a digest before pinning it:
+
+```sh
+cosign verify registry.gitlab.com/appsemble/appsemble/charts/appsemble@sha256:<digest> \
+  --certificate-identity 'https://gitlab.com/appsemble/appsemble//.gitlab-ci.yml@refs/tags/<version>' \
+  --certificate-oidc-issuer https://gitlab.com
+```
+
+### Provisioning
+
+`provision` creates or updates an organization with a Maintainer service account, for example to
+deploy apps from CI, after each install and upgrade. `user` adds a password account to the
+organization, such as its first Owner; leave it out when people sign in through
+[organization single sign-on](#organization-single-sign-on).
+
+```yaml
+provision:
+  existingSecret: appsemble-provision
+  organization:
+    id: example
+    subscription: enterprise
+  user:
+    email: owner@example.com
+    name: Owner
+    organizationRole: Owner
+    timezone: Europe/Amsterdam
+```
+
+The Secret holds the service account's client credentials as `<id>:<secret>` and the optional user's
+password. To rotate the credentials, keep the client ID, change the client secret, and run a Helm
+upgrade or a full Argo CD sync. To replace the client ID, provision the new account and revoke the
+old account after its clients switch over.
+
+```sh
+kubectl create secret generic appsemble-provision \
+  --from-literal "client-credentials=$(openssl rand -hex 16):$(openssl rand -hex 32)" \
+  --from-literal "user-password=$(openssl rand -base64 30)"
 ```
 
 ### Organization single sign-on
@@ -141,11 +196,111 @@ and `oidc`, the organization's own provider, and defaults to all of them. Group 
 exactly, and permissions from multiple mapped roles combine across the organization. Staff without a
 matching group have no organization access.
 
+### Inherited app settings
+
+Apps inherit some settings unless they set their own. A setting has three levels: the server, the
+organization and the app. `appSettings` holds the server level of the whole installation, and
+`organizationAppSettings` holds the organization level, keyed by organization ID. Each level holds
+setting groups, each with a `value` and an optional `locked`. A secret in a value is a reference to
+a Kubernetes Secret, such as `passwordRef` for `password` and `clientSecretRef` for `clientSecret`.
+
+```yaml
+appSettings:
+  email:
+    locked: false
+
+organizationAppSettings:
+  example:
+    email:
+      value:
+        host: smtp.example.com
+        port: 587
+        secure: false
+        user: apps@example.com
+        passwordRef:
+          name: example-smtp
+          key: password
+        from: noreply@example.com
+        name: Example
+      locked: true
+    login:
+      value:
+        issuer: https://login.example.com/realms/example
+        clientId: appsemble
+        clientSecretRef:
+          name: example-login
+          key: client-secret
+        name: Example account
+        groupClaim: roles
+```
+
+An app uses its own value, else its organization's, else the server's. A locked level wins over the
+levels below it: the API then refuses an app value of its own, and the server ignores app values
+stored earlier until the level is unlocked. A level always replaces a whole group, so a password and
+its user come from the same level.
+
+`email` is the SMTP connection for app emails. `from` is the sender address and defaults to `user`.
+`user` and `passwordRef` are optional together, for a relay without authentication; such a relay
+needs `from`. `name` is the sender name of emails which neither the app nor the email action names.
+An organization connection may use a private address. The server value of `email` is the connection
+in `smtpSecret`, so `appSettings.email` only takes `locked`, which requires the `host` of
+`smtpSecret`.
+
+`login` is the OpenID Connect provider through which app members log in. It requires `issuer`,
+`clientId`, `clientSecretRef` and `name`, the label of the login button, and takes `icon`, `scope`,
+`groupClaim` and `trustEmail`. With `trustEmail: true`, a login whose verified email address belongs
+to an app member logs in as that member instead of asking to link the accounts. `appSettings.login`
+sets the server value the same way, with a `value` and an optional `locked`.
+
+`database` is the PostgreSQL server on which the server creates the databases of new apps. Its
+server value is the connection of `postgresql`, so `appSettings.database` only takes `locked`. A key
+`<organization>/<app path>` in `organizationAppSettings` gives the app which gets that path in that
+organization a database server of its own. It takes only `database`, without `locked`. App paths are
+unique across the installation and follow from the app name, so a new app whose path another app
+already holds gets another one, such as `payroll-2`, and its organization's database server. Apps
+cannot choose a database server themselves.
+
+```yaml
+organizationAppSettings:
+  example:
+    database:
+      value:
+        host: postgresql.example.com
+        port: 5432
+        user: example-apps
+        passwordRef:
+          name: example-postgresql
+          key: password
+        ssl: true
+  example/payroll:
+    database:
+      value:
+        host: payroll-postgresql.example.com
+        port: 5432
+        user: payroll
+        passwordRef:
+          name: payroll-postgresql
+          key: password
+        ssl: true
+```
+
+The `user` needs the `CREATEDB` attribute and no other rights: the server connects to the `postgres`
+database as this user to create and drop app databases, and apps connect to their database as the
+same user. App databases are named after the app ID, so a database server serves one installation.
+The server picks the database server when it creates an app, and the app keeps that connection,
+password included, so a changed or locked value moves no existing database.
+
+A Job stores both values in the database with the server command `configure-app-settings` after each
+install, upgrade and rollback; each organization must exist. Removing an organization or a group
+from the map makes its apps inherit the server value again. Studio shows app developers which value
+an app uses and where it comes from, never a secret. See
+[Inherited app settings](https://appsemble.app/docs/deployment/app-settings).
+
 ### Upgrading
 
 ```sh
-helm repo update
-helm upgrade my-appsemble appsemble/appsemble --set 'ingress.host=my-appsemble.example.com'
+helm upgrade my-appsemble oci://registry.gitlab.com/appsemble/appsemble/charts/appsemble \
+  --set 'ingress.host=my-appsemble.example.com'
 ```
 
 Make sure `ingress.host` resolves to the ingress controller with both `A` and `AAAA` records. Point
@@ -159,7 +314,7 @@ record on `ingress.host` no longer resolves anything below it. Set the `dns` val
 create an `A` and `AAAA` record for both host names of every organization:
 
 ```sh
-helm install my-appsemble appsemble/appsemble \
+helm install my-appsemble oci://registry.gitlab.com/appsemble/appsemble/charts/appsemble \
 --set "dns.provider=desec" \
 --set "dns.zone=example.com" \
 --set "dns.secret=appsemble-dns" \
@@ -261,7 +416,7 @@ kubectl wait --for=condition=complete job/my-appsemble-migrate --timeout=10m
 To force migration to the latest known version during upgrade:
 
 ```sh
-helm upgrade my-appsemble appsemble/appsemble \
+helm upgrade my-appsemble oci://registry.gitlab.com/appsemble/appsemble/charts/appsemble \
   --set 'ingress.host=my-appsemble.example.com' \
   --set 'migrateTo=next'
 ```
@@ -274,7 +429,8 @@ back with an upgrade of the current chart instead. It runs the current image's m
 the previous version, then rolls out the previous server image:
 
 ```sh
-helm upgrade my-appsemble appsemble/appsemble --version <current> \
+helm upgrade my-appsemble oci://registry.gitlab.com/appsemble/appsemble/charts/appsemble \
+  --version <current> \
   --set 'ingress.host=my-appsemble.example.com' \
   --set 'image.tag=<previous>' \
   --set 'migrateImage.tag=<current>' \
@@ -660,6 +816,29 @@ otherwise drop requests still being routed to it:
 With `replicaCount` above 1, a PodDisruptionBudget of `minAvailable: 1` is rendered as well, so a
 node drain or other voluntary disruption cannot evict every replica at once.
 
+## Synchronizing blocks
+
+When an app uses a block version that this server lacks, the server copies it from `remote` while
+the app is published, and creates the block's organization by its id if needed. This covers every
+block version that apps use, so a release needs no manual `appsemble block publish`. Set
+`remote: null` to use only blocks published on this server.
+
+`syncOrganizationBlocks` copies blocks before any app uses them, so Studio lists them. Each entry
+names an organization and the block version to copy, because organizations release their blocks
+independently and a block does not record which Appsemble version it needs:
+
+```yaml
+syncOrganizationBlocks:
+  - organization: appsemble
+    version: server # The Appsemble version of the image
+  - organization: acme
+    version: latest # The latest version of each block, or an explicit version such as 1.4.2
+```
+
+A block that the remote does not have in the requested version is skipped with a warning, and a
+later upgrade copies it once the remote has it. The copy runs as a hook Job after each install and
+upgrade; it needs network access to `remote`, and the install or upgrade fails when it fails.
+
 ## Variables
 
 | Name                                        | Default                        | Description                                                                                                                               |
@@ -716,6 +895,9 @@ node drain or other voluntary disruption cannot evict every replica at once.
 | `oauthSecret`                               | `nil`                          | The secret which holds client ids and client secrets for OAuth2 providers.                                                                |
 | `organizationSso`                           | `{}`                           | Deployment-managed organization SSO settings and Kubernetes client-secret references.                                                     |
 | `organizationSsoIssuers`                    | `[]`                           | OpenID Connect issuers which organization Owners may configure for single sign-on in Studio.                                              |
+| `appSettings`                               | `{}`                           | The server values and locks of the settings which apps inherit. See [Inherited app settings](#inherited-app-settings).                    |
+| `organizationAppSettings`                   | `{}`                           | Settings which the apps of an organization, or a single app, inherit. See [Inherited app settings](#inherited-app-settings).              |
+| `provision`                                 | `nil`                          | The organization, service account and user to provision. See [Provisioning](#provisioning).                                               |
 | `sentry.allowedDomains`                     | `[]`                           | A list of domains on which Sentry integration will be enabled. Wildcards are supported.                                                   |
 | `sentry.secret`                             | `nil`                          | The secret from which to read the [Sentry] DSN.                                                                                           |
 | `sentry.environment`                        | `nil`                          | The environment to send with Sentry error reports.                                                                                        |
@@ -759,10 +941,12 @@ node drain or other voluntary disruption cannot evict every replica at once.
 | `externalValkey.tls`                        | `false`                        | Whether to use TLS for the external Valkey connection.                                                                                    |
 | `externalValkey.existingSecret`             | `null`                         | The secret from which to read the external Valkey password. Required when `valkey.enabled=false`.                                         |
 | `externalValkey.passwordKey`                | `password`                     | The key in `externalValkey.existingSecret` containing the Valkey password.                                                                |
-| `remote`                                    | `null`                         | A remote Appsemble server to connect to in order to synchronize blocks.                                                                   |
+| `remote`                                    | `https://appsemble.app`        | The server to copy a block version from when an app uses one this server lacks. `null` disables it.                                       |
+| `syncOrganizationBlocks`                    | `[]`                           | The organizations whose blocks are synchronized from `remote` on install and upgrade. See [Synchronizing blocks](#synchronizing-blocks).  |
 | `securityEmail`                             | `security@appsemble.com`       | The default security contact email for reporting security vulnerabilities.                                                                |
 | `uploadChunkSize`                           | `8388608`                      | The size in bytes of the chunks in which clients send large files. Keep it below the body limit of every proxy in front.                  |
 | `uploadMaxSize`                             | `1073741824`                   | The largest file in bytes a client may send in chunks.                                                                                    |
+| `verbosity`                                 | `0`                            | Log levels above `info`: 1 for `verbose`, 2 for `silly`. From `verbose` on, logs include sent emails with their links.                    |
 | `rejectBreachedPasswords`                   | `false`                        | If `true`, reject new passwords that appear in the Have I Been Pwned Pwned Passwords data set.                                            |
 | `ssrfAllowIpAddressList`                    | `[]`                           | Private IPs, CIDRs or host names apps may connect to. See [Connections to private addresses](#connections-to-private-addresses).          |
 | `trustedCaBundle.configMap`                 | `''`                           | A ConfigMap with PEM certificates to trust. See [Private certificate authorities](#private-certificate-authorities).                      |

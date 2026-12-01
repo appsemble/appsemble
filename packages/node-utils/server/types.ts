@@ -77,6 +77,7 @@ declare module 'koas-parameters' {
     controllerName: string;
     controllerVersion: string;
     clientId: string;
+    domain: string;
     identityId: string;
     language: string;
     organizationMemberId: string;
@@ -410,16 +411,6 @@ export interface DeleteAppResourceParams extends GetAppSubEntityParams {
   ifMatch?: string;
 }
 
-export interface CreateAppAssetParams extends GetAppSubEntityParams {
-  payload: {
-    filename: string;
-    mime: string;
-    name: string;
-    path: string;
-  };
-  seed?: boolean;
-}
-
 export interface DeleteAppAssetParams extends GetAppSubEntityParams {
   id: string;
   transaction?: any;
@@ -529,7 +520,7 @@ export interface Options {
     params: GetCurrentAppMemberSelectedGroupParams,
   ) => Promise<AppMemberGroup | null>;
   getCurrentAppMemberGroups: (params: GetCurrentAppMemberGroupsParams) => Promise<Group[] | null>;
-  getApp: (params: GetAppParams) => Promise<App>;
+  getApp: (params: GetAppParams) => Promise<App | null>;
   getAppDetails: (params: GetAppParams) => Promise<AppDetails>;
   getAppMessages: (params: GetAppMessagesParams) => Promise<AppMessages[]>;
   getAppGroups: (params: GetAppSubEntityParams) => Promise<ExtendedGroup[]>;
@@ -568,7 +559,6 @@ export interface Options {
   deleteAppResource: (params: DeleteAppResourceParams) => Promise<void>;
   getAppAssets: (params: GetAppSubEntityParams) => Promise<Asset[]>;
   getAppAsset: (params: GetAppAssetParams) => Promise<AppAsset>;
-  createAppAsset: (params: CreateAppAssetParams) => Promise<AppAsset>;
   deleteAppAsset: (params: DeleteAppAssetParams) => Promise<number>;
   email: (params: EmailParams) => Promise<void>;
   sendNotifications: (params: SendNotificationsParams) => Promise<void>;

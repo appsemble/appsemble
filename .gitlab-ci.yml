@@ -299,7 +299,6 @@ seed database:
         SECRET: secret
         AES_SECRET: secret
         HOST: 'http://appsemble:9999'
-        REMOTE: 'https://appsemble.app'
         DATABASE_HOST: database
         DATABASE_PORT: 5432
         DATABASE_NAME: appsemble
@@ -754,7 +753,6 @@ validate snippets:
         SECRET: secret
         AES_SECRET: secret
         HOST: 'http://appsemble:9999'
-        REMOTE: 'https://appsemble.app'
         DATABASE_HOST: database
         DATABASE_PORT: 5432
         DATABASE_NAME: appsemble
@@ -794,6 +792,8 @@ validate snippets:
     - if: $CI_COMMIT_TAG
   variables:
     FF_NETWORK_PER_BUILD: 'true'
+    # The e2e tests which apply app settings use the database and the AES key of the server.
+    AES_SECRET: secret
     DATABASE_HOST: database
     DATABASE_PORT: 5432
     DATABASE_NAME: appsemble
@@ -808,7 +808,7 @@ validate snippets:
     APPSEMBLE_SSL_CRT_E2E_SERVICE: $APPSEMBLE_SSL_CRT_E2E
     MAILPIT_URL: 'http://mailpit:8025'
   services:
-    - name: axllent/mailpit:v1.33.1
+    - name: axllent/mailpit:v1.34.0
       alias: mailpit
       variables:
         MP_SMTP_AUTH_ACCEPT_ANY: '1'
@@ -846,7 +846,6 @@ validate snippets:
         SECRET: secret
         AES_SECRET: secret
         HOST: 'https://appsemble:9999'
-        REMOTE: 'https://appsemble.app'
         DATABASE_HOST: database
         DATABASE_PORT: 5432
         DATABASE_NAME: appsemble
@@ -1048,7 +1047,6 @@ e2e keycloak:
         SECRET: secret
         AES_SECRET: secret
         HOST: 'http://appsemble:9999'
-        REMOTE: 'https://appsemble.app'
         DATABASE_HOST: database
         DATABASE_PORT: 5432
         DATABASE_NAME: appsemble
@@ -1150,6 +1148,13 @@ e2e studio oidc:
     - printf '%s' "$APPSEMBLE_SSL_CRT_E2E" | base64 -d >> /tmp/keycloak.crt
     - export NODE_EXTRA_CA_CERTS=/tmp/keycloak.crt
 
+e2e inherited oidc:
+  extends: e2e studio oidc
+  variables:
+    KEYCLOAK_PROTOCOL: inherited-oidc
+    # The test applies the app settings with the database and the AES key of the server.
+    AES_SECRET: secret
+
 # Apps under SLA are supported through Appsemble core changes
 e2e SLA apps:
   allow_failure: false
@@ -1200,13 +1205,17 @@ e2e SLA apps(private):
         SOUNDING_BODIES) TRIGGER_TOKEN="$DC_GITLAB_TRIGGER_SOUNDING_BODIES" ;;
         *) echo "Unknown project: $PROJECT_NAME"; exit 1 ;;
       esac
-      RESPONSE=$(curl -s --request POST \
+      # The remote GitLab answers 5xx without creating a pipeline when its object storage is
+      # briefly unavailable. curl empties its output file before each retry, so only the last
+      # response is read.
+      curl -s --retry 3 --retry-delay 30 --output trigger.json --request POST \
         --form "token=$TRIGGER_TOKEN" \
         --form "ref=main" \
         --form "variables[APPSEMBLE_IMAGE]=$APPSEMBLE_IMAGE" \
         --form "variables[APPSEMBLE_SSL_KEY_E2E]=$APPSEMBLE_SSL_KEY_E2E" \
         --form "variables[APPSEMBLE_SSL_CRT_E2E]=$APPSEMBLE_SSL_CRT_E2E" \
-        "https://gitlab.d-centralize.nl/api/v4/projects/$PROJECT_ID/trigger/pipeline")
+        "https://gitlab.d-centralize.nl/api/v4/projects/$PROJECT_ID/trigger/pipeline"
+      RESPONSE=$(cat trigger.json)
       echo "Trigger response: $(echo "$RESPONSE" | jq '{id, status, web_url, message}')"
       PIPELINE_ID=$(echo "$RESPONSE" | jq -r '.id')
       if [ "$PIPELINE_ID" = "null" ] || [ -z "$PIPELINE_ID" ]; then
@@ -1216,9 +1225,10 @@ e2e SLA apps(private):
       echo "Triggered pipeline $PIPELINE_ID"
 
       while true; do
-        RESPONSE=$(curl -s --header "PRIVATE-TOKEN: $DC_GITLAB_TOKEN" \
-          "https://gitlab.d-centralize.nl/api/v4/projects/$PROJECT_ID/pipelines/$PIPELINE_ID")
-        STATUS=$(echo "$RESPONSE" | jq -r '.status')
+        curl -s --retry 3 --retry-delay 10 --output pipeline.json \
+          --header "PRIVATE-TOKEN: $DC_GITLAB_TOKEN" \
+          "https://gitlab.d-centralize.nl/api/v4/projects/$PROJECT_ID/pipelines/$PIPELINE_ID"
+        STATUS=$(jq -r '.status' pipeline.json)
         echo "Pipeline $PIPELINE_ID status: $STATUS"
         case "$STATUS" in
           success) exit 0 ;;
@@ -1322,18 +1332,28 @@ publish docker:
     - docker push "appsemble/appsemble:latest"
     - docker push "appsemble/appsemble:$CI_COMMIT_TAG"
 
-# Publish the Helm chart to https://charts.appsemble.com
+# Publish the Helm chart to https://charts.appsemble.com, and as an OCI artifact to the GitLab
+# registry, from which Argo CD can pin it by digest. Cosign signs the OCI artifact keyless with the
+# job's identity, see https://docs.gitlab.com/ci/yaml/signing_examples/
 publish helm:
   image: dtzar/helm-kubectl:3
   needs:
     - helm package
   stage: publish
   variables:
+    COSIGN_YES: 'true'
     GIT_STRATEGY: none
+  id_tokens:
+    SIGSTORE_ID_TOKEN:
+      aud: sigstore
   rules:
     - if: $CI_COMMIT_TAG
   script:
-    - apk add git gnupg
+    - apk add cosign git gnupg
+    - helm registry login "$CI_REGISTRY" --username "$CI_REGISTRY_USER" --password "$CI_REGISTRY_PASSWORD"
+    - helm push "public/appsemble-$CI_COMMIT_TAG.tgz" "oci://$CI_REGISTRY_IMAGE/charts" 2>&1 | tee helm-push.log
+    - cosign login "$CI_REGISTRY" --username "$CI_REGISTRY_USER" --password "$CI_REGISTRY_PASSWORD"
+    - cosign sign "$CI_REGISTRY_IMAGE/charts/appsemble@$(awk '/^Digest:/ { print $2 }' helm-push.log)"
     - gpg --import "$GPG_PRIVATE_KEY"
     - git init
     - git remote add origin "https://appsemble-bot:$GITLAB_ACCESS_TOKEN@gitlab.com/appsemble/charts.git"
@@ -1345,13 +1365,6 @@ publish helm:
     - git add public
     - git commit --message "Add Appsemble Helm chart $CI_COMMIT_TAG"
     - git push origin main
-    - helm repo add appsemble https://charts.appsemble.com
-    - | # Wait until the chart has been published downstream
-      while ! helm show all 'appsemble/appsemble' --version "$CI_COMMIT_TAG" 2> /dev/null; do
-        sleep 3
-        echo retrying in 3 seconds…
-        helm repo update > /dev/null
-      done
 
 # Publish npm packages to npmjs.org using trusted publishing (OIDC).
 # See: https://docs.npmjs.com/generating-provenance-statements#publishing-packages-with-provenance-via-gitlab-cicd
@@ -1508,6 +1521,9 @@ update dependencies:
     - kubectl create secret tls review-$CI_MERGE_REQUEST_IID-mailpit-tls --cert=mailpit.crt --key=mailpit.key --dry-run=client -o yaml | kubectl apply -f -
     - rm mailpit.key mailpit.crt
     - kubectl create secret generic review-$CI_MERGE_REQUEST_IID-valkey --from-literal "password=$(openssl rand -base64 30)"
+    - kubectl create secret generic review-$CI_MERGE_REQUEST_IID-provision
+      --from-literal "client-credentials=$APPSEMBLE_CLIENT_CREDENTIALS"
+      --from-literal "user-password=$BOT_ACCOUNT_PASSWORD"
     # Stripe webhook setup
     - |
       STRIPE_RELEASE_URL=$(curl -fsSL -H 'User-Agent: appsemble-ci' \
@@ -1566,16 +1582,14 @@ update dependencies:
       --set "postgresql.auth.existingSecret=review-$CI_MERGE_REQUEST_IID-postgresql-app"
       --set "resources.deployment.requests.cpu=250m"
       --set "resources.deployment.requests.memory=1Gi"
+      --set "provision.existingSecret=review-$CI_MERGE_REQUEST_IID-provision"
       --set "provision.organization.id=appsemble"
       --set "provision.organization.subscription=enterprise"
       --set "provision.user.organizationRole=Maintainer"
-      --set "provision.user.clientCredentials=$APPSEMBLE_CLIENT_CREDENTIALS"
       --set "provision.user.email=$BOT_ACCOUNT_EMAIL"
       --set "provision.user.name=$BOT_ACCOUNT_NAME"
-      --set "provision.user.password=$BOT_ACCOUNT_PASSWORD"
       --set "provision.user.timezone=Europe/Amsterdam"
       --set "proxy=true"
-      --set "remote=https://appsemble.app"
       --set "sentry.allowedDomains={*.appsemble.review}"
       --set "sentry.environment=review-$CI_MERGE_REQUEST_IID"
       --set "rejectBreachedPasswords=true"
@@ -1647,6 +1661,15 @@ staging:
     GIT_STRATEGY: none
   script:
     - kubectl config use-context "$CI_PROJECT_PATH:staging"
+    - |
+      case "${STAGING_APPSEMBLE_CLIENT_CREDENTIALS:-}" in
+        ?*:?*) ;;
+        *) echo 'Set STAGING_APPSEMBLE_CLIENT_CREDENTIALS to <id>:<secret>' >&2; exit 1 ;;
+      esac
+    - kubectl create secret generic staging-provision
+      --from-literal "client-credentials=$STAGING_APPSEMBLE_CLIENT_CREDENTIALS"
+      --from-literal "user-password=${BOT_ACCOUNT_PASSWORD:?Set BOT_ACCOUNT_PASSWORD}"
+      --dry-run=client -o yaml | kubectl apply -f -
     # This is the only way to make sure staging can be overwritten
     - helm delete staging --no-hooks || true
     # Replaces the skipped pre-delete cleanup hook: remove server-created app ingresses and TLS secrets
@@ -1699,17 +1722,15 @@ staging:
       --set 'resources.deployment.requests.memory=1536Mi'
       --set 'seaweedfs.allInOne.data.size=40Gi'
       --set "seaweedfs.allInOne.data.annotations.helm\\.sh/resource-policy=keep"
+      --set "provision.existingSecret=staging-provision"
       --set "provision.organization.id=appsemble"
       --set "provision.organization.subscription=enterprise"
       --set "provision.user.organizationRole=Maintainer"
-      --set "provision.user.clientCredentials=$APPSEMBLE_CLIENT_CREDENTIALS"
       --set "provision.user.email=$BOT_ACCOUNT_EMAIL"
       --set "provision.user.name=$BOT_ACCOUNT_NAME"
-      --set "provision.user.password=$BOT_ACCOUNT_PASSWORD"
       --set "provision.user.timezone=Europe/Amsterdam"
       --set "migrateDefinitions.save=true"
       --set "proxy=true"
-      --set "remote=https://appsemble.app"
       --set "sentry.allowedDomains={*.appsemble.en}"
       --set "sentry.environment=staging"
       --set "rejectBreachedPasswords=true"
@@ -1745,6 +1766,7 @@ production:
   needs:
     - publish docker
     - publish helm
+    - helm package
   rules:
     # Deploy stable and test prerelease tags; hotfix prerelease tags skip production.
     - if: '$CI_COMMIT_TAG =~ /^\d+\.\d+\.\d+(-test\.\d+)?$/'
@@ -1756,26 +1778,6 @@ production:
   script:
     - kubectl config use-context "$CI_PROJECT_PATH:production"
     - kubectl config set-context --current --namespace default
-    - helm repo add appsemble https://charts.appsemble.com
-    # Prevent a finished job without chart actually serving.
-    - |
-      retries=0
-      found=0
-      while [ $retries -lt 100 ] && [ $found -ne 1 ]; do
-        helm repo update
-        if helm search repo appsemble/appsemble --version "$CI_COMMIT_TAG" --fail-on-no-result; then
-          echo "Chart found!"
-          found=1
-        else
-          echo "Chart version $CI_COMMIT_TAG not found, retrying in 5 seconds..."
-          sleep 5
-          retries=$((retries + 1))
-        fi
-      done
-      if [ $found -ne 1 ]; then
-        echo "Maximum number of attempts reached. Chart not found."
-        exit 1
-      fi
     - '[ -n "$BACKUPS_HOST" ] || { echo "Please set BACKUPS_HOST for production backup destination" >&2; exit 1; }'
     # Keep Mailpit in production.
     # Only remove this after verifying the mail demo app works without the production Mailpit SMTP sink.
@@ -1789,10 +1791,9 @@ production:
     # The CloudNativePG cluster lives outside the release (appsemble/infra).
     - kubectl wait --for=condition=Ready "cluster.postgresql.cnpg.io/$POSTGRESQL_CLUSTER" --timeout=1m
     - kubectl rollout restart deployment appsemble-mailpit || true
-    - helm upgrade appsemble appsemble/appsemble
+    - helm upgrade appsemble ./public/appsemble-*.tgz
       --debug
       --timeout 30m
-      --version "$CI_COMMIT_TAG"
       --set "gitlab.app=$CI_PROJECT_PATH_SLUG"
       --set "gitlab.env=$CI_ENVIRONMENT_SLUG"
       --set "postgresql.host=$POSTGRESQL_CLUSTER-rw"
@@ -1825,6 +1826,7 @@ production:
       --set "seaweedfs.allInOne.data.annotations.helm\\.sh/resource-policy=keep"
       --set "migrateDefinitions.save=true"
       --set "proxy=true"
+      --set "remote=null"
       --set "replicaCount=2"
       --set "prometheusRule.enabled=true"
       --set "sentry.allowedDomains={*.appsemble.app, appsemble.app}"
@@ -1910,6 +1912,7 @@ provision staging:
     - staging
     - npm_ci
   script:
+    - export APPSEMBLE_CLIENT_CREDENTIALS="${STAGING_APPSEMBLE_CLIENT_CREDENTIALS:?Set STAGING_APPSEMBLE_CLIENT_CREDENTIALS}"
     - npm run scripts -- release "$INCREMENT" ${IDENTIFIER:+--identifier "$IDENTIFIER"}
     - npm run appsemble -- config set context staging
     - npm run appsemble -- config set remote https://appsemble.eu

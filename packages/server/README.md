@@ -1,9 +1,9 @@
-# ![](https://gitlab.com/appsemble/appsemble/-/raw/0.41.0/config/assets/logo.svg) Appsemble Server
+# ![](https://gitlab.com/appsemble/appsemble/-/raw/0.42.5/config/assets/logo.svg) Appsemble Server
 
 > The official Appsemble Docker image
 
 [![](https://img.shields.io/docker/v/appsemble/appsemble)](https://hub.docker.com/r/appsemble/appsemble)
-[![GitLab CI](https://gitlab.com/appsemble/appsemble/badges/0.41.0/pipeline.svg)](https://gitlab.com/appsemble/appsemble/-/releases/0.41.0)
+[![GitLab CI](https://gitlab.com/appsemble/appsemble/badges/0.42.5/pipeline.svg)](https://gitlab.com/appsemble/appsemble/-/releases/0.42.5)
 [![Prettier](https://img.shields.io/badge/code_style-prettier-ff69b4.svg)](https://prettier.io)
 
 ## Table of Contents
@@ -79,8 +79,8 @@ passed as a command line parameter instead, if desired.
 | `IMAP_USER`                     |              | The user to use to login to the IMAP server.                                                                           |
 | `IMAP_PASS`                     |              | The password to use to login to the IMAP server.                                                                       |
 | `IMAP_COPY_TO_SENT_FOLDER`      | `false`      | If specified, sent email will be copied to the IMAP server's "Sent" folder.                                            |
-| `ENABLE_APP_EMAIL_QUOTA`        | `false`      | If specified, rate limiting will be applied to emails sent by apps without a custom mail server configured.            |
-| `DAILY_APP_EMAIL_QUOTA`         | `10`         | The maximum number of emails an app can send per day without a custom mail server configured.                          |
+| `ENABLE_APP_EMAIL_QUOTA`        | `false`      | If specified, rate limiting will be applied to emails which apps send through the SMTP server above.                   |
+| `DAILY_APP_EMAIL_QUOTA`         | `10`         | The maximum number of emails an app can send per day through the SMTP server above.                                    |
 | `ENABLE_APP_EMAIL_QUOTA_ALERTS` | `false`      | If specified, alerts will be sent to the Appsemble administrator when an app exceeds its daily quota.                  |
 | `DISABLE_REGISTRATION`          | `false`      | If specified, user registration will be disabled on the server                                                         |
 | `REJECT_BREACHED_PASSWORDS`     | `false`      | If specified, new passwords that appear in the Have I Been Pwned Pwned Passwords data set are rejected.                |
@@ -206,5 +206,5 @@ With the Stripe CLI you can expose an endpoint on your machine that will receive
 
 ## License
 
-[LGPL-3.0-only](https://gitlab.com/appsemble/appsemble/-/blob/0.41.0/LICENSE.md) ©
+[LGPL-3.0-only](https://gitlab.com/appsemble/appsemble/-/blob/0.42.5/LICENSE.md) ©
 [Appsemble](https://appsemble.com)

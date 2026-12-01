@@ -308,6 +308,10 @@ export async function uploadS3File(
       return;
     }
 
+    // A stream the upload did not read to its end stays open until it is destroyed.
+    if (content instanceof Readable) {
+      content.destroy();
+    }
     logger.error(error);
     throw error;
   }

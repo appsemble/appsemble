@@ -3,6 +3,7 @@ import {
   type AssetOwner,
   deleteAppAssetObjects,
   getCompressedFileMeta,
+  getDereferencedAssetIds,
   getResourceDefinition,
   getSingleGroupId,
   logger,
@@ -41,11 +42,12 @@ export async function patchAppResource(ctx: Context): Promise<void> {
     user: authSubject,
   } = ctx;
   const groupId = getSingleGroupId(selectedGroupId);
-  const { Asset, Resource, ResourceVersion, sequelize } = await getAppDB(appId);
   const app = await App.findByPk(appId, {
     attributes: ['definition', 'demoMode', 'id', 's3Bucket'],
   });
   assertKoaCondition(app != null, ctx, 404, 'App not found');
+
+  const { Asset, Resource, ResourceVersion, sequelize } = await getAppDB(appId);
 
   const lockWhere = {
     id: resourceId,
@@ -161,11 +163,18 @@ export async function patchAppResource(ctx: Context): Promise<void> {
             { transaction },
           ),
         );
-      } else if (deletedAssetIds.length) {
-        promises.push(Asset.destroy({ where: { id: deletedAssetIds }, transaction }));
-        transaction.afterCommit(async () => {
-          await deleteAppAssetsWithLogging(app, deletedAssetIds);
-        });
+      } else {
+        // Assets of properties the patch leaves out stay referenced.
+        const dereferencedAssetIds = getDereferencedAssetIds(
+          appAssets.filter((asset) => deletedAssetIds.includes(asset.id)),
+          data,
+        );
+        if (dereferencedAssetIds.length) {
+          promises.push(Asset.destroy({ where: { id: dereferencedAssetIds }, transaction }));
+          transaction.afterCommit(async () => {
+            await deleteAppAssetsWithLogging(app, dereferencedAssetIds);
+          });
+        }
       }
 
       await Promise.all(promises);

@@ -5,7 +5,6 @@ import {
   validateAppDefinition,
 } from '@appsemble/lang-sdk';
 import {
-  AppsembleError,
   assertKoaCondition,
   handleValidatorResult,
   logger,
@@ -40,6 +39,7 @@ import {
   hashAppPassword,
 } from '../../../utils/app.js';
 import { argv } from '../../../utils/argv.js';
+import { resolveAppSetting } from '../../../utils/appSettings.js';
 import { checkUserOrganizationPermissions } from '../../../utils/authorization.js';
 import { findAppMemberByRole } from '../../../utils/appMember.js';
 import { getBlockVersions } from '../../../utils/block.js';
@@ -61,11 +61,6 @@ export async function patchApp(ctx: Context): Promise<void> {
         controllerCode,
         controllerImplementations,
         coreStyle,
-        dbHost,
-        dbName,
-        dbPassword,
-        dbPort,
-        dbUser,
         demoMode,
         displayAppMemberName,
         displayInstallationPrompt,
@@ -362,40 +357,12 @@ export async function patchApp(ctx: Context): Promise<void> {
       result.iconBackground = iconBackground;
     }
 
-    if (dbName) {
-      result.dbName = dbName;
-    }
-
-    if (dbHost) {
-      result.dbHost = dbHost;
-    }
-
-    if (dbPort) {
-      result.dbPort = dbPort;
-    }
-
-    if (dbUser) {
-      result.dbUser = dbUser;
-    }
-
     if (s3Bucket) {
       result.s3Bucket = s3Bucket;
     }
 
     if (supportedLanguages?.length) {
       result.supportedLanguages = JSON.parse(supportedLanguages);
-    }
-
-    if (dbPassword) {
-      if (!argv.aesSecret && process.env.NODE_ENV === 'production') {
-        throw new AppsembleError(
-          'Missing aes secret env variable. This is insecure and should be allowed only in development!',
-        );
-      }
-      result.dbPassword = encrypt(
-        dbPassword,
-        argv.aesSecret || 'Local Appsemble development AES secret',
-      );
     }
 
     if (controllerCode !== undefined) {
@@ -440,6 +407,19 @@ export async function patchApp(ctx: Context): Promise<void> {
       organizationId: dbApp.OrganizationId,
       requiredPermissions: permissionsToCheck,
     });
+
+    if (
+      [emailHost, emailUser, emailPassword, emailPort, emailSecure].some(
+        (value) => value !== undefined,
+      )
+    ) {
+      assertKoaCondition(
+        !(await resolveAppSetting('email', dbApp.id))?.locked,
+        ctx,
+        403,
+        'The SMTP server of this app is fixed by the system administrator',
+      );
+    }
 
     if (s3Bucket) {
       await assertAppS3Bucket(ctx, s3Bucket, dbApp.id);
@@ -557,7 +537,7 @@ WHERE resource.id = positions.id`,
       }
     });
 
-    ctx.body = { ...dbApp.toJSON(), passwordToken: getAppPasswordToken(dbApp) };
+    ctx.body = { ...dbApp.toJSON(), passwordToken: getAppPasswordToken(ctx, dbApp) };
   } catch (error: unknown) {
     handleAppValidationError(ctx, error as Error, result);
   }
