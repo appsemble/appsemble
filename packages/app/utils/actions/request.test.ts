@@ -798,31 +798,39 @@ describe('request to the resources of the app', () => {
     expect((resource.data as FormData).getAll('assets')).toStrictEqual(['1'.repeat(32)]);
   });
 
-  it('should resume an upload where the server left off after an outage of a minute', async () => {
-    vi.useFakeTimers();
-    let outageEnd: number | undefined;
-    mock.resetHandlers();
-    mock.onAny(/.*/).reply((config) => {
-      if (outageEnd != null && Date.now() < outageEnd) {
-        return networkError(config);
-      }
-      const response = api(config);
-      // The server restarts once it received the first chunk.
-      if (outageEnd == null && received === chunkSize) {
-        outageEnd = Date.now() + 60_000;
-      }
-      return response;
-    });
-    const action = createTestAction({
-      appDefinition,
-      definition: { type: 'resource.create', resource: 'video' },
-    });
-    const video = new Blob([new Uint8Array(chunkSize + 1)], { type: 'video/mp4' });
+  it.each([
+    { offline: false, outage: 'the server restarting' },
+    { offline: true, outage: 'the browser being offline' },
+  ])(
+    'should resume an upload where the server left off after a minute of $outage',
+    async ({ offline }) => {
+      vi.useFakeTimers();
+      let outageEnd: number | undefined;
+      const isDown = (): boolean => outageEnd != null && Date.now() < outageEnd;
+      vi.spyOn(navigator, 'onLine', 'get').mockImplementation(() => !(offline && isDown()));
+      mock.resetHandlers();
+      mock.onAny(/.*/).reply((config) => {
+        if (isDown()) {
+          return networkError(config);
+        }
+        const response = api(config);
+        // The outage starts once the server received the first chunk.
+        if (outageEnd == null && received === chunkSize) {
+          outageEnd = Date.now() + 60_000;
+        }
+        return response;
+      });
+      const action = createTestAction({
+        appDefinition,
+        definition: { type: 'resource.create', resource: 'video' },
+      });
+      const video = new Blob([new Uint8Array(chunkSize + 1)], { type: 'video/mp4' });
 
-    expect(await passTime(action({ video }))).toStrictEqual({ id: 1 });
-    expect(requests.filter((config) => axios.getUri(config) === uploadsUrl)).toHaveLength(1);
-    expect(received).toBe(video.size);
-  });
+      expect(await passTime(action({ video }))).toStrictEqual({ id: 1 });
+      expect(requests.filter((config) => axios.getUri(config) === uploadsUrl)).toHaveLength(1);
+      expect(received).toBe(video.size);
+    },
+  );
 
   it('should not report an upload to Sentry that fails because the network is down', async () => {
     vi.useFakeTimers();
