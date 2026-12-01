@@ -7,7 +7,7 @@ import normalizePath from 'normalize-path';
 import { type Argv } from 'yargs';
 
 import { updateApp } from '../../lib/app.js';
-import { coerceFile } from '../../lib/coercers.js';
+import { coerceChunkSize, coerceFile } from '../../lib/coercers.js';
 import { defaultChunkSize } from '../../lib/upload.js';
 import { type BaseArguments } from '../../types.js';
 
@@ -114,6 +114,7 @@ export function builder(yargs: Argv): Argv<any> {
         'The largest number of bytes to send in one request. Larger assets are sent in chunks.',
       type: 'number',
       default: defaultChunkSize,
+      coerce: coerceChunkSize,
     })
     .option('force', {
       describe: 'Whether the lock property should be ignored.',

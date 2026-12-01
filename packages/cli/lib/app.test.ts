@@ -20,6 +20,7 @@ import yargs from 'yargs';
 
 import { builder as publishBuilder } from '../commands/app/publish.js';
 import { builder as updateBuilder } from '../commands/app/update.js';
+import { builder as assetPublishBuilder } from '../commands/asset/publish.js';
 
 import {
   deleteApp,
@@ -179,6 +180,27 @@ describe.each([
         .showHelpOnFail(false)
         .parseSync(),
     ).toThrow('Not enough arguments following: s3-bucket');
+  });
+});
+
+describe.each([
+  { name: 'app publish', builder: publishBuilder },
+  { name: 'app update', builder: updateBuilder },
+  { name: 'asset publish', builder: assetPublishBuilder },
+])('$name chunk size option', ({ builder }) => {
+  it('accepts a positive integer', () => {
+    const args = builder(yargs(['--chunk-size=1024'])).parseSync();
+
+    expect(args.chunkSize).toBe(1024);
+  });
+
+  it.each(['0', '-1', '1.5', 'large'])('rejects %s', (value) => {
+    expect(() =>
+      builder(yargs([`--chunk-size=${value}`]))
+        .exitProcess(false)
+        .showHelpOnFail(false)
+        .parseSync(),
+    ).toThrow('--chunk-size must be a positive integer');
   });
 });
 
