@@ -519,7 +519,7 @@ export interface Options {
     params: GetCurrentAppMemberSelectedGroupParams,
   ) => Promise<AppMemberGroup | null>;
   getCurrentAppMemberGroups: (params: GetCurrentAppMemberGroupsParams) => Promise<Group[] | null>;
-  getApp: (params: GetAppParams) => Promise<App>;
+  getApp: (params: GetAppParams) => Promise<App | null>;
   getAppDetails: (params: GetAppParams) => Promise<AppDetails>;
   getAppMessages: (params: GetAppMessagesParams) => Promise<AppMessages[]>;
   getAppGroups: (params: GetAppSubEntityParams) => Promise<ExtendedGroup[]>;

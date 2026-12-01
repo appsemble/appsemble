@@ -26,6 +26,8 @@ export function createGetAppResourceByIdController(options: Options): Middleware
       query: { attributes: ['demoMode', 'definition', 'id'], where: { id: appId } },
     });
 
+    assertKoaCondition(app != null, ctx, 404, 'App not found');
+
     const findOptions: FindOptions = {
       where: {
         id: resourceId,
