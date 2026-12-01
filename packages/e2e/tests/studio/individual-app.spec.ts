@@ -5,6 +5,10 @@ import pkg from '../../package.json' with { type: 'json' };
 
 let appId: number;
 
+function sha256(data: Buffer): string {
+  return createHash('sha256').update(data).digest('hex');
+}
+
 test.describe('Individual app', () => {
   test.beforeAll(async ({ createApp, createOrganization, randomTestId }) => {
     const organizationId = (await createOrganization({ id: randomTestId() })).id;
@@ -21,6 +25,15 @@ test.describe('Individual app', () => {
               blocks:
                 - type: data-loader
                   version: ${pkg.version}
+          resources:
+            document:
+              schema:
+                type: object
+                additionalProperties: false
+                properties:
+                  file:
+                    type: string
+                    format: binary
         `,
       )
     ).id!;
@@ -112,5 +125,47 @@ test.describe('Individual app', () => {
         .update(await asset.body())
         .digest('hex'),
     ).toBe(createHash('sha256').update(content).digest('hex'));
+  });
+
+  test('should create and edit a resource with files larger than the proxy lets through', async ({
+    clickAppSideMenuItem,
+    page,
+    request,
+  }) => {
+    // The end-to-end server sits behind a proxy that refuses request bodies above 20 MB.
+    const created = randomBytes(39 * 1024 * 1024);
+    const edited = randomBytes(39 * 1024 * 1024);
+    const getFileHash = async (id: string): Promise<string> => {
+      const resource = await request.get(`/api/apps/${appId}/resources/document/${id}`);
+      const { file } = (await resource.json()) as { file: string };
+      return sha256(await (await request.get(`/api/apps/${appId}/assets/${file}`)).body());
+    };
+
+    await clickAppSideMenuItem('Resources');
+    await clickAppSideMenuItem('document');
+    await page.getByRole('button', { name: 'Create' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Creating new document' });
+    await dialog.locator('input[type="file"]').setInputFiles({
+      name: 'created.bin',
+      mimeType: 'application/octet-stream',
+      buffer: created,
+    });
+    await dialog.getByRole('button', { name: 'Create', exact: true }).click();
+    const success = page.getByText(/^Successfully created resource \d+\.$/);
+    await expect(success).toBeVisible({ timeout: 60_000 });
+    const id = (await success.textContent())!.match(/\d+/)![0];
+    expect(await getFileHash(id)).toBe(sha256(created));
+
+    await page.goto(`${new URL(page.url()).pathname}/${id}#properties`);
+    await page.locator('input[type="file"]').setInputFiles({
+      name: 'edited.bin',
+      mimeType: 'application/octet-stream',
+      buffer: edited,
+    });
+    await page.getByRole('button', { name: 'Save' }).first().click();
+    await expect(page.getByText(`Successfully updated resource ${id}.`)).toBeVisible({
+      timeout: 60_000,
+    });
+    expect(await getFileHash(id)).toBe(sha256(edited));
   });
 });
