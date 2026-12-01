@@ -7,6 +7,7 @@ import { type Argv } from 'yargs';
 
 import { resolveAppIdAndRemote } from '../../lib/app.js';
 import { publishAsset } from '../../lib/asset.js';
+import { defaultChunkSize } from '../../lib/upload.js';
 import { type BaseArguments } from '../../types.js';
 
 interface PublishAssetArguments extends BaseArguments {
@@ -18,6 +19,7 @@ interface PublishAssetArguments extends BaseArguments {
   app: string;
   clonable: boolean;
   seed: boolean;
+  chunkSize: number;
 }
 
 export const command = 'publish <paths...>';
@@ -58,12 +60,19 @@ export function builder(yargs: Argv): Argv<any> {
     .option('seed', {
       describe: 'If true, published resources will be used as seed',
       default: false,
+    })
+    .option('chunk-size', {
+      describe:
+        'The largest number of bytes to send in one request. Larger files are sent in chunks.',
+      type: 'number',
+      default: defaultChunkSize,
     });
 }
 
 export async function handler({
   app,
   appId,
+  chunkSize,
   clientCredentials,
   clonable,
   context,
@@ -93,6 +102,7 @@ export async function handler({
       seed,
       remote: resolvedRemote,
       clonable,
+      chunkSize,
     });
   }
 }

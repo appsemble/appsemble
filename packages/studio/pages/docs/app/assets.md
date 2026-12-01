@@ -113,6 +113,12 @@ app. We can mark those assets with the clonable property. This can be achieved b
 `--clonable` flag in the `appsemble asset publish` command or the `--assets-clonable` tag in the
 `appsemble app publish` and `appsemble app update` commands.
 
+## Large files
+
+`appsemble asset publish`, `appsemble app publish` and `appsemble app update` send a file larger
+than 8 MiB in resumable chunks, so a proxy in front of Appsemble that refuses large request bodies
+lets it through. Set the size of the chunks with `--chunk-size`, below the body limit of the proxy.
+
 ## SDK
 
 The Appsemble SDK allows block developers to resolve asset links using the `asset()` utility. Block
