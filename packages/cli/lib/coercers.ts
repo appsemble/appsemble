@@ -56,3 +56,16 @@ export function coerceFile(value: string): NodeJS.ReadStream | ReadStream {
 
   return createReadStream(normalizePath(value));
 }
+
+/**
+ * Check that a chunk size is a positive number of bytes.
+ *
+ * @param value The chunk size as specified by the CLI user.
+ * @returns The chunk size.
+ */
+export function coerceChunkSize(value: number): number {
+  if (!Number.isSafeInteger(value) || value < 1) {
+    throw new Error('--chunk-size must be a positive integer');
+  }
+  return value;
+}

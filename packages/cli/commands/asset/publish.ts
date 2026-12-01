@@ -7,6 +7,7 @@ import { type Argv } from 'yargs';
 
 import { resolveAppIdAndRemote } from '../../lib/app.js';
 import { publishAsset } from '../../lib/asset.js';
+import { coerceChunkSize } from '../../lib/coercers.js';
 import { defaultChunkSize } from '../../lib/upload.js';
 import { type BaseArguments } from '../../types.js';
 
@@ -66,6 +67,7 @@ export function builder(yargs: Argv): Argv<any> {
         'The largest number of bytes to send in one request. Larger files are sent in chunks.',
       type: 'number',
       default: defaultChunkSize,
+      coerce: coerceChunkSize,
     });
 }
 
