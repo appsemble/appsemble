@@ -39,7 +39,13 @@ export async function createAppUpload(ctx: Context): Promise<void> {
       context: ctx,
       appId,
       groupId: getSingleGroupId(selectedGroupId),
-      requiredPermissions: [`$resource:${resource}:${operation}`],
+      // The write checks the resource itself. A member who may change any resource also holds the
+      // permission to change their own.
+      requiredPermissions: [
+        operation === 'create'
+          ? `$resource:${resource}:create`
+          : `$resource:${resource}:own:${operation}`,
+      ],
     });
   } else {
     await checkUserOrganizationPermissions({

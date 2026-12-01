@@ -1,5 +1,8 @@
 import { createHash, randomBytes } from 'node:crypto';
+import { readdir, readFile, stat } from 'node:fs/promises';
 import { request as httpRequest } from 'node:http';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 
 import {
   getAppAssetLocation,
@@ -171,6 +174,7 @@ describe('uploads', () => {
           roles: {
             Viewer: { permissions: ['$resource:video:query'] },
             Uploader: { permissions: ['$resource:video:create'] },
+            Author: { permissions: ['$resource:video:own:update'] },
           },
         },
       },
@@ -260,6 +264,53 @@ describe('uploads', () => {
 
     expect(refused.status).toBe(409);
     expect(accepted.status).toBe(201);
+  });
+
+  it('should leave no copy of an upload on disk when a request that uses it fails', async () => {
+    const data = createVideo(1024);
+    const location = await uploadInChunks(data, { filetype: 'video/mp4' });
+    const before = new Set(await readdir(tmpdir()));
+
+    const form = new FormData();
+    form.append('resource', JSON.stringify({}));
+    form.append('assets', getUploadId(location));
+    const response = await request.post(`/api/apps/${app.id}/resources/unknown`, form);
+
+    expect(response.status).toBe(404);
+    await vi.waitFor(async () => {
+      const copies: string[] = [];
+      for (const name of await readdir(tmpdir())) {
+        const path = join(tmpdir(), name);
+        if (
+          !before.has(name) &&
+          (await stat(path).catch(() => null))?.size === data.length &&
+          (await readFile(path)).equals(data)
+        ) {
+          copies.push(name);
+        }
+      }
+      expect(copies).toStrictEqual([]);
+    });
+  });
+
+  it('should take an upload only in place of the file of an asset or a resource', async () => {
+    authorizeAppMember(app, await createAppMember('Uploader'));
+    const video = createVideo(1024);
+    const location = await uploadInChunks(video, {
+      filetype: 'video/mp4',
+      operation: 'create',
+      resource: 'video',
+    });
+
+    const picture = new FormData();
+    picture.append('picture', getUploadId(location));
+    await request.patch(`/api/apps/${app.id}/members/current`, picture);
+    const form = new FormData();
+    form.append('resource', JSON.stringify({ video: '0' }));
+    form.append('assets', getUploadId(location));
+    const response = await request.post(`/api/apps/${app.id}/resources/video`, form);
+
+    expect(response.status).toBe(201);
   });
 
   it('should refuse an upload that is not finished', async () => {
@@ -434,12 +485,42 @@ describe('uploads', () => {
     });
   });
 
+  it('should let an app member update a resource of their own with an upload', async () => {
+    const member = await createAppMember('Author');
+    authorizeAppMember(app, member);
+    const { Resource } = await getAppDB(app.id);
+    const resource = await Resource.create({ type: 'video', data: {}, AuthorId: member.id });
+    const video = createVideo(1024);
+    const location = await uploadInChunks(video, {
+      filetype: 'video/mp4',
+      operation: 'update',
+      resource: 'video',
+    });
+
+    const form = new FormData();
+    form.append('resource', JSON.stringify({ video: '0' }));
+    form.append('assets', getUploadId(location));
+    const response = await request.put(`/api/apps/${app.id}/resources/video/${resource.id}`, form);
+
+    expect(response.status).toBe(200);
+    const { bucket, key } = getAppAssetLocation(app, response.data.video);
+    expect(await getS3FileBuffer(bucket, key)).toStrictEqual(video);
+  });
+
   it('should refuse an upload for a resource the app member may not create', async () => {
     authorizeAppMember(app, await createAppMember('Viewer'));
 
     const response = await createUpload(1024, { operation: 'create', resource: 'video' });
 
     expect(response.status).toBe(403);
+  });
+
+  it('should refuse an upload for a write other than create, update or patch', async () => {
+    authorizeAppMember(app, await createAppMember('Uploader'));
+
+    const response = await createUpload(1024, { operation: 'delete', resource: 'video' });
+
+    expect(response.status).toBe(400);
   });
 
   it('should let guests upload for a resource guests may create', async () => {
