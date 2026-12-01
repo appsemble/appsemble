@@ -208,6 +208,35 @@ describe('asset', () => {
       expect(requests.some(({ path }) => path.includes('/uploads'))).toBe(false);
     });
 
+    it('should publish a file in chunks after the access token of the login expired', async () => {
+      vi.useRealTimers();
+      const app = await App.create({
+        path: 'test-app',
+        definition: { name: 'Test App', defaultPage: 'Test Page' },
+        vapidPublicKey: 'a',
+        vapidPrivateKey: 'b',
+        OrganizationId: organization.id,
+      });
+      // The login took place two hours ago, longer than its access token lasts.
+      vi.useFakeTimers({ now: Date.now() - 2 * 60 * 60 * 1000, toFake: ['Date'] });
+      await authorizeCLI('assets:write', testApp);
+      vi.useRealTimers();
+
+      await publishAsset({
+        appId: app.id,
+        chunkSize: 16 * 1024,
+        clonable: false,
+        path: resolveFixture('apps/tux.png'),
+        remote: testApp.defaults.baseURL!,
+        seed: false,
+      });
+
+      const { Asset } = await getAppDB(app.id);
+      const asset = (await Asset.findOne())!;
+      const { bucket, key } = getAppAssetLocation({ id: app.id }, asset.id);
+      expect(await getS3FileBuffer(bucket, key)).toStrictEqual(await readFixture('apps/tux.png'));
+    });
+
     it('should fail if a proxy answers the upload with a redirect', async () => {
       vi.useRealTimers();
       const app = await App.create({
