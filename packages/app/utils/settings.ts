@@ -25,6 +25,7 @@ export const {
   staticAssets,
   supportedLanguages,
   totp,
+  uploadChunkSize,
   vapidPublicKey,
 } = window.settings;
 // @ts-expect-error This is intentional
