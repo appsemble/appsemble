@@ -11,6 +11,7 @@ import {
   OrganizationMember,
   type User,
 } from '../../../../models/index.js';
+import { MAX_PASSWORD_LOGIN_ATTEMPTS } from '../../../../middleware/authentication.js';
 import { setArgv } from '../../../../utils/argv.js';
 import { createServer } from '../../../../utils/createServer.js';
 import { applyOrganizationSsoConfiguration } from '../../../../utils/organizationSso.js';
@@ -74,11 +75,11 @@ describe('loginUserWithEmail', () => {
   it('should limit failed logins for each email from each IP address', async () => {
     await createTestUser('colleague@example.com');
     const failures: number[] = [];
-    for (let attempt = 0; attempt < 10; attempt += 1) {
+    for (let attempt = 0; attempt < MAX_PASSWORD_LOGIN_ATTEMPTS; attempt += 1) {
       failures.push((await login('test@example.com', 'wrong')).status);
     }
 
-    expect(failures).toStrictEqual(Array.from({ length: 10 }, () => 401));
+    expect(failures).toStrictEqual(Array.from({ length: MAX_PASSWORD_LOGIN_ATTEMPTS }, () => 401));
     expect({
       limited: (await login('test@example.com')).status,
       colleagueBehindSameAddress: (await login('colleague@example.com')).status,
@@ -88,11 +89,12 @@ describe('loginUserWithEmail', () => {
 
   it('should not limit a user who logs in successfully often', async () => {
     const statuses: number[] = [];
-    for (let attempt = 0; attempt < 15; attempt += 1) {
+    const attempts = MAX_PASSWORD_LOGIN_ATTEMPTS + 5;
+    for (let attempt = 0; attempt < attempts; attempt += 1) {
       statuses.push((await login('test@example.com')).status);
     }
 
-    expect(statuses).toStrictEqual(Array.from({ length: 15 }, () => 200));
+    expect(statuses).toStrictEqual(Array.from({ length: attempts }, () => 200));
   });
 
   it('refreshes a password session without renewing interactive authentication', async () => {

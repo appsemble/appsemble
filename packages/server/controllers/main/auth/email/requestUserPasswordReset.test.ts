@@ -5,6 +5,7 @@ import type Koa from 'koa';
 import { createTransport } from 'nodemailer';
 import { beforeAll, describe, expect, it } from 'vitest';
 
+import { MAX_PASSWORD_RESET_ATTEMPTS } from './requestUserPasswordReset.js';
 import { EmailAuthorization, ResetPasswordToken, User } from '../../../../models/index.js';
 import { setArgv } from '../../../../utils/argv.js';
 import { createServer } from '../../../../utils/createServer.js';
@@ -62,11 +63,11 @@ describe('requestUserPasswordReset', () => {
       return response.status;
     };
     const statuses: number[] = [];
-    for (let attempt = 0; attempt < 5; attempt += 1) {
+    for (let attempt = 0; attempt < MAX_PASSWORD_RESET_ATTEMPTS; attempt += 1) {
       statuses.push(await requestReset('test@example.com'));
     }
 
-    expect(statuses).toStrictEqual(Array.from({ length: 5 }, () => 204));
+    expect(statuses).toStrictEqual(Array.from({ length: MAX_PASSWORD_RESET_ATTEMPTS }, () => 204));
     expect({
       limited: await requestReset('test@example.com'),
       colleagueBehindSameAddress: await requestReset('colleague@example.com'),

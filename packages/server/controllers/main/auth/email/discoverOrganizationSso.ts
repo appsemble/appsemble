@@ -5,10 +5,19 @@ import { isOrganizationSsoIssuerAllowed } from '../../../../utils/organizationOi
 import { normalizeOrganizationSsoDomain } from '../../../../utils/organizationSsoDomain.js';
 import { assertSlidingWindowRateLimit } from '../../../../utils/ratelimit/assertSlidingWindowRateLimit.js';
 
+// The answers are the same for every account, so one generous limit per IP address stops bulk
+// lookups while a whole organization behind one shared IP address signs in.
+export const MAX_SSO_DISCOVERY_ATTEMPTS = 1000;
+// 15 minutes
+export const MAX_SSO_DISCOVERY_ATTEMPTS_WINDOW = 15 * 60 * 1000;
+
 export async function discoverOrganizationSso(ctx: Context): Promise<void> {
-  // The answers are the same for every account, so one generous limit per IP address stops bulk
-  // lookups while a whole organization behind one shared IP address signs in.
-  await assertSlidingWindowRateLimit(ctx, 'discoverOrganizationSso', 1000, 15 * 60 * 1000);
+  await assertSlidingWindowRateLimit(
+    ctx,
+    'discoverOrganizationSso',
+    MAX_SSO_DISCOVERY_ATTEMPTS,
+    MAX_SSO_DISCOVERY_ATTEMPTS_WINDOW,
+  );
   const { email } = ctx.request.body;
   ctx.set('Cache-Control', 'no-store');
   let domain: string;

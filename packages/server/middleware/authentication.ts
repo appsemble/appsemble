@@ -23,6 +23,12 @@ import {
   resetSlidingWindowRateLimit,
 } from '../utils/ratelimit/assertSlidingWindowRateLimit.js';
 
+// 10 attempts per 15 minutes for each email from each IP address keep a password from being
+// guessed, while colleagues behind one shared IP address keep their own attempts.
+export const MAX_PASSWORD_LOGIN_ATTEMPTS = 10;
+// 15 minutes
+export const MAX_PASSWORD_LOGIN_ATTEMPTS_WINDOW = 15 * 60 * 1000;
+
 async function authenticateAppAccessToken(
   accessToken: string,
   secret: string,
@@ -68,16 +74,14 @@ export function authentication(): SecurityOptions {
   return {
     // @ts-expect-error Messed up
     async basic(email: string, password: string, ctx: Context) {
-      // 10 attempts per 15 minutes for each email from each IP address keep a password from being
-      // guessed, while colleagues behind one shared IP address keep their own attempts.
       const rateLimitOptions = {
         identifierFunction: (context: Context) => `${context.ip}:${email.toLowerCase()}`,
       };
       await assertSlidingWindowRateLimit(
         ctx,
         'passwordLogin',
-        10,
-        15 * 60 * 1000,
+        MAX_PASSWORD_LOGIN_ATTEMPTS,
+        MAX_PASSWORD_LOGIN_ATTEMPTS_WINDOW,
         rateLimitOptions,
       );
 

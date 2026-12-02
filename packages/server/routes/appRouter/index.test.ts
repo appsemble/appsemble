@@ -5,7 +5,7 @@ import { hash } from 'bcrypt';
 import Koa from 'koa';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { appRouter } from './index.js';
+import { appRouter, MAX_APP_PASSWORD_ATTEMPTS } from './index.js';
 import { App, AppMessages, Organization } from '../../models/index.js';
 import { setArgv } from '../../utils/argv.js';
 
@@ -173,7 +173,7 @@ describe('appRouter', () => {
   });
 
   it('should stop accepting password attempts after too many guesses', async () => {
-    for (let attempt = 0; attempt < 10; attempt += 1) {
+    for (let attempt = 0; attempt < MAX_APP_PASSWORD_ATTEMPTS; attempt += 1) {
       const response = await request.post('/', new URLSearchParams({ password: 'guess' }));
       expect(response.status).toBe(401);
     }
@@ -192,7 +192,7 @@ describe('appRouter', () => {
   });
 
   it('should keep accepting the correct password from testers who share an IP address', async () => {
-    for (let tester = 0; tester < 11; tester += 1) {
+    for (let tester = 0; tester <= MAX_APP_PASSWORD_ATTEMPTS; tester += 1) {
       const response = await request.post('/', new URLSearchParams({ password: 'open sesame' }), {
         maxRedirects: 0,
       });
