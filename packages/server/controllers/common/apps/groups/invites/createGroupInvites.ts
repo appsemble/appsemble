@@ -59,7 +59,7 @@ export async function createGroupInvites(ctx: Context): Promise<void> {
     context: ctx,
     appId: app.id,
     requiredPermissions: [AppPermission.CreateGroupInvites],
-    groupId: selectedGroupId,
+    groupId: selectedGroupId == null ? null : groupId,
   });
 
   const groupMembers = await GroupMember.findAll({

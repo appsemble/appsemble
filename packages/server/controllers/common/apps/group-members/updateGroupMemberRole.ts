@@ -53,7 +53,7 @@ export async function updateGroupMemberRole(ctx: Context): Promise<void> {
     context: ctx,
     appId,
     requiredPermissions: [AppPermission.UpdateGroupMemberRoles],
-    groupId: selectedGroupId,
+    groupId: selectedGroupId == null ? null : groupMember.GroupId,
   });
 
   await groupMember.update({ role });
