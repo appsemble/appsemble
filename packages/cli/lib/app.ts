@@ -553,6 +553,7 @@ export async function publishSeedAssets(
   app: App,
   remote: string,
   assetsClonable: boolean,
+  chunkSize?: number,
 ): Promise<void> {
   const assetsPath = join(path, 'assets');
   logger.info(`Publishing seed assets from ${assetsPath}`);
@@ -562,54 +563,49 @@ export async function publishSeedAssets(
   }
 
   const assetsUrl = `/api/apps/${app.id}/assets`;
-  try {
-    let serverAssets: Asset[] = [];
-    if (app.demoMode) {
-      // The asset endpoints only reach the ephemeral copies of a demo app, and the cleanup job
-      // gives those new ids on every run, so their seed assets can't be compared one by one.
-      logger.info(`Deleting existing seed assets from app ${app.id}`);
-      await axios.delete(assetsUrl, { data: [], baseURL: remote, params: { seed: true } });
-    } else {
-      ({ data: serverAssets } = await axios.get<Asset[]>(assetsUrl, {
-        baseURL: remote,
-        params: { named: true },
-      }));
-    }
+  let serverAssets: Asset[] = [];
+  if (app.demoMode) {
+    // The asset endpoints only reach the ephemeral copies of a demo app, and the cleanup job
+    // gives those new ids on every run, so their seed assets can't be compared one by one.
+    logger.info(`Deleting existing seed assets from app ${app.id}`);
+    await axios.delete(assetsUrl, { data: [], baseURL: remote, params: { seed: true } });
+  } else {
+    ({ data: serverAssets } = await axios.get<Asset[]>(assetsUrl, {
+      baseURL: remote,
+      params: { named: true },
+    }));
+  }
 
-    const serverAssetsByName = new Map(serverAssets.map((asset) => [asset.name, asset]));
-    for (const [name, file] of files) {
-      const serverAsset = serverAssetsByName.get(name);
-      if (serverAsset) {
-        if (
-          serverAsset.sha256 === (await hashFile(file)) &&
-          serverAsset.clonable === assetsClonable
-        ) {
-          logger.info(`Keeping unchanged asset ${name}`);
-          continue;
-        }
-        await axios.delete(assetsUrl, { data: [serverAsset.id], baseURL: remote });
-      }
-      await publishAsset({
-        name,
-        // @ts-expect-error 2322 null is not assignable to type (strictNullChecks)
-        appId: app.id,
-        path: file,
-        remote,
-        seed: true,
-        clonable: assetsClonable,
-      });
+  const serverAssetsByName = new Map(serverAssets.map((asset) => [asset.name, asset]));
+  for (const [name, file] of files) {
+    const serverAsset = serverAssetsByName.get(name);
+    if (
+      serverAsset &&
+      serverAsset.sha256 === (await hashFile(file)) &&
+      serverAsset.clonable === assetsClonable
+    ) {
+      logger.info(`Keeping unchanged asset ${name}`);
+      continue;
     }
+    await publishAsset({
+      name,
+      // @ts-expect-error 2322 null is not assignable to type (strictNullChecks)
+      appId: app.id,
+      path: file,
+      remote,
+      replaces: serverAsset?.id,
+      seed: true,
+      clonable: assetsClonable,
+      chunkSize,
+    });
+  }
 
-    const removedSeedAssetIds = serverAssets
-      .filter(({ name, seed }) => seed && !files.has(name!))
-      .map(({ id }) => id);
-    if (removedSeedAssetIds.length) {
-      logger.info(`Deleting ${removedSeedAssetIds.length} seed asset(s) without a local file`);
-      await axios.delete(assetsUrl, { data: removedSeedAssetIds, baseURL: remote });
-    }
-  } catch (error: unknown) {
-    logger.error('Something went wrong when creating assets:');
-    logger.error(error);
+  const removedSeedAssetIds = serverAssets
+    .filter(({ name, seed }) => seed && !files.has(name!))
+    .map(({ id }) => id);
+  if (removedSeedAssetIds.length) {
+    logger.info(`Deleting ${removedSeedAssetIds.length} seed asset(s) without a local file`);
+    await axios.delete(assetsUrl, { data: removedSeedAssetIds, baseURL: remote });
   }
 }
 
@@ -648,21 +644,69 @@ function parseValues(
   return [parsedValues, missingValues];
 }
 
+/**
+ * Update the OAuth2 or SAML login secrets of an app to match its config file.
+ *
+ * An existing secret with the same name is updated in place, because app members and identity
+ * providers refer to the secret by its ID. Secrets that share a name pair up in file order with the
+ * existing secrets in ID order. Existing secrets without a counterpart in the file are deleted.
+ *
+ * @param app The app to publish the secrets to.
+ * @param type The type of the login secrets.
+ * @param secrets The login secrets from the config file.
+ * @param remote The remote to publish to.
+ * @param getBody Get the request body for a secret, or `undefined` to leave the secret as it is.
+ */
+async function publishLoginSecrets<T extends { name: string }>(
+  app: App,
+  type: 'oauth2' | 'saml',
+  secrets: T[],
+  remote: string,
+  getBody: (secret: T) => Record<string, unknown> | undefined,
+): Promise<void> {
+  const url = `/api/apps/${app.id}/secrets/${type}`;
+  const { data } = await axios.get<{ id: number; name: string }[]>(url, { baseURL: remote });
+  const existing = Map.groupBy(
+    data.toSorted((a, b) => a.id - b.id),
+    ({ name }) => name,
+  );
+
+  logger.info(`Publishing ${secrets.length} app ${type} secret(s)`);
+  for (const secret of secrets) {
+    const match = existing.get(secret.name)?.shift();
+    const body = getBody(secret);
+    if (!body) {
+      continue;
+    }
+    await (match
+      ? axios.put(`${url}/${match.id}`, body, { baseURL: remote })
+      : axios.post(url, body, { baseURL: remote }));
+  }
+
+  const removed = [...existing.values()].flat();
+  if (removed.length) {
+    logger.info(`Deleting ${removed.length} app ${type} secret(s) without a config entry`);
+  }
+  for (const { id } of removed) {
+    await axios.delete(`${url}/${id}`, { baseURL: remote });
+  }
+}
+
 export async function publishAppConfig(path: string, app: App, remote: string): Promise<void> {
   const configPath = join(path, 'config');
   logger.info(`Publishing app config from ${configPath}`);
 
   if (existsSync(configPath)) {
     try {
-      logger.info(`Deleting existing variables from app ${app.id}`);
-      await axios.delete(`/api/apps/${app.id}/variables`, { baseURL: remote });
-
       const appVariablesPath = join(configPath, 'variables.json');
       if (existsSync(appVariablesPath)) {
         const [appVariables] = (await readData(appVariablesPath)) as [
           AppConfigEntryDefinition[],
           string,
         ];
+
+        logger.info(`Deleting existing variables from app ${app.id}`);
+        await axios.delete(`/api/apps/${app.id}/variables`, { baseURL: remote });
 
         if (appVariables.length) {
           logger.info(`Publishing ${appVariables.length} app variable(s)`);
@@ -689,15 +733,15 @@ export async function publishAppConfig(path: string, app: App, remote: string): 
     }
 
     try {
-      logger.info(`Deleting existing service secrets from app ${app.id}`);
-      await axios.delete(`/api/apps/${app.id}/secrets/service`, { baseURL: remote });
-
       const serviceSecretsPath = join(configPath, 'secrets', 'service.json');
       if (existsSync(serviceSecretsPath)) {
         const [serviceSecrets] = (await readData(serviceSecretsPath)) as [
           AppServiceSecretDefinition[],
           string,
         ];
+
+        logger.info(`Deleting existing service secrets from app ${app.id}`);
+        await axios.delete(`/api/apps/${app.id}/secrets/service`, { baseURL: remote });
 
         if (serviceSecrets.length) {
           logger.info(`Publishing ${serviceSecrets.length} app service secret(s)`);
@@ -731,9 +775,6 @@ export async function publishAppConfig(path: string, app: App, remote: string): 
     }
 
     try {
-      logger.info(`Deleting existing saml secrets from app ${app.id}`);
-      await axios.delete(`/api/apps/${app.id}/secrets/saml`, { baseURL: remote });
-
       const samlSecretsPath = join(configPath, 'secrets', 'saml.json');
       if (existsSync(samlSecretsPath)) {
         const [samlSecrets] = (await readData(samlSecretsPath)) as [
@@ -741,29 +782,17 @@ export async function publishAppConfig(path: string, app: App, remote: string): 
           string,
         ];
 
-        if (samlSecrets.length) {
-          logger.info(`Publishing ${samlSecrets.length} app saml secret(s)`);
+        await publishLoginSecrets(app, 'saml', samlSecrets, remote, (samlSecret) => {
+          const { entityId, idpCertificate, name, ssoUrl, ...rest } = samlSecret;
 
-          for (const samlSecret of samlSecrets) {
-            const { entityId, idpCertificate, name, ssoUrl, ...rest } = samlSecret;
+          const [parsedValues, missingValues] = parseValues('saml secret', name, [
+            { entityId },
+            { idpCertificate },
+            { ssoUrl },
+          ]);
 
-            const [parsedValues, missingValues] = parseValues('saml secret', name, [
-              { entityId },
-              { idpCertificate },
-              { ssoUrl },
-            ]);
-
-            if (missingValues) {
-              continue;
-            }
-
-            await axios.post(
-              `/api/apps/${app.id}/secrets/saml`,
-              { name, ...parsedValues, ...rest },
-              { baseURL: remote },
-            );
-          }
-        }
+          return missingValues ? undefined : { name, ...parsedValues, ...rest };
+        });
       }
     } catch (error) {
       logger.error('Something went wrong when creating app saml secrets:');
@@ -771,46 +800,24 @@ export async function publishAppConfig(path: string, app: App, remote: string): 
     }
 
     try {
-      logger.info(`Deleting existing oauth2 secrets from app ${app.id}`);
-      await axios.delete(`/api/apps/${app.id}/secrets/oauth2`, { baseURL: remote });
-
       const oauth2SecretsPath = join(configPath, 'secrets', 'oauth2.json');
       if (existsSync(oauth2SecretsPath)) {
         const [oauth2Secrets] = (await readData(oauth2SecretsPath)) as [AppOAuth2Secret[], string];
 
-        if (oauth2Secrets.length) {
-          logger.info(`Publishing ${oauth2Secrets.length} app oauth2 secrets`);
+        await publishLoginSecrets(app, 'oauth2', oauth2Secrets, remote, (oauth2Secret) => {
+          const { authorizationUrl, clientId, clientSecret, name, tokenUrl, userInfoUrl, ...rest } =
+            oauth2Secret;
 
-          for (const oauth2Secret of oauth2Secrets) {
-            const {
-              authorizationUrl,
-              clientId,
-              clientSecret,
-              name,
-              tokenUrl,
-              userInfoUrl,
-              ...rest
-            } = oauth2Secret;
+          const [parsedValues, missingValues] = parseValues('oauth2 secret', name, [
+            { authorizationUrl },
+            { tokenUrl },
+            { userInfoUrl },
+            { clientId },
+            { clientSecret },
+          ]);
 
-            const [parsedValues, missingValues] = parseValues('oauth2 secret', name, [
-              { authorizationUrl },
-              { tokenUrl },
-              { userInfoUrl },
-              { clientId },
-              { clientSecret },
-            ]);
-
-            if (missingValues) {
-              continue;
-            }
-
-            await axios.post(
-              `/api/apps/${app.id}/secrets/oauth2`,
-              { name, ...parsedValues, ...rest },
-              { baseURL: remote },
-            );
-          }
-        }
+          return missingValues ? undefined : { name, ...parsedValues, ...rest };
+        });
       }
     } catch (error) {
       logger.error('Something went wrong when creating app oauth2 secrets:');
@@ -1011,7 +1018,7 @@ export async function writeAppMessages(
     for (const [key, message] of Object.entries(oldMessages.app ?? {})) {
       const match = /^(pages\.[\dA-Za-z-]+(\..+)?)\.blocks\.\d+.+/.exec(key);
       const emailMatch =
-        /emails\.(appInvite|appMemberEmailChange|emailAdded|groupInvite|resend|reset|welcome)\.(body|subject)/.test(
+        /emails\.(appInvite|appMemberEmailChange|emailAdded|groupInvite|resend|reset|totpReset|welcome)\.(body|subject)/.test(
           key,
         );
       if (emailMatch) {
@@ -1227,6 +1234,11 @@ interface PublishAppParams {
   assetsClonable?: boolean;
 
   /**
+   * The largest number of bytes to send in one request. Larger assets are sent in chunks.
+   */
+  chunkSize?: number;
+
+  /**
    * If the app context is specified,
    * modify it for the current context to include the id of the published app.
    */
@@ -1258,34 +1270,14 @@ interface PublishAppParams {
   sentryEnvironment?: string;
 
   /**
-   * The name of the external app database.
-   */
-  dbName?: string;
-
-  /**
-   * The host of the external app database.
-   */
-  dbHost?: string;
-
-  /**
-   * The port of the external app database.
-   */
-  dbPort?: number;
-
-  /**
-   * The user of the external app database.
-   */
-  dbUser?: string;
-
-  /**
-   * The password of the external app database.
-   */
-  dbPassword?: string;
-
-  /**
    * The pre-provisioned S3 bucket that holds the app’s assets.
    */
   s3Bucket?: string;
+
+  /**
+   * The domain name on which the app is served.
+   */
+  domain?: string;
 
   /**
    * The TOTP (two-factor authentication) setting for the app.
@@ -1373,14 +1365,10 @@ export async function publishApp({
   const members = appsembleContext.members ?? options.members;
   const supportedLanguages = appsembleContext.supportedLanguages ?? options.supportedLanguages;
   const appLock = appsembleContext.appLock || 'unlocked';
-  const dbName = appsembleContext.dbName ?? options.dbName;
-  const dbHost = appsembleContext.dbHost ?? options.dbHost;
-  const dbPort = appsembleContext.dbPort ?? options.dbPort;
-  const dbUser = appsembleContext.dbUser ?? options.dbUser;
   const s3Bucket = appsembleContext.s3Bucket ?? options.s3Bucket;
+  const domain = appsembleContext.domain ?? options.domain;
   const skipGroupInvites = appsembleContext.skipGroupInvites ?? options.skipGroupInvites ?? false;
   const totp = appsembleContext.totp ?? options.totp;
-  const { dbPassword } = options;
 
   logger.verbose(`App remote: ${remote}`);
   logger.verbose(`App organization: ${organizationId}`);
@@ -1402,28 +1390,12 @@ export async function publishApp({
   formData.append('locked', appLock);
   formData.append('skipGroupInvites', String(skipGroupInvites));
 
-  if (dbName) {
-    formData.append('dbName', dbName);
-  }
-
-  if (dbHost) {
-    formData.append('dbHost', dbHost);
-  }
-
-  if (dbPort) {
-    formData.append('dbPort', dbPort);
-  }
-
-  if (dbUser) {
-    formData.append('dbUser', dbUser);
-  }
-
-  if (dbPassword) {
-    formData.append('dbPassword', dbPassword);
-  }
-
   if (s3Bucket) {
     formData.append('s3Bucket', s3Bucket);
+  }
+
+  if (domain) {
+    formData.append('domain', domain);
   }
 
   if (supportedLanguages?.length) {
@@ -1531,7 +1503,14 @@ export async function publishApp({
 
     // After uploading the app, publish seed resources and assets if they are available
     if (assets) {
-      await publishSeedAssets(appVariantPath, seedAssetFiles, data, remote, assetsClonable);
+      await publishSeedAssets(
+        appVariantPath,
+        seedAssetFiles,
+        data,
+        remote,
+        assetsClonable,
+        options.chunkSize,
+      );
     }
 
     if (resources) {
@@ -1665,6 +1644,11 @@ interface UpdateAppParams {
   assetsClonable?: boolean;
 
   /**
+   * The largest number of bytes to send in one request. Larger assets are sent in chunks.
+   */
+  chunkSize?: number;
+
+  /**
    * Whether the locked property should be ignored.
    */
   force: boolean;
@@ -1710,34 +1694,14 @@ interface UpdateAppParams {
   sentryEnvironment?: string;
 
   /**
-   * The name of the external app database.
-   */
-  dbName?: string;
-
-  /**
-   * The host of the external app database.
-   */
-  dbHost?: string;
-
-  /**
-   * The port of the external app database.
-   */
-  dbPort?: number;
-
-  /**
-   * The user of the external app database.
-   */
-  dbUser?: string;
-
-  /**
-   * The password of the external app database.
-   */
-  dbPassword?: string;
-
-  /**
    * The pre-provisioned S3 bucket that holds the app’s assets.
    */
   s3Bucket?: string;
+
+  /**
+   * The domain name on which the app is served.
+   */
+  domain?: string;
 
   /**
    * The TOTP (two-factor authentication) setting for the app.
@@ -1825,13 +1789,9 @@ export async function updateApp({
   const supportedLanguages = appsembleContext.supportedLanguages ?? options.supportedLanguages;
   const assets = appsembleContext.assets ?? options.assets;
   const { appLock } = appsembleContext;
-  const dbName = appsembleContext.dbName ?? options.dbName;
-  const dbHost = appsembleContext.dbHost ?? options.dbHost;
-  const dbPort = appsembleContext.dbPort ?? options.dbPort;
-  const dbUser = appsembleContext.dbUser ?? options.dbUser;
   const s3Bucket = appsembleContext.s3Bucket ?? options.s3Bucket;
+  const domain = appsembleContext.domain ?? options.domain;
   const totp = appsembleContext.totp ?? options.totp;
-  const { dbPassword } = options;
 
   logger.info(`App id: ${id}`);
   logger.verbose(`App remote: ${remote}`);
@@ -1850,28 +1810,12 @@ export async function updateApp({
   formData.append('visibility', visibility);
   formData.append('iconBackground', iconBackground);
 
-  if (dbName) {
-    formData.append('dbName', dbName);
-  }
-
-  if (dbHost) {
-    formData.append('dbHost', dbHost);
-  }
-
-  if (dbPort) {
-    formData.append('dbPort', dbPort);
-  }
-
-  if (dbUser) {
-    formData.append('dbUser', dbUser);
-  }
-
-  if (dbPassword) {
-    formData.append('dbPassword', dbPassword);
-  }
-
   if (s3Bucket) {
     formData.append('s3Bucket', s3Bucket);
+  }
+
+  if (domain) {
+    formData.append('domain', domain);
   }
 
   if (supportedLanguages?.length) {
@@ -1987,7 +1931,14 @@ export async function updateApp({
 
     // After updating the app, publish seed resources and assets if they are available
     if (assets && (data.locked !== 'fullLock' || force)) {
-      await publishSeedAssets(appVariantPath, seedAssetFiles, data, remote, assetsClonable);
+      await publishSeedAssets(
+        appVariantPath,
+        seedAssetFiles,
+        data,
+        remote,
+        assetsClonable,
+        options.chunkSize,
+      );
     }
 
     if (resources && (data.locked !== 'fullLock' || force)) {

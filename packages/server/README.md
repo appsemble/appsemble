@@ -1,9 +1,9 @@
-# ![](https://gitlab.com/appsemble/appsemble/-/raw/0.40.15/config/assets/logo.svg) Appsemble Server
+# ![](https://gitlab.com/appsemble/appsemble/-/raw/0.42.5/config/assets/logo.svg) Appsemble Server
 
 > The official Appsemble Docker image
 
 [![](https://img.shields.io/docker/v/appsemble/appsemble)](https://hub.docker.com/r/appsemble/appsemble)
-[![GitLab CI](https://gitlab.com/appsemble/appsemble/badges/0.40.15/pipeline.svg)](https://gitlab.com/appsemble/appsemble/-/releases/0.40.15)
+[![GitLab CI](https://gitlab.com/appsemble/appsemble/badges/0.42.5/pipeline.svg)](https://gitlab.com/appsemble/appsemble/-/releases/0.42.5)
 [![Prettier](https://img.shields.io/badge/code_style-prettier-ff69b4.svg)](https://prettier.io)
 
 ## Table of Contents
@@ -55,7 +55,9 @@ passed as a command line parameter instead, if desired.
 | `VALKEY_PASSWORD`               |              | The password to use to login to the Valkey server.                                                                     |
 | `VALKEY_TLS`                    | `false`      | Use TLS when connecting to the Valkey server.                                                                          |
 | `APP_SERVING_CACHE_TTL`         | `300`        | The TTL in seconds for cached app-serving metadata. Set to `0` to disable the cache.                                   |
-| `SENTRY_DSN`                    |              | The Sentry DSN to use for error reporting. See [Sentry](https://sentry.io) for details.                                |
+| `UPLOAD_CHUNK_SIZE`             | `8388608`    | The size in bytes of the chunks in which clients send large files.                                                     |
+| `UPLOAD_MAX_SIZE`               | `1073741824` | The largest file in bytes a client may send in chunks.                                                                 |
+| `SENTRY_DSN`                    |              | The Sentry DSN to which the server and Studio report errors. See [Sentry](https://sentry.io) for details.              |
 | `SENTRY_ENVIRONMENT`            |              | The Sentry environment to send with captured events.                                                                   |
 | `SENTRY_TRACES_SAMPLE_RATE`     | `0.2`        | The Sentry trace sampling rate between 0 and 1.                                                                        |
 | `SENTRY_PROFILE_SAMPLE_RATE`    | `0.25`       | The Sentry profile sampling rate between 0 and 1.                                                                      |
@@ -77,11 +79,12 @@ passed as a command line parameter instead, if desired.
 | `IMAP_USER`                     |              | The user to use to login to the IMAP server.                                                                           |
 | `IMAP_PASS`                     |              | The password to use to login to the IMAP server.                                                                       |
 | `IMAP_COPY_TO_SENT_FOLDER`      | `false`      | If specified, sent email will be copied to the IMAP server's "Sent" folder.                                            |
-| `ENABLE_APP_EMAIL_QUOTA`        | `false`      | If specified, rate limiting will be applied to emails sent by apps without a custom mail server configured.            |
-| `DAILY_APP_EMAIL_QUOTA`         | `10`         | The maximum number of emails an app can send per day without a custom mail server configured.                          |
+| `ENABLE_APP_EMAIL_QUOTA`        | `false`      | If specified, rate limiting will be applied to emails which apps send through the SMTP server above.                   |
+| `DAILY_APP_EMAIL_QUOTA`         | `10`         | The maximum number of emails an app can send per day through the SMTP server above.                                    |
 | `ENABLE_APP_EMAIL_QUOTA_ALERTS` | `false`      | If specified, alerts will be sent to the Appsemble administrator when an app exceeds its daily quota.                  |
 | `DISABLE_REGISTRATION`          | `false`      | If specified, user registration will be disabled on the server                                                         |
 | `REJECT_BREACHED_PASSWORDS`     | `false`      | If specified, new passwords that appear in the Have I Been Pwned Pwned Passwords data set are rejected.                |
+| `ORGANIZATION_SSO_ISSUERS`      |              | Comma separated OpenID Connect issuers which organization owners may configure for single sign-on in Studio.           |
 | `HOST`                          |              | The external host on which the server is available. This should include the protocol, hostname, and optionally port.   |
 | `REMOTE`                        | `null`       | A remote Appsemble server to connect to in order to synchronize blocks.                                                |
 
@@ -203,5 +206,5 @@ With the Stripe CLI you can expose an endpoint on your machine that will receive
 
 ## License
 
-[LGPL-3.0-only](https://gitlab.com/appsemble/appsemble/-/blob/0.40.15/LICENSE.md) ©
+[LGPL-3.0-only](https://gitlab.com/appsemble/appsemble/-/blob/0.42.5/LICENSE.md) ©
 [Appsemble](https://appsemble.com)

@@ -373,3 +373,117 @@ Configure the environment variables for Sentry.
 {{ end }}
 {{ end }}
 {{- end -}}
+
+{{/*
+Trust the certificates of trustedCaBundle in addition to the certificate authorities bundled with
+Node.js. Every container which runs the Appsemble image includes the environment variable, the
+volume mount and the volume.
+*/}}
+{{- define "appsemble.trustedCaBundle.env" -}}
+{{- if .Values.trustedCaBundle.configMap }}
+- name: NODE_EXTRA_CA_CERTS
+  value: /etc/appsemble/ca-bundle.crt
+{{- end }}
+{{- end -}}
+
+{{/*
+The trusted CA bundle volume mount, for a container with other volume mounts.
+*/}}
+{{- define "appsemble.trustedCaBundle.volumeMount" -}}
+{{- if .Values.trustedCaBundle.configMap }}
+- name: trusted-ca-bundle
+  mountPath: /etc/appsemble/ca-bundle.crt
+  subPath: {{ .Values.trustedCaBundle.key | quote }}
+  readOnly: true
+{{- end }}
+{{- end -}}
+
+{{/*
+The volume mounts of a container without other volume mounts.
+*/}}
+{{- define "appsemble.trustedCaBundle.volumeMounts" -}}
+{{- with include "appsemble.trustedCaBundle.volumeMount" . }}
+volumeMounts:
+  {{- . | trim | nindent 2 }}
+{{- end }}
+{{- end -}}
+
+{{/*
+The trusted CA bundle volume, for a pod with other volumes.
+*/}}
+{{- define "appsemble.trustedCaBundle.volume" -}}
+{{- with .Values.trustedCaBundle.configMap }}
+- name: trusted-ca-bundle
+  configMap:
+    name: {{ . | quote }}
+{{- end }}
+{{- end -}}
+
+{{/*
+The volumes of a pod without other volumes.
+*/}}
+{{- define "appsemble.trustedCaBundle.volumes" -}}
+{{- with include "appsemble.trustedCaBundle.volume" . }}
+volumes:
+  {{- . | trim | nindent 2 }}
+{{- end }}
+{{- end -}}
+
+{{/*
+The setting groups of one level of the app settings, from chart values in which a secret is a
+Kubernetes Secret reference `<name>Ref` in place of `<name>`. Each reference becomes `<name>File`,
+the path where appsemble.appSettings.volumeMounts mounts it. Takes a dict of the `groups` and the
+`directory` of their secret files.
+*/}}
+{{- define "appsemble.appSettings.file" -}}
+{{- $file := dict }}
+{{- range $group, $setting := .groups }}
+{{- $entry := omit (default dict $setting) "value" }}
+{{- with $setting.value }}
+{{- $value := dict }}
+{{- range $key, $property := . }}
+{{- if hasSuffix "Ref" $key }}
+{{- $_ := set $value (printf "%sFile" (trimSuffix "Ref" $key)) (printf "%s/%s/%s/value" $.directory $group (trimSuffix "Ref" $key)) }}
+{{- else }}
+{{- $_ := set $value $key $property }}
+{{- end }}
+{{- end }}
+{{- $_ := set $entry "value" $value }}
+{{- end }}
+{{- $_ := set $file $group $entry }}
+{{- end }}
+{{- toYaml $file }}
+{{- end -}}
+
+{{/*
+The volume mounts of the secret files of appsemble.appSettings.file.
+*/}}
+{{- define "appsemble.appSettings.volumeMounts" -}}
+{{- range $group, $setting := .groups }}
+{{- range $key, $property := $setting.value }}
+{{- if hasSuffix "Ref" $key }}
+- name: {{ printf "app-setting-%s" (printf "%s/%s/%s" $.directory $group $key | sha256sum | trunc 12) }}
+  mountPath: {{ printf "%s/%s/%s" $.directory $group (trimSuffix "Ref" $key) | quote }}
+  readOnly: true
+{{- end }}
+{{- end }}
+{{- end }}
+{{- end -}}
+
+{{/*
+The volumes of the secret files of appsemble.appSettings.file.
+*/}}
+{{- define "appsemble.appSettings.volumes" -}}
+{{- range $group, $setting := .groups }}
+{{- range $key, $property := $setting.value }}
+{{- if hasSuffix "Ref" $key }}
+- name: {{ printf "app-setting-%s" (printf "%s/%s/%s" $.directory $group $key | sha256sum | trunc 12) }}
+  secret:
+    secretName: {{ $property.name | quote }}
+    items:
+      - key: {{ $property.key | quote }}
+        path: value
+{{- end }}
+{{- end }}
+{{- end }}
+{{- end -}}

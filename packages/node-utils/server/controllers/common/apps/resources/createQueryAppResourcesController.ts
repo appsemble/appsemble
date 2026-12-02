@@ -1,5 +1,6 @@
 import { type CustomAppPermission, defaultLocale, remap } from '@appsemble/lang-sdk';
 import {
+  assertKoaCondition,
   type FindOptions,
   getRemapperContext,
   getResourceDefinition,
@@ -23,6 +24,8 @@ export function createQueryAppResourcesController(options: Options): Middleware 
       context: ctx,
       query: { attributes: ['definition', 'demoMode', 'id', 'template'], where: { id: appId } },
     });
+
+    assertKoaCondition(app != null, ctx, 404, 'App not found');
 
     const resourceDefinition = getResourceDefinition(app.definition, resourceType, ctx, view);
 

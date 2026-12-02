@@ -1,5 +1,6 @@
 import { type EventEmitter } from 'events';
 
+import { type ShowMessage } from './components/MessagesProvider/index.js';
 import {
   type ActionDefinition,
   type AppConfigEntryGetter,
@@ -9,7 +10,6 @@ import {
   type MessageGetter,
   type Remapper,
 } from '@appsemble/lang-sdk';
-import { type ShowMessage } from '@appsemble/react-components';
 import {
   type AppMemberGroup,
   type AppMemberInfo,
@@ -19,8 +19,8 @@ import {
   type ResourceSubscribableAction,
   type UserInfo,
 } from '@appsemble/types';
-import { type Dispatch } from 'react';
-import { type NavigateFunction, type Params } from 'react-router-dom';
+import { type Dispatch } from 'preact/hooks';
+import { type navigate } from 'wouter-preact/use-browser-location';
 import { type JsonValue } from 'type-fest';
 
 import { type ActionCreators } from './utils/actions/index.js';
@@ -59,7 +59,7 @@ export interface User extends UserInfo {
 
 export interface Login {
   icon: IconReference;
-  id: number;
+  id: number | 'inherited';
   name: string;
   type: 'oauth2' | 'saml';
 }
@@ -82,7 +82,7 @@ declare global {
       staticAssets?: string[];
       pageManifests: ProjectImplementations;
       vapidPublicKey: string;
-      iconAssetIds: Record<string, string>;
+      assetIds: Record<string, string>;
       id: number;
       definition: AppDefinition;
       demoMode: boolean;
@@ -102,6 +102,7 @@ declare global {
       supportedLanguages: string[];
       totp: 'disabled' | 'enabled' | 'required';
       passwordToken?: string;
+      uploadChunkSize: number;
     };
   }
 }
@@ -115,6 +116,11 @@ export interface ShowDialogParams {
   fullscreen: boolean;
   prefix: string;
   prefixIndex: string;
+
+  /**
+   * The signal of the actions that open the dialog, which own the action chains of its blocks.
+   */
+  signal?: AbortSignal;
   title?: Remapper;
 }
 
@@ -142,9 +148,9 @@ export interface MakeActionParameters<D extends ActionDefinition> {
   definition: D;
   extraCreators?: ActionCreators;
   flowActions?: FlowActions;
-  navigate?: NavigateFunction;
+  navigate?: typeof navigate;
   pageReady: Promise<void>;
-  params: Readonly<Params<string>>;
+  params: Readonly<Record<string, string | undefined>>;
   showShareDialog?: ShowShareDialog;
   showDialog?: ShowDialogAction;
   prefix: string;

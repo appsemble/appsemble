@@ -18,12 +18,12 @@ window.settings = {
   apiUrl: 'https://appsemble.app',
   appControllerCode: '',
   appControllerImplementations: {},
+  assetIds: {},
   blockManifests: [],
   pageManifests: {},
   // @ts-expect-error 2322 null is not assignable to type (strictNullChecks)
   definition: null,
   demoMode: false,
-  iconAssetIds: {},
   id: 42,
   languages: ['en', 'nl'],
   logins: [],
@@ -39,6 +39,7 @@ window.settings = {
   showDemoLogin: false,
   supportedLanguages: ['en'],
   totp: 'disabled',
+  uploadChunkSize: 8 * 1024 * 1024,
 };
 
 // Jsdom implements no media queries. Evaluate `min-width` queries against `window.innerWidth`, so

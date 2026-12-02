@@ -4,7 +4,7 @@ import { PredefinedAppRole } from '@appsemble/lang-sdk';
 import { createFixtureStream, createFormData } from '@appsemble/node-utils';
 import { PredefinedOrganizationRole } from '@appsemble/types';
 import { request, setTestApp } from 'axios-test-instance';
-import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeAll, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 
 import {
   App,
@@ -17,12 +17,16 @@ import {
 import { setArgv } from '../../../../utils/argv.js';
 import { createServer } from '../../../../utils/createServer.js';
 import { encrypt } from '../../../../utils/crypto.js';
+import { applyOrganizationSsoConfiguration } from '../../../../utils/organizationSso.js';
 import {
   authorizeAppMember,
+  authorizeClientCredentials,
+  authorizeStudio,
   createTestAppMember,
   createTestUser,
   unauthorize,
 } from '../../../../utils/test/authorization.js';
+import { receiveEmail } from '../../../../utils/test/receiveEmail.js';
 
 let organization: Organization;
 let user: User;
@@ -759,6 +763,78 @@ describe('callAppWebhook permissions', () => {
     `);
   });
 
+  it('allows AppManagers to invoke a named webhook through Studio', async () => {
+    await OrganizationMember.update({ role: 'AppManager' }, { where: { UserId: user.id } });
+    authorizeStudio(user);
+    const response = await request.post(`/api/apps/${appWithSecurity.id}/webhooks/createRecord`, {
+      foo: 'staff',
+    });
+    expect(response).toMatchObject({ status: 200, data: { foo: 'staff' } });
+  });
+
+  it('allows personal CLI credentials with app write scope to invoke a named webhook', async () => {
+    await authorizeClientCredentials('apps:write', user);
+    const response = await request.post(`/api/apps/${appWithSecurity.id}/webhooks/createRecord`, {
+      foo: 'cli',
+    });
+    expect(response).toMatchObject({ status: 200, data: { foo: 'cli' } });
+  });
+
+  it.each(['Member', 'AppContentsExplorer', 'AppMemberManager'])(
+    'does not let a %s invoke a protected webhook',
+    async (role) => {
+      await OrganizationMember.update({ role }, { where: { UserId: user.id } });
+      authorizeStudio(user);
+      const response = await request.post(`/api/apps/${appWithSecurity.id}/webhooks/createRecord`, {
+        foo: 'denied',
+      });
+      expect(response.status).toBe(403);
+    },
+  );
+
+  it('does not reuse another organization AppManager grant for webhook invocation', async () => {
+    await OrganizationMember.destroy({ where: { UserId: user.id } });
+    await Organization.create({ id: 'other' });
+    await OrganizationMember.create({
+      OrganizationId: 'other',
+      UserId: user.id,
+      role: 'AppManager',
+    });
+    authorizeStudio(user);
+    const response = await request.post(`/api/apps/${appWithSecurity.id}/webhooks/createRecord`, {
+      foo: 'denied',
+    });
+    expect(response.status).toBe(403);
+  });
+
+  it('does not let an ordinary Studio login bypass organization SSO for webhooks', async () => {
+    await applyOrganizationSsoConfiguration(
+      organization.id,
+      {
+        issuer: 'https://identity.example.com/realms/staff',
+        clientId: 'appsemble',
+        clientSecret: 'secret',
+        name: 'Staff',
+        scope: 'openid email profile',
+        groupClaim: 'groups',
+        roleMappings: [],
+        policy: 'required',
+        allowedLoginMethods: ['password', 'oidc'],
+      },
+      'deployment',
+    );
+    const login = await request.post(
+      '/api/auth/email/login',
+      {},
+      { auth: { username: user.primaryEmail!, password: 'testpassword' } },
+    );
+    request.defaults.headers.common.authorization = `Bearer ${login.data.access_token}`;
+    const response = await request.post(`/api/apps/${appWithSecurity.id}/webhooks/createRecord`, {
+      foo: 'denied',
+    });
+    expect(response.status).toBe(403);
+  });
+
   it('should allow unauthenticated requests when guest has webhook permission', async () => {
     unauthorize();
     const res = await request.post(
@@ -975,5 +1051,98 @@ describe('callAppWebhook permissions', () => {
         id: expect.any(Number),
       }),
     );
+  });
+});
+
+describe('callAppWebhook email', () => {
+  it('should send an email action through the app’s own SMTP server', async () => {
+    vi.useRealTimers();
+    const serverSmtp = await receiveEmail();
+    const appSmtp = await receiveEmail();
+    setArgv({
+      ...argv,
+      smtpHost: '127.0.0.1',
+      smtpPort: serverSmtp.port,
+      smtpFrom: 'a@example.com',
+    });
+    const server = await createServer();
+    await setTestApp(server);
+    onTestFinished(() => server.context.mailer.transport.close());
+    await Organization.create({ id: 'testorganization' });
+    const emailApp = await App.create({
+      path: 'permits',
+      vapidPublicKey: 'a',
+      vapidPrivateKey: 'b',
+      OrganizationId: 'testorganization',
+      emailHost: '127.0.0.1',
+      emailPort: appSmtp.port,
+      emailSecure: false,
+      emailUser: 'permits@example.com',
+      emailPassword: encrypt('secret', aesSecret),
+      definition: {
+        name: 'Permits',
+        defaultPage: 'Test Page',
+        webhooks: {
+          notify: {
+            schema: { type: 'object' },
+            action: {
+              type: 'email',
+              to: 'resident@example.com',
+              subject: 'Your permit',
+              body: 'Your permit is ready.',
+            },
+          },
+        },
+      },
+    });
+
+    const response = await request.post(`/api/apps/${emailApp.id}/webhooks/notify`, {});
+
+    expect(response.status).toBe(200);
+    expect(appSmtp.mailFrom).toStrictEqual(['permits@example.com']);
+    expect(appSmtp.message).toContain('Subject: Your permit');
+    expect(serverSmtp.message).toBe('');
+  });
+
+  it('should name an email action after the app’s email name', async () => {
+    vi.useRealTimers();
+    const smtp = await receiveEmail();
+    setArgv({
+      ...argv,
+      smtpHost: '127.0.0.1',
+      smtpPort: smtp.port,
+      smtpFrom: 'noreply@example.com',
+    });
+    const server = await createServer();
+    await setTestApp(server);
+    onTestFinished(() => server.context.mailer.transport.close());
+    await Organization.create({ id: 'testorganization' });
+    const emailApp = await App.create({
+      path: 'permits',
+      vapidPublicKey: 'a',
+      vapidPrivateKey: 'b',
+      OrganizationId: 'testorganization',
+      emailName: 'Permit desk',
+      definition: {
+        name: 'Permits',
+        defaultPage: 'Test Page',
+        webhooks: {
+          notify: {
+            schema: { type: 'object' },
+            action: {
+              type: 'email',
+              to: 'resident@example.com',
+              subject: 'Your permit',
+              body: 'Your permit is ready.',
+            },
+          },
+        },
+      },
+    });
+
+    const response = await request.post(`/api/apps/${emailApp.id}/webhooks/notify`, {});
+
+    expect(response.status).toBe(200);
+    expect(smtp.message).toContain('From: Permit desk <noreply@example.com>');
   });
 });

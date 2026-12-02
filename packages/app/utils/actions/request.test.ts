@@ -1,12 +1,27 @@
 // With jsdom, classes such as ArrayBuffer and Blob behave the same between tests and the tested code,
 // but are not referentially equal, meaning `instanceof` checks in the tested code and in the tests will fail. happy-dom does not have this issue
 // @vitest-environment happy-dom
-import axios, { type AxiosRequestConfig } from 'axios';
+import { ActionError } from '@appsemble/lang-sdk';
+import { captureException } from '@sentry/browser';
+import axios, {
+  AxiosError,
+  type AxiosHeaders,
+  type AxiosRequestConfig,
+  type InternalAxiosRequestConfig,
+} from 'axios';
 import MockAdapter from 'axios-mock-adapter';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { createTestAction } from '../makeActions.js';
 import { apiUrl } from '../settings.js';
+// The app member provider decides which requests carry the session cookies, as it does in the app.
+import '../../components/AppMemberProvider/index.js';
+
+// Apps bundle the browser build of tus-js-client.
+// @ts-expect-error 7016 The browser build has no types of its own.
+vi.mock('tus-js-client', () => import('tus-js-client/lib.esm/browser/index.js'));
+
+vi.mock(import('@sentry/browser'), { spy: true });
 
 let mock: MockAdapter;
 let request: AxiosRequestConfig;
@@ -253,6 +268,32 @@ describe('request', () => {
     expect(request.params).toBeNull();
     expect(request.data).toBeUndefined();
     expect(result).toBe('Example content');
+  });
+
+  it('should send session cookies only to the Appsemble API', async () => {
+    const credentials = new Map<string, boolean>();
+    mock.onAny(/.*/).reply((req) => {
+      credentials.set(new URL(axios.getUri(req)).origin, Boolean(req.withCredentials));
+      return [200, {}, {}];
+    });
+    const proxied = createTestAction({
+      definition: { type: 'request' },
+      prefix: 'pages.test.blocks.0.actions.onClick',
+      prefixIndex: 'pages.0.blocks.0.actions.onClick',
+    });
+    const direct = createTestAction({
+      definition: { type: 'request', proxy: false, url: 'https://example.com' },
+      prefix: 'pages.test.blocks.0.actions.onClick',
+      prefixIndex: 'pages.0.blocks.0.actions.onClick',
+    });
+    await proxied({});
+    await direct({});
+    expect(credentials).toStrictEqual(
+      new Map([
+        [apiUrl, true],
+        ['https://example.com', false],
+      ]),
+    );
   });
 
   it('should allow for using context in url remappers', async () => {
@@ -617,5 +658,267 @@ describe('request', () => {
     expect(request.url).toBe('https://example.com/api/0');
     expect(request.params).toBeNull();
     expect(result).toStrictEqual({ hello: 'data' });
+  });
+});
+
+describe('request to the resources of the app', () => {
+  const appDefinition = {
+    name: 'Test App',
+    defaultPage: '',
+    resources: { video: { schema: { type: 'object' as const } } },
+    pages: [],
+  };
+  const chunkSize = 8 * 1024 * 1024;
+  const uploadsUrl = `${apiUrl}/api/apps/42/uploads`;
+  let requests: AxiosRequestConfig[];
+  // The length of the upload and the number of its bytes the server received.
+  let length: number;
+  let received: number;
+
+  function getMetadata({ headers }: AxiosRequestConfig): Record<string, string> {
+    return Object.fromEntries(
+      String((headers as AxiosHeaders).get('upload-metadata'))
+        .split(',')
+        .map((pair) => pair.split(' '))
+        .map(([key, value]) => [key, atob(value)]),
+    );
+  }
+
+  function api(config: AxiosRequestConfig): [number, unknown, Record<string, string>] {
+    requests.push(config);
+    const headers = config.headers as AxiosHeaders;
+    if (axios.getUri(config) === uploadsUrl) {
+      length = Number(headers.get('upload-length'));
+      received = 0;
+      return [201, '', { location: `/api/apps/42/uploads/${'1'.repeat(32)}` }];
+    }
+    if (config.method === 'head') {
+      return [200, '', { 'upload-length': String(length), 'upload-offset': String(received) }];
+    }
+    if (headers.has('upload-offset')) {
+      received += Number(headers.get('content-length'));
+      return [204, '', { 'upload-offset': String(received) }];
+    }
+    return [201, { id: 1 }, {}];
+  }
+
+  function networkError(config: AxiosRequestConfig): Promise<never> {
+    return Promise.reject(
+      new AxiosError('Network Error', AxiosError.ERR_NETWORK, config as InternalAxiosRequestConfig),
+    );
+  }
+
+  async function passTime<T>(promise: Promise<T>): Promise<T> {
+    let pending = true;
+    promise.then(
+      () => {
+        pending = false;
+      },
+      () => {
+        pending = false;
+      },
+    );
+    while (pending) {
+      await vi.advanceTimersByTimeAsync(1000);
+    }
+    return promise;
+  }
+
+  let interceptor: number;
+
+  beforeEach(() => {
+    requests = [];
+    // Browsers declare the length of a blob. Axios turns the blobs of happy-dom into text before
+    // the mock sees them.
+    interceptor = axios.interceptors.request.use((config) => {
+      if (config.data instanceof Blob) {
+        config.headers.set('content-length', config.data.size);
+      }
+      return config;
+    });
+    mock.onAny(/.*/).reply(api);
+  });
+
+  afterEach(() => {
+    axios.interceptors.request.eject(interceptor);
+    vi.useRealTimers();
+  });
+
+  it('should send its largest files in chunks until the rest of the body fits in one', async () => {
+    const action = createTestAction({
+      appDefinition,
+      definition: { type: 'resource.create', resource: 'video' },
+    });
+    const video = new Blob([new Uint8Array(chunkSize + 1)], { type: 'video/mp4' });
+    const poster = new Blob(['poster'], { type: 'image/png' });
+
+    await action({ poster, video });
+
+    const [creation, ...chunks] = requests.slice(0, -1);
+    expect((creation.headers as AxiosHeaders).get('upload-length')).toBe(String(video.size));
+    expect(getMetadata(creation)).toStrictEqual({
+      filename: 'blob',
+      filetype: 'video/mp4',
+      operation: 'create',
+      resource: 'video',
+    });
+    expect(
+      chunks.map(({ headers }) => Number((headers as AxiosHeaders).get('content-length'))),
+    ).toStrictEqual([chunkSize, 1]);
+    // The session of the app member reaches the API with every request of the upload.
+    expect(requests.map(({ withCredentials }) => withCredentials)).toStrictEqual([
+      true,
+      true,
+      true,
+      true,
+    ]);
+    const resource = requests.at(-1)!;
+    expect(resource.url).toBe(`${apiUrl}/api/apps/42/resources/video`);
+    expect((resource.data as FormData).getAll('assets')).toStrictEqual([
+      expect.any(File),
+      '1'.repeat(32),
+    ]);
+  });
+
+  it.each([
+    ['resource.update', 'update', 'put'],
+    ['resource.patch', 'patch', 'patch'],
+  ] as const)('should upload the files of %s for that write', async (type, operation, method) => {
+    const action = createTestAction({ appDefinition, definition: { type, resource: 'video' } });
+
+    await action({
+      id: 1,
+      video: new Blob([new Uint8Array(chunkSize + 1)], { type: 'video/mp4' }),
+    });
+
+    expect(getMetadata(requests[0])).toMatchObject({ operation, resource: 'video' });
+    const resource = requests.at(-1)!;
+    expect(resource.method).toBe(method);
+    expect(resource.url).toBe(`${apiUrl}/api/apps/42/resources/video/1`);
+    expect((resource.data as FormData).getAll('assets')).toStrictEqual(['1'.repeat(32)]);
+  });
+
+  it.each([
+    { offline: false, outage: 'the server restarting' },
+    { offline: true, outage: 'the browser being offline' },
+  ])(
+    'should resume an upload where the server left off after a minute of $outage',
+    async ({ offline }) => {
+      vi.useFakeTimers();
+      let outageEnd: number | undefined;
+      const isDown = (): boolean => outageEnd != null && Date.now() < outageEnd;
+      vi.spyOn(navigator, 'onLine', 'get').mockImplementation(() => !(offline && isDown()));
+      mock.resetHandlers();
+      mock.onAny(/.*/).reply((config) => {
+        if (isDown()) {
+          return networkError(config);
+        }
+        const response = api(config);
+        // The outage starts once the server received the first chunk.
+        if (outageEnd == null && received === chunkSize) {
+          outageEnd = Date.now() + 60_000;
+        }
+        return response;
+      });
+      const action = createTestAction({
+        appDefinition,
+        definition: { type: 'resource.create', resource: 'video' },
+      });
+      const video = new Blob([new Uint8Array(chunkSize + 1)], { type: 'video/mp4' });
+
+      expect(await passTime(action({ video }))).toStrictEqual({ id: 1 });
+      expect(requests.filter((config) => axios.getUri(config) === uploadsUrl)).toHaveLength(1);
+      expect(received).toBe(video.size);
+    },
+  );
+
+  it('should not report an upload to Sentry that fails because the network is down', async () => {
+    vi.useFakeTimers();
+    mock.resetHandlers();
+    mock.onAny(/.*/).reply(networkError);
+    const action = createTestAction({
+      appDefinition,
+      definition: { type: 'resource.create', resource: 'video' },
+    });
+
+    await expect(
+      passTime(action({ video: new Blob([new Uint8Array(chunkSize + 1)], { type: 'video/mp4' }) })),
+    ).rejects.toThrow(ActionError);
+    expect(captureException).not.toHaveBeenCalled();
+  });
+
+  it('should report an upload to Sentry that fails on a server error', async () => {
+    vi.useFakeTimers();
+    mock.resetHandlers();
+    mock.onAny(/.*/).reply(500);
+    const action = createTestAction({
+      appDefinition,
+      definition: { type: 'resource.create', resource: 'video' },
+    });
+
+    await expect(
+      passTime(action({ video: new Blob([new Uint8Array(chunkSize + 1)], { type: 'video/mp4' }) })),
+    ).rejects.toThrow(ActionError);
+    expect(captureException).toHaveBeenCalledExactlyOnceWith(expect.any(Error), expect.any(Object));
+  });
+
+  it.each(['resource.update', 'resource.patch'] as const)(
+    'should upload the files of an optimistic %s once across its retries',
+    async (type) => {
+      const resourceUrl = `${apiUrl}/api/apps/42/resources/video/1`;
+      let refused = false;
+      mock.resetHandlers();
+      mock.onAny(/.*/).reply((config) => {
+        if (!refused && config.url === resourceUrl && config.method !== 'get') {
+          refused = true;
+          requests.push(config);
+          // Another write changed the resource first.
+          return [412, { code: 'RESOURCE_PRECONDITION_FAILED' }, {}];
+        }
+        return api(config);
+      });
+      const action = createTestAction({
+        appDefinition,
+        definition: { type, resource: 'video', optimistic: { retries: 1 } },
+      });
+
+      await action({
+        id: 1,
+        video: new Blob([new Uint8Array(chunkSize + 1)], { type: 'video/mp4' }),
+      });
+
+      expect(requests.filter((config) => axios.getUri(config) === uploadsUrl)).toHaveLength(1);
+      expect(
+        requests
+          .filter(({ method, url }) => url === resourceUrl && method !== 'get')
+          .map(({ data }) => (data as FormData).getAll('assets')),
+      ).toStrictEqual([['1'.repeat(32)], ['1'.repeat(32)]]);
+    },
+  );
+
+  it('should send a body that fits in one chunk in one request', async () => {
+    const action = createTestAction({
+      appDefinition,
+      definition: { type: 'resource.create', resource: 'video' },
+    });
+
+    await action({ video: new Blob([new Uint8Array(chunkSize)], { type: 'video/mp4' }) });
+
+    expect(requests.map(({ url }) => url)).toStrictEqual([`${apiUrl}/api/apps/42/resources/video`]);
+  });
+
+  it('should send files to other APIs in one request', async () => {
+    const action = createTestAction({
+      definition: {
+        type: 'request',
+        method: 'post',
+        proxy: false,
+        url: 'https://example.com/upload',
+      },
+    });
+
+    await action({ video: new Blob([new Uint8Array(chunkSize + 1)], { type: 'video/mp4' }) });
+
+    expect(requests.map(({ url }) => url)).toStrictEqual(['https://example.com/upload']);
   });
 });

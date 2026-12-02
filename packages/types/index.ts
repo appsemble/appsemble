@@ -21,6 +21,7 @@ export * from './authentication.js';
 export * from './author.js';
 export * from './bulma.js';
 export * from './appCollection.js';
+export * from './appSettings.js';
 export * from './cli.js';
 export * from './e2e.js';
 export * from './errors.js';
@@ -34,6 +35,7 @@ export * from './training.js';
 export * from './quota.js';
 export * from './permissions.js';
 export * from './roles.js';
+export * from './organizationSso.js';
 export * from './subscriptionPlans.js';
 
 // XXX: consider not re-exporting from here
@@ -491,26 +493,6 @@ export interface App {
   version?: number;
 
   /**
-   * The name of the app database.
-   */
-  dbName: string;
-
-  /**
-   * The host of the app database.
-   */
-  dbHost: string;
-
-  /**
-   * The port of the app database.
-   */
-  dbPort: number;
-
-  /**
-   * The user of the app database.
-   */
-  dbUser: string;
-
-  /**
    * The languages supported by an app.
    */
   supportedLanguages?: string[];
@@ -683,6 +665,8 @@ export interface OrganizationInvite {
    * The role the user should get when accepting the invite.
    */
   role: PredefinedOrganizationRole;
+
+  guest?: boolean;
 }
 
 /**
@@ -983,6 +967,11 @@ export interface AppServiceSecret extends AppServiceSecretDefinition {
    * When the most recent client-credentials token request failed.
    */
   lastTokenErrorAt?: string | null;
+
+  /**
+   * Whether the secret has no value yet.
+   */
+  incomplete?: boolean;
 }
 
 export interface AppWebhookSecretDefinition {
@@ -1011,9 +1000,16 @@ export interface AppOAuth2Secret extends OAuth2Provider {
   id?: number;
 
   /**
-   * The OAuth2 client secret used to identify Appsemble as a client to the authorization server.
+   * Whether the client secret has no value yet.
    */
-  clientSecret: string;
+  incomplete?: boolean;
+
+  /**
+   * The OAuth2 client secret used to identify Appsemble as a client to the authorization server.
+   *
+   * The API never returns it.
+   */
+  clientSecret?: string;
 
   /**
    * The URL where tokens may be requested using the authorization code flow.
@@ -1034,6 +1030,98 @@ export interface AppOAuth2Secret extends OAuth2Provider {
    * Optional exact external-group to app-role mappings.
    */
   roleMappings?: AppLoginRoleMapping[];
+}
+
+/**
+ * Why a request to an OAuth2 provider failed.
+ *
+ * - `blocked`: The server may not connect to the address the host name resolves to.
+ * - `certificate`: The TLS certificate of the provider is not trusted.
+ * - `httpError`: The provider answered with an HTTP status that indicates a wrong URL or an error.
+ * - `timeout`: The provider did not answer in time.
+ * - `unreachable`: The host name could not be resolved, or the connection failed.
+ */
+export type AppOAuth2SecretRequestFailure =
+  'blocked' | 'certificate' | 'httpError' | 'timeout' | 'unreachable';
+
+/**
+ * The outcome of one check of an OAuth2 login configuration.
+ */
+export interface AppOAuth2SecretCheck {
+  /**
+   * What was checked.
+   */
+  check:
+    'authorizationUrl' | 'clientCredentials' | 'discovery' | 'scope' | 'tokenUrl' | 'userInfoUrl';
+
+  status: 'fail' | 'pass' | 'skip' | 'warn';
+
+  /**
+   * Why the check has its status.
+   */
+  reason:
+    | AppOAuth2SecretRequestFailure
+    | 'accepted'
+    | 'groupsScopeIncluded'
+    | 'groupsScopeMissing'
+    | 'match'
+    | 'mismatch'
+    | 'noRoleMappings'
+    | 'notConfigured'
+    | 'notDerivable'
+    | 'notFound'
+    | 'reachable'
+    | 'rejected'
+    | 'tokenUrlFailed'
+    | 'unexpected';
+
+  /**
+   * What the server observed, such as an HTTP status, a network error, or the provider’s error.
+   */
+  detail?: string;
+}
+
+/**
+ * The outcome of a test login with an OAuth2 login configuration.
+ *
+ * A test login creates no app member and no authorization.
+ */
+export interface AppOAuth2SecretLoginTest {
+  /**
+   * Why the test login failed.
+   */
+  error?: {
+    check: 'tokenUrl' | 'userInfoUrl';
+    reason: AppOAuth2SecretRequestFailure | 'noSubject';
+    detail?: string;
+  };
+
+  /**
+   * The claims of the ID token.
+   */
+  idToken?: Record<string, unknown>;
+
+  /**
+   * The claims of the access token, if it is a JSON web token.
+   */
+  accessToken?: Record<string, unknown>;
+
+  /**
+   * The response of the user info endpoint.
+   */
+  userInfo?: unknown;
+
+  /**
+   * The user information a login reads from the tokens and the user info endpoint.
+   */
+  user?: Partial<UserInfo>;
+
+  /**
+   * The app roles the role mappings resolve to. This is only set if role mappings are configured.
+   *
+   * An empty list means no role matched, so the login is rejected.
+   */
+  roles?: AppRole[];
 }
 
 export interface WritableAppSamlSecret {
@@ -1110,6 +1198,31 @@ export interface AppSamlSecret extends WritableAppSamlSecret {
   spCertificate?: string;
 }
 
+/**
+ * An app configuration problem that needs attention in Studio.
+ */
+export interface AppWarning {
+  /**
+   * What kind of problem this is.
+   */
+  code: 'missing-secret';
+
+  /**
+   * The type of secret the warning applies to.
+   */
+  type: 'oauth2' | 'scim' | 'service';
+
+  /**
+   * The ID of the secret, if the secret type has multiple secrets.
+   */
+  id?: number;
+
+  /**
+   * A human readable name of the secret.
+   */
+  name: string;
+}
+
 export type SAMLStatus =
   | 'badsignature'
   | 'emailconflict'
@@ -1118,8 +1231,7 @@ export type SAMLStatus =
   | 'invalidstatuscode'
   | 'invalidsubjectconfirmation'
   | 'missingnameid'
-  | 'missingsubject'
-  | 'noRoleMatch';
+  | 'missingsubject';
 
 export interface ProjectBuildConfig extends ProjectConfig {
   /**

@@ -127,7 +127,6 @@ export async function createAppFromTemplate(ctx: Context): Promise<void> {
       sharedStyle: template.sharedStyle,
       sslKey: '',
       sslCertificate: '',
-      scimToken: Buffer.from('placeholder'),
       scimEnabled: template.scimEnabled,
       OrganizationId: organizationId,
       AppMessages: ([] as AppMessages[]).concat(template.AppMessages),
@@ -204,8 +203,8 @@ export async function createAppFromTemplate(ctx: Context): Promise<void> {
         );
         for (const templateAsset of templateAssets) {
           const source = getAppAssetLocation(template, templateAsset.id);
-          const templateStream = await getS3File(source.bucket, source.key);
           const templateStats = await getS3FileStats(source.bucket, source.key);
+          const templateStream = await getS3File(source.bucket, source.key);
           const target = getAppAssetLocation(record, templateAsset.id);
           await uploadS3File(target.bucket, target.key, templateStream, templateStats.size);
         }
@@ -319,7 +318,6 @@ export async function createAppFromTemplate(ctx: Context): Promise<void> {
             authenticationMethod,
             identifier,
             tokenUrl,
-            secret: Buffer.from('placeholder'),
           }),
         ),
       );

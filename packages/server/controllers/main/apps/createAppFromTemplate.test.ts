@@ -20,7 +20,7 @@ import {
   OrganizationSubscription,
 } from '../../../models/index.js';
 import { setArgv } from '../../../utils/argv.js';
-import { getAppPasswordToken } from '../../../utils/app.js';
+import { createAppPasswordToken } from '../../../utils/app.js';
 import { createServer } from '../../../utils/createServer.js';
 import { resourcePartitionName } from '../../../utils/resourcePartition.js';
 import { getResourceUniqueIndexName } from '../../../utils/resourceUniqueIndexes.js';
@@ -242,7 +242,7 @@ describe('createAppFromTemplate', () => {
         {
           headers:
             access === 'password'
-              ? { 'X-Appsemble-Password-Token': getAppPasswordToken(source) }
+              ? { 'X-Appsemble-Password-Token': createAppPasswordToken(source) }
               : {},
         },
       );
@@ -545,6 +545,27 @@ describe('createAppFromTemplate', () => {
     }
   });
 
+  it('should not leave a stream open if reading the asset stats fails', async () => {
+    const [, template] = templates;
+    vi.useRealTimers();
+    authorizeStudio();
+    const nodeUtils = await import('@appsemble/node-utils');
+    const getFile = vi.spyOn(nodeUtils, 'getS3File');
+    vi.spyOn(nodeUtils, 'getS3FileStats').mockRejectedValueOnce(new Error('S3 unavailable'));
+
+    const { status } = await request.post('/api/app-templates', {
+      templateId: template.id,
+      name: 'Test app',
+      description: 'This is a test app',
+      organizationId: 'testorganization',
+      assets: true,
+    });
+
+    expect(status).toBe(500);
+    const streams = await Promise.all(getFile.mock.results.map(({ value }) => value));
+    expect(streams.every(({ destroyed }) => destroyed)).toBe(true);
+  });
+
   it('should include the app’s styles when cloning an app', async () => {
     const [, template] = templates;
     vi.useRealTimers();
@@ -626,7 +647,7 @@ describe('createAppFromTemplate', () => {
 
     const { AppOAuth2Secret, AppSamlSecret, AppServiceSecret } = await getAppDB(id!);
     const appServiceSecret = (await AppServiceSecret.findOne({
-      attributes: ['name', 'authenticationMethod', 'urlPatterns', 'identifier', 'secret'],
+      attributes: ['name', 'authenticationMethod', 'urlPatterns', 'identifier'],
     }))!;
 
     expect(appServiceSecret.toJSON()).toStrictEqual({
@@ -634,7 +655,6 @@ describe('createAppFromTemplate', () => {
       authenticationMethod: 'custom-header',
       urlPatterns: 'urlPatterns',
       identifier: 'identifier',
-      secret: Buffer.from('placeholder'),
     });
 
     const appSamlSecret = (await AppSamlSecret.findOne({
@@ -695,6 +715,27 @@ describe('createAppFromTemplate', () => {
       tokenUrl: 'tokenUrl',
       userInfoUrl: 'userInfoUrl',
     });
+  });
+
+  it('should list the copied secrets as missing their values', async () => {
+    const [, template] = templates;
+    vi.useRealTimers();
+    authorizeStudio();
+    const { data: app } = await request.post<App>('/api/app-templates', {
+      templateId: template.id,
+      name: 'Test app',
+      description: 'This is a test app',
+      organizationId: 'testorganization',
+      secrets: true,
+    });
+
+    const { data: warnings } = await request.get(`/api/apps/${app.id}/warnings`);
+
+    expect(warnings).toStrictEqual([
+      { code: 'missing-secret', type: 'service', id: expect.any(Number), name: 'test' },
+      { code: 'missing-secret', type: 'oauth2', id: expect.any(Number), name: 'test' },
+      { code: 'missing-secret', type: 'scim', name: 'SCIM' },
+    ]);
   });
 
   it('should remove name and description when cloning an app', async () => {

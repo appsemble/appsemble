@@ -50,6 +50,7 @@ Pagina
 
 # Technical slang and libraries
 .editorconfig
+addrs
 AES
 API/URL
 Airbnb
@@ -76,6 +77,7 @@ dropdown
 EAA
 EditorConfig
 ESLint
+ESMTP
 externalid
 falsy
 fieldset
@@ -107,6 +109,7 @@ OAuth2
 OData
 OpenAPI
 OpenID
+PKCE
 OpenStreetMap
 PEM
 Preact
@@ -270,3 +273,6 @@ ngruychev
 prevalidation
 disjointness
 subschema
+hashtext
+xact
+wouter
