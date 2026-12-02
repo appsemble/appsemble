@@ -20,7 +20,6 @@ export async function createAppInvites(ctx: Context): Promise<void> {
   const {
     mailer,
     pathParams: { appId },
-    queryParams: { selectedGroupId },
     request: { body },
   } = ctx;
   const app = await App.findByPk(appId, {
@@ -52,7 +51,6 @@ export async function createAppInvites(ctx: Context): Promise<void> {
     context: ctx,
     appId,
     requiredPermissions: [AppPermission.CreateAppInvites],
-    groupId: selectedGroupId,
   });
 
   const { AppInvite, AppMember } = await getAppDB(appId);
