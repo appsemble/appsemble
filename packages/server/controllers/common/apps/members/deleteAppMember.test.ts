@@ -338,4 +338,38 @@ describe('deleteAppMember', () => {
     await samlSecret.reload();
     await oauth2Secret.reload();
   });
+
+  it('should not allow a members manager of only a group to delete an app member', async () => {
+    const app = await App.create({
+      definition: {
+        name: 'Test App',
+        defaultPage: 'Test Page',
+        security: {
+          default: { role: 'User', policy: 'everyone' },
+          roles: { User: {} },
+        },
+      },
+      path: 'test-app',
+      vapidPublicKey: 'a',
+      vapidPrivateKey: 'b',
+      OrganizationId: organization.id,
+    });
+    const { AppMember, Group, GroupMember } = await getAppDB(app.id);
+    const group = await Group.create({ name: 'A' });
+    const groupManager = await AppMember.create({ email: 'manager@example.com', role: 'User' });
+    await GroupMember.create({
+      AppMemberId: groupManager.id,
+      GroupId: group.id,
+      role: 'MembersManager',
+    });
+    const appMember = await AppMember.create({ email: 'member@example.com', role: 'User' });
+    authorizeAppMember(app, groupManager);
+
+    const response = await request.delete(
+      `/api/apps/${app.id}/app-members/${appMember.id}?selectedGroupId=${group.id}`,
+    );
+
+    expect(response.status).toBe(403);
+    expect(await AppMember.findByPk(appMember.id)).not.toBeNull();
+  });
 });
