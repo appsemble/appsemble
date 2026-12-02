@@ -1,3 +1,4 @@
+import { PredefinedAppRole } from '@appsemble/lang-sdk';
 import { PredefinedOrganizationRole } from '@appsemble/types';
 import { request, setTestApp } from 'axios-test-instance';
 import type Koa from 'koa';
@@ -178,5 +179,32 @@ describe('createAppInvite', () => {
         roles: ['Reader', 'Editor'],
       }),
     ]);
+  });
+
+  it('should not allow a members manager of only a group to invite app members', async () => {
+    await OrganizationMember.update(
+      { role: PredefinedOrganizationRole.Member },
+      { where: { OrganizationId: organization.id, UserId: user.id } },
+    );
+    const { AppInvite, AppMember, Group, GroupMember } = await getAppDB(app.id);
+    const group = await Group.create({ name: 'A' });
+    const groupManager = await AppMember.create({
+      email: user.primaryEmail,
+      userId: user.id,
+      role: 'Reader',
+    });
+    await GroupMember.create({
+      AppMemberId: groupManager.id,
+      GroupId: group.id,
+      role: PredefinedAppRole.MembersManager,
+    });
+    authorizeStudio();
+
+    const response = await request.post(`/api/apps/${app.id}/invites?selectedGroupId=${group.id}`, [
+      { email: 'invitee@example.com', roles: ['Editor'] },
+    ]);
+
+    expect(response.status).toBe(403);
+    expect(await AppInvite.count()).toBe(0);
   });
 });

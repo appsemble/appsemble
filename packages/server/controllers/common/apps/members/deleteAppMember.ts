@@ -8,7 +8,6 @@ import { checkAuthSubjectAppPermissions } from '../../../../utils/authorization.
 export async function deleteAppMember(ctx: Context): Promise<void> {
   const {
     pathParams: { appId, appMemberId },
-    queryParams: { selectedGroupId },
     user: authSubject,
   } = ctx;
   const app = await App.findByPk(appId);
@@ -31,7 +30,6 @@ export async function deleteAppMember(ctx: Context): Promise<void> {
     context: ctx,
     appId,
     requiredPermissions: [AppPermission.DeleteAppMembers],
-    groupId: selectedGroupId,
   });
 
   await appMember.destroy();

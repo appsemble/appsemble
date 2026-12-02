@@ -22,9 +22,10 @@ Within a group, group members have a certain role, similar to how app members ha
 see [security roles](security.md#roles). Having a role gives the group member certain permissions
 scoped to the group. From the app’s UI, app members can select from which group they are currently
 operating. If a group is selected, the role of the app member within the group is inferred and the
-permissions for that role are used for all app operations. If no group is selected, the app member’s
-app role is used instead. The id of the currently selected group is passed to all app actions that
-require certain permissions. Check out [actions](../actions/index.mdx) for more information.
+permissions for that role are used for app operations. Managing group members then uses the role in
+the group being managed. If no group is selected, the app member’s app role is used instead.
+Inviting, deleting, and changing the roles or properties of app members always use the app member’s
+app role. Check out [actions](../actions/index.mdx) for more information.
 
 ### Resources and Assets
 

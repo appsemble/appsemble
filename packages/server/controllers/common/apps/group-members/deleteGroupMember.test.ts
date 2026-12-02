@@ -218,4 +218,36 @@ describe('deleteGroupMember', () => {
       data: { message: 'Group member not found.' },
     });
   });
+
+  it('should not allow a manager of one group to remove a member of another group', async () => {
+    const { AppMember, Group, GroupMember } = await getAppDB(app.id);
+    const groupA = await Group.create({ name: 'A' });
+    const groupB = await Group.create({ name: 'B' });
+    const groupManager = await AppMember.create({
+      email: 'manager@example.com',
+      role: PredefinedAppRole.Member,
+    });
+    await GroupMember.create({
+      AppMemberId: groupManager.id,
+      GroupId: groupA.id,
+      role: PredefinedAppRole.GroupMembersManager,
+    });
+    const appMember = await AppMember.create({
+      email: 'member@example.com',
+      role: PredefinedAppRole.Member,
+    });
+    const groupMember = await GroupMember.create({
+      AppMemberId: appMember.id,
+      GroupId: groupB.id,
+      role: PredefinedAppRole.Member,
+    });
+    authorizeAppMember(app, groupManager);
+
+    const response = await request.delete(
+      `/api/apps/${app.id}/group-members/${groupMember.id}?selectedGroupId=${groupA.id}`,
+    );
+
+    expect(response.status).toBe(403);
+    expect(await GroupMember.findByPk(groupMember.id)).not.toBeNull();
+  });
 });
