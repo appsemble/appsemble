@@ -20,7 +20,7 @@ export async function getGroupMembers(ctx: Context): Promise<void> {
     context: ctx,
     appId,
     requiredPermissions: [AppPermission.QueryGroupMembers],
-    groupId: selectedGroupId,
+    groupId: selectedGroupId == null ? null : groupId,
   });
 
   const groupMembers = await GroupMember.findAll({
