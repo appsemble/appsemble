@@ -1,5 +1,5 @@
 import { fireEvent, render, screen } from '@testing-library/react';
-import axios from 'axios';
+import axios, { AxiosError } from 'axios';
 import { type ReactNode } from 'react';
 import { IntlProvider } from 'react-intl';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
@@ -68,6 +68,25 @@ it('requests recovery with a localized personal sign-in continuation and the ori
   expect(requestedContinuation).toBe(
     '/nl/login?redirect=%2Fnl%2Fapps%2F42&organization=staff&personal=1#details',
   );
+});
+
+it('asks to try again later when recovery is requested too often', async () => {
+  axios.defaults.adapter = (config) =>
+    Promise.reject(
+      new AxiosError('Too Many Requests', 'ERR_BAD_REQUEST', config, undefined, {
+        data: {},
+        status: 429,
+        statusText: 'Too Many Requests',
+        headers: {},
+        config,
+      }),
+    );
+  renderRecovery('/en/reset-password');
+  fireEvent.change(screen.getByRole('textbox', { name: 'Email' }), {
+    target: { value: 'staff@example.com' },
+  });
+  fireEvent.click(screen.getByRole('button', { name: 'Send' }));
+  expect(await screen.findByText('Too many attempts. Try again later.')).toBeDefined();
 });
 
 it('returns to the original sign-in journey after resetting the password', async () => {
