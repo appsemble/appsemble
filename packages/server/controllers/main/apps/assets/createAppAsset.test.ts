@@ -1,4 +1,9 @@
 import { createHash } from 'node:crypto';
+import { once } from 'node:events';
+import { mkdtempSync, readdirSync, rmSync } from 'node:fs';
+import { type IncomingMessage, request as httpRequest } from 'node:http';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 
 import * as nodeUtils from '@appsemble/node-utils';
 import {
@@ -160,6 +165,83 @@ describe('createAppAsset', () => {
         "statusCode": 403,
       }
     `);
+  });
+
+  it('should refuse an anonymous upload before receiving it', async () => {
+    // The announced body is never sent, so only a response that does not wait for it arrives.
+    const upload = httpRequest(new URL(`/api/apps/${app.id}/assets`, request.defaults.baseURL), {
+      method: 'POST',
+      headers: {
+        'content-length': 2 ** 20,
+        'content-type': 'multipart/form-data; boundary=boundary',
+      },
+    });
+    upload.flushHeaders();
+    const [response] = (await once(upload, 'response')) as [IncomingMessage];
+    upload.destroy();
+
+    expect(response.statusCode).toBe(401);
+  });
+
+  describe('temporary files', () => {
+    let tempDirectory: string;
+
+    beforeEach(() => {
+      tempDirectory = mkdtempSync(join(tmpdir(), 'assets-'));
+      vi.stubEnv('TMPDIR', tempDirectory);
+    });
+
+    afterEach(() => {
+      vi.unstubAllEnvs();
+      rmSync(tempDirectory, { recursive: true });
+    });
+
+    it('should remove the uploaded file after refusing it', async () => {
+      authorizeStudio();
+      await OrganizationMember.update(
+        { role: 'Member' },
+        { where: { OrganizationId: organization.id, UserId: user.id } },
+      );
+
+      const response = await request.post(
+        `/api/apps/${app.id}/assets`,
+        createFormData({ file: Buffer.from('test') }),
+      );
+
+      expect([response.status, readdirSync(tempDirectory)]).toStrictEqual([403, []]);
+    });
+
+    it('should remove the uploaded file if the upload is aborted', async () => {
+      const { access_token: accessToken } = authorizeStudio();
+      const upload = httpRequest(new URL(`/api/apps/${app.id}/assets`, request.defaults.baseURL), {
+        method: 'POST',
+        headers: {
+          authorization: `Bearer ${accessToken}`,
+          'content-type': 'multipart/form-data; boundary=boundary',
+        },
+      });
+      upload.write(
+        '--boundary\r\nContent-Disposition: form-data; name="file"; filename="test.txt"\r\n\r\ntest',
+      );
+      await vi.waitFor(() => expect(readdirSync(tempDirectory)).toHaveLength(1));
+
+      const hangUp = once(upload, 'error');
+      upload.destroy();
+      await hangUp;
+
+      await vi.waitFor(() => expect(readdirSync(tempDirectory)).toStrictEqual([]));
+    });
+
+    it('should remove the uploaded file if the form is incomplete', async () => {
+      authorizeStudio();
+      const response = await request.post(
+        `/api/apps/${app.id}/assets`,
+        '--boundary\r\nContent-Disposition: form-data; name="file"; filename="test.txt"\r\n\r\ntest',
+        { headers: { 'content-type': 'multipart/form-data; boundary=boundary' } },
+      );
+
+      expect([response.status, readdirSync(tempDirectory)]).toStrictEqual([400, []]);
+    });
   });
 
   it('should accept empty files', async () => {
