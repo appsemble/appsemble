@@ -73,7 +73,9 @@ kubectl create secret generic oauth2 \
 ```
 
 Appsemble integrates with [Sentry] for error reporting. This requires to configure a Sentry DSN.
-This is read from a secret.
+This is read from a secret. The server and Studio report their errors to this DSN. Apps report to
+the DSN in `appSettings.sentry` or of their organization instead, see
+[Inherited app settings](#inherited-app-settings).
 
 ```sh
 kubectl create secret generic sentry \
@@ -91,16 +93,225 @@ kubectl create secret generic admin-api-secret \
 Now the chart can be installed.
 
 ```sh
-helm repo add appsemble https://charts.appsemble.com
-helm repo update
-helm install my-appsemble appsemble/appsemble --set 'ingress.host=my-appsemble.example.com'
+helm install my-appsemble oci://registry.gitlab.com/appsemble/appsemble/charts/appsemble \
+  --set 'ingress.host=my-appsemble.example.com'
 ```
+
+A version can be pushed again, while a digest pins the exact chart. `helm pull` prints the digest of
+a version:
+
+```sh
+helm pull oci://registry.gitlab.com/appsemble/appsemble/charts/appsemble --version <version>
+```
+
+Argo CD (3.1 and later) installs the chart by digest from a native OCI source:
+
+```yaml
+source:
+  repoURL: oci://registry.gitlab.com/appsemble/appsemble/charts/appsemble
+  path: .
+  targetRevision: sha256:<digest> # <version>
+```
+
+The release pipeline signs each chart with [Cosign](https://docs.sigstore.dev/cosign/) keyless.
+Verify a digest before pinning it:
+
+```sh
+cosign verify registry.gitlab.com/appsemble/appsemble/charts/appsemble@sha256:<digest> \
+  --certificate-identity 'https://gitlab.com/appsemble/appsemble//.gitlab-ci.yml@refs/tags/<version>' \
+  --certificate-oidc-issuer https://gitlab.com
+```
+
+### Provisioning
+
+`provision` creates or updates an organization with a Maintainer service account, for example to
+deploy apps from CI, after each install and upgrade. `user` adds a password account to the
+organization, such as its first Owner; leave it out when people sign in through
+[organization single sign-on](#organization-single-sign-on).
+
+```yaml
+provision:
+  existingSecret: appsemble-provision
+  organization:
+    id: example
+    subscription: enterprise
+  user:
+    email: owner@example.com
+    name: Owner
+    organizationRole: Owner
+    timezone: Europe/Amsterdam
+```
+
+The Secret holds the service account's client credentials as `<id>:<secret>` and the optional user's
+password. To rotate the credentials, keep the client ID, change the client secret, and run a Helm
+upgrade or a full Argo CD sync. To replace the client ID, provision the new account and revoke the
+old account after its clients switch over.
+
+```sh
+kubectl create secret generic appsemble-provision \
+  --from-literal "client-credentials=$(openssl rand -hex 16):$(openssl rand -hex 32)" \
+  --from-literal "user-password=$(openssl rand -base64 30)"
+```
+
+### Organization single sign-on
+
+Organization Owners manage Studio single sign-on in their organization's settings, using an issuer
+listed in `organizationSsoIssuers`. Operators can manage the same configuration, with any issuer,
+through `organizationSso`:
+
+```yaml
+organizationSso:
+  example:
+    issuer: https://identity.example.com/realms/staff
+    clientId: appsemble-studio
+    clientSecretRef:
+      name: studio-sso
+      key: client-secret
+    name: Staff sign-in
+    scope: openid email profile
+    groupClaim: groups
+    policy: required-with-guests
+    allowedLoginMethods: [oidc, google, gitlab]
+    roleMappings:
+      - group: /appsemble/owners
+        role: Owner
+      - group: /appsemble/maintainers
+        role: Maintainer
+```
+
+The organization must exist. The provider's redirect URI is `https://<studio-host>/callback`. The
+chart reads the client secret from the referenced Kubernetes Secret and applies the configuration
+after migrations. Declared settings are read-only in Studio. Removing an organization from
+`organizationSso` deletes its group-managed memberships and ends its sessions through the provider;
+manual and guest memberships remain. Studio-managed SSO settings are unaffected.
+
+Studio organization SSO requires Valkey for connection verification and serialized provider
+renewals.
+
+Deployment-managed SSO uses installation-operator authority. Operators verify the provider
+connection and Owner mapping in a test environment and recover access through GitOps.
+
+`optional` permits the configured ordinary login methods, `required` requires the organization's SSO
+provider, and `required-with-guests` permits explicitly invited external guests to use the
+configured ordinary methods. `allowedLoginMethods` takes `password`, `github`, `gitlab`, `google`
+and `oidc`, the organization's own provider, and defaults to all of them. Group values match
+exactly, and permissions from multiple mapped roles combine across the organization. Staff without a
+matching group have no organization access.
+
+### Inherited app settings
+
+Apps inherit some settings unless they set their own. A setting has three levels: the server, the
+organization and the app. `appSettings` holds the server level of the whole installation, and
+`organizationAppSettings` holds the organization level, keyed by organization ID. Each level holds
+setting groups, each with a `value` and an optional `locked`. A secret in a value is a reference to
+a Kubernetes Secret, such as `passwordRef` for `password` and `clientSecretRef` for `clientSecret`.
+
+```yaml
+appSettings:
+  email:
+    locked: false
+  sentry:
+    value:
+      dsn: https://0123456789abcdef@sentry.example.com/2
+      environment: production
+
+organizationAppSettings:
+  example:
+    email:
+      value:
+        host: smtp.example.com
+        port: 587
+        secure: false
+        user: apps@example.com
+        passwordRef:
+          name: example-smtp
+          key: password
+        from: noreply@example.com
+        name: Example
+      locked: true
+    login:
+      value:
+        issuer: https://login.example.com/realms/example
+        clientId: appsemble
+        clientSecretRef:
+          name: example-login
+          key: client-secret
+        name: Example account
+        groupClaim: roles
+```
+
+An app uses its own value, else its organization's, else the server's. A locked level wins over the
+levels below it: the API then refuses an app value of its own, and the server ignores app values
+stored earlier until the level is unlocked. A level always replaces a whole group, so a password and
+its user come from the same level.
+
+`email` is the SMTP connection for app emails. `from` is the sender address and defaults to `user`.
+`user` and `passwordRef` are optional together, for a relay without authentication; such a relay
+needs `from`. `name` is the sender name of emails which neither the app nor the email action names.
+An organization connection may use a private address. The server value of `email` is the connection
+in `smtpSecret`, so `appSettings.email` only takes `locked`, which requires the `host` of
+`smtpSecret`.
+
+`login` is the OpenID Connect provider through which app members log in. It requires `issuer`,
+`clientId`, `clientSecretRef` and `name`, the label of the login button, and takes `icon`, `scope`,
+`groupClaim` and `trustEmail`. With `trustEmail: true`, a login whose verified email address belongs
+to an app member logs in as that member instead of asking to link the accounts. `appSettings.login`
+sets the server value the same way, with a `value` and an optional `locked`.
+
+`database` is the PostgreSQL server on which the server creates the databases of new apps. Its
+server value is the connection of `postgresql`, so `appSettings.database` only takes `locked`. A key
+`<organization>/<app path>` in `organizationAppSettings` gives the app which gets that path in that
+organization a database server of its own. It takes only `database`, without `locked`. App paths are
+unique across the installation and follow from the app name, so a new app whose path another app
+already holds gets another one, such as `payroll-2`, and its organization's database server. Apps
+cannot choose a database server themselves.
+
+```yaml
+organizationAppSettings:
+  example:
+    database:
+      value:
+        host: postgresql.example.com
+        port: 5432
+        user: example-apps
+        passwordRef:
+          name: example-postgresql
+          key: password
+        ssl: true
+  example/payroll:
+    database:
+      value:
+        host: payroll-postgresql.example.com
+        port: 5432
+        user: payroll
+        passwordRef:
+          name: payroll-postgresql
+          key: password
+        ssl: true
+```
+
+The `user` needs the `CREATEDB` attribute and no other rights: the server connects to the `postgres`
+database as this user to create and drop app databases, and apps connect to their database as the
+same user. App databases are named after the app ID, so a database server serves one installation.
+The server picks the database server when it creates an app, and the app keeps that connection,
+password included, so a changed or locked value moves no existing database.
+
+`sentry` is the Sentry project to which apps report client-side errors: its `dsn` and an optional
+`environment`. A DSN is not a secret, because every browser which opens an app receives it. Apps
+never report to the DSN in `sentry.secret`. Apps report to the server value only on the domains in
+`sentry.allowedDomains`, and to the DSN of their organization or their own DSN on any domain.
+
+A Job stores both values in the database with the server command `configure-app-settings` after each
+install, upgrade and rollback; each organization must exist. Removing an organization or a group
+from the map makes its apps inherit the server value again. Studio shows app developers which value
+an app uses and where it comes from, never a secret. See
+[Inherited app settings](https://appsemble.app/docs/deployment/app-settings).
 
 ### Upgrading
 
 ```sh
-helm repo update
-helm upgrade my-appsemble appsemble/appsemble --set 'ingress.host=my-appsemble.example.com'
+helm upgrade my-appsemble oci://registry.gitlab.com/appsemble/appsemble/charts/appsemble \
+  --set 'ingress.host=my-appsemble.example.com'
 ```
 
 Make sure `ingress.host` resolves to the ingress controller with both `A` and `AAAA` records. Point
@@ -114,7 +325,7 @@ record on `ingress.host` no longer resolves anything below it. Set the `dns` val
 create an `A` and `AAAA` record for both host names of every organization:
 
 ```sh
-helm install my-appsemble appsemble/appsemble \
+helm install my-appsemble oci://registry.gitlab.com/appsemble/appsemble/charts/appsemble \
 --set "dns.provider=desec" \
 --set "dns.zone=example.com" \
 --set "dns.secret=appsemble-dns" \
@@ -130,6 +341,25 @@ deleted, and writes the records of all organizations in the `reconcile-dns` job.
 Restrict the token to the records Appsemble manages. For deSEC, give it token policies which allow
 writing `A` and `AAAA` record sets in `dns.zone` and nothing else, so it cannot touch the
 `_acme-challenge` records of cert-manager or the records of custom domains in the same zone.
+
+### App host names
+
+Apps are served on `<app>.<organization>.ingress.host` by default. Where the network cannot route
+those wildcard host names, for example because a proxy in front of the cluster forwards only host
+names it knows, give each app a host name of its own in the _Domain name_ app setting, as described
+in the [DNS guide](https://appsemble.app/docs/guides/dns). Pick names the network already serves,
+outside `ingress.host`, because Appsemble reads the host names below `ingress.host` as organizations
+and apps. Create a DNS record for each name:
+
+| App      | Domain name               | DNS record                            |
+| -------- | ------------------------- | ------------------------------------- |
+| `survey` | `survey.apps.example.com` | `CNAME` to `my-appsemble.example.com` |
+| `intake` | `intake.apps.example.com` | `CNAME` to `my-appsemble.example.com` |
+
+Appsemble creates an Ingress for each domain name with the `ingress.annotations` and the
+cert-manager issuer of `ingress.clusterIssuer` or `ingress.issuer`. Its certificate covers a single
+host, so an ACME issuer can validate it with HTTP01. For an app with its own certificate in its SSL
+secrets, Appsemble writes that certificate to the TLS secret of the Ingress and sets no issuer.
 
 ## OpenShift
 
@@ -154,7 +384,9 @@ cert-manager issues a certificate for `ingress.host` into `ingress.tlsSecretName
 `*.ingress.host` into `ingress.tlsWildcardSecretName`, like it does for the Ingress of every
 organization. The issuer must be able to sign wildcard hosts, which takes a DNS01 solver for an ACME
 issuer, and the IngressController must admit wildcard Routes
-(`routeAdmission.wildcardPolicy: WildcardsAllowed`).
+(`routeAdmission.wildcardPolicy: WildcardsAllowed`). The Ingress of an
+[app host name](#app-host-names) serves a single host, so it needs neither, and the router generates
+its Route once its TLS secret exists.
 
 The Routes of `route.enabled` terminate TLS with the default certificate of the router. OpenShift
 generates no Route for an Ingress host whose TLS secret does not exist. On an installation which
@@ -195,7 +427,7 @@ kubectl wait --for=condition=complete job/my-appsemble-migrate --timeout=10m
 To force migration to the latest known version during upgrade:
 
 ```sh
-helm upgrade my-appsemble appsemble/appsemble \
+helm upgrade my-appsemble oci://registry.gitlab.com/appsemble/appsemble/charts/appsemble \
   --set 'ingress.host=my-appsemble.example.com' \
   --set 'migrateTo=next'
 ```
@@ -208,7 +440,8 @@ back with an upgrade of the current chart instead. It runs the current image's m
 the previous version, then rolls out the previous server image:
 
 ```sh
-helm upgrade my-appsemble appsemble/appsemble --version <current> \
+helm upgrade my-appsemble oci://registry.gitlab.com/appsemble/appsemble/charts/appsemble \
+  --version <current> \
   --set 'ingress.host=my-appsemble.example.com' \
   --set 'image.tag=<previous>' \
   --set 'migrateImage.tag=<current>' \
@@ -302,22 +535,57 @@ or a cloud metadata endpoint.
 
 An installation needs an exception when its apps call services on the internal network, for example
 an internal API or an OAuth2 or OpenID Connect provider such as Keycloak that runs in the cluster.
-List the addresses those hosts resolve to in `ssrfAllowIpAddressList`:
+List those hosts in `ssrfAllowIpAddressList`:
 
 ```yaml
 ssrfAllowIpAddressList:
-  - 10.43.12.7 # The internal Keycloak service
+  - keycloak.example.internal # The internal Keycloak service
   - 192.168.10.25 # An internal API that apps call
 ```
 
-Each entry is a single IP address or a CIDR range. Host names are not accepted, because the check
-applies to the address a host name resolves to. The chart joins the entries with commas into the
-`SSRF_ALLOW_IP_ADDRESS_LIST` environment variable of the server deployment and of the `run-cronjobs`
-cron job, which runs app cron jobs. The variable is not set when the list is empty, which is the
-default.
+Each entry is a single IP address, a CIDR range or a host name. A host name matches the host of the
+URL exactly, ignoring case, so `keycloak.example.internal` does not allow `api.example.internal`.
+The server connects to a listed host name whatever private address it resolves to. Each redirect is
+checked against its own host, so a listed host cannot redirect a request to a private address that
+is not listed. The chart joins the entries with commas into the `SSRF_ALLOW_IP_ADDRESS_LIST`
+environment variable of the server deployment and of the `run-cronjobs` cron job, which runs app
+cron jobs. The variable is not set when the list is empty, which is the default.
 
 Allow only the specific hosts an app needs. Allowing a whole private range such as `10.0.0.0/8`
 opens every service in that range to every app developer on the installation.
+
+## Private certificate authorities
+
+The server trusts the certificate authorities bundled with Node.js. When services such as object
+storage, an SMTP server or an OpenID Connect provider present certificates of a private certificate
+authority, name a ConfigMap which holds its PEM certificates in `trustedCaBundle.configMap`. The
+server and every Job and CronJob that runs the Appsemble image mount the key `trustedCaBundle.key`
+and trust its certificates in addition to the bundled ones.
+
+```sh
+kubectl create configmap trusted-ca-bundle --from-file ca-bundle.crt=my-ca.crt
+```
+
+```yaml
+trustedCaBundle:
+  configMap: trusted-ca-bundle
+```
+
+On OpenShift, the cluster writes its trusted CA bundle, which includes the certificate authorities
+of the cluster proxy configuration, to the key `ca-bundle.crt` of a ConfigMap with this label:
+
+```yaml
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: trusted-ca-bundle
+  labels:
+    config.openshift.io/inject-trusted-cabundle: 'true'
+```
+
+Node.js reads one extra file of certificates, so the bundle takes the place of the
+[Mailpit](#mailpit) certificate. Add that certificate to the bundle when apps send email through the
+bundled Mailpit.
 
 ## Health checks
 
@@ -335,11 +603,13 @@ readiness. `/api/health` is a deprecated alias of `/health/ready`.
 
 ## Valkey
 
-The chart deploys one Valkey pod by default. Valkey holds only the app-serving cache (with a default
-`appServingCacheTtl` of 300 seconds) and the sliding-window counters for e-mail registration and app
-password rate limits. It holds no sessions or queues. If Valkey restarts, the cache and counters
-reset; the server keeps serving requests and reconnects when Valkey returns. Cache operations fail
-fast during the outage, and registration requests and password attempts proceed without rate limits.
+The chart deploys one Valkey pod by default. Valkey holds the app-serving cache (with a default
+`appServingCacheTtl` of 300 seconds), the sliding-window counters for e-mail registration and app
+password rate limits, and the locks that keep replicas from writing to one upload at once. It holds
+no sessions or queues. If Valkey restarts, the cache and counters reset; the server keeps serving
+requests and reconnects when Valkey returns. Cache operations fail fast during the outage,
+registration requests and password attempts proceed without rate limits, and files sent in chunks
+fail until Valkey is back.
 
 The bundled Valkey has no persistent volume because its data is disposable. It has no replicas: the
 dependency chart does not promote a replica when the primary fails, so replicas would not keep the
@@ -398,7 +668,8 @@ kubectl create secret tls mailpit-tls --cert mailpit.crt --key mailpit.key
 ```
 
 Name the TLS secret in `mailpit.mailpit.smtp.tls.secretName`. The chart does not render without it
-while Mailpit is enabled. The Appsemble server trusts the certificate in that secret.
+while Mailpit is enabled. The Appsemble server trusts the certificate in that secret, unless it
+trusts a [private certificate authority](#private-certificate-authorities) instead.
 
 ## Object storage
 
@@ -435,9 +706,10 @@ production.
 | ------------------------ | ----------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------ |
 | App asset                | bucket `app-<appId>`, key `<assetId>`                                                           | bucket `s3.bucket`, key `apps/<appId>/<assetId>`                                     |
 | Block asset              | bucket `appsemble-block-assets`, key `<org>/<block>/<version>/<blockVersionId>/<filename>`      | bucket `s3.bucket`, key `blocks/<org>/<block>/<version>/<blockVersionId>/<filename>` |
+| Upload in progress       | bucket `appsemble-uploads`, key `uploads/<uploadId>`                                            | bucket `s3.bucket`, key `uploads/<uploadId>`                                         |
 | Bucket creation          | at runtime by the server                                                                        | never; the bucket is pre-provisioned                                                 |
 | Block assets public read | the server sets a bucket policy on `appsemble-block-assets` when `blockAssets.publicUrl` is set | granted on `blocks/*` when provisioning the bucket; the server sets no policy        |
-| Credentials need         | create buckets, put bucket policies, object CRUD                                                | get, put, delete and list objects in the one bucket                                  |
+| Credentials need         | create buckets, put bucket policies, object CRUD, multipart uploads                             | get, put, delete and list objects and multipart uploads in the one bucket            |
 
 The single bucket suits providers that limit the number of buckets, credentials that cannot create
 buckets, and buckets claimed through Kubernetes. `blockAssets.publicUrl` serves block assets from
@@ -555,6 +827,29 @@ otherwise drop requests still being routed to it:
 With `replicaCount` above 1, a PodDisruptionBudget of `minAvailable: 1` is rendered as well, so a
 node drain or other voluntary disruption cannot evict every replica at once.
 
+## Synchronizing blocks
+
+When an app uses a block version that this server lacks, the server copies it from `remote` while
+the app is published, and creates the block's organization by its id if needed. This covers every
+block version that apps use, so a release needs no manual `appsemble block publish`. Set
+`remote: null` to use only blocks published on this server.
+
+`syncOrganizationBlocks` copies blocks before any app uses them, so Studio lists them. Each entry
+names an organization and the block version to copy, because organizations release their blocks
+independently and a block does not record which Appsemble version it needs:
+
+```yaml
+syncOrganizationBlocks:
+  - organization: appsemble
+    version: server # The Appsemble version of the image
+  - organization: acme
+    version: latest # The latest version of each block, or an explicit version such as 1.4.2
+```
+
+A block that the remote does not have in the requested version is skipped with a warning, and a
+later upgrade copies it once the remote has it. The copy runs as a hook Job after each install and
+upgrade; it needs network access to `remote`, and the install or upgrade fails when it fails.
+
 ## Variables
 
 | Name                                        | Default                        | Description                                                                                                                               |
@@ -609,7 +904,12 @@ node drain or other voluntary disruption cannot evict every replica at once.
 | `hostAliases`                               | `[]`                           | Extra hosts file entries for the pods that send email, such as an SMTP relay reached under its certificate name.                          |
 | `smtpSecret`                                | `smtp`                         | The secret to use for configuring SMTP. The secret should contain the following values: `host`, `port`, `secure`, `user`, `pass`, `from`. |
 | `oauthSecret`                               | `nil`                          | The secret which holds client ids and client secrets for OAuth2 providers.                                                                |
-| `sentry.allowedDomains`                     | `[]`                           | A list of domains on which Sentry integration will be enabled. Wildcards are supported.                                                   |
+| `organizationSso`                           | `{}`                           | Deployment-managed organization SSO settings and Kubernetes client-secret references.                                                     |
+| `organizationSsoIssuers`                    | `[]`                           | OpenID Connect issuers which organization Owners may configure for single sign-on in Studio.                                              |
+| `appSettings`                               | `{}`                           | The server values and locks of the settings which apps inherit. See [Inherited app settings](#inherited-app-settings).                    |
+| `organizationAppSettings`                   | `{}`                           | Settings which the apps of an organization, or a single app, inherit. See [Inherited app settings](#inherited-app-settings).              |
+| `provision`                                 | `nil`                          | The organization, service account and user to provision. See [Provisioning](#provisioning).                                               |
+| `sentry.allowedDomains`                     | `[]`                           | Domains on which Studio, and apps that use the server value of `appSettings.sentry`, report to Sentry. Wildcards are supported.           |
 | `sentry.secret`                             | `nil`                          | The secret from which to read the [Sentry] DSN.                                                                                           |
 | `sentry.environment`                        | `nil`                          | The environment to send with Sentry error reports.                                                                                        |
 | `secretSecret`                              | `appsemble`                    | The Kubernetes secret which holds the `SECRET` environment variable.                                                                      |
@@ -627,7 +927,7 @@ node drain or other voluntary disruption cannot evict every replica at once.
 | `postgresql.auth.database`                  | `appsemble`                    | The name of the PostgreSQL database.                                                                                                      |
 | `pgbouncer.enabled`                         | `false`                        | Whether to deploy PgBouncer between Appsemble and PostgreSQL.                                                                             |
 | `pgbouncer.replicaCount`                    | `1`                            | The number of PgBouncer replicas. Above 1, a PodDisruptionBudget keeps one available.                                                     |
-| `pgbouncer.image.tag`                       | `v1.26.1-p0`                   | PgBouncer image tag.                                                                                                                      |
+| `pgbouncer.image.tag`                       | `1.26.1-202611121015-trixie`   | PgBouncer image tag.                                                                                                                      |
 | `pgbouncer.auth.type`                       | `scram-sha-256`                | The PgBouncer client authentication method.                                                                                               |
 | `pgbouncer.tls.autoGenerated`               | `true`                         | Generate a self-signed PgBouncer service certificate when no existing TLS secret is configured.                                           |
 | `pgbouncer.tls.existingSecret`              | `''`                           | The Kubernetes TLS secret PgBouncer uses for client-facing TLS. Required if auto-generation is disabled and `postgresSSL=true`.           |
@@ -652,10 +952,16 @@ node drain or other voluntary disruption cannot evict every replica at once.
 | `externalValkey.tls`                        | `false`                        | Whether to use TLS for the external Valkey connection.                                                                                    |
 | `externalValkey.existingSecret`             | `null`                         | The secret from which to read the external Valkey password. Required when `valkey.enabled=false`.                                         |
 | `externalValkey.passwordKey`                | `password`                     | The key in `externalValkey.existingSecret` containing the Valkey password.                                                                |
-| `remote`                                    | `null`                         | A remote Appsemble server to connect to in order to synchronize blocks.                                                                   |
+| `remote`                                    | `https://appsemble.app`        | The server to copy a block version from when an app uses one this server lacks. `null` disables it.                                       |
+| `syncOrganizationBlocks`                    | `[]`                           | The organizations whose blocks are synchronized from `remote` on install and upgrade. See [Synchronizing blocks](#synchronizing-blocks).  |
 | `securityEmail`                             | `security@appsemble.com`       | The default security contact email for reporting security vulnerabilities.                                                                |
+| `uploadChunkSize`                           | `8388608`                      | The size in bytes of the chunks in which clients send large files. Keep it below the body limit of every proxy in front.                  |
+| `uploadMaxSize`                             | `1073741824`                   | The largest file in bytes a client may send in chunks.                                                                                    |
+| `verbosity`                                 | `0`                            | Log levels above `info`: 1 for `verbose`, 2 for `silly`. From `verbose` on, logs include sent emails with their links.                    |
 | `rejectBreachedPasswords`                   | `false`                        | If `true`, reject new passwords that appear in the Have I Been Pwned Pwned Passwords data set.                                            |
-| `ssrfAllowIpAddressList`                    | `[]`                           | Private IPs or CIDRs apps may connect to. See [Connections to private addresses](#connections-to-private-addresses).                      |
+| `ssrfAllowIpAddressList`                    | `[]`                           | Private IPs, CIDRs or host names apps may connect to. See [Connections to private addresses](#connections-to-private-addresses).          |
+| `trustedCaBundle.configMap`                 | `''`                           | A ConfigMap with PEM certificates to trust. See [Private certificate authorities](#private-certificate-authorities).                      |
+| `trustedCaBundle.key`                       | `ca-bundle.crt`                | The key in `trustedCaBundle.configMap` which holds the certificates.                                                                      |
 | `disableRegistration`                       | `false`                        | If `true`, disable registration with email and password. Without a Studio login provider (`oauthSecret`) nobody new can get an account.   |
 | `postgresSSL`                               | `true`                         | If `true`, establish the database connection over TLS. When PgBouncer is enabled, both DB hops use TLS.                                   |
 | `quotas.appEmail.enabled`                   | `false`                        | If `true`, enable app email quotas.                                                                                                       |

@@ -131,7 +131,7 @@ same name may be reused elsewhere to style the same role everywhere with one rul
 ```yaml copy
 blocks:
   - type: markdown
-    version: 0.37.4
+    version: 0.42.5
     name: screen-title
     parameters:
       content: '# Welcome'
@@ -198,7 +198,8 @@ The following pages exist. A page is only mounted if its condition holds.
 
 | Page name         | Route             | States                                                       | Mounted                                                                          |
 | ----------------- | ----------------- | ------------------------------------------------------------ | -------------------------------------------------------------------------------- |
-| `login`           | `/Login`          | `form`, `demo`, `totp`, `totp-setup`, `permission-error`     | Logged out, and the app has no custom `Login` page or demo login is enabled      |
+| `login`           | `/Login`          | `form`, `demo`, `permission-error`                           | Logged out, and the app has no custom `Login` page or demo login is enabled      |
+| `login`           | any route         | `totp`, `totp-setup`                                         | A login is waiting for its TOTP step                                             |
 | `register`        | `/Register`       | `form`                                                       | Logged out, and the app has no custom `Register` page                            |
 | `reset-password`  | `/Reset-Password` | `form`, `success`                                            | Always                                                                           |
 | `edit-password`   | `/Edit-Password`  | `form`, `success`                                            | Always                                                                           |

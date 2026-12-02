@@ -9,7 +9,15 @@ import {
 import { describe, expect, it, vi } from 'vitest';
 
 import { cleanupResourcesAndAssets } from './cleanupResourcesAndAssets.js';
-import { App, getAppDB, Organization } from '../models/index.js';
+import {
+  App,
+  getAppDB,
+  OAuth2ClientCredentials,
+  Organization,
+  OrganizationSsoIdentity,
+  OrganizationSsoSession,
+  User,
+} from '../models/index.js';
 
 vi.mock('@appsemble/node-utils', async (importOriginal) => {
   const actual = (await importOriginal()) as any;
@@ -77,6 +85,52 @@ describe('cleanupResourcesAndAssets', () => {
     expect(appDB.sequelize.close).toHaveBeenCalledTimes(2);
   });
 
+  it('deletes expired organization SSO sessions unless unexpired personal credentials use them', async () => {
+    await Organization.create({ id: 'staff' });
+    const user = await User.create({ timezone: 'Europe/Amsterdam' });
+    const identity = await OrganizationSsoIdentity.create({
+      issuer: 'https://identity.example.com',
+      subject: 'staff',
+      UserId: user.id,
+    });
+    const past = new Date(Date.now() - 60_000);
+    const createSession = (expires: Date): Promise<OrganizationSsoSession> =>
+      OrganizationSsoSession.create({
+        OrganizationId: 'staff',
+        OrganizationSsoIdentityId: identity.id,
+        refreshTokenHash: 'hash',
+        accessTokenExpires: expires,
+        expires,
+        configurationUpdated: past,
+      });
+    await createSession(past);
+    const active = await createSession(new Date(Date.now() + 60_000));
+    const usedByCredentials = await createSession(past);
+    const usedByExpiredCredentials = await createSession(past);
+    for (const [id, session, expires] of [
+      ['personal', usedByCredentials, null],
+      ['expired', usedByExpiredCredentials, past],
+    ] as const) {
+      await OAuth2ClientCredentials.create({
+        id,
+        description: 'Personal CLI',
+        secret: 'secret',
+        scopes: 'apps:write',
+        expires,
+        UserId: user.id,
+        loginMethod: 'oidc',
+        OrganizationSsoSessionId: session.id,
+      });
+    }
+
+    await cleanupResourcesAndAssets();
+
+    const remaining = await OrganizationSsoSession.findAll({ attributes: ['id'] });
+    expect(remaining.map(({ id }) => id).sort()).toStrictEqual(
+      [active.id, usedByCredentials.id].sort(),
+    );
+  });
+
   it('reseeds the seed assets of a demo app as ephemeral copies', async () => {
     await Organization.create({ id: 'testorganization', name: 'Test Organization' });
     const { id: appId } = await App.create({
@@ -133,5 +187,30 @@ describe('cleanupResourcesAndAssets', () => {
     const survey = await ReopenedResource.findOne({ where: { type: 'survey', ephemeral: true } });
     const answer = await ReopenedResource.findOne({ where: { type: 'answer', ephemeral: true } });
     expect(answer?.data).toMatchObject({ surveyId: survey?.id });
+  });
+
+  it('does not leave a stream open if reading the asset stats fails', async () => {
+    await Organization.create({ id: 'testorganization', name: 'Test Organization' });
+    const { id: appId } = await App.create({
+      demoMode: true,
+      definition: { name: 'Test App', defaultPage: 'Test Page' },
+      vapidPublicKey: 'a',
+      vapidPrivateKey: 'b',
+      OrganizationId: 'testorganization',
+    });
+    const { Asset } = await getAppDB(appId);
+    const { id: seedAssetId } = await Asset.create({ name: 'tasks', seed: true });
+    const seed = getAppAssetLocation({ id: appId }, seedAssetId);
+    await uploadS3File(seed.bucket, seed.key, createFixtureStream('standing.png'));
+    const nodeUtils = await import('@appsemble/node-utils');
+    const getFile = vi.spyOn(nodeUtils, 'getS3File');
+    vi.spyOn(nodeUtils, 'getS3FileStats').mockRejectedValueOnce(new Error('S3 unavailable'));
+
+    await cleanupResourcesAndAssets();
+
+    // The command closes the app database, so open it again for the teardown to drop it.
+    await getAppDB(appId, undefined, undefined, true);
+    const streams = await Promise.all(getFile.mock.results.map(({ value }) => value));
+    expect(streams.every(({ destroyed }) => destroyed)).toBe(true);
   });
 });

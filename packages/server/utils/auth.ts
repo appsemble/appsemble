@@ -1,19 +1,41 @@
 import { randomBytes } from 'node:crypto';
 
-import { assertKoaCondition } from '@appsemble/node-utils';
+import { assertKoaCondition, throwKoaError } from '@appsemble/node-utils';
 import { type Context } from 'koa';
 import { Op, type Transaction, UniqueConstraintError } from 'sequelize';
 import { type Promisable } from 'type-fest';
 
+import { resolveInheritedAppSetting } from './appSettings.js';
 import { argv } from './argv.js';
 import { type Mailer } from './email/Mailer.js';
-import {
-  type App,
-  EmailAuthorization,
-  getAppDB,
-  OrganizationMember,
-  User,
-} from '../models/index.js';
+import { getOrganizationMemberAccess } from './organizationSso.js';
+import { type App, EmailAuthorization, getAppDB, User } from '../models/index.js';
+
+/**
+ * Assert that a request comes from a page on the Studio host, such as the Studio callback of a
+ * login.
+ *
+ * The `Origin` header decides, or the origin of the `Referer` header if the request has no
+ * `Origin` header.
+ *
+ * @param ctx The Koa context of the request.
+ */
+export function assertSameOrigin(ctx: Context): void {
+  let origin = ctx.get('origin');
+  if (!origin && ctx.get('referer')) {
+    try {
+      origin = new URL(ctx.get('referer')).origin;
+    } catch {
+      throwKoaError(ctx, 403, 'The login request origin is invalid');
+    }
+  }
+  assertKoaCondition(
+    origin === new URL(argv.host).origin,
+    ctx,
+    403,
+    'The login request origin is invalid',
+  );
+}
 
 export async function processEmailAuthorization(
   mailer: Mailer,
@@ -46,7 +68,11 @@ export async function processEmailAuthorization(
   }
 }
 
-export async function checkAppSecurityPolicy(app: App, authSubjectId?: string): Promise<boolean> {
+export async function checkAppSecurityPolicy(
+  app: App,
+  authSubjectId?: string,
+  ctx?: Context,
+): Promise<boolean> {
   const policy = app.definition?.security?.default?.policy ?? 'everyone';
 
   if (policy === 'invite') {
@@ -58,11 +84,7 @@ export async function checkAppSecurityPolicy(app: App, authSubjectId?: string): 
   }
 
   if (policy === 'organization' && authSubjectId) {
-    return Boolean(
-      await OrganizationMember.count({
-        where: { OrganizationId: app.OrganizationId, UserId: authSubjectId },
-      }),
-    );
+    return Boolean(ctx && (await getOrganizationMemberAccess(ctx, app.OrganizationId)));
   }
 
   return false;
@@ -87,6 +109,7 @@ export async function handleUniqueAppMemberEmailIndex(
   const {
     AppMember,
     AppOAuth2Authorization,
+    AppOAuth2Identity,
     AppOAuth2Secret,
     AppSamlAuthorization,
     AppSamlSecret,
@@ -119,8 +142,10 @@ export async function handleUniqueAppMemberEmailIndex(
           attributes: ['AppSamlSecretId'],
           required: false,
         },
+        { model: AppOAuth2Identity, attributes: ['issuer'], required: false },
       ],
     });
+    const provider = await resolveInheritedAppSetting('login', ctx.pathParams.appId);
     // TODO: assert memberToLink is not null??
     const hasPassword = await AppMember.count({
       where: { id: memberToLink?.id, password: { [Op.ne]: null } },
@@ -136,6 +161,11 @@ export async function handleUniqueAppMemberEmailIndex(
         ...(memberToLink?.AppSamlAuthorizations.map(
           ({ AppSamlSecret: secret }) => `saml:${secret!.id}`,
         ) ?? []),
+        ...(memberToLink?.AppOAuth2Identities.some(
+          ({ issuer }) => issuer === provider?.value.issuer,
+        )
+          ? ['oauth2:inherited']
+          : []),
       ].join(','),
     };
     await handleAuthorization(data);

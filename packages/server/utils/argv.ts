@@ -397,7 +397,8 @@ export interface Argv {
   sentryEnvironment: string;
 
   /**
-   * Domain wildcards for apps where Sentry integration should be injected if Sentry is configured
+   * Domain wildcards on which Studio, and apps that use the server value of their Sentry DSN, report
+   * to Sentry.
    */
   sentryAllowedDomains?: string;
 
@@ -434,6 +435,12 @@ export interface Argv {
    * The client secret for authenticating users using Google.
    */
   googleClientSecret: string;
+
+  /**
+   * The comma separated OpenID Connect issuers which Studio-managed organization single sign-on may
+   * use.
+   */
+  organizationSsoIssuers?: string;
 
   // //////////////////////////////////////////////////////////////////////////////////////////// //
   // Miscellaneous                                                                                //
@@ -555,6 +562,21 @@ export interface Argv {
    * default undefined
    */
   blockAssetsBaseUrl: string;
+
+  /**
+   * The size in bytes of the chunks in which clients send large files, and of the parts in which
+   * the server stages them in S3.
+   *
+   * @default 8388608
+   */
+  uploadChunkSize: number;
+
+  /**
+   * The largest file in bytes a client may send in chunks.
+   *
+   * @default 1073741824
+   */
+  uploadMaxSize: number;
 
   /**
    * Enable dry run for reconcile-dns command
@@ -793,6 +815,7 @@ const defaults: Argv = {
   googleClientId: undefined,
   // @ts-expect-error 2322 undefined is not assignable to type (strictNullChecks)
   googleClientSecret: undefined,
+  organizationSsoIssuers: undefined,
   disableRegistration: false,
   rejectBreachedPasswords: false,
   // @ts-expect-error 2322 undefined is not assignable to type (strictNullChecks)
@@ -816,6 +839,8 @@ const defaults: Argv = {
   s3PathStyle: true,
   // @ts-expect-error 2322 undefined is not assignable to type (strictNullChecks)
   blockAssetsBaseUrl: undefined,
+  uploadChunkSize: 8 * 1024 * 1024,
+  uploadMaxSize: 1024 * 1024 * 1024,
   dryRun: true,
   skipCustomDomains: false,
   backupsBucket: 'appsemble-backups-exampleenv',

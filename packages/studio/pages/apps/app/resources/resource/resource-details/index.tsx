@@ -24,6 +24,7 @@ import { AsyncDataView } from '../../../../../../components/AsyncDataView/index.
 import { HeaderControl } from '../../../../../../components/HeaderControl/index.js';
 import { JSONSchemaEditor } from '../../../../../../components/JSONSchemaEditor/index.js';
 import { useApp } from '../../../index.js';
+import { uploadLargeResourceAssets } from '../../../../../../utils/uploads.js';
 
 /**
  * Pass along the resource name from the GUI editor `Resources` tab
@@ -116,10 +117,10 @@ export function ResourceDetailsPage({ guiResourceId, guiResourceName }: Props): 
   const onEditSubmit = useCallback(async () => {
     try {
       setSubmitting(true);
-      const { data } = await axios.put<Resource>(
-        resourceUrl,
-        hash === '#json' ? JSON.parse(editingResourceJson) : serializeResource(editingResource),
-      );
+      const body =
+        hash === '#json' ? JSON.parse(editingResourceJson) : serializeResource(editingResource);
+      await uploadLargeResourceAssets(body, app.id, resourceName, 'update');
+      const { data } = await axios.put<Resource>(resourceUrl, body);
       push({
         body: formatMessage(messages.updateSuccess, { id: data.id }),
         color: 'primary',
@@ -131,11 +132,13 @@ export function ResourceDetailsPage({ guiResourceId, guiResourceName }: Props): 
       push(formatMessage(messages.updateError));
     }
   }, [
+    app.id,
     editingResource,
     editingResourceJson,
     formatMessage,
     hash,
     push,
+    resourceName,
     resourceUrl,
     result,
     setResource,

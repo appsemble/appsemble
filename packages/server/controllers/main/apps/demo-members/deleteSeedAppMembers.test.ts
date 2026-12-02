@@ -87,7 +87,7 @@ describe('deleteDemoAppMembers', () => {
   });
 
   it('should throw if the app is not in demo mode', async () => {
-    authorizeClientCredentials('apps:write');
+    await authorizeClientCredentials('apps:write');
     await app.update({ demoMode: false });
     const response = await request.delete(`/api/apps/${app.id}/demo-members`);
     expect(response).toMatchInlineSnapshot(`
@@ -100,6 +100,32 @@ describe('deleteDemoAppMembers', () => {
         "statusCode": 403,
       }
     `);
+  });
+
+  it('should not delete the seed app members of an app of another organization', async () => {
+    const otherOrganization = await Organization.create({ id: 'otherorganization' });
+    await app.update({ OrganizationId: otherOrganization.id });
+    await authorizeClientCredentials('apps:write');
+
+    const { status } = await request.delete(`/api/apps/${app.id}/demo-members`);
+
+    expect(status).toBe(403);
+    const { AppMember } = await getAppDB(app.id);
+    expect(await AppMember.count()).toBe(5);
+  });
+
+  it('should not delete the seed app members for an organization member without permission to delete app members', async () => {
+    await OrganizationMember.update(
+      { role: PredefinedOrganizationRole.Member },
+      { where: { OrganizationId: organization.id, UserId: user.id } },
+    );
+    await authorizeClientCredentials('apps:write');
+
+    const { status } = await request.delete(`/api/apps/${app.id}/demo-members`);
+
+    expect(status).toBe(403);
+    const { AppMember } = await getAppDB(app.id);
+    expect(await AppMember.count()).toBe(5);
   });
 
   it('should not delete app members from other apps', async () => {

@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { appendFile, cp, mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { appendFile, cp, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -9,14 +9,7 @@ import {
   readFixture,
   resolveFixture,
 } from '@appsemble/node-utils';
-import {
-  createServer,
-  createTestDBWithUser,
-  createTestUser,
-  decrypt,
-  models,
-  setArgv,
-} from '@appsemble/server';
+import { createServer, createTestUser, models, setArgv } from '@appsemble/server';
 import { PredefinedOrganizationRole } from '@appsemble/types';
 import { ISODateTimePattern } from '@appsemble/utils';
 import { type AxiosTestInstance, setTestApp } from 'axios-test-instance';
@@ -27,6 +20,7 @@ import yargs from 'yargs';
 
 import { builder as publishBuilder } from '../commands/app/publish.js';
 import { builder as updateBuilder } from '../commands/app/update.js';
+import { builder as assetPublishBuilder } from '../commands/asset/publish.js';
 
 import {
   deleteApp,
@@ -59,6 +53,12 @@ const argv = { host: 'http://localhost', secret: 'test', aesSecret: 'testSecret'
 let user: models.User;
 let organization: models.Organization;
 let testApp: AxiosTestInstance;
+let requests: { length: number; path: string }[];
+
+/**
+ * The path of an endpoint the server answers with 404, as a server without that endpoint would.
+ */
+let missingEndpoint: string | undefined;
 
 const parsedAppMembers = [
   {
@@ -183,6 +183,27 @@ describe.each([
   });
 });
 
+describe.each([
+  { name: 'app publish', builder: publishBuilder },
+  { name: 'app update', builder: updateBuilder },
+  { name: 'asset publish', builder: assetPublishBuilder },
+])('$name chunk size option', ({ builder }) => {
+  it('accepts a positive integer', () => {
+    const args = builder(yargs(['--chunk-size=1024'])).parseSync();
+
+    expect(args.chunkSize).toBe(1024);
+  });
+
+  it.each(['0', '-1', '1.5', 'large'])('rejects %s', (value) => {
+    expect(() =>
+      builder(yargs([`--chunk-size=${value}`]))
+        .exitProcess(false)
+        .showHelpOnFail(false)
+        .parseSync(),
+    ).toThrow('--chunk-size must be a positive integer');
+  });
+});
+
 describe('app', () => {
   beforeAll(() => {
     vi.useFakeTimers();
@@ -192,7 +213,22 @@ describe('app', () => {
   beforeEach(async () => {
     vi.clearAllTimers();
     vi.setSystemTime(0);
-    const server = await createServer();
+    requests = [];
+    missingEndpoint = undefined;
+    const server = await createServer({
+      middleware(ctx, next) {
+        // A body of undeclared length may be of any size.
+        const length =
+          ctx.request.length ??
+          (ctx.request.get('transfer-encoding') ? Number.POSITIVE_INFINITY : 0);
+        requests.push({ length, path: ctx.path });
+        if (missingEndpoint && ctx.path.startsWith(missingEndpoint)) {
+          ctx.status = 404;
+          return;
+        }
+        return next();
+      },
+    });
     testApp = await setTestApp(server);
     initAxios({ remote: testApp.defaults.baseURL! });
     user = await createTestUser();
@@ -315,9 +351,16 @@ describe('app', () => {
     let app: models.App;
     let path: string;
 
-    async function publish(assetsClonable = false): Promise<void> {
+    async function publish(assetsClonable = false, chunkSize?: number): Promise<void> {
       const files = await getSeedAssetFiles(join(path, 'assets'));
-      await publishSeedAssets(path, files, app.toJSON(), testApp.defaults.baseURL!, assetsClonable);
+      await publishSeedAssets(
+        path,
+        files,
+        app.toJSON(),
+        testApp.defaults.baseURL!,
+        assetsClonable,
+        chunkSize,
+      );
     }
 
     async function findAssets(): Promise<models.Asset[]> {
@@ -355,6 +398,21 @@ describe('app', () => {
       await publish();
 
       expect((await findAssets()).map((asset) => asset.id)).toStrictEqual([id]);
+    });
+
+    it('sends an asset larger than the chunk size in chunks', async () => {
+      const content = 'x'.repeat(3000);
+      await writeAsset('big.txt', content);
+
+      await publish(false, 1024);
+
+      const [asset] = await findAssets();
+      const { bucket, key } = getAppAssetLocation({ id: app.id }, asset.id);
+      expect(String(await getS3FileBuffer(bucket, key))).toBe(content);
+      expect(requests.map(({ path: requestPath }) => requestPath)).toContain(
+        `/api/apps/${app.id}/uploads`,
+      );
+      expect(Math.max(...requests.map(({ length }) => length))).toBeLessThanOrEqual(1024);
     });
 
     it('replaces the asset of a changed file', async () => {
@@ -480,7 +538,7 @@ describe('app', () => {
       expect((await findAssets()).map((asset) => asset.id)).toStrictEqual([id]);
     });
 
-    it('deletes nothing if an upload fails', async () => {
+    it('fails and deletes nothing if an upload fails', async () => {
       await writeAsset('foo.txt', 'foo');
       await writeAsset('bar.txt', 'bar');
       await publish();
@@ -489,9 +547,23 @@ describe('app', () => {
       await rm(join(path, 'assets', 'bar.txt'));
       await writeAsset('broken.png', 'not an image');
 
-      await publish();
-
+      await expect(publish()).rejects.toThrow('Request failed with status code 400');
       expect((await findAssets()).map((asset) => asset.id)).toStrictEqual(ids);
+    });
+
+    it('fails and keeps the asset of a changed file if its replacement cannot be uploaded', async () => {
+      await writeAsset('foo.txt', 'old');
+      await publish();
+      const [{ id }] = await findAssets();
+      missingEndpoint = `/api/apps/${app.id}/uploads`;
+
+      await writeAsset('foo.txt', 'new');
+
+      await expect(publish()).rejects.toThrow('response code: 404');
+      const assets = await findAssets();
+      expect(assets.map((asset) => asset.id)).toStrictEqual([id]);
+      const { bucket, key } = getAppAssetLocation({ id: app.id }, id);
+      expect(String(await getS3FileBuffer(bucket, key))).toBe('old');
     });
 
     it('keeps an unchanged clonable asset', async () => {
@@ -684,6 +756,42 @@ describe('app', () => {
       vi.useFakeTimers();
       const app = (await App.findOne())!;
       expect(await compare('open sesame', app.password!)).toBe(true);
+    });
+
+    it('should publish an app on the domain of the context', async () => {
+      vi.useRealTimers();
+      const clientCredentials = await authorizeCLI('apps:write', testApp);
+      await publishApp({
+        path: resolveFixture('apps/test'),
+        context: 'production',
+        organization: organization.id,
+        remote: testApp.defaults.baseURL!,
+        clientCredentials,
+        // Required defaults
+        visibility: 'unlisted',
+        iconBackground: '#ffffff',
+      });
+      vi.useFakeTimers();
+      const app = (await App.findOne())!;
+      expect(app.domain).toBe('app.example.com');
+    });
+
+    it('should publish an app on the domain passed as a flag', async () => {
+      vi.useRealTimers();
+      const clientCredentials = await authorizeCLI('apps:write', testApp);
+      await publishApp({
+        path: resolveFixture('apps/test'),
+        organization: organization.id,
+        remote: testApp.defaults.baseURL!,
+        clientCredentials,
+        domain: 'app.example.com',
+        // Required defaults
+        visibility: 'unlisted',
+        iconBackground: '#ffffff',
+      });
+      vi.useFakeTimers();
+      const app = (await App.findOne())!;
+      expect(app.domain).toBe('app.example.com');
     });
 
     it('should publish seed app members with an app', async () => {
@@ -962,10 +1070,6 @@ describe('app', () => {
         'apps:write resources:write assets:write',
         testApp,
       );
-      const dbUser = 'app-admin';
-      const dbPassword = 'app-password';
-      const dbName = 'app-db';
-      const appDB = await createTestDBWithUser({ dbUser, dbPassword, dbName });
       await publishApp({
         path: resolveFixture('apps/test'),
         organization: organization.id,
@@ -976,10 +1080,6 @@ describe('app', () => {
         iconBackground: '#ffffff',
         // Define context
         context: 'test',
-        // Provide db params
-        // Need to be dynamic in tests because we create a database to connect to
-        ...appDB,
-        dbPassword,
       });
       vi.useFakeTimers();
       const app = (await App.findOne())!;
@@ -1089,8 +1189,6 @@ describe('app', () => {
         }
       `,
       );
-      expect(app.get()).toStrictEqual(expect.objectContaining(appDB));
-      expect(decrypt(app.dbPassword, argv.aesSecret)).toBe(dbPassword);
       expect(app.icon).toStrictEqual(await readFixture('apps/test/icon.png'));
       expect(app.maskableIcon).toStrictEqual(await readFixture('apps/test/maskable-icon.png'));
       const { AppBlockStyle, Asset, Resource } = await getAppDB(app.id);
@@ -1648,26 +1746,30 @@ describe('app', () => {
       }
     });
 
-    it('should not change the assets of an app without the assets:write scope', async () => {
+    it('should fail and not change the assets of an app without the assets:write scope', async () => {
       vi.useRealTimers();
       const { Asset } = await getAppDB(app.id);
       const { id } = await Asset.create({ name: 'tux', mime: 'text/plain', seed: true });
       const clientCredentials = await authorizeCLI('apps:write', testApp);
 
-      await updateApp({
-        id: app.id,
-        path: resolveFixture('apps/test'),
-        remote: testApp.defaults.baseURL!,
-        clientCredentials,
-        assets: true,
-        // Required defaults
-        visibility: 'unlisted',
-        iconBackground: '#ffffff',
-        force: false,
-      });
+      await expect(
+        updateApp({
+          id: app.id,
+          path: resolveFixture('apps/test'),
+          remote: testApp.defaults.baseURL!,
+          clientCredentials,
+          assets: true,
+          // Required defaults
+          visibility: 'unlisted',
+          iconBackground: '#ffffff',
+          force: false,
+        }),
+      ).rejects.toThrow('Request failed with status code 401');
       vi.useFakeTimers();
 
-      expect((await Asset.findAll()).map((asset) => asset.id)).toStrictEqual([id]);
+      // Updating an app replaces its app database instance and closes the old one once idle.
+      const appDB = await getAppDB(app.id);
+      expect((await appDB.Asset.findAll()).map((asset) => asset.id)).toStrictEqual([id]);
     });
 
     it('should set the app password', async () => {
@@ -1691,6 +1793,70 @@ describe('app', () => {
       expect(await compare('open sesame', app.password!)).toBe(true);
     });
 
+    it('should set the domain of the context', async () => {
+      vi.useRealTimers();
+      const clientCredentials = await authorizeCLI('apps:write', testApp);
+
+      await updateApp({
+        id: app.id,
+        path: resolveFixture('apps/test'),
+        context: 'production',
+        remote: testApp.defaults.baseURL!,
+        clientCredentials,
+        // Required defaults
+        visibility: 'unlisted',
+        iconBackground: '#ffffff',
+        force: false,
+      });
+      vi.useFakeTimers();
+
+      await app.reload();
+      expect(app.domain).toBe('app.example.com');
+    });
+
+    it('should set the domain passed as a flag', async () => {
+      vi.useRealTimers();
+      const clientCredentials = await authorizeCLI('apps:write', testApp);
+
+      await updateApp({
+        id: app.id,
+        path: resolveFixture('apps/test'),
+        remote: testApp.defaults.baseURL!,
+        clientCredentials,
+        domain: 'app.example.com',
+        // Required defaults
+        visibility: 'unlisted',
+        iconBackground: '#ffffff',
+        force: false,
+      });
+      vi.useFakeTimers();
+
+      await app.reload();
+      expect(app.domain).toBe('app.example.com');
+    });
+
+    it('should keep the domain of the app if the context has none', async () => {
+      vi.useRealTimers();
+      await app.update({ domain: 'app.example.com' });
+      const clientCredentials = await authorizeCLI('apps:write', testApp);
+
+      await updateApp({
+        id: app.id,
+        path: resolveFixture('apps/test'),
+        context: 'notFound',
+        remote: testApp.defaults.baseURL!,
+        clientCredentials,
+        // Required defaults
+        visibility: 'unlisted',
+        iconBackground: '#ffffff',
+        force: false,
+      });
+      vi.useFakeTimers();
+
+      await app.reload();
+      expect(app.domain).toBe('app.example.com');
+    });
+
     it('should upload the seed assets of a demo app again on every update', async () => {
       vi.useRealTimers();
       const clientCredentials = await authorizeCLI('apps:write assets:write', testApp);
@@ -1707,9 +1873,10 @@ describe('app', () => {
           iconBackground: '#ffffff',
           force: false,
         });
-      const { Asset } = await getAppDB(app.id);
-      const findSeedAssetIds = async (): Promise<string[]> =>
-        (await Asset.findAll({ where: { seed: true } })).map(({ id }) => id);
+      const findSeedAssetIds = async (): Promise<string[]> => {
+        const { Asset } = await getAppDB(app.id);
+        return (await Asset.findAll({ where: { seed: true } })).map(({ id }) => id);
+      };
 
       await update();
       const firstIds = await findSeedAssetIds();
@@ -2597,6 +2764,291 @@ describe('app', () => {
       });
     });
 
+    it('should only replace the variables and secrets that have a config file', async () => {
+      vi.useRealTimers();
+      const clientCredentials = await authorizeCLI('apps:write', testApp);
+      const { AppOAuth2Secret, AppSamlSecret, AppServiceSecret, AppVariable } = await getAppDB(
+        app.id,
+      );
+      await AppVariable.create({ name: 'old-variable', value: 'old' });
+      await AppServiceSecret.create({
+        name: 'old-service',
+        urlPatterns: 'http://localhost',
+        authenticationMethod: 'query-parameter',
+        identifier: 'key',
+        secret: 'old',
+      });
+      await AppSamlSecret.create({
+        name: 'old-saml',
+        icon: '',
+        entityId: 'http://localhost',
+        ssoUrl: 'http://localhost',
+        idpCertificate: 'certificate',
+        spCertificate: 'certificate',
+        spPrivateKey: 'key',
+        spPublicKey: 'key',
+      });
+      await AppOAuth2Secret.create({
+        name: 'old-oauth2',
+        icon: '',
+        authorizationUrl: 'http://localhost',
+        tokenUrl: 'http://localhost',
+        clientId: 'id',
+        clientSecret: 'secret',
+        scope: 'openid',
+      });
+      const path = await mkdtemp(join(tmpdir(), 'app-config-'));
+      try {
+        await cp(resolveFixture('apps/test'), path, { recursive: true });
+        // The config directory has no variables.json and no oauth2.json
+        await rm(join(path, 'config'), { recursive: true });
+        await mkdir(join(path, 'config', 'secrets'), { recursive: true });
+        await writeFile(
+          join(path, 'config', 'secrets', 'service.json'),
+          JSON.stringify([
+            {
+              name: 'new-service',
+              urlPatterns: 'http://localhost',
+              authenticationMethod: 'query-parameter',
+              identifier: 'key',
+              secret: 'new',
+            },
+          ]),
+        );
+        await writeFile(join(path, 'config', 'secrets', 'saml.json'), '[]');
+
+        await updateApp({
+          id: app.id,
+          path,
+          remote: testApp.defaults.baseURL!,
+          clientCredentials,
+          // Required defaults
+          visibility: 'unlisted',
+          iconBackground: '#ffffff',
+          force: false,
+        });
+      } finally {
+        await rm(path, { recursive: true, force: true });
+        vi.useFakeTimers();
+      }
+
+      const appDB = await getAppDB(app.id);
+      expect({
+        variables: (await appDB.AppVariable.findAll()).map(({ name }) => name),
+        service: (await appDB.AppServiceSecret.findAll()).map(({ name }) => name),
+        saml: (await appDB.AppSamlSecret.findAll()).map(({ name }) => name),
+        oauth2: (await appDB.AppOAuth2Secret.findAll()).map(({ name }) => name),
+      }).toStrictEqual({
+        variables: ['old-variable'],
+        service: ['new-service'],
+        saml: [],
+        oauth2: ['old-oauth2'],
+      });
+    });
+
+    it('should update login secrets by name and keep the app member links', async () => {
+      vi.useRealTimers();
+      const clientCredentials = await authorizeCLI('apps:write', testApp);
+      const {
+        AppMember,
+        AppOAuth2Authorization,
+        AppOAuth2Secret,
+        AppSamlAuthorization,
+        AppSamlSecret,
+      } = await getAppDB(app.id);
+      const oauth2Secret = {
+        icon: 'redhat',
+        authorizationUrl: 'http://localhost',
+        tokenUrl: 'http://localhost',
+        userInfoUrl: 'http://localhost',
+        clientId: 'id',
+        clientSecret: 'secret',
+        scope: 'openid',
+      };
+      const samlSecret = {
+        icon: 'redhat',
+        entityId: 'http://localhost',
+        ssoUrl: 'http://localhost',
+        idpCertificate: 'certificate',
+      };
+      const spKeys = { spCertificate: 'certificate', spPrivateKey: 'key', spPublicKey: 'key' };
+      const keptOAuth2 = await AppOAuth2Secret.create({
+        ...oauth2Secret,
+        name: 'kept',
+        remapper: [{ prop: 'email' }],
+      });
+      await AppOAuth2Secret.create({ ...oauth2Secret, name: 'removed' });
+      const keptSaml = await AppSamlSecret.create({
+        ...samlSecret,
+        ...spKeys,
+        name: 'kept',
+        emailVerifiedAttribute: 'email_verified',
+        nameAttribute: 'name',
+        objectIdAttribute: 'oid',
+      });
+      await AppSamlSecret.create({ ...samlSecret, ...spKeys, name: 'removed' });
+      const member = await AppMember.create({ email: 'member@example.com', role: 'Reader' });
+      await AppOAuth2Authorization.create({
+        AppOAuth2SecretId: keptOAuth2.id,
+        AppMemberId: member.id,
+        email: member.email,
+        accessToken: 'token',
+        sub: 'oauth2-subject',
+      });
+      await AppSamlAuthorization.create({
+        AppSamlSecretId: keptSaml.id,
+        AppMemberId: member.id,
+        email: member.email,
+        nameId: 'saml-subject',
+      });
+      process.env.TEST_KEPT_OAUTH2_CLIENT_ID = 'new-id';
+      const path = await mkdtemp(join(tmpdir(), 'app-config-'));
+      try {
+        await cp(resolveFixture('apps/test'), path, { recursive: true });
+        await rm(join(path, 'config'), { recursive: true });
+        await mkdir(join(path, 'config', 'secrets'), { recursive: true });
+        await writeFile(
+          join(path, 'config', 'secrets', 'oauth2.json'),
+          JSON.stringify([
+            { ...oauth2Secret, name: 'kept', clientId: '{{ TEST_KEPT_OAUTH2_CLIENT_ID }}' },
+            { ...oauth2Secret, name: 'added' },
+          ]),
+        );
+        await writeFile(
+          join(path, 'config', 'secrets', 'saml.json'),
+          JSON.stringify([
+            { ...samlSecret, name: 'kept', idpCertificate: 'new-certificate' },
+            { ...samlSecret, name: 'added' },
+          ]),
+        );
+
+        await updateApp({
+          id: app.id,
+          path,
+          remote: testApp.defaults.baseURL!,
+          clientCredentials,
+          // Required defaults
+          visibility: 'unlisted',
+          iconBackground: '#ffffff',
+          force: false,
+        });
+      } finally {
+        await rm(path, { recursive: true, force: true });
+        vi.useFakeTimers();
+      }
+
+      const appDB = await getAppDB(app.id);
+      expect({
+        oauth2: (await appDB.AppOAuth2Secret.findAll({ order: [['id', 'ASC']] })).map(
+          ({ clientId, id, name, remapper }) => ({ clientId, id, name, remapper }),
+        ),
+        oauth2Links: (await appDB.AppOAuth2Authorization.findAll()).map(
+          ({ AppMemberId, AppOAuth2SecretId }) => ({ AppMemberId, AppOAuth2SecretId }),
+        ),
+        saml: (await appDB.AppSamlSecret.findAll({ order: [['id', 'ASC']] })).map(
+          ({
+            emailVerifiedAttribute,
+            id,
+            idpCertificate,
+            name,
+            nameAttribute,
+            objectIdAttribute,
+          }) => ({
+            emailVerifiedAttribute,
+            id,
+            idpCertificate,
+            name,
+            nameAttribute,
+            objectIdAttribute,
+          }),
+        ),
+        samlLinks: (await appDB.AppSamlAuthorization.findAll()).map(
+          ({ AppMemberId, AppSamlSecretId }) => ({ AppMemberId, AppSamlSecretId }),
+        ),
+      }).toStrictEqual({
+        oauth2: [
+          { clientId: 'new-id', id: keptOAuth2.id, name: 'kept', remapper: null },
+          { clientId: 'id', id: expect.any(Number), name: 'added', remapper: null },
+        ],
+        oauth2Links: [{ AppMemberId: member.id, AppOAuth2SecretId: keptOAuth2.id }],
+        saml: [
+          {
+            emailVerifiedAttribute: null,
+            id: keptSaml.id,
+            idpCertificate: 'new-certificate',
+            name: 'kept',
+            nameAttribute: null,
+            objectIdAttribute: null,
+          },
+          {
+            emailVerifiedAttribute: null,
+            id: expect.any(Number),
+            idpCertificate: 'certificate',
+            name: 'added',
+            nameAttribute: null,
+            objectIdAttribute: null,
+          },
+        ],
+        samlLinks: [{ AppMemberId: member.id, AppSamlSecretId: keptSaml.id }],
+      });
+    });
+
+    it('should pair login secrets that share a name in order of creation', async () => {
+      vi.useRealTimers();
+      const clientCredentials = await authorizeCLI('apps:write', testApp);
+      const { AppOAuth2Secret } = await getAppDB(app.id);
+      const oauth2Secret = {
+        name: 'shared',
+        icon: 'redhat',
+        authorizationUrl: 'http://localhost',
+        tokenUrl: 'http://localhost',
+        userInfoUrl: 'http://localhost',
+        clientSecret: 'secret',
+        scope: 'openid',
+      };
+      const first = await AppOAuth2Secret.create({ ...oauth2Secret, clientId: 'first' });
+      const second = await AppOAuth2Secret.create({ ...oauth2Secret, clientId: 'second' });
+      // Without an order, Postgres lists an updated row after the others, so the first comes last.
+      await first.update({ scope: 'email' });
+      const path = await mkdtemp(join(tmpdir(), 'app-config-'));
+      try {
+        await cp(resolveFixture('apps/test'), path, { recursive: true });
+        await rm(join(path, 'config'), { recursive: true });
+        await mkdir(join(path, 'config', 'secrets'), { recursive: true });
+        await writeFile(
+          join(path, 'config', 'secrets', 'oauth2.json'),
+          JSON.stringify([
+            { ...oauth2Secret, clientId: 'one' },
+            { ...oauth2Secret, clientId: 'two' },
+          ]),
+        );
+
+        await updateApp({
+          id: app.id,
+          path,
+          remote: testApp.defaults.baseURL!,
+          clientCredentials,
+          // Required defaults
+          visibility: 'unlisted',
+          iconBackground: '#ffffff',
+          force: false,
+        });
+      } finally {
+        await rm(path, { recursive: true, force: true });
+        vi.useFakeTimers();
+      }
+
+      const appDB = await getAppDB(app.id);
+      expect(
+        (await appDB.AppOAuth2Secret.findAll({ order: [['id', 'ASC']] })).map(
+          ({ clientId, id }) => ({ clientId, id }),
+        ),
+      ).toStrictEqual([
+        { clientId: 'one', id: first.id },
+        { clientId: 'two', id: second.id },
+      ]);
+    });
+
     it('should update an app with `app.locked` set to `fullLock` if force is specified', async () => {
       await app.update({ locked: 'fullLock' });
       const clientCredentials = await authorizeCLI('apps:write', testApp);
@@ -3117,6 +3569,9 @@ describe('app', () => {
           "notFound": {
             "organization": "testorganization",
           },
+          "production": {
+            "domain": "app.example.com",
+          },
           "resolve": {
             "id": 5,
             "remote": "http://localhost:5555",
@@ -3339,26 +3794,37 @@ describe('app', () => {
   });
 
   describe('writeAppMessages', () => {
+    let appPath: string;
+
+    beforeEach(async () => {
+      appPath = join(await mkdtemp(join(tmpdir(), 'appsemble-messages-')), 'test-messages');
+      await cp(resolveFixture('apps/test-messages'), appPath, { recursive: true });
+    });
+
+    afterEach(async () => {
+      await rm(join(appPath, '..'), { recursive: true, force: true });
+    });
+
+    async function readMessages(language: string): Promise<unknown> {
+      return JSON.parse(await readFile(join(appPath, 'i18n', `${language}.json`), 'utf8'));
+    }
+
     it('should extract messages from app-definition and write to file in i18n directory', async () => {
-      const initialMessages = await readFixture('apps/test-messages/i18n/nl.json');
-      expect(JSON.parse(String(initialMessages))).toMatchObject({
+      expect(await readMessages('nl')).toMatchObject({
         app: {},
       });
-      await writeAppMessages(resolveFixture('apps/test-messages'), ['nl'], [], 'json');
-      const messages = JSON.parse(String(await readFixture('apps/test-messages/i18n/nl.json')));
-      expect(messages).toMatchObject({
+      await writeAppMessages(appPath, ['nl'], [], 'json');
+      expect(await readMessages('nl')).toMatchObject({
         app: {
           description: '',
           name: '',
           'pages.test-page': '',
         },
       });
-      await writeFile(resolveFixture('apps/test-messages/i18n/nl.json'), initialMessages);
     });
 
     it('should not delete the email messages', async () => {
-      const initialMessages = await readFixture('apps/test-messages/i18n/en.json');
-      expect(JSON.parse(String(initialMessages))).toMatchObject({
+      expect(await readMessages('en')).toMatchObject({
         app: {
           'emails.appInvite.body': 'test invite body',
           description: '',
@@ -3366,9 +3832,8 @@ describe('app', () => {
           'pages.test-page': 'Test Page',
         },
       });
-      await writeAppMessages(resolveFixture('apps/test-messages'), ['en'], [], 'json');
-      const messages = JSON.parse(String(await readFixture('apps/test-messages/i18n/en.json')));
-      expect(messages).toMatchObject({
+      await writeAppMessages(appPath, ['en'], [], 'json');
+      expect(await readMessages('en')).toMatchObject({
         app: {
           'emails.appInvite.body': 'test invite body',
           description: '',
@@ -3376,31 +3841,26 @@ describe('app', () => {
           'pages.test-page': 'Test Page',
         },
       });
-      await writeFile(resolveFixture('apps/test-messages/i18n/en.json'), initialMessages);
     });
 
     it('should throw if the language file does not exist', async () => {
-      await expect(() =>
-        writeAppMessages(resolveFixture('apps/test-messages'), ['hr'], [], 'json'),
-      ).rejects.toThrow('Missing translations file');
+      await expect(() => writeAppMessages(appPath, ['hr'], [], 'json')).rejects.toThrow(
+        'Missing translations file',
+      );
     });
 
     it('should throw if there are empty messages in a verified file', async () => {
-      const initialMessages = JSON.parse(
-        String(await readFixture('apps/test-messages/i18n/nl.json')),
-      );
-      expect(initialMessages).toMatchObject({
+      expect(await readMessages('nl')).toMatchObject({
         app: {},
       });
-      await expect(() =>
-        writeAppMessages(resolveFixture('apps/test-messages'), ['nl'], ['nl'], 'json'),
-      ).rejects.toThrow('Missing translation');
+      await expect(() => writeAppMessages(appPath, ['nl'], ['nl'], 'json')).rejects.toThrow(
+        'Missing translation',
+      );
     });
 
     it('should not require route segments in a verified file', async () => {
-      const initialMessages = await readFixture('apps/test-messages/i18n/nl.json');
       await writeFile(
-        resolveFixture('apps/test-messages/i18n/nl.json'),
+        join(appPath, 'i18n', 'nl.json'),
         JSON.stringify({
           app: {
             description: 'Dutch description',
@@ -3410,13 +3870,8 @@ describe('app', () => {
           },
         }),
       );
-      try {
-        await writeAppMessages(resolveFixture('apps/test-messages'), ['nl'], ['nl'], 'json');
-        const messages = JSON.parse(String(await readFixture('apps/test-messages/i18n/nl.json')));
-        expect(messages).toMatchObject({ app: { 'routes.Login': '' } });
-      } finally {
-        await writeFile(resolveFixture('apps/test-messages/i18n/nl.json'), initialMessages);
-      }
+      await writeAppMessages(appPath, ['nl'], ['nl'], 'json');
+      expect(await readMessages('nl')).toMatchObject({ app: { 'routes.Login': '' } });
     });
 
     it('should throw if app definition does not exist in the app folder', async () => {

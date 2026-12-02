@@ -4,7 +4,12 @@ import { bufferParser, jsonParser, bodyParser as koaBodyParser } from 'koas-body
 import { type Plugin } from 'koas-core';
 import { serializer as koaSerializer } from 'koas-serializer';
 
-import { csvParser, streamParser, xWwwFormUrlencodedParser } from './parsers.js';
+import {
+  createStreamParser,
+  csvParser,
+  type UploadResolver,
+  xWwwFormUrlencodedParser,
+} from './parsers.js';
 
 function serializer(): Plugin {
   return koaSerializer({
@@ -17,14 +22,21 @@ function serializer(): Plugin {
   });
 }
 
-function bodyParser(): Plugin {
+interface BodyParserOptions {
+  /**
+   * Resolves the ID of a finished upload, sent in place of a file part.
+   */
+  resolveUpload?: UploadResolver;
+}
+
+function bodyParser({ resolveUpload }: BodyParserOptions = {}): Plugin {
   return koaBodyParser({
     ignore: ['acceptPayment', 'acceptAppPayment'],
     parsers: {
       'application/scim+json': jsonParser,
       'application/x-www-form-urlencoded': xWwwFormUrlencodedParser,
       'text/csv': csvParser,
-      'multipart/form-data': streamParser,
+      'multipart/form-data': createStreamParser(resolveUpload),
       '*/*': bufferParser,
     },
   });

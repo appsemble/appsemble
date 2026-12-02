@@ -7,6 +7,7 @@ import { isDeepStrictEqual } from 'node:util';
 import { type Context, type Middleware } from 'koa';
 
 import {
+  assertKoaCondition,
   getResourceDefinition,
   getSingleGroupId,
   type Options,
@@ -58,6 +59,8 @@ export function createCreateAppResourceController(options: Options): Middleware 
       context: ctx,
       query: { attributes: ['id', 'demoMode', 'definition'], where: { id: appId } },
     });
+
+    assertKoaCondition(app != null, ctx, 404, 'App not found');
 
     await checkAppPermissions({
       context: ctx,

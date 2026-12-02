@@ -3,6 +3,7 @@ export const {
   appControllerCode,
   appControllerImplementations,
   appUpdated,
+  assetIds,
   blockManifests,
   definition,
   demoMode,
@@ -10,7 +11,6 @@ export const {
   displayInstallationPrompt,
   e2e,
   enableSelfRegistration,
-  iconAssetIds,
   id: appId,
   languages,
   logins,
@@ -25,6 +25,7 @@ export const {
   staticAssets,
   supportedLanguages,
   totp,
+  uploadChunkSize,
   vapidPublicKey,
 } = window.settings;
 // @ts-expect-error This is intentional

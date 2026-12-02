@@ -15,3 +15,4 @@ Compose.
 - [Docker compose](/docs/deployment/docker-compose)
 - [Helm](/docs/deployment/helm)
 - [PostgreSQL](/docs/deployment/postgresql)
+- [Inherited app settings](/docs/deployment/app-settings)

@@ -12,6 +12,7 @@ can come in the form of app variables or app secrets.
   - [Saml secrets](#saml-secrets)
   - [SSL secrets](#ssl-secrets)
   - [SCIM secrets](#scim-secrets)
+  - [Incomplete secrets](#incomplete-secrets)
 - [Defining config in code](#defining-config-in-code)
 - [Defining config in the studio](#defining-config-in-the-studio)
 
@@ -37,6 +38,23 @@ object.from:
 
 ### [SCIM secrets](../guides/scim.md)
 
+### Incomplete secrets
+
+A service secret, an OAuth2 secret or the SCIM configuration can exist without its credential (the
+service secret value, the OAuth2 client secret or the SCIM token). Such a secret is incomplete, and
+the app can't use it until it has a value:
+
+- A request action that needs an incomplete service secret, including the client certificate that an
+  OAuth client credentials secret uses, fails with `503 Service Unavailable`.
+- The app hides the login button of an incomplete OAuth2 secret, and a login with it fails with
+  `503 Service Unavailable`.
+- SCIM requests fail with `401 Unauthorized`.
+
+Studio lists the incomplete secrets at the top of the app pages, the SCIM token only while SCIM is
+enabled. Set a value on the secrets page to complete a secret. The API returns the same list from
+`GET /api/apps/{appId}/warnings`, and marks incomplete service and OAuth2 secrets with
+`incomplete: true`.
+
 ## Defining config in code
 
 From version `0.27.12` onwards, app variables and secrets can be defined in the `config` directory
@@ -47,6 +65,11 @@ sensitive values, the pattern `{{ SECRET_VALUE }}` can be used and the value wil
 
 Variables and secrets defined in the config directory will automatically be created or updated when
 publishing or updating an app with the `appsemble app publish` and `appsemble app update` commands.
+
+OAuth2 and SAML secrets are matched by name. A secret with the same name is updated in place, so app
+members keep their linked login and the SAML identity provider keeps the same ACS URL. Names that
+are new get a new secret, and secrets with a name that is no longer in the file are deleted. Secrets
+that share a name are matched in file order with the existing ones in order of creation.
 
 ### Examples
 
@@ -151,4 +174,5 @@ generic secret names must be unique for the variable and secret remappers to wor
 App variables and secrets can be configured in the corresponding pages in the Appsemble studio.
 
 When cloning a template app, app variables and secrets will be copied to the new app without their
-secret values.
+secret values. The copied service and OAuth2 secrets and the SCIM token are
+[incomplete](#incomplete-secrets) until they get a value.

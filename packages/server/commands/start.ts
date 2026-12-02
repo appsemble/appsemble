@@ -27,30 +27,6 @@ export const description = 'Start the Appsemble server';
 
 export function builder(yargs: Argv): Argv {
   return databaseBuilder(yargs)
-    .option('smtp-host', {
-      desc: 'The host of the SMTP server to connect to.',
-    })
-    .option('smtp-port', {
-      desc: 'The port of the SMTP server to connect to.',
-      type: 'number',
-    })
-    .option('smtp-secure', {
-      desc: 'Use TLS when connecting to the SMTP server.',
-      type: 'boolean',
-      default: false,
-    })
-    .option('smtp-user', {
-      desc: 'The user to use to login to the SMTP server.',
-      implies: ['smtp-pass', 'smtp-from'],
-    })
-    .option('smtp-pass', {
-      desc: 'The password to use to login to the SMTP server.',
-      implies: ['smtp-user', 'smtp-from'],
-    })
-    .option('smtp-from', {
-      desc: 'The address to use when sending emails.',
-      implies: ['smtp-user', 'smtp-pass'],
-    })
     .option('google-client-id', {
       desc: 'The application key to be used for Google OAuth2.',
       implies: ['google-client-secret'],
@@ -75,6 +51,9 @@ export function builder(yargs: Argv): Argv {
       desc: 'The secret key to be used for GitLab OAuth2.',
       implies: ['gitlab-client-id'],
     })
+    .option('organization-sso-issuers', {
+      desc: 'Comma separated OpenID Connect issuers which organization owners may configure for single sign-on in Studio.',
+    })
     .option('stripe-api-secret-key', {
       desc: 'The API key for stripe.',
     })
@@ -86,7 +65,7 @@ export function builder(yargs: Argv): Argv {
       required: true,
     })
     .option('sentry-allowed-domains', {
-      desc: 'Domains for apps where Sentry integration should be injected if Sentry is configured. Comma separated domains and wildcards are allowed.',
+      desc: 'Domains on which Studio, and apps that use the server value of their Sentry DSN, report to Sentry. Comma separated domains and wildcards are allowed.',
       default: '*',
     })
     .option('disable-registration', {
@@ -160,6 +139,16 @@ export function builder(yargs: Argv): Argv {
       desc: 'The default security contact email for reporting security vulnerabilities.',
       default: 'security@appsemble.com',
     })
+    .option('upload-chunk-size', {
+      desc: 'The size in bytes of the chunks in which clients send large files, and of the parts in which the server stages them in S3.',
+      type: 'number',
+      default: 8 * 1024 * 1024,
+    })
+    .option('upload-max-size', {
+      desc: 'The largest file in bytes a client may send in chunks.',
+      type: 'number',
+      default: 1024 * 1024 * 1024,
+    })
     .option('valkey-host', {
       desc: 'The host of the Valkey server. If not specified, Valkey features will be disabled.',
     })
@@ -228,6 +217,14 @@ export async function handler({ webpackConfigs }: AdditionalArguments = {}): Pro
   app.on('error', (err, ctx: Context) => {
     if (err.expose) {
       // It is thrown by `ctx.throw()` or `ctx.assert()`.
+      return;
+    }
+    if (
+      err.headerSent &&
+      (err.code === 'ERR_STREAM_PREMATURE_CLOSE' ||
+        (err.syscall && ['ECONNRESET', 'EPIPE'].includes(err.code)))
+    ) {
+      // The client closed the connection while the response was being sent.
       return;
     }
     logger.error(err);

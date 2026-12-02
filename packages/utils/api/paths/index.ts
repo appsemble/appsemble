@@ -26,9 +26,13 @@ import { pathItems as appsAppIdAuthTotpVerifySetup } from './apps/appId/auth/tot
 import { pathItems as appsAppIdBroadcast } from './apps/appId/broadcast.js';
 import { pathItems as appsAppIdClonableAssets } from './apps/appId/clonable-assets.js';
 import { pathItems as appsAppIdClonableResources } from './apps/appId/clonable-resources.js';
+import { pathItems as appsAppIdDatabase } from './apps/appId/database.js';
 import { pathItems as appsAppIdDemoGroups } from './apps/appId/demo-groups.js';
 import { pathItems as appsAppIdDemoMembers } from './apps/appId/demo-members.js';
 import { pathItems as appsAppIdEmail } from './apps/appId/email.js';
+import { pathItems as appsAppIdLoginProvider } from './apps/appId/loginProvider.js';
+import { pathItems as appsAppIdLoginProviderLogin } from './apps/appId/loginProvider/login.js';
+import { pathItems as appsAppIdLoginProviderVerify } from './apps/appId/loginProvider/verify.js';
 import { pathItems as appsAppIdExport } from './apps/appId/export.js';
 import { pathItems as groupInvitesTokenRespond } from './apps/appId/group-invites/token/respond.js';
 import { pathItems as groupInvitesToken } from './apps/appId/group-invites/token.js';
@@ -49,6 +53,7 @@ import { pathItems as appsAppIdMaskableIcon } from './apps/appId/maskableIcon.js
 import { pathItems as appsAppIdAppMembersAppMemberIdPicture } from './apps/appId/members/appMemberId/picture.js';
 import { pathItems as appsAppIdAppMembersAppMemberIdProperties } from './apps/appId/members/appMemberId/properties.js';
 import { pathItems as appsAppIdAppMembersAppMemberIdRole } from './apps/appId/members/appMemberId/role.js';
+import { pathItems as appsAppIdAppMembersAppMemberIdTotp } from './apps/appId/members/appMemberId/totp.js';
 import { pathItems as appsAppIdAppMembersAppMemberId } from './apps/appId/members/appMemberId.js';
 import { pathItems as appsAppIdMembersCurrentGroups } from './apps/appId/members/current/groups.js';
 import { pathItems as appsAppIdMembersCurrentLink } from './apps/appId/members/current/link.js';
@@ -75,6 +80,7 @@ import { pathItems as appsAppIdResources } from './apps/appId/resources.js';
 import { pathItems as appsAppIdSamlSecretIdAcs } from './apps/appId/saml/secretId/acs.js';
 import { pathItems as appsAppIdSamlSecretIdAuthn } from './apps/appId/saml/secretId/authn.js';
 import { pathItems as appsAppIdSamlAppSamlSecretIdMetadataXml } from './apps/appId/saml/secretId/metadata.js';
+import { pathItems as appsAppIdSentry } from './apps/appId/sentry.js';
 import { pathItems as appsAppIdScimResourceTypesResourceTypeId } from './apps/appId/scim/resource-types/resourceTypeId.js';
 import { pathItems as appsAppIdScimResourceTypes } from './apps/appId/scim/resource-types.js';
 import { pathItems as appsAppIdScimSchemasSchemaId } from './apps/appId/scim/schemas/schemaId.js';
@@ -86,6 +92,8 @@ import { pathItems as appsAppIdScreenshotsScreenshotId } from './apps/appId/scre
 import { pathItems as appsAppIdScreenshots } from './apps/appId/screenshots.js';
 import { pathItems as appsAppIdSecretsOAuth2SecretIdVerify } from './apps/appId/secrets/oauth2/secretId/verify.js';
 import { pathItems as appsAppIdSecretsOAuth2SecretId } from './apps/appId/secrets/oauth2/secretId.js';
+import { pathItems as appsAppIdSecretsOAuth2TestConnection } from './apps/appId/secrets/oauth2/testConnection.js';
+import { pathItems as appsAppIdSecretsOAuth2TestLogin } from './apps/appId/secrets/oauth2/testLogin.js';
 import { pathItems as appsAppIdSecretsOAuth2 } from './apps/appId/secrets/oauth2.js';
 import { pathItems as appsAppIdSecretsSamlSecretId } from './apps/appId/secrets/saml/secretId.js';
 import { pathItems as appsAppIdSecretsSaml } from './apps/appId/secrets/saml.js';
@@ -101,13 +109,17 @@ import { pathItems as appsAppIdStyleBlockOrganizationIdBLockId } from './apps/ap
 import { pathItems as appsAppIdStyleCore } from './apps/appId/style/core.js';
 import { pathItems as appsAppIdStyleShared } from './apps/appId/style/shared.js';
 import { pathItems as appsAppIdSubscriptions } from './apps/appId/subscriptions.js';
+import { pathItems as appsAppIdUploadsUploadId } from './apps/appId/uploads/uploadId.js';
+import { pathItems as appsAppIdUploads } from './apps/appId/uploads.js';
 import { pathItems as appsAppIdVariablesAppVariableId } from './apps/appId/variables/variableId.js';
 import { pathItems as appsAppIdVariables } from './apps/appId/variables.js';
+import { pathItems as appsAppIdWarnings } from './apps/appId/warnings.js';
 import { pathItems as appsAppIdWebhooksWebhookName } from './apps/appId/webhooks/webhookName.js';
 import { pathItems as appsAppId } from './apps/appId.js';
 import { pathItems as apps } from './apps.js';
 import { pathItems as appTemplates } from './appTemplates.js';
 import { pathItems as authEmailLogin } from './auth/email/login.js';
+import { pathItems as authEmailDiscover } from './auth/email/discover.js';
 import { pathItems as authEmailPatchPassword } from './auth/email/patchPassword.js';
 import { pathItems as authEmailRegister } from './auth/email/register.js';
 import { pathItems as authEmailRequestPasswordReset } from './auth/email/requestResetPassword.js';
@@ -141,6 +153,14 @@ import { pathItems as organizationsOrganizationIdInvites } from './organizations
 import { pathItems as organizationsOrganizationIdMembersMemberIdRole } from './organizations/organizationId/members/memberId/role.js';
 import { pathItems as organizationsOrganizationIdMembersMemberId } from './organizations/organizationId/members/memberId.js';
 import { pathItems as organizationsOrganizationIdMembers } from './organizations/organizationId/members.js';
+import { pathItems as organizationsOrganizationIdServiceAccountsClientId } from './organizations/organizationId/serviceAccounts/clientId.js';
+import { pathItems as organizationsOrganizationIdServiceAccounts } from './organizations/organizationId/serviceAccounts.js';
+import { pathItems as organizationsOrganizationIdSso } from './organizations/organizationId/sso.js';
+import { pathItems as organizationsOrganizationIdSsoDomains } from './organizations/organizationId/sso/domains.js';
+import { pathItems as organizationsOrganizationIdSsoDomainsDomain } from './organizations/organizationId/sso/domains/domain.js';
+import { pathItems as organizationsOrganizationIdSsoLogin } from './organizations/organizationId/sso/login.js';
+import { pathItems as organizationsOrganizationIdSsoCallback } from './organizations/organizationId/sso/callback.js';
+import { pathItems as authLogout } from './auth/logout.js';
 import { pathItems as organizationsOrganizationIdOrganizationSubscriptionPrice } from './organizations/organizationId/organizationSubscriptionPrice.js';
 import { pathItems as organizationsOrganizationIdOrganizationSubscription } from './organizations/organizationId/subscription.js';
 import { pathItems as organizationsOrganizationId } from './organizations/organizationId.js';
@@ -161,6 +181,8 @@ import { pathItems as usersCurrentApps } from './users/current/apps.js';
 import { pathItems as usersCurrentAuthOAuth2AppsAppIdConsentAgree } from './users/current/auth/oauth2/apps/appId/consent/agree.js';
 import { pathItems as usersCurrentAuthOAuth2AppsAppIdConsentVerify } from './users/current/auth/oauth2/apps/appId/consent/verify.js';
 import { pathItems as usersCurrentAuthOauth2Authorizations } from './users/current/auth/oauth2/authorizations.js';
+import { pathItems as usersCurrentAuthOidcIdentities } from './users/current/auth/oidc/identities.js';
+import { pathItems as usersCurrentAuthOidcIdentity } from './users/current/auth/oidc/identities/identityId.js';
 import { pathItems as usersCurrentAuthOAuth2ClientCredentialsClientId } from './users/current/auth/oauth2/clientCredentials/clientId.js';
 import { pathItems as usersCurrentAuthOAuth2ClientCredentials } from './users/current/auth/oauth2/clientCredentials.js';
 import { pathItems as usersCurrentEmails } from './users/current/emails.js';
@@ -185,6 +207,7 @@ export const paths = {
   '/api/apps/{appId}/app-members/{appMemberId}/properties':
     appsAppIdAppMembersAppMemberIdProperties,
   '/api/apps/{appId}/app-members/{appMemberId}/role': appsAppIdAppMembersAppMemberIdRole,
+  '/api/apps/{appId}/app-members/{appMemberId}/totp': appsAppIdAppMembersAppMemberIdTotp,
   '/api/apps/{appId}/app-members/{appMemberId}': appsAppIdAppMembersAppMemberId,
   '/api/apps/{appId}/actions/{path}': appsAppIdActionsPath,
   '/api/apps/{appId}/clonable-assets': appsAppIdClonableAssets,
@@ -196,9 +219,13 @@ export const paths = {
   '/api/apps/{appId}/assets/{assetId}': appsAppIdAssetsAssetId,
   '/api/apps/{appId}/assets': appsAppIdAssets,
   '/api/apps/{appId}/broadcast': appsAppIdBroadcast,
+  '/api/apps/{appId}/database': appsAppIdDatabase,
   '/api/apps/{appId}/demo-groups': appsAppIdDemoGroups,
   '/api/apps/{appId}/demo-members': appsAppIdDemoMembers,
   '/api/apps/{appId}/email': appsAppIdEmail,
+  '/api/apps/{appId}/login-provider/login': appsAppIdLoginProviderLogin,
+  '/api/apps/{appId}/login-provider/verify': appsAppIdLoginProviderVerify,
+  '/api/apps/{appId}/login-provider': appsAppIdLoginProvider,
   '/api/undelivered-emails': undeliveredEmails,
   '/api/apps/{appId}/payment': appsAppIdPayments,
   '/api/apps/{appId}/accept-payment': acceptAppPayment,
@@ -220,6 +247,7 @@ export const paths = {
   '/api/apps/{appId}/ratings': appsAppIdRatings,
   '/api/apps/{appId}/readmes/{readmeId}': appsAppIdReadmesReadmeId,
   '/api/apps/{appId}/reseed': appsAppIdReseed,
+  '/api/apps/{appId}/sentry': appsAppIdSentry,
   // XXX: Temporary workaround until this is fixed in Koas
   // See https://gitlab.com/remcohaszing/koas/-/issues/2
   '/api/apps/{appId}/resources/{resourceType}/\\$count': appsAppIdResourcesResourceType$Count,
@@ -252,6 +280,9 @@ export const paths = {
   '/api/apps/{appId}/screenshots': appsAppIdScreenshots,
   '/api/apps/{appId}/secrets/oauth2/{appOAuth2SecretId}/verify':
     appsAppIdSecretsOAuth2SecretIdVerify,
+  // These precede the secret ID template, which would match them as well.
+  '/api/apps/{appId}/secrets/oauth2/test-connection': appsAppIdSecretsOAuth2TestConnection,
+  '/api/apps/{appId}/secrets/oauth2/test-login': appsAppIdSecretsOAuth2TestLogin,
   '/api/apps/{appId}/secrets/oauth2/{appOAuth2SecretId}': appsAppIdSecretsOAuth2SecretId,
   '/api/apps/{appId}/secrets/oauth2': appsAppIdSecretsOAuth2,
   '/api/apps/{appId}/secrets/saml/{appSamlSecretId}': appsAppIdSecretsSamlSecretId,
@@ -269,8 +300,11 @@ export const paths = {
   '/api/apps/{appId}/style/core': appsAppIdStyleCore,
   '/api/apps/{appId}/style/shared': appsAppIdStyleShared,
   '/api/apps/{appId}/subscriptions': appsAppIdSubscriptions,
+  '/api/apps/{appId}/uploads/{uploadId}': appsAppIdUploadsUploadId,
+  '/api/apps/{appId}/uploads': appsAppIdUploads,
   '/api/apps/{appId}/variables/{appVariableId}': appsAppIdVariablesAppVariableId,
   '/api/apps/{appId}/variables': appsAppIdVariables,
+  '/api/apps/{appId}/warnings': appsAppIdWarnings,
   '/api/apps/{appId}/webhooks/{webhookName}': appsAppIdWebhooksWebhookName,
   '/api/apps/{appId}': appsAppId,
   '/api/apps/{appId}/auth/email/login': appsAppIdAuthEmailLogin,
@@ -289,6 +323,7 @@ export const paths = {
   '/api/apps': apps,
   '/api/app-templates': appTemplates,
   '/api/auth/email/login': authEmailLogin,
+  '/api/auth/email/discover': authEmailDiscover,
   '/api/auth/email/register': authEmailRegister,
   '/api/auth/email/reset-password': authEmailResetPassword,
   '/api/auth/email/patch-password': authEmailPatchPassword,
@@ -298,6 +333,7 @@ export const paths = {
   '/api/auth/oauth2/authorizations/connect': authOAuth2AuthorizationsConnect,
   '/api/auth/oauth2/authorizations/register': authOAuth2AuthorizationsRegister,
   '/api/auth/refresh-token': authRefreshToken,
+  '/api/auth/logout': authLogout,
   '/api/blocks/@{organizationId}/{blockId}': blocksOrganizationIdBlockId,
   '/api/blocks/@{organizationId}/{blockId}/versions': blocksOrganizationIdBlockIdVersions,
   '/api/blocks/@{organizationId}/{blockId}/versions/list': blocksOrganizationIdBlockIdVersionsList,
@@ -330,6 +366,16 @@ export const paths = {
   '/api/organizations/{organizationId}/members/{organizationMemberId}':
     organizationsOrganizationIdMembersMemberId,
   '/api/organizations/{organizationId}/members': organizationsOrganizationIdMembers,
+  '/api/organizations/{organizationId}/service-accounts/{clientId}':
+    organizationsOrganizationIdServiceAccountsClientId,
+  '/api/organizations/{organizationId}/service-accounts':
+    organizationsOrganizationIdServiceAccounts,
+  '/api/organizations/{organizationId}/sso/login': organizationsOrganizationIdSsoLogin,
+  '/api/organizations/{organizationId}/sso/callback': organizationsOrganizationIdSsoCallback,
+  '/api/organizations/{organizationId}/sso': organizationsOrganizationIdSso,
+  '/api/organizations/{organizationId}/sso/domains': organizationsOrganizationIdSsoDomains,
+  '/api/organizations/{organizationId}/sso/domains/{domain}':
+    organizationsOrganizationIdSsoDomainsDomain,
   '/api/organizations/{organizationId}/subscription':
     organizationsOrganizationIdOrganizationSubscription,
   '/api/organizations/{organizationId}/subscription/price':
@@ -360,6 +406,8 @@ export const paths = {
   '/api/users/current/auth/oauth2/apps/{appId}/consent/verify':
     usersCurrentAuthOAuth2AppsAppIdConsentVerify,
   '/api/users/current/auth/oauth2/authorizations': usersCurrentAuthOauth2Authorizations,
+  '/api/users/current/auth/oidc/identities': usersCurrentAuthOidcIdentities,
+  '/api/users/current/auth/oidc/identities/{identityId}': usersCurrentAuthOidcIdentity,
   '/api/users/current/auth/oauth2/client-credentials/{clientId}':
     usersCurrentAuthOAuth2ClientCredentialsClientId,
   '/api/users/current/auth/oauth2/client-credentials': usersCurrentAuthOAuth2ClientCredentials,

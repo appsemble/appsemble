@@ -7,7 +7,8 @@ import normalizePath from 'normalize-path';
 import { type Argv } from 'yargs';
 
 import { updateApp } from '../../lib/app.js';
-import { coerceFile } from '../../lib/coercers.js';
+import { coerceChunkSize, coerceFile } from '../../lib/coercers.js';
+import { defaultChunkSize } from '../../lib/upload.js';
 import { type BaseArguments } from '../../types.js';
 
 interface UpdateAppArguments extends BaseArguments {
@@ -23,6 +24,7 @@ interface UpdateAppArguments extends BaseArguments {
   resources: boolean;
   assets: boolean;
   assetsClonable: boolean;
+  chunkSize: number;
   force: boolean;
   visibility: AppVisibility;
   sentryDsn: string;
@@ -30,12 +32,8 @@ interface UpdateAppArguments extends BaseArguments {
   googleAnalyticsId: string;
   metaPixelId: string;
   msClarityId: string;
-  dbName: string;
-  dbHost: string;
-  dbPort: number;
-  dbUser: string;
-  dbPassword: string;
   s3Bucket?: string;
+  domain?: string;
   password?: string;
 }
 
@@ -111,6 +109,13 @@ export function builder(yargs: Argv): Argv<any> {
       default: false,
       implies: 'assets',
     })
+    .option('chunk-size', {
+      describe:
+        'The largest number of bytes to send in one request. Larger assets are sent in chunks.',
+      type: 'number',
+      default: defaultChunkSize,
+      coerce: coerceChunkSize,
+    })
     .option('force', {
       describe: 'Whether the lock property should be ignored.',
       type: 'boolean',
@@ -132,24 +137,13 @@ export function builder(yargs: Argv): Argv<any> {
       describe: 'The environment for the custom Sentry DSN for the app.',
       implies: ['sentry-dsn'],
     })
-    .option('db-name', {
-      describe: 'The name of the external app database.',
-    })
-    .option('db-host', {
-      describe: 'The host of the external app database.',
-    })
-    .option('db-port', {
-      describe: 'The port of the external app database.',
-      type: 'number',
-    })
-    .option('db-user', {
-      describe: 'The user of the external app database.',
-    })
-    .option('db-password', {
-      describe: 'The password of the external app database.',
-    })
     .option('s3-bucket', {
       describe: 'The pre-provisioned S3 bucket that holds the app’s assets.',
+      requiresArg: true,
+      type: 'string',
+    })
+    .option('domain', {
+      describe: 'The domain name on which the app is served.',
       requiresArg: true,
       type: 'string',
     })

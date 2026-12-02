@@ -5,7 +5,19 @@ import axios, { type AxiosHeaders } from 'axios';
 
 export const CREDENTIALS_ENV_VAR = 'APPSEMBLE_CLIENT_CREDENTIALS';
 
-const authorizedRemotes = new Set<string>();
+interface AccessToken {
+  accessToken: string;
+
+  /**
+   * The time in milliseconds since the epoch after which a new access token is requested.
+   */
+  renewAt: number;
+}
+
+/**
+ * The client credentials, scope and access token of the login to each remote URL.
+ */
+const logins = new Map<string, AccessToken & { credentials: string; scope: string }>();
 
 export function getService(remote: string): string {
   return `appsemble://${new URL(remote).host}`;
@@ -69,8 +81,32 @@ async function getClientCredentials(remote: string, inputCredentials?: string): 
   return `${choice.account}:${choice.password}`;
 }
 
+async function requestAccessToken(
+  remote: string,
+  credentials: string,
+  scope: string,
+): Promise<AccessToken> {
+  const { data } = await axios.post<TokenResponse>(
+    '/auth/oauth2/token',
+    new URLSearchParams({ grant_type: 'client_credentials', scope }),
+    {
+      headers: { authorization: `Basic ${Buffer.from(credentials).toString('base64')}` },
+      baseURL: remote,
+    },
+  );
+  return {
+    accessToken: data.access_token,
+    // Halfway its lifetime leaves a margin for a request that takes a while to reach the server.
+    renewAt: Date.now() + (data.expires_in! * 1000) / 2,
+  };
+}
+
 /**
  * Login to the server using OAuth2 client credentials.
+ *
+ * Requests to the remote carry the access token of the latest login. A login with the same client
+ * credentials is reused, a login with other client credentials replaces it. The access token is
+ * renewed halfway its lifetime, so commands that run longer than its lifetime stay logged in.
  *
  * @param remote Host to fetch token from.
  * @param scope The OAuth2 scope to request. This may be space separated to request
@@ -83,26 +119,33 @@ export async function authenticate(
   inputCredentials?: string,
 ): Promise<void> {
   const credentials = await getClientCredentials(remote, inputCredentials);
-  if (authorizedRemotes.has(remote)) {
+  const login = logins.get(remote);
+  if (login?.credentials === credentials) {
     logger.verbose(`Already logged in to ${remote}`);
     return;
   }
   logger.verbose(`Logging in to ${remote}`);
-  const { data } = await axios.post<TokenResponse>(
-    '/auth/oauth2/token',
-    new URLSearchParams({ grant_type: 'client_credentials', scope }),
-    {
-      headers: { authorization: `Basic ${Buffer.from(credentials).toString('base64')}` },
-      baseURL: remote,
-    },
-  );
-  authorizedRemotes.add(remote);
-  axios.interceptors.request.use((config) => {
-    if (config.baseURL === remote) {
-      (config.headers as AxiosHeaders).set('authorization', `Bearer ${data.access_token}`);
-    }
-    return config;
-  });
+  const accessToken = await requestAccessToken(remote, credentials, scope);
+  if (!login) {
+    axios.interceptors.request.use(async (config) => {
+      const headers = config.headers as AxiosHeaders;
+      // A request that brings its own authorization, such as a login, keeps it.
+      if (config.baseURL !== remote || headers.has('authorization')) {
+        return config;
+      }
+      const current = logins.get(remote)!;
+      if (Date.now() >= current.renewAt) {
+        logger.verbose(`Renewing the access token for ${remote}`);
+        Object.assign(
+          current,
+          await requestAccessToken(remote, current.credentials, current.scope),
+        );
+      }
+      headers.set('authorization', `Bearer ${current.accessToken}`);
+      return config;
+    });
+  }
+  logins.set(remote, { ...accessToken, credentials, scope });
   logger.info(`Logged in to ${remote} successfully`);
   logger.verbose(`Login scope: ${scope}`);
 }

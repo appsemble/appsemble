@@ -110,6 +110,22 @@ describe('getCurrentAppMember', () => {
     });
   });
 
+  it('should return 404 if the app does not exist', async () => {
+    authorizeAppMember(app);
+    const response = await request.get('/api/apps/404/members/current');
+
+    expect(response).toMatchInlineSnapshot(`
+      HTTP/1.1 404 Not Found
+      Content-Type: application/json; charset=utf-8
+
+      {
+        "error": "Not Found",
+        "message": "App not found",
+        "statusCode": 404,
+      }
+    `);
+  });
+
   it('should throw 404 if the app doesn’t exist', async () => {
     authorizeAppMember(app);
 

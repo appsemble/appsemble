@@ -71,8 +71,7 @@ export async function email({
     history: internalContext?.history ?? [],
   });
   const to = remap(action.to ?? null, data, remapperContext) as string;
-  const from =
-    (remap(action.from ?? null, data, remapperContext) as string) || app.emailName || 'Appsemble';
+  const from = (remap(action.from ?? null, data, remapperContext) as string) || app.emailName;
   const cc = remap(action.cc ?? null, data, remapperContext) as string[] | string;
   const bcc = remap(action.bcc ?? null, data, remapperContext) as string[] | string;
   const body = remap(action.body, data, remapperContext) as string;
@@ -146,7 +145,6 @@ export async function email({
     }
   }
 
-  const { demoMode, emailHost, emailName, emailPassword, emailPort, emailSecure, emailUser } = app;
   const { html, subject, text } = await renderEmail(body, {}, sub);
   await mailer.sendEmail({
     ...(to && { to }),
@@ -157,16 +155,7 @@ export async function email({
     html,
     text,
     attachments,
-    app: {
-      demoMode,
-      emailHost,
-      emailName,
-      emailPassword,
-      emailPort,
-      emailSecure,
-      emailUser,
-      id: app.id,
-    },
+    app,
   });
 
   return data;

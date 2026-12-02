@@ -15,19 +15,7 @@ export async function requestAppMemberPasswordReset(ctx: Context): Promise<void>
   } = ctx;
   const { AppMember } = await getAppDB(appId);
   const app = await App.findByPk(appId, {
-    attributes: [
-      'id',
-      'definition',
-      'domain',
-      'path',
-      'emailName',
-      'emailHost',
-      'emailUser',
-      'emailPassword',
-      'emailPort',
-      'emailSecure',
-      'OrganizationId',
-    ],
+    attributes: ['id', 'definition', 'domain', 'path', 'emailName', 'OrganizationId'],
   });
 
   assertKoaCondition(app != null, ctx, 404, 'App could not be found.');

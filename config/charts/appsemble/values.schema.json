@@ -368,6 +368,451 @@
       "type": "string",
       "description": "The secret to use for authenticating admin users, e.g. for newsletter-related endpoints. The secret should contain the following values: `admin-api-secret`."
     },
+    "organizationSso": {
+      "description": "Deployment-managed single sign-on settings keyed by organization ID. Organizations omitted from this map lose deployment-managed SSO grants; Studio-managed settings are preserved.",
+      "type": "object",
+      "propertyNames": {
+        "pattern": "^[0-9a-z]+(-[0-9a-z]+)*$",
+        "maxLength": 30
+      },
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["issuer", "clientId", "name", "policy", "roleMappings", "clientSecretRef"],
+        "properties": {
+          "issuer": {
+            "type": "string",
+            "format": "uri"
+          },
+          "clientId": {
+            "type": "string",
+            "minLength": 1
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1
+          },
+          "scope": {
+            "type": "string",
+            "minLength": 1
+          },
+          "groupClaim": {
+            "type": "string",
+            "minLength": 1
+          },
+          "domains": {
+            "description": "Trusted exact email domains and aliases for Studio sign-in discovery. Deployment operators assert ownership; domains added in Studio require DNS verification.",
+            "type": "array",
+            "uniqueItems": true,
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "policy": {
+            "enum": ["optional", "required", "required-with-guests"]
+          },
+          "allowedLoginMethods": {
+            "type": "array",
+            "uniqueItems": true,
+            "items": {
+              "enum": ["password", "github", "gitlab", "google", "oidc"]
+            }
+          },
+          "roleMappings": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["group", "role"],
+              "properties": {
+                "group": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "role": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              }
+            }
+          },
+          "clientSecretRef": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["name", "key"],
+            "properties": {
+              "name": {
+                "type": "string",
+                "minLength": 1
+              },
+              "key": {
+                "type": "string",
+                "minLength": 1
+              }
+            }
+          }
+        }
+      }
+    },
+    "appSettings": {
+      "description": "The server values and locks of the settings which apps inherit. See the Inherited app settings section of the README.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "database": {
+          "description": "The server value of the database server for app databases is the connection of `postgresql`, so this only locks it.",
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "locked": {
+              "description": "Create the databases of all new apps on the PostgreSQL server of `postgresql`.",
+              "type": "boolean"
+            }
+          }
+        },
+        "email": {
+          "description": "The server value of the SMTP connection for app emails is the connection of `smtpSecret`, so this only locks it.",
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "locked": {
+              "description": "Send all app emails through the SMTP connection of `smtpSecret`.",
+              "type": "boolean"
+            }
+          }
+        },
+        "login": {
+          "description": "The OpenID Connect provider through which app members log in.",
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["value"],
+          "properties": {
+            "value": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["issuer", "clientId", "clientSecretRef", "name"],
+              "properties": {
+                "issuer": {
+                  "description": "The OpenID Connect issuer, from which the endpoints are discovered.",
+                  "type": "string",
+                  "format": "uri"
+                },
+                "clientId": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "clientSecretRef": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": ["name", "key"],
+                  "properties": {
+                    "name": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "key": {
+                      "type": "string",
+                      "minLength": 1
+                    }
+                  }
+                },
+                "name": {
+                  "description": "The label of the login button.",
+                  "type": "string",
+                  "minLength": 1
+                },
+                "icon": {
+                  "description": "The Font Awesome icon of the login button. Defaults to `user`.",
+                  "type": "string",
+                  "minLength": 1
+                },
+                "scope": {
+                  "description": "The scope to request, which must contain `openid`. Defaults to `openid email profile`.",
+                  "type": "string",
+                  "pattern": "(^|\\s)openid(\\s|$)"
+                },
+                "groupClaim": {
+                  "description": "The claim which holds the groups of the user. Defaults to `groups`.",
+                  "type": "string",
+                  "minLength": 1
+                },
+                "trustEmail": {
+                  "description": "Log in a user whose verified email address belongs to an app member as that member. Defaults to `false`.",
+                  "type": "boolean"
+                }
+              }
+            },
+            "locked": {
+              "description": "Log in the members of all apps through this provider.",
+              "type": "boolean"
+            }
+          }
+        },
+        "sentry": {
+          "description": "The Sentry DSN to which apps report client-side errors.",
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["value"],
+          "properties": {
+            "value": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["dsn"],
+              "properties": {
+                "dsn": {
+                  "description": "A Sentry DSN, such as `https://<key>@sentry.example.com/<project>`.",
+                  "type": "string",
+                  "pattern": "^https?://[^\\s/@]+@[^\\s/]+/([^\\s?#]*/)?\\d+/?$"
+                },
+                "environment": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              }
+            },
+            "locked": {
+              "description": "Refuse apps a Sentry DSN of their own.",
+              "type": "boolean"
+            }
+          }
+        }
+      }
+    },
+    "organizationAppSettings": {
+      "description": "Settings which the apps of an organization use unless they set their own, keyed by organization ID. A key `<organization ID>/<app path>` holds the database server of a single app.",
+      "type": "object",
+      "propertyNames": {
+        "pattern": "^[0-9a-z]+(-[0-9a-z]+)*(/[0-9a-z]+(-[0-9a-z]+)*)?$",
+        "maxLength": 61
+      },
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "database": {
+            "description": "The PostgreSQL server on which the server creates the databases of new apps.",
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["value"],
+            "properties": {
+              "value": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["host", "port", "user", "passwordRef", "ssl"],
+                "properties": {
+                  "host": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "port": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 65535
+                  },
+                  "user": {
+                    "description": "A user with the `CREATEDB` attribute, which creates the app databases and as which apps connect to them.",
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "passwordRef": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": ["name", "key"],
+                    "properties": {
+                      "name": {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      "key": {
+                        "type": "string",
+                        "minLength": 1
+                      }
+                    }
+                  },
+                  "ssl": {
+                    "description": "Whether to connect over TLS.",
+                    "type": "boolean"
+                  }
+                }
+              },
+              "locked": {
+                "description": "Create the databases of all new apps of the organization on this server. Not allowed for a single app.",
+                "type": "boolean"
+              }
+            }
+          },
+          "email": {
+            "description": "The SMTP connection for app emails.",
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["value"],
+            "properties": {
+              "value": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["host", "port", "secure"],
+                "anyOf": [{ "required": ["user"] }, { "required": ["from"] }],
+                "dependencies": {
+                  "user": ["passwordRef"],
+                  "passwordRef": ["user"]
+                },
+                "properties": {
+                  "host": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "port": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 65535
+                  },
+                  "secure": {
+                    "type": "boolean"
+                  },
+                  "user": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "passwordRef": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": ["name", "key"],
+                    "properties": {
+                      "name": {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      "key": {
+                        "type": "string",
+                        "minLength": 1
+                      }
+                    }
+                  },
+                  "from": {
+                    "description": "The sender address. Defaults to `user`.",
+                    "type": "string",
+                    "format": "email"
+                  },
+                  "name": {
+                    "type": "string",
+                    "minLength": 1
+                  }
+                }
+              },
+              "locked": {
+                "description": "Refuse the apps of the organization an SMTP connection of their own.",
+                "type": "boolean"
+              }
+            }
+          },
+          "login": {
+            "description": "The OpenID Connect provider through which app members log in.",
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["value"],
+            "properties": {
+              "value": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["issuer", "clientId", "clientSecretRef", "name"],
+                "properties": {
+                  "issuer": {
+                    "description": "The OpenID Connect issuer, from which the endpoints are discovered.",
+                    "type": "string",
+                    "format": "uri"
+                  },
+                  "clientId": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "clientSecretRef": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": ["name", "key"],
+                    "properties": {
+                      "name": {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      "key": {
+                        "type": "string",
+                        "minLength": 1
+                      }
+                    }
+                  },
+                  "name": {
+                    "description": "The label of the login button.",
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "icon": {
+                    "description": "The Font Awesome icon of the login button. Defaults to `user`.",
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "scope": {
+                    "description": "The scope to request, which must contain `openid`. Defaults to `openid email profile`.",
+                    "type": "string",
+                    "pattern": "(^|\\s)openid(\\s|$)"
+                  },
+                  "groupClaim": {
+                    "description": "The claim which holds the groups of the user. Defaults to `groups`.",
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "trustEmail": {
+                    "description": "Log in a user whose verified email address belongs to an app member as that member. Defaults to `false`.",
+                    "type": "boolean"
+                  }
+                }
+              },
+              "locked": {
+                "description": "Log in the members of all apps of the organization through this provider.",
+                "type": "boolean"
+              }
+            }
+          },
+          "sentry": {
+            "description": "The Sentry DSN to which apps report client-side errors.",
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["value"],
+            "properties": {
+              "value": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["dsn"],
+                "properties": {
+                  "dsn": {
+                    "description": "A Sentry DSN, such as `https://<key>@sentry.example.com/<project>`.",
+                    "type": "string",
+                    "pattern": "^https?://[^\\s/@]+@[^\\s/]+/([^\\s?#]*/)?\\d+/?$"
+                  },
+                  "environment": {
+                    "type": "string",
+                    "minLength": 1
+                  }
+                }
+              },
+              "locked": {
+                "description": "Refuse the apps of the organization a Sentry DSN of their own.",
+                "type": "boolean"
+              }
+            }
+          }
+        }
+      }
+    },
+    "organizationSsoIssuers": {
+      "type": "array",
+      "description": "OpenID Connect issuers which organization Owners may configure for single sign-on in Studio. Settings in `organizationSso` may use any issuer.",
+      "items": {
+        "type": "string",
+        "format": "uri"
+      },
+      "default": []
+    },
     "oauthSecret": {
       "type": ["string", "null"],
       "description": "The secret which holds client ids and client secrets for OAuth2 providers."
@@ -379,7 +824,7 @@
       "properties": {
         "allowedDomains": {
           "type": "array",
-          "description": "A list of domains on which Sentry integration will be enabled. Wildcards are supported.",
+          "description": "Domains on which Studio, and apps that use the server value of `appSettings.sentry`, report to Sentry. Wildcards are supported.",
           "items": {
             "type": "string"
           }
@@ -765,14 +1210,52 @@
     },
     "remote": {
       "type": ["string", "null"],
-      "description": "A remote Appsemble server to connect to in order to synchronize blocks.",
+      "description": "The Appsemble server to copy block versions from when an app uses a block version this server does not have. `null` disables it.",
       "format": "uri"
+    },
+    "syncOrganizationBlocks": {
+      "type": "array",
+      "description": "The organizations whose blocks are synchronized from `remote` on install and upgrade.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["organization", "version"],
+        "properties": {
+          "organization": {
+            "type": "string",
+            "description": "The ID of the organization."
+          },
+          "version": {
+            "type": "string",
+            "description": "The block version to synchronize: `server` for the Appsemble version of the image, `latest` for the latest version of each block, or an explicit version."
+          }
+        }
+      }
+    },
+    "verbosity": {
+      "type": "integer",
+      "description": "How many levels above `info` the server and its jobs log: 1 for `verbose`, 2 for `silly`. From `verbose` on, the logs include sent emails with their links.",
+      "minimum": 0,
+      "maximum": 2,
+      "default": 0
     },
     "securityEmail": {
       "type": "string",
       "description": "The default security contact email for reporting security vulnerabilities.",
       "format": "email",
       "default": "security@appsemble.com"
+    },
+    "uploadChunkSize": {
+      "type": "integer",
+      "description": "The size in bytes of the chunks in which clients send large files. Keep it below the body limit of every proxy in front.",
+      "default": 8388608,
+      "minimum": 1
+    },
+    "uploadMaxSize": {
+      "type": "integer",
+      "description": "The largest file in bytes a client may send in chunks.",
+      "default": 1073741824,
+      "minimum": 1
     },
     "rejectBreachedPasswords": {
       "type": "boolean",
@@ -781,11 +1264,26 @@
     },
     "ssrfAllowIpAddressList": {
       "type": "array",
-      "description": "Private IP addresses or CIDR ranges the server may connect to on behalf of apps, for example in request actions, OAuth2 logins and app SMTP. Allow only the specific internal hosts an app needs, not whole private ranges, because the block also protects cluster internals.",
+      "description": "Private IP addresses, CIDR ranges or host names the server may connect to on behalf of apps, for example in request actions, OAuth2 logins and app SMTP. A listed host name may resolve to any private address. Allow only the specific internal hosts an app needs, not whole private ranges, because the block also protects cluster internals.",
       "items": {
         "type": "string"
       },
       "default": []
+    },
+    "trustedCaBundle": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "PEM certificates the server and its Jobs and CronJobs trust in addition to the certificate authorities bundled with Node.js.",
+      "properties": {
+        "configMap": {
+          "type": "string",
+          "description": "The ConfigMap which holds the certificates."
+        },
+        "key": {
+          "type": "string",
+          "description": "The key in the ConfigMap which holds the certificates."
+        }
+      }
     },
     "disableRegistration": {
       "type": "boolean",
@@ -793,21 +1291,21 @@
       "default": false
     },
     "provision": {
-      "type": "object",
-      "description": "Provision the database with a pre-configured account and client credentials. This is for development purposes only.",
+      "type": ["object", "null"],
+      "description": "Provision an organization with a Maintainer service account, and optionally a user account.",
       "additionalProperties": false,
-      "required": ["user"],
+      "required": ["existingSecret", "organization"],
       "properties": {
+        "existingSecret": {
+          "type": "string",
+          "description": "The secret which holds the `<id>:<secret>` client credentials of the service account under the key `client-credentials`, and the password of the user account under the key `user-password`."
+        },
         "user": {
           "type": "object",
           "description": "The user account to provision.",
           "additionalProperties": false,
-          "required": ["clientCredentials", "email", "name", "password", "timezone"],
+          "required": ["email", "name", "organizationRole", "timezone"],
           "properties": {
-            "clientCredentials": {
-              "type": "string",
-              "description": "Client credentials that can be used to authenticate the user."
-            },
             "email": {
               "type": "string",
               "description": "The email address of the user account.",
@@ -816,10 +1314,6 @@
             "name": {
               "type": "string",
               "description": "The display name of the user account."
-            },
-            "password": {
-              "type": "string",
-              "description": "The password of the user account."
             },
             "timezone": {
               "type": "string",

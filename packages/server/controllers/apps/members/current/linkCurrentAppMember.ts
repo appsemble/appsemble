@@ -1,7 +1,8 @@
 import { assertKoaCondition } from '@appsemble/node-utils';
 import { type Context } from 'koa';
 
-import { EmailAuthorization, getAppDB, User } from '../../../../models/index.js';
+import { EmailAuthorization, getAppDB, User, UserAppAccount } from '../../../../models/index.js';
+import { resolveInheritedAppSetting } from '../../../../utils/appSettings.js';
 
 export async function linkCurrentAppMember(ctx: Context): Promise<void> {
   const {
@@ -11,7 +12,8 @@ export async function linkCurrentAppMember(ctx: Context): Promise<void> {
     },
     user: appMember,
   } = ctx;
-  const { AppMember, AppOAuth2Authorization, AppSamlAuthorization } = await getAppDB(appId);
+  const { AppMember, AppOAuth2Authorization, AppOAuth2Identity, AppSamlAuthorization } =
+    await getAppDB(appId);
   const { id: AppMemberId } = appMember!;
   function assertNotNull(
     value: unknown,
@@ -31,6 +33,27 @@ export async function linkCurrentAppMember(ctx: Context): Promise<void> {
   const [type, secretId] = secret.split(':');
   switch (type) {
     case 'oauth2': {
+      if (secretId === 'inherited') {
+        const provider = await resolveInheritedAppSetting('login', appId);
+        const member = await AppMember.findByPk(AppMemberId, { attributes: ['email'] });
+        // Only a pending identity with the member's own email address can be linked.
+        const identity =
+          provider && member?.email === email
+            ? await AppOAuth2Identity.findOne({
+                where: {
+                  issuer: provider.value.issuer,
+                  subject: externalId,
+                  email,
+                  AppMemberId: null,
+                },
+                attributes: ['issuer', 'subject', 'emailVerified'],
+              })
+            : null;
+        assertNotNull(identity, 'OAuth2 identity');
+        assert(identity.emailVerified);
+        await identity.update({ AppMemberId });
+        break;
+      }
       const authorization = await AppOAuth2Authorization.findOne({
         where: { sub: externalId, AppOAuth2SecretId: secretId, email },
         attributes: ['sub', 'AppOAuth2SecretId', 'emailVerified'],
@@ -63,6 +86,7 @@ export async function linkCurrentAppMember(ctx: Context): Promise<void> {
       assertNotNull(user, 'User');
       assert(user.EmailAuthorizations[0].verified);
       await AppMember.update({ userId: externalId }, { where: { id: AppMemberId } });
+      await UserAppAccount.upsert({ UserId: externalId, AppId: appId });
       break;
     }
     default:
