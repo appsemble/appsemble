@@ -2,6 +2,69 @@
 
 All notable changes to this project will be documented in this file.
 
+## \[[0.42.6](https://gitlab.com/appsemble/appsemble/-/releases/0.42.6)] - 2026-12-02
+
+### Added
+
+- App: Send large files to the resource API in resumable chunks.
+- Cli: Send assets larger than `--chunk-size` in resumable chunks.
+- Server: Accept files in resumable chunks at `/api/apps/{appId}/uploads`.
+- Server: Add the `uploadChunkSize` and `uploadMaxSize` Helm chart values.
+- Server: Add the command `configure-app-settings` for the settings which apps inherit.
+- Server: Create the databases of new apps on the database server of their organization or app.
+- Server: Let apps inherit an OpenID Connect login provider from the server or organization app
+  settings.
+- Server: Let the Helm chart lock the SMTP connection of apps at the server or organization level.
+- Server: Let the Helm chart lock the database server of new apps at the server or organization
+  level.
+- Server: Let the Helm chart set and lock the Sentry DSN of apps at the server and organization
+  level.
+- Server: Report errors of apps without a Sentry DSN to their organization's, set in the Helm chart.
+- Server: Send email of apps without their own SMTP server through their organization's, set in the
+  Helm chart.
+- Studio: Show the SMTP server an app inherits and let app developers return to it.
+- Studio: Show the Sentry DSN an app inherits and let app developers return to it.
+- Studio: Show the database server of an app and where it comes from.
+- Studio: Show the login provider an app inherits and edit the app's role mappings for it.
+- Studio: Upload large assets and resource files in resumable chunks.
+
+### Changed
+
+- Node-utils: Let the `createSettings` option return the Sentry DSN of the settings, which `getCsp`
+  receives.
+- Server: Stop reporting errors of apps without a Sentry DSN to the Sentry DSN of the server itself.
+
+### Removed
+
+- Cli: Remove the `--db-name`, `--db-host`, `--db-port`, `--db-user` and `--db-password` options of
+  apps.
+- Server: Remove the database fields of apps from creating and updating an app.
+- Utils: Remove unused `seed` query parameter from the app assets query.
+
+### Fixed
+
+- App: Show a load error instead of crashing when the app messages response is empty.
+- Cli: Fail `app publish` and `app update` on a failed seed asset upload, keeping the asset it
+  replaces.
+- Cli: Fail `asset publish` and other writes that a proxy answers with a redirect.
+- Cli: Fix the `app import` command.
+- Cli: Renew the access token before it expires, so commands that take longer than an hour keep
+  working.
+- Node-utils: Update the image of existing companion containers when their app definition changes.
+- Server: Fix app imports mixing up screenshots and leaving files behind.
+- Server: Keep a sender name with a colon, quotes or parentheses intact in emails.
+- Server: Keep resource positions and ETags on app publish unless their ordering changes.
+- Server: Limit request body sizes and remove temporary upload files.
+- Server: Return 404 instead of 500 for resource and member requests to a missing app.
+- Studio: Store an empty app email name as empty, not as the text null.
+
+### Security
+
+- Node-utils: Return only the Appsemble log lines of the requested companion container.
+- Server: Limit group managers to managing the members of their own group.
+- Server: Require permission to delete app members to delete the seed members of a demo app.
+- Server: Require permission to update an app to read its companion container logs.
+
 ## \[[0.42.5](https://gitlab.com/appsemble/appsemble/-/releases/0.42.5)] - 2026-11-29
 
 ### Changed
