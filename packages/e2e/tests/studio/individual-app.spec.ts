@@ -135,6 +135,9 @@ test.describe('Individual app', () => {
     page,
     request,
   }) => {
+    // Three uploads and downloads of 39 MiB outlast the default test timeout on a 2 vCPU runner.
+    test.slow();
+
     // The end-to-end server sits behind a proxy that refuses request bodies above 20 MB.
     const created = randomBytes(39 * 1024 * 1024);
     const editedInRow = randomBytes(39 * 1024 * 1024);
