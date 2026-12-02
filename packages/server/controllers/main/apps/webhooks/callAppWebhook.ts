@@ -73,9 +73,6 @@ export async function callAppWebhook(ctx: Context): Promise<void> {
 
   validateWebhookBody(ctx, parsedBody, webhookDefinition.schema);
 
-  logger.info(`Webhook '${webhookName}' received data:`);
-  logger.info(JSON.stringify(parsedBody, null, 2));
-
   const action = actions[webhookDefinition.action.type];
   // @ts-expect-error Messed up
   const result = await handleAction(action, {

@@ -1,7 +1,7 @@
 import { randomBytes } from 'node:crypto';
 
 import { PredefinedAppRole } from '@appsemble/lang-sdk';
-import { createFixtureStream, createFormData } from '@appsemble/node-utils';
+import { createFixtureStream, createFormData, logger } from '@appsemble/node-utils';
 import { PredefinedOrganizationRole } from '@appsemble/types';
 import { request, setTestApp } from 'axios-test-instance';
 import { beforeAll, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
@@ -402,6 +402,19 @@ describe('callAppWebhook', () => {
         foo: 'bar',
       }),
     );
+  });
+
+  it('should keep the webhook body out of the log', async () => {
+    const logs = (['error', 'warn', 'info'] as const).map((level) => vi.spyOn(logger, level));
+
+    const res = await request.post(
+      `/api/apps/${app.id}/webhooks/createRecord`,
+      { foo: 'Jane Doe, born 1970-01-01' },
+      { headers: { Authorization: `Bearer ${createSecret.secret.toString('hex')}` } },
+    );
+
+    expect(res.status).toBe(200);
+    expect(JSON.stringify(logs.map((log) => log.mock.calls))).not.toContain('Jane Doe');
   });
 
   it('should handle webhook calls with files', async () => {
