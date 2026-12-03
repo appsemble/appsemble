@@ -113,7 +113,7 @@ export async function updateAppResources(ctx: Context): Promise<void> {
           const [, [resource]] = await Resource.update(
             {
               data,
-              EditorId: appMember?.sub,
+              EditorId: appMember?.sub ?? null,
             },
             { where: { id }, transaction, returning: true },
           );

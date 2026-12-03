@@ -128,7 +128,7 @@ export async function patchAppResource(ctx: Context): Promise<void> {
       const previousEditorId = lockedResource.EditorId;
       const previousUpdated = lockedResource.updated;
       const patchedResource = await lockedResource.update(
-        { data, clonable, expires, EditorId: appMember?.sub },
+        { data, clonable, expires, EditorId: appMember?.sub ?? null },
         { transaction },
       );
       const promises: Promise<unknown>[] = [];

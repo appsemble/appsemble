@@ -270,8 +270,9 @@ export async function update({
   if (!resource) {
     throw new Error('Resource not found');
   }
-  const { getAppAssets } = options;
+  const { getAppAssets, getCurrentAppMember } = options;
   const appAssets = await getAppAssets({ context, app: app.toJSON() });
+  const appMember = await getCurrentAppMember({ context, app: app.toJSON() });
 
   const [updatedResource, preparedAssets, deletedAssetIds] = await processResourceBody(
     context,
@@ -316,7 +317,10 @@ export async function update({
       const previousEditorId = lockedResource.EditorId;
       const previousUpdated = lockedResource.updated;
       const promises: Promise<unknown>[] = [
-        lockedResource.update({ data, clonable, expires }, { transaction }),
+        lockedResource.update(
+          { data, clonable, expires, EditorId: appMember?.sub ?? null },
+          { transaction },
+        ),
       ];
 
       if (preparedAssets.length) {
@@ -421,8 +425,9 @@ export async function patch({
     throw new Error('Resource not found');
   }
 
-  const { getAppAssets } = options;
+  const { getAppAssets, getCurrentAppMember } = options;
   const appAssets = await getAppAssets({ context, app: app.toJSON() });
+  const appMember = await getCurrentAppMember({ context, app: app.toJSON() });
 
   const [patchedResource, preparedAssets, deletedAssetIds] = await processResourceBody(
     context,
@@ -468,7 +473,10 @@ export async function patch({
       const previousEditorId = lockedResource.EditorId;
       const previousUpdated = lockedResource.updated;
       const promises: Promise<unknown>[] = [
-        lockedResource.update({ data: patchedData, clonable, expires }, { transaction }),
+        lockedResource.update(
+          { data: patchedData, clonable, expires, EditorId: appMember?.sub ?? null },
+          { transaction },
+        ),
       ];
 
       if (preparedAssets.length) {

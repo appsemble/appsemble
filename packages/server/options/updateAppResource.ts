@@ -73,7 +73,7 @@ export async function updateAppResource({
           data,
           clonable,
           expires,
-          EditorId: member?.sub,
+          EditorId: member?.sub ?? null,
         },
         { transaction },
       );

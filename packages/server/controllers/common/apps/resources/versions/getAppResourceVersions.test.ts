@@ -37,7 +37,7 @@ describe('getAppResourceVersions', () => {
     await OrganizationMember.create({
       UserId: user.id,
       OrganizationId: 'testorganization',
-      role: PredefinedOrganizationRole.AppContentsExplorer,
+      role: PredefinedOrganizationRole.AppContentsManager,
     });
     await App.create({
       OrganizationId: 'testorganization',
@@ -266,6 +266,37 @@ describe('getAppResourceVersions', () => {
         author: { id: editor.id, name: 'Editor', email: 'editor@example.com' },
         data: { version: 2 },
       },
+      {
+        author: { id: creator.id, name: 'Creator', email: 'creator@example.com' },
+        data: { version: 1 },
+      },
+    ]);
+  });
+
+  it('should leave versions written from Studio without author', async () => {
+    const { AppMember } = await getAppDB(1);
+    const creator = await AppMember.create({
+      email: 'creator@example.com',
+      name: 'Creator',
+      role: 'Editor',
+    });
+    authorizeAppMember((await App.findByPk(1))!, creator);
+    const {
+      data: { id },
+    } = await request.post('/api/apps/1/resources/yesHistory', { version: 1 });
+    authorizeStudio(user);
+    await request.put(`/api/apps/1/resources/yesHistory/${id}`, { version: 2 });
+    await request.patch(`/api/apps/1/resources/yesHistory/${id}`, { version: 3 });
+    await request.put('/api/apps/1/resources/yesHistory', [{ id, version: 4 }]);
+
+    const response = await request.get(`/api/apps/1/resources/yesHistory/${id}/versions`);
+
+    expect(
+      response.data.map(({ author, data }: ResourceVersion) => ({ author, data })),
+    ).toStrictEqual([
+      { author: undefined, data: { version: 4 } },
+      { author: undefined, data: { version: 3 } },
+      { author: undefined, data: { version: 2 } },
       {
         author: { id: creator.id, name: 'Creator', email: 'creator@example.com' },
         data: { version: 1 },

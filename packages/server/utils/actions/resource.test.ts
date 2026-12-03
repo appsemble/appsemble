@@ -1406,13 +1406,15 @@ describe('resource', () => {
 
       const app = await exampleApp('testorg', action);
 
-      const { Resource } = await getAppDB(app.id);
+      const { AppMember, Resource } = await getAppDB(app.id);
+      const member = await AppMember.create({ email: 'editor@example.com', role: 'Reader' });
       const resource = await Resource.create({
         type: 'person',
         data: {
           firstName: 'Spongebob',
           lastName: 'Squarepants',
         },
+        EditorId: member.id,
       });
 
       // @ts-expect-error 2345 argument of type is not assignable to parameter of type
@@ -2274,13 +2276,15 @@ describe('resource', () => {
 
       const app = await exampleApp('testorg', action);
 
-      const { Resource } = await getAppDB(app.id);
+      const { AppMember, Resource } = await getAppDB(app.id);
+      const member = await AppMember.create({ email: 'editor@example.com', role: 'Reader' });
       const resource = await Resource.create({
         type: 'person',
         data: {
           firstName: 'Spongebob',
           lastName: 'Squarepants',
         },
+        EditorId: member.id,
       });
 
       // @ts-expect-error 2345 argument of type is not assignable to parameter of type
