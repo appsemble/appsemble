@@ -611,12 +611,13 @@ export const removeAll: ActionCreator<'resource.delete.all'> = (args) => {
     });
   }
 
+  // The query action resolves the selected group from the same input itself.
   const [queryExistingResources] = query({
     ...args,
     definition: {
       ...definition,
       type: 'resource.query',
-      query: queryRemapper.length ? queryRemapper : undefined,
+      query: queryRemapper.length ? [] : undefined,
     },
   });
 

@@ -396,6 +396,32 @@ describe('resource selectedGroupId', () => {
     expect(axios.getUri(request)).toBe(`${apiUrl}/api/apps/42/resources/pet?selectedGroupId=5`);
     expect(request.data).toBe('[63,64]');
   });
+
+  it('finds and deletes all resources of the group the input names', async () => {
+    const requests: AxiosRequestConfig[] = [];
+    mock.onGet(/.*/).reply((req) => {
+      requests.push(req);
+      return [200, [{ id: 1 }], {}];
+    });
+    mock.onDelete(/.*/).reply((req) => {
+      requests.push(req);
+      return [204, null, {}];
+    });
+    const action = createTestAction({
+      appDefinition,
+      definition: {
+        type: 'resource.delete.all',
+        resource: 'pet',
+        selectedGroupId: { prop: 'groupId' },
+      },
+      getAppMemberSelectedGroup: () => selectedGroup,
+    });
+    await action({ groupId: 7 });
+    expect(requests.map((req) => [req.method, axios.getUri(req)])).toStrictEqual([
+      ['get', `${apiUrl}/api/apps/42/resources/pet?selectedGroupId=7`],
+      ['delete', `${apiUrl}/api/apps/42/resources/pet?selectedGroupId=7`],
+    ]);
+  });
 });
 
 describe('resource.count', () => {
