@@ -723,8 +723,9 @@ and backs it up. Changing the bucket later does not move existing assets.
 
 ### Permissions
 
-The credentials in the `s3` secret need these actions on the bucket and every key in it
-(`arn:aws:s3:::<bucket>` and `arn:aws:s3:::<bucket>/*`), not only on a prefix such as `blocks/`:
+The credentials in the `s3` secret need `s3:ListBucket` on the bucket (`arn:aws:s3:::<bucket>`) and
+the other actions on its keys. With `s3.bucket` set the server uses the prefixes `apps/`, `blocks/`
+and `uploads/`; a policy scoped to prefixes must include all three.
 
 | Action                        | Used for                                                                                                                                                              |
 | ----------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
