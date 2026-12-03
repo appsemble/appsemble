@@ -143,6 +143,13 @@ export async function handleUploadRequest(ctx: Context): Promise<void> {
       Promise.resolve({
         metadata: { ...upload.metadata, appId: String(appId), creator: getCreator(ctx) },
       }),
+    // The tus server answers errors itself and throws its protocol errors as plain objects, so
+    // only an `Error` is a failure to report like those of other requests.
+    onResponseError(req, error): undefined {
+      if (error instanceof Error) {
+        ctx.app.emit('error', error, ctx);
+      }
+    },
   });
   ctx.respond = false;
   await server.handle(ctx.req, ctx.res);
