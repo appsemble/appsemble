@@ -302,6 +302,7 @@ export function ProfileSettings(): VNode | null {
                             <span className="is-pulled-right is-right is-inline-block">
                               <ResendVerificationButton />
                               <Button
+                                aria-label={formatMessage(messages.deleteEmail)}
                                 color="danger"
                                 icon="trash-can"
                                 onClick={onClickDeleteEmail}

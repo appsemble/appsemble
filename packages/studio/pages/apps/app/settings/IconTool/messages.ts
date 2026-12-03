@@ -57,4 +57,12 @@ export const messages = defineMessages({
     id: 'studio.bIaXeA',
     defaultMessage: 'Something went wrong when trying to delete the logo.',
   },
+  deleteIcon: {
+    id: 'studio.6JBh+b',
+    defaultMessage: 'Delete icon',
+  },
+  deleteMaskableIcon: {
+    id: 'studio.3hTZu6',
+    defaultMessage: 'Delete maskable icon',
+  },
 });

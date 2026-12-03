@@ -214,6 +214,7 @@ export function MemberRow({
               </span>
             )}
             <Button
+              aria-label={formatMessage(messages.editProperties)}
               color="primary"
               disabled={!mayPatchProperties}
               icon="edit"

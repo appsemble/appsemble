@@ -21,4 +21,12 @@ export const messages = defineMessages({
     id: 'studio.KWwyi1',
     defaultMessage: 'No file selected',
   },
+  previous: {
+    id: 'studio.JJNc3c',
+    defaultMessage: 'Previous',
+  },
+  next: {
+    id: 'studio.9+Ddtu',
+    defaultMessage: 'Next',
+  },
 });

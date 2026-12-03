@@ -6213,6 +6213,12 @@ Commonly used with a filter.",
     "moreOptions": {
       "description": "The accessible name of a dropdown without a label.",
     },
+    "moveDown": {
+      "description": "The accessible name of the button that moves an item down.",
+    },
+    "moveUp": {
+      "description": "The accessible name of the button that moves an item up.",
+    },
     "noData": {
       "description": "The text that is shown when no data was found.",
     },

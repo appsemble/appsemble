@@ -44,6 +44,7 @@ export function AppScreenshot({ url }: AppScreenshotProps): ReactNode {
     <div className={`mx-3 ${styles.screenshotWrapper}`} key={url}>
       {mayDeleteScreenshots ? (
         <Button
+          aria-label={formatMessage(messages.deleteScreenshotTitle)}
           className={`${styles.deleteScreenshotButton} mx-2 my-2 is-rounded is-small`}
           color="danger"
           icon="trash-alt"

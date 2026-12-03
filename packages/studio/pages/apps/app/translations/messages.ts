@@ -107,4 +107,8 @@ export const messages = defineMessages({
     id: 'studio.a8m+6u',
     defaultMessage: 'This will override messages for all languages found in the file.',
   },
+  deleteLanguage: {
+    id: 'studio.JALYHM',
+    defaultMessage: 'Delete language',
+  },
 });

@@ -4,11 +4,12 @@ import { useCallback, useMemo, useRef } from 'preact/hooks';
 import { useParams } from 'wouter-preact';
 
 import { messages } from './messages.js';
-import { FormattedMessage } from '../IntlProvider/index.js';
+import { FormattedMessage, useIntl } from '../IntlProvider/index.js';
 import { supportedLanguages } from '../../utils/settings.js';
 
 export function LanguageUnsupportedBanner(): VNode | null {
   const { lang } = useParams();
+  const { formatMessage } = useIntl();
   const supportedLanguagesString = supportedLanguages?.join(', ');
   const divRef = useRef<HTMLDivElement>(null);
   const onClickDismiss = useCallback(() => {
@@ -28,7 +29,12 @@ export function LanguageUnsupportedBanner(): VNode | null {
             {...messages.notSupported}
           />
         </span>
-        <Button icon="xmark" iconSize="small" onClick={onClickDismiss} />
+        <Button
+          aria-label={formatMessage(messages.close)}
+          icon="xmark"
+          iconSize="small"
+          onClick={onClickDismiss}
+        />
       </div>
     </Message>
   );
