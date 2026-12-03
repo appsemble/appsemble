@@ -235,4 +235,41 @@ describe('getAppResourceVersions', () => {
       { created: '2000-01-01T00:00:00.000Z', data: { version: 1 } },
     ]);
   });
+
+  it('should name the app member who created the resource as author of its first version', async () => {
+    const { AppMember } = await getAppDB(1);
+    const app = (await App.findByPk(1))!;
+    const creator = await AppMember.create({
+      email: 'creator@example.com',
+      name: 'Creator',
+      role: 'Editor',
+    });
+    const editor = await AppMember.create({
+      email: 'editor@example.com',
+      name: 'Editor',
+      role: 'Editor',
+    });
+    authorizeAppMember(app, creator);
+    const {
+      data: { id },
+    } = await request.post('/api/apps/1/resources/yesHistory', { version: 1 });
+    authorizeAppMember(app, editor);
+    await request.put(`/api/apps/1/resources/yesHistory/${id}`, { version: 2 });
+
+    authorizeStudio(user);
+    const response = await request.get(`/api/apps/1/resources/yesHistory/${id}/versions`);
+
+    expect(
+      response.data.map(({ author, data }: ResourceVersion) => ({ author, data })),
+    ).toStrictEqual([
+      {
+        author: { id: editor.id, name: 'Editor', email: 'editor@example.com' },
+        data: { version: 2 },
+      },
+      {
+        author: { id: creator.id, name: 'Creator', email: 'creator@example.com' },
+        data: { version: 1 },
+      },
+    ]);
+  });
 });
