@@ -18,6 +18,7 @@ exports[`should render a dropdown component 1`] = `
         class="icon p-4 box is-align-items-center"
       >
         <i
+          aria-hidden="true"
           class="ellipsis-vertical"
         />
       </span>
