@@ -67,6 +67,7 @@ export async function updateAppResource({
 
       const oldData = oldResource.data;
       const previousEditorId = oldResource.EditorId;
+      const previousUpdated = oldResource.updated;
       const newResource = await oldResource.update(
         {
           data,
@@ -99,6 +100,7 @@ export async function updateAppResource({
             ResourceId: id,
             ResourceType: type,
             AppMemberId: previousEditorId,
+            created: previousUpdated,
             data:
               resourceDefinition.history === true || resourceDefinition.history.data
                 ? oldData

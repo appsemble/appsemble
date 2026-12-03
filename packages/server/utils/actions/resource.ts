@@ -314,6 +314,7 @@ export async function update({
 
       const oldData = lockedResource.data;
       const previousEditorId = lockedResource.EditorId;
+      const previousUpdated = lockedResource.updated;
       const promises: Promise<unknown>[] = [
         lockedResource.update({ data, clonable, expires }, { transaction }),
       ];
@@ -339,6 +340,7 @@ export async function update({
               ResourceId: lockedResource.id,
               ResourceType: action.resource,
               AppMemberId: previousEditorId,
+              created: previousUpdated,
               data: definition.history === true || definition.history.data ? oldData : undefined,
             },
             { transaction },
@@ -464,6 +466,7 @@ export async function patch({
       const oldData = lockedResource.data;
       const patchedData = { ...oldData, ...data };
       const previousEditorId = lockedResource.EditorId;
+      const previousUpdated = lockedResource.updated;
       const promises: Promise<unknown>[] = [
         lockedResource.update({ data: patchedData, clonable, expires }, { transaction }),
       ];
@@ -489,6 +492,7 @@ export async function patch({
               ResourceId: lockedResource.id,
               ResourceType: action.resource,
               AppMemberId: previousEditorId,
+              created: previousUpdated,
               data: definition.history === true || definition.history.data ? oldData : undefined,
             },
             { transaction },

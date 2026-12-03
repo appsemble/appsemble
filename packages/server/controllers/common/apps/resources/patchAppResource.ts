@@ -126,6 +126,7 @@ export async function patchAppResource(ctx: Context): Promise<void> {
       const oldData = lockedResource.data;
       const data = { ...oldData, ...patchData };
       const previousEditorId = lockedResource.EditorId;
+      const previousUpdated = lockedResource.updated;
       const patchedResource = await lockedResource.update(
         { data, clonable, expires, EditorId: appMember?.sub },
         { transaction },
@@ -158,6 +159,7 @@ export async function patchAppResource(ctx: Context): Promise<void> {
               ResourceId: resourceId,
               ResourceType: resourceType,
               AppMemberId: previousEditorId,
+              created: previousUpdated,
               data: definition.history === true || definition.history.data ? oldData : undefined,
             },
             { transaction },

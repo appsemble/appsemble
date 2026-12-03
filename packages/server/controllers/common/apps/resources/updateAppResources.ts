@@ -128,6 +128,7 @@ export async function updateAppResources(ctx: Context): Promise<void> {
             ResourceId: resource.id,
             ResourceType: resourceType,
             AppMemberId: resource.EditorId,
+            created: resource.updated,
             data: historyDefinition === true || historyDefinition.data ? resource.data : undefined,
           })),
         );

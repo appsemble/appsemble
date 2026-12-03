@@ -1,5 +1,5 @@
 import { PredefinedAppRole } from '@appsemble/lang-sdk';
-import { PredefinedOrganizationRole } from '@appsemble/types';
+import { PredefinedOrganizationRole, type ResourceVersion } from '@appsemble/types';
 import { uuid4Pattern } from '@appsemble/utils';
 import { request, setTestApp } from 'axios-test-instance';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -13,7 +13,11 @@ import {
 } from '../../../../../models/index.js';
 import { setArgv } from '../../../../../utils/argv.js';
 import { createServer } from '../../../../../utils/createServer.js';
-import { authorizeStudio, createTestUser } from '../../../../../utils/test/authorization.js';
+import {
+  authorizeAppMember,
+  authorizeStudio,
+  createTestUser,
+} from '../../../../../utils/test/authorization.js';
 
 let user: User;
 
@@ -41,11 +45,23 @@ describe('getAppResourceVersions', () => {
       vapidPrivateKey: '',
       definition: {
         name: 'Test App',
-        security: { default: { role: 'Member', policy: 'invite' }, roles: {} },
+        security: {
+          default: { role: 'Member', policy: 'invite' },
+          roles: {
+            Editor: {
+              permissions: [
+                '$resource:yesHistory:create',
+                '$resource:yesHistory:update',
+                '$resource:yesHistory:patch',
+              ],
+            },
+          },
+        },
         resources: {
           noHistory: {},
           yesHistory: {
             history: true,
+            schema: { type: 'object', properties: { version: { type: 'integer' } } },
           },
         },
         pages: [],
@@ -189,5 +205,34 @@ describe('getAppResourceVersions', () => {
       ]
     `,
     );
+  });
+
+  it('should date each version at the time it was written', async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date('2000-01-01T00:00:00Z'));
+    const { AppMember } = await getAppDB(1);
+    const member = await AppMember.create({ email: 'editor@example.com', role: 'Editor' });
+    authorizeAppMember((await App.findByPk(1))!, member);
+    const {
+      data: { id },
+    } = await request.post('/api/apps/1/resources/yesHistory', { version: 1 });
+    vi.advanceTimersByTime(1000);
+    await request.put(`/api/apps/1/resources/yesHistory/${id}`, { version: 2 });
+    vi.advanceTimersByTime(1000);
+    await request.patch(`/api/apps/1/resources/yesHistory/${id}`, { version: 3 });
+    vi.advanceTimersByTime(1000);
+    await request.put('/api/apps/1/resources/yesHistory', [{ id, version: 4 }]);
+
+    authorizeStudio(user);
+    const response = await request.get(`/api/apps/1/resources/yesHistory/${id}/versions`);
+
+    expect(
+      response.data.map(({ created, data }: ResourceVersion) => ({ created, data })),
+    ).toStrictEqual([
+      { created: '2000-01-01T00:00:03.000Z', data: { version: 4 } },
+      { created: '2000-01-01T00:00:02.000Z', data: { version: 3 } },
+      { created: '2000-01-01T00:00:01.000Z', data: { version: 2 } },
+      { created: '2000-01-01T00:00:00.000Z', data: { version: 1 } },
+    ]);
   });
 });
