@@ -1,3 +1,4 @@
+import { PredefinedAppRole } from '@appsemble/lang-sdk';
 import { createFormData, getAppAssetLocation, getS3FileBuffer } from '@appsemble/node-utils';
 import { PredefinedOrganizationRole, type Resource as ResourceType } from '@appsemble/types';
 import { uuid4Pattern } from '@appsemble/utils';
@@ -15,7 +16,12 @@ import {
 } from '../../../../models/index.js';
 import { setArgv } from '../../../../utils/argv.js';
 import { createServer } from '../../../../utils/createServer.js';
-import { authorizeStudio, createTestUser } from '../../../../utils/test/authorization.js';
+import {
+  authorizeAppMember,
+  authorizeStudio,
+  createTestAppMember,
+  createTestUser,
+} from '../../../../utils/test/authorization.js';
 import { exampleApp } from '../../../../utils/test/exampleApp.js';
 
 let organization: Organization;
@@ -313,6 +319,85 @@ describe('updateAppResources', () => {
         "statusCode": 400,
       }
     `);
+  });
+
+  it('should not let demo app members update seed resources', async () => {
+    await app.update({ demoMode: true });
+    const { Resource } = await getAppDB(app.id);
+    const seedResource = await Resource.create({
+      type: 'testResource',
+      data: { foo: 'seed' },
+      seed: true,
+    });
+    authorizeAppMember(
+      app,
+      await createTestAppMember(app.id, user.primaryEmail, PredefinedAppRole.ResourcesManager),
+    );
+
+    const response = await request.put(`/api/apps/${app.id}/resources/testResource`, [
+      { id: seedResource.id, foo: 'changed' },
+    ]);
+
+    expect(response).toMatchInlineSnapshot(`
+      HTTP/1.1 400 Bad Request
+      Content-Type: application/json; charset=utf-8
+
+      {
+        "data": [
+          {
+            "foo": "changed",
+            "id": 1,
+          },
+        ],
+        "error": "Bad Request",
+        "message": "One or more resources could not be found.",
+        "statusCode": 400,
+      }
+    `);
+    await seedResource.reload();
+    expect(seedResource.data).toStrictEqual({ foo: 'seed' });
+  });
+
+  it('should not keep resource versions of an update that fails', async () => {
+    vi.useRealTimers();
+    await app.update({
+      definition: {
+        ...app.definition,
+        resources: {
+          ...app.definition.resources,
+          testHistoryAssets: {
+            history: true,
+            schema: {
+              type: 'object',
+              properties: {
+                file: { type: 'string', format: 'binary' },
+                string: { type: 'string' },
+              },
+            },
+          },
+        },
+      },
+    });
+    const { Resource, ResourceVersion } = await getAppDB(app.id);
+    const resources = await Resource.bulkCreate([
+      { type: 'testHistoryAssets', data: { string: 'rev1' } },
+      { type: 'testHistoryAssets', data: { string: 'rev1' } },
+    ]);
+    authorizeStudio();
+    const form = createFormData({
+      resource: [
+        { id: resources[0].id, string: 'rev2' },
+        { id: resources[1].id, string: 'rev2', file: '0' },
+      ],
+    });
+    // The file name is too long to store, so saving the second resource's asset fails.
+    form.append('assets', Buffer.from('asset'), { filename: 'a'.repeat(256) });
+
+    await request.put(`/api/apps/${app.id}/resources/testHistoryAssets`, form);
+
+    const stored = await Resource.findAll({ attributes: ['data'], order: [['id', 'ASC']] });
+    expect(stored.map(({ data }) => data)).toStrictEqual([{ string: 'rev1' }, { string: 'rev1' }]);
+    expect(await ResourceVersion.count()).toBe(0);
   });
 
   it('should keep an old resource version including data if history is true', async () => {
