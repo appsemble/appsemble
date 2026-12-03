@@ -20,7 +20,7 @@ test.describe('Blocks', () => {
   test('should render a list of blocks', async ({ page }) => {
     await expect(page.getByTitle('@test-org/test-block')).toMatchAriaSnapshot(`
     - banner:
-      - figure: 
+      - figure
       - heading "test-block" [level=5]
       - heading "@test-org" [level=6]:
         - link "@test-org"

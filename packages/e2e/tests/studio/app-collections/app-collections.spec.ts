@@ -130,7 +130,7 @@ test.describe('App Collections', () => {
     await page.getByLabel('Expert description').fill('Hello world');
     await page.getByRole('button', { name: 'Save' }).click();
 
-    await page.getByRole('link', { name: ' Apps' }).click();
+    await page.getByRole('link', { name: 'Apps', exact: true }).click();
 
     await expect(page.getByRole('heading', { name: oldName })).toBeHidden();
 
@@ -155,7 +155,7 @@ test.describe('App Collections', () => {
     await page.getByRole('link', { name: 'Settings' }).click();
 
     await page.getByRole('button', { name: 'Delete app collection' }).click();
-    await page.getByRole('button', { name: 'Delete app collection', exact: true }).click();
+    await page.getByRole('dialog').getByRole('button', { name: 'Delete app collection' }).click();
 
     await expect(page.getByText('Successfully deleted app')).toBeVisible();
     await expect(page.getByRole('link', { name: appCollectionName })).toBeHidden();
