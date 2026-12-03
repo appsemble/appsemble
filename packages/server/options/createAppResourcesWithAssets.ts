@@ -5,7 +5,6 @@ import {
   deleteAppAssetObjects,
   getCompressedFileMeta,
   getResourceDefinition,
-  logger,
   uploadAssets,
 } from '@appsemble/node-utils';
 import { type Resource as ResourceInterface } from '@appsemble/types';
@@ -44,45 +43,50 @@ export async function createAppResourcesWithAssets({
   try {
     const createResources = async (transaction: Transaction): Promise<void> => {
       const { enforceOrderingGroupByFields, positioning } = resourceDefinition;
+      // The new resources of one ordering group continue from the same last position, so it is
+      // read once per group.
+      const lastPositionResources = new Map<string, Promise<Resource | null>>();
       createdResources = await Resource.bulkCreate(
         await Promise.all(
           resources.map(
             // Exclude id from body
             async ({ $clonable, $ephemeral, $expires, $seed, $thumbnails, id, ...data }, idx) => {
-              // The scope of this read has to be the scope the unique position index enforces, or
-              // the position it derives is free to collide. That means comparing the ordering
-              // fields as jsonb the way the index does, and matching seed and ephemeral exactly
-              // rather than only when they are set.
-              const orderingGroup = (enforceOrderingGroupByFields ?? []).map((field) =>
-                literal(
-                  `COALESCE(data->${sequelize.escape(field)}, 'null'::jsonb) = ${sequelize.escape(
-                    JSON.stringify(data[field] ?? null),
-                  )}::jsonb`,
-                ),
-              );
+              const orderingKey = JSON.stringify([
+                $seed ?? false,
+                $ephemeral ?? false,
+                ...(enforceOrderingGroupByFields ?? []).map((field) => data[field] ?? null),
+              ]);
+              if (positioning && !lastPositionResources.has(orderingKey)) {
+                // The scope of this read has to be the scope the unique position index enforces,
+                // or the position it derives is free to collide. That means comparing the ordering
+                // fields as jsonb the way the index does, and matching seed and ephemeral exactly
+                // rather than only when they are set.
+                const orderingGroup = (enforceOrderingGroupByFields ?? []).map((field) =>
+                  literal(
+                    `COALESCE(data->${sequelize.escape(field)}, 'null'::jsonb) = ${sequelize.escape(
+                      JSON.stringify(data[field] ?? null),
+                    )}::jsonb`,
+                  ),
+                );
 
-              const lastPositionResource = await Resource.findOne({
-                attributes: ['Position'],
-                where: {
-                  type: resourceType,
-                  GroupId: groupId ?? null,
-                  Position: { [Op.not]: null },
-                  seed: $seed ?? false,
-                  ephemeral: $ephemeral ?? false,
-                  ...(orderingGroup.length ? { [Op.and]: orderingGroup } : {}),
-                },
-                order: [['Position', 'DESC']],
-                transaction,
-              });
-              logger.verbose('Last resource');
-              logger.verbose(lastPositionResource);
-
-              logger.verbose('Next position');
-              logger.verbose(
-                positioning
-                  ? Number.parseFloat(String(lastPositionResource?.Position ?? 0)) + (idx + 1) * 10
-                  : null,
-              );
+                lastPositionResources.set(
+                  orderingKey,
+                  Resource.findOne({
+                    attributes: ['Position'],
+                    where: {
+                      type: resourceType,
+                      GroupId: groupId ?? null,
+                      Position: { [Op.not]: null },
+                      seed: $seed ?? false,
+                      ephemeral: $ephemeral ?? false,
+                      ...(orderingGroup.length ? { [Op.and]: orderingGroup } : {}),
+                    },
+                    order: [['Position', 'DESC']],
+                    transaction,
+                  }),
+                );
+              }
+              const lastPositionResource = await lastPositionResources.get(orderingKey);
 
               return {
                 GroupId: groupId ?? null,
