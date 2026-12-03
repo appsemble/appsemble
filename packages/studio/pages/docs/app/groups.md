@@ -132,7 +132,7 @@ pages:
       - Manager
     blocks:
       - type: form
-        version: 0.42.5
+        version: 0.42.6
         actions:
           onSubmit:
             type: resource.create
@@ -155,7 +155,7 @@ pages:
       - GroupMember
     blocks:
       - type: action-button
-        version: 0.42.5
+        version: 0.42.6
         parameters:
           icon: plus
         roles:
@@ -170,7 +170,7 @@ pages:
       - Player
     blocks:
       - type: form
-        version: 0.42.5
+        version: 0.42.6
         actions:
           onSubmit:
             type: resource.create
@@ -193,7 +193,7 @@ pages:
       - Manager
     blocks:
       - type: action-button
-        version: 0.42.5
+        version: 0.42.6
         parameters:
           icon: plus
         roles:
@@ -206,7 +206,7 @@ pages:
   - name: About
     blocks:
       - type: html
-        version: 0.42.5
+        version: 0.42.6
         parameters:
           placeholders:
             summary: This is the groups app

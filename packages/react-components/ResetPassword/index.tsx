@@ -1,3 +1,4 @@
+import axios from 'axios';
 import { type ReactNode, useCallback, useState } from 'react';
 import { FormattedMessage } from 'react-intl';
 
@@ -37,7 +38,15 @@ export function ResetPassword({ onSubmit }: ResetPasswordProps): ReactNode {
     </Message>
   ) : (
     <SimpleForm defaultValues={{ email: '' }} onSubmit={submit} resetOnSuccess>
-      <SimpleFormError>{() => <FormattedMessage {...messages.requestFailed} />}</SimpleFormError>
+      <SimpleFormError>
+        {({ error }) => (
+          <FormattedMessage
+            {...(axios.isAxiosError(error) && error.response?.status === 429
+              ? messages.tooManyAttempts
+              : messages.requestFailed)}
+          />
+        )}
+      </SimpleFormError>
       <SimpleFormField
         autoComplete="email"
         icon="envelope"

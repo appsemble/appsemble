@@ -146,6 +146,15 @@ describe('appsTokenHandler', () => {
     });
   });
 
+  it('should refuse a body larger than 10 MB', async () => {
+    const response = await request.post(
+      '/apps/1/auth/oauth2/token',
+      `grant_type=${'a'.repeat(10 * 2 ** 20)}`,
+    );
+
+    expect(response.status).toBe(413);
+  });
+
   it('should not accept missing grant types', async () => {
     const response = await request.post('/apps/1/auth/oauth2/token', '');
     expect(response).toMatchObject({

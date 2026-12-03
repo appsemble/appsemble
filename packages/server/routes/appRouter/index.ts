@@ -24,6 +24,11 @@ import {
   resetSlidingWindowRateLimit,
 } from '../../utils/ratelimit/assertSlidingWindowRateLimit.js';
 
+// 10 attempts per 15 minutes per client keeps the shared password from being guessed.
+export const MAX_APP_PASSWORD_ATTEMPTS = 10;
+// 15 minutes
+export const MAX_APP_PASSWORD_ATTEMPTS_WINDOW = 15 * 60 * 1000;
+
 const router = createAppRouter(options);
 const supportedLanguages = getSupportedLanguages();
 
@@ -48,9 +53,15 @@ export const appRouter: Middleware = async (ctx, next) => {
 
   let error: 'incorrectPassword' | 'tooManyAttempts' | undefined;
   if (ctx.method === 'POST') {
-    // 10 attempts per 15 minutes per client keeps the shared password from being guessed.
     const rateLimitKey = `appPassword:${app.id}`;
-    if (await isSlidingWindowRateLimited(ctx, rateLimitKey, 10, 15 * 60 * 1000)) {
+    if (
+      await isSlidingWindowRateLimited(
+        ctx,
+        rateLimitKey,
+        MAX_APP_PASSWORD_ATTEMPTS,
+        MAX_APP_PASSWORD_ATTEMPTS_WINDOW,
+      )
+    ) {
       error = 'tooManyAttempts';
       ctx.status = 429;
     } else {

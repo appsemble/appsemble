@@ -1,4 +1,4 @@
-import { logger, throwKoaError } from '@appsemble/node-utils';
+import { logger, maxBodySize, throwKoaError } from '@appsemble/node-utils';
 import { type ParameterizedContext } from 'koa';
 import type compose from 'koa-compose';
 import getRawBody from 'raw-body';
@@ -10,7 +10,7 @@ import { decrypt } from '../utils/crypto.js';
 
 export function stripeMiddleware(): compose.Middleware<ParameterizedContext> {
   return async (ctx, next) => {
-    const rawBody = await getRawBody(ctx.req);
+    const rawBody = await getRawBody(ctx.req, { limit: maxBodySize });
     const appId = ctx.path.split('/')[ctx.path.split('/').length - 2];
     let secret;
     let apiKey;

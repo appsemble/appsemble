@@ -8,9 +8,7 @@ import { logger } from './logger.js';
 // @ts-expect-error 2366 - Function lacks ending return statement and return type does not include 'undefined'
 export async function uploadToBuffer(path: string): Promise<Buffer> {
   try {
-    const buffer = await streamToBuffer(await createReadStream(path));
-    await unlink(path);
-    return buffer;
+    return await streamToBuffer(await createReadStream(path));
   } catch (error) {
     logger.error(error);
   }

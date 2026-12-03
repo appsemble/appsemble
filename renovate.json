@@ -95,6 +95,12 @@
       "allowedVersions": "<13.0.0"
     },
     {
+      "description": "The gitleaks-secret-scanner postinstall extracts the gitleaks binary by piping an HTTP response into tar.x(), which tar 8 removed along with the rest of its Node stream API (https://github.com/isaacs/node-tar/releases/tag/v8.0.0), so npm ci fails on tar 8; tar 7.5.22 and later add advisories such as https://github.com/advisories/GHSA-6wwr-g865-f46r that 7.5.21 is not affected by. Keep the override on 7.5.21 until gitleaks-secret-scanner releases a version that supports tar 8 (https://github.com/criisv7/gitleaks-secret-scanner/issues), or until it is replaced by another scanner",
+      "matchDepTypes": ["overrides"],
+      "matchPackageNames": ["tar"],
+      "allowedVersions": "<7.5.22"
+    },
+    {
       "description": "monaco-worker-manager, used by the studio editor and by monaco-yaml, has no released version supporting monaco-editor v0.53+ (editor.createWebWorker became internal, and v0.56 no longer resolves its monaco-editor/esm/vs/... imports); cap monaco-editor below v0.53 until https://github.com/remcohaszing/monaco-worker-manager/issues/3 ships a compatible release",
       "matchPackageNames": ["monaco-editor"],
       "allowedVersions": "<0.53.0"
