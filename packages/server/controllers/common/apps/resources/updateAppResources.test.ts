@@ -393,8 +393,9 @@ describe('updateAppResources', () => {
     // The file name is too long to store, so saving the second resource's asset fails.
     form.append('assets', Buffer.from('asset'), { filename: 'a'.repeat(256) });
 
-    await request.put(`/api/apps/${app.id}/resources/testHistoryAssets`, form);
+    const response = await request.put(`/api/apps/${app.id}/resources/testHistoryAssets`, form);
 
+    expect(response.status).toBe(500);
     const stored = await Resource.findAll({ attributes: ['data'], order: [['id', 'ASC']] });
     expect(stored.map(({ data }) => data)).toStrictEqual([{ string: 'rev1' }, { string: 'rev1' }]);
     expect(await ResourceVersion.count()).toBe(0);
