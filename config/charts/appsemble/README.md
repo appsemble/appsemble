@@ -739,6 +739,9 @@ The Studio, apps and CLI send every file larger than `uploadChunkSize` as a resu
 `uploads/`, so without these actions there no such file can be uploaded. In the default layout the
 server also needs `s3:CreateBucket`, and `s3:PutBucketPolicy` when `blockAssets.publicUrl` is set.
 
+An app's own bucket (`appsemble app publish --s3-bucket`) holds no uploads, so it needs neither
+`s3:ListMultipartUploadParts` nor `s3:ListBucket`.
+
 ### Provisioning the bucket
 
 Create the bucket before installing the chart and, when `blockAssets.publicUrl` is set, allow
