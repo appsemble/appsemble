@@ -121,6 +121,18 @@ describe('deleteAppAsset', () => {
     }
   });
 
+  it('should not delete seed assets of demo apps', async () => {
+    await app.update({ demoMode: true });
+    const { Asset } = await getAppDB(app.id);
+    const asset = await Asset.create({ mime: 'text/plain', seed: true });
+
+    authorizeStudio();
+    const response = await request.delete(`/api/apps/${app.id}/assets/${asset.id}`);
+
+    expect(response.status).toBe(404);
+    expect(await Asset.findByPk(asset.id)).not.toBeNull();
+  });
+
   it('should not delete assets if the user has insufficient permissions', async () => {
     await OrganizationMember.update(
       { role: PredefinedOrganizationRole.Member },

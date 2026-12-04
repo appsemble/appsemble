@@ -1,4 +1,7 @@
+import { deleteAppAssetObjects, logger } from '@appsemble/node-utils';
 import { QueryTypes, type Sequelize, type Transaction } from 'sequelize';
+
+import { App } from '../models/index.js';
 
 /**
  * Get the ids of app assets and of all image copies derived from them.
@@ -14,7 +17,7 @@ import { QueryTypes, type Sequelize, type Transaction } from 'sequelize';
 export async function getAssetIdsWithCopies(
   sequelize: Sequelize,
   assetIds: string[],
-  transaction?: Transaction,
+  transaction?: Transaction | null,
 ): Promise<string[]> {
   if (!assetIds.length) {
     return [];
@@ -29,4 +32,56 @@ export async function getAssetIdsWithCopies(
     { replacements: { assetIds }, type: QueryTypes.SELECT, transaction },
   );
   return rows.map(({ id }) => id);
+}
+
+/**
+ * Delete the files of the assets of resources and of the image copies derived from them.
+ *
+ * Hard-deleting a resource cascades to its assets, so their ids are collected beforehand. Within a
+ * transaction, the files are deleted once it commits, so a rollback keeps the files of the
+ * restored rows. A failure after the commit is logged, because the rows are already gone.
+ *
+ * @param appId The id of the app that owns the resources.
+ * @param sequelize The app database.
+ * @param resources The resources to delete the asset files of.
+ * @param transaction The transaction the resources are deleted in.
+ */
+export async function deleteResourceAssetObjects(
+  appId: number,
+  sequelize: Sequelize,
+  resources: { id: number; type: string }[],
+  transaction?: Transaction | null,
+): Promise<void> {
+  if (!resources.length) {
+    return;
+  }
+  const assets = await sequelize.query<{ id: string }>(
+    'SELECT id FROM "Asset" WHERE ("ResourceId", "ResourceType") IN (:resources)',
+    {
+      replacements: { resources: resources.map(({ id, type }) => [id, type]) },
+      type: QueryTypes.SELECT,
+      transaction,
+    },
+  );
+  const assetIds = await getAssetIdsWithCopies(
+    sequelize,
+    assets.map(({ id }) => id),
+    transaction,
+  );
+  if (!assetIds.length) {
+    return;
+  }
+  const deleteObjects = async (): Promise<void> => {
+    const app = await App.findByPk(appId, { attributes: ['id', 's3Bucket'], paranoid: false });
+    await deleteAppAssetObjects(app!, assetIds);
+  };
+  if (!transaction) {
+    await deleteObjects();
+    return;
+  }
+  transaction.afterCommit(() =>
+    deleteObjects().catch((error) => {
+      logger.error(error);
+    }),
+  );
 }

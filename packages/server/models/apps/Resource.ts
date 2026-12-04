@@ -1,8 +1,7 @@
 import { logger } from '@appsemble/node-utils';
 import { type App, type Resource as ResourceType } from '@appsemble/types';
-import { DataTypes, type DestroyOptions, type FindOptions, type Transaction } from 'sequelize';
+import { DataTypes, type FindOptions, type Transaction } from 'sequelize';
 import {
-  AfterDestroy,
   AllowNull,
   AutoIncrement,
   Column,
@@ -19,6 +18,7 @@ import {
   UpdatedAt,
 } from 'sequelize-typescript';
 
+import { deleteResourceAssetObjects } from '../../utils/assets.js';
 import {
   type AppMember,
   type AppModels,
@@ -411,20 +411,17 @@ export function createResourceModel(sequelize: Sequelize): typeof ResourceGlobal
       Resource.addHook('beforeBulkDestroy', (options) =>
         beforeBulkDestroyHook(options, app, models.Resource, models.AppMember),
       );
-    }
-
-    @AfterDestroy
-    static async afterDestroyHook(
-      instance: Resource,
-      { force, transaction }: DestroyOptions,
-    ): Promise<void> {
-      if (force || !instance?.ephemeral) {
-        return;
-      }
-      // The hard delete must run inside the same transaction as the
-      // soft-delete UPDATE. Otherwise the new connection collides with the
-      // SELECT FOR UPDATE the outer caller holds on this row.
-      await instance?.destroy({ force: true, transaction });
+      Resource.addHook('afterDestroy', async (instance, { force, transaction }) => {
+        const resource = instance as Resource;
+        if (force || !resource.ephemeral) {
+          return;
+        }
+        await deleteResourceAssetObjects(app.id!, sequelize, [resource], transaction);
+        // The hard delete must run inside the same transaction as the
+        // soft-delete UPDATE. Otherwise the new connection collides with the
+        // SELECT FOR UPDATE the outer caller holds on this row.
+        await resource.destroy({ force: true, transaction });
+      });
     }
   }
 

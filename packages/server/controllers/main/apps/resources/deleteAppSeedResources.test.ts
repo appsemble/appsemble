@@ -1,3 +1,4 @@
+import { getAppAssetLocation, getS3FileBuffer, uploadS3File } from '@appsemble/node-utils';
 import { request, setTestApp } from 'axios-test-instance';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import webpush from 'web-push';
@@ -83,6 +84,42 @@ describe('deleteAppSeedResources', () => {
     expect(seedResources).toStrictEqual([]);
   });
 
+  it('should delete the asset files of ephemeral resources in demo apps', async () => {
+    vi.useRealTimers();
+    await app.update({ demoMode: true });
+    const { Asset, Resource } = await getAppDB(app.id);
+    const resource = await Resource.create({
+      type: 'testResource',
+      data: { foo: 'I am Foo.' },
+      ephemeral: true,
+    });
+    const asset = await Asset.create({
+      mime: 'image/png',
+      ephemeral: true,
+      ResourceId: resource.id,
+      ResourceType: resource.type,
+    });
+    const copy = await Asset.create({
+      mime: 'image/jpeg',
+      ephemeral: true,
+      SourceAssetId: asset.id,
+    });
+    const locations = [asset, copy].map(({ id }) => getAppAssetLocation(app, id));
+    for (const { bucket, key } of locations) {
+      await uploadS3File(bucket, key, Buffer.from('asset'));
+    }
+
+    authorizeStudio();
+    const response = await request.delete(`/api/apps/${app.id}/resources`);
+
+    expect(response.status).toBe(204);
+    expect(await Resource.count({ paranoid: false })).toBe(0);
+    expect(await Asset.count({ paranoid: false })).toBe(0);
+    for (const { bucket, key } of locations) {
+      await expect(getS3FileBuffer(bucket, key)).rejects.toMatchObject({ name: 'NoSuchKey' });
+    }
+  });
+
   it('allows concurrent seed deletion without failing after partial deletion', async () => {
     authorizeStudio();
     const { Resource } = await getAppDB(app.id);
@@ -148,11 +185,12 @@ describe('deleteAppSeedResources', () => {
   });
 
   it('rolls back deletion and earlier inserts when a later resource upload conflicts', async () => {
+    vi.useRealTimers();
     authorizeStudio();
     const definition = structuredClone(app.definition);
     definition.resources!.testResourceB.unique = ['bar'];
     await app.update({ definition, demoMode: true });
-    const { Resource, sequelize } = await getAppDB(app.id);
+    const { Asset, Resource, sequelize } = await getAppDB(app.id);
     await syncResourceUniqueIndexes(sequelize, undefined, definition.resources);
     const parent = await Resource.create({
       type: 'testResource',
@@ -164,6 +202,14 @@ describe('deleteAppSeedResources', () => {
       data: { foo: 'Visible product' },
       ephemeral: true,
     });
+    const asset = await Asset.create({
+      mime: 'image/png',
+      ephemeral: true,
+      ResourceId: visible.id,
+      ResourceType: visible.type,
+    });
+    const { bucket, key } = getAppAssetLocation(app, asset.id);
+    await uploadS3File(bucket, key, Buffer.from('asset'));
 
     const response = await request.put(`/api/apps/${app.id}/resources`, {
       testResource: [{ foo: 'Replacement product' }],
@@ -174,6 +220,7 @@ describe('deleteAppSeedResources', () => {
     expect(await Resource.count()).toBe(2);
     expect((await Resource.findByPk(parent.id))?.data.foo).toBe('Saved product');
     expect((await Resource.findByPk(visible.id))?.data.foo).toBe('Visible product');
+    expect(await getS3FileBuffer(bucket, key)).toStrictEqual(Buffer.from('asset'));
   });
 
   it('preserves member properties and cascading references when replacement fails', async () => {

@@ -10,7 +10,9 @@ export async function deleteAppAsset(ctx: Context): Promise<void> {
   const {
     pathParams: { appId, assetId },
   } = ctx;
-  const app = await App.findByPk(appId, { attributes: ['id', 'OrganizationId', 's3Bucket'] });
+  const app = await App.findByPk(appId, {
+    attributes: ['id', 'OrganizationId', 'demoMode', 's3Bucket'],
+  });
   assertKoaCondition(app != null, ctx, 404, 'App not found');
 
   await checkUserOrganizationPermissions({
