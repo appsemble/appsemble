@@ -88,7 +88,11 @@ describe('patchAppScimUser', () => {
 
   it('should replace separate operations', async () => {
     const { AppMember } = await getAppDB(app.id);
-    const member = await AppMember.create({ email: 'user@example.com', role: 'User' });
+    const member = await AppMember.create({
+      email: 'user@example.com',
+      role: 'User',
+      scimActive: true,
+    });
 
     const response = await request.patch(`/api/apps/${app.id}/scim/Users/${member.id}`, {
       schemas: ['urn:ietf:params:scim:api:messages:2.0:PatchOp'],
@@ -98,13 +102,13 @@ describe('patchAppScimUser', () => {
         { op: 'replace', path: 'NaMe.FoRmAtTeD', value: 'Patrick Star' },
         { op: 'replace', path: 'TiMeZoNe', value: 'Etc/UTC' },
         { op: 'replace', path: 'locale', value: 'nl_NL' },
-        { op: 'replace', path: 'active', value: true },
+        { op: 'replace', path: 'active', value: false },
       ],
     });
 
     expect(response.status).toBe(200);
     expect(response.data).toMatchObject({
-      active: true,
+      active: false,
       externalId: 'ptrk',
       id: member.id,
       locale: 'nl_NL',
@@ -117,9 +121,23 @@ describe('patchAppScimUser', () => {
       email: 'patrick@krustykrab.example',
       locale: 'nl_NL',
       name: 'Patrick Star',
-      scimActive: true,
+      scimActive: false,
       scimExternalId: 'ptrk',
       timezone: 'Etc/UTC',
     });
+  });
+
+  it('should reject a boolean value for a string attribute', async () => {
+    const { AppMember } = await getAppDB(app.id);
+    const member = await AppMember.create({ email: 'user@example.com', role: 'User' });
+
+    const response = await request.patch(`/api/apps/${app.id}/scim/Users/${member.id}`, {
+      schemas: ['urn:ietf:params:scim:api:messages:2.0:PatchOp'],
+      Operations: [{ op: 'replace', path: 'userName', value: false }],
+    });
+
+    expect(response.status).toBe(400);
+    await member.reload();
+    expect(member.email).toBe('user@example.com');
   });
 });

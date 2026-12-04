@@ -37,6 +37,17 @@ export async function patchAppScimUser(ctx: Context): Promise<void> {
   // as nullable before it can be asserted that it's not null.
   const replace = (path: string, value: unknown): void => {
     const lower = path.toLowerCase();
+    if (lower === 'active') {
+      // Some SCIM clients send `active` as the string `True` or `False`.
+      scimAssert(
+        typeof value === 'boolean' || typeof value === 'string',
+        ctx,
+        400,
+        'Expected active to be a boolean',
+      );
+      member.scimActive = String(value).toLowerCase() === 'true';
+      return;
+    }
     scimAssert(typeof value === 'string', ctx, 400, 'Expected value to be a string');
 
     if (lower === 'externalid') {
@@ -49,8 +60,6 @@ export async function patchAppScimUser(ctx: Context): Promise<void> {
       member.timezone = value;
     } else if (lower === 'username') {
       member.email = value;
-    } else if (lower === 'active') {
-      member.scimActive = value.toLowerCase() === 'true';
     } else if (lower === 'urn:ietf:params:scim:schemas:extension:enterprise:2.0:user:manager') {
       if (!value || typeof value === 'string') {
         managerId = value;
@@ -85,13 +94,11 @@ export async function patchAppScimUser(ctx: Context): Promise<void> {
       const path = getCaseInsensitive(operation, 'path');
       scimAssert(typeof path === 'string', ctx, 400, 'Expected path to be string');
 
-      replace(path, String(value));
+      replace(path, value);
     } else if (typeof value === 'object' && value != null) {
       for (const [key, val] of Object.entries(value)) {
-        if (typeof val === 'string') {
+        if (typeof val === 'string' || typeof val === 'boolean') {
           replace(key, val);
-        } else if (typeof val === 'boolean') {
-          replace(key, String(val));
         }
       }
     } else {
