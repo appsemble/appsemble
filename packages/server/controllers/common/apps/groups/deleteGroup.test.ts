@@ -1,3 +1,4 @@
+import { getAppAssetLocation, getS3FileStats, uploadS3File } from '@appsemble/node-utils';
 import { PredefinedOrganizationRole } from '@appsemble/types';
 import { request, setTestApp } from 'axios-test-instance';
 import type Koa from 'koa';
@@ -72,6 +73,37 @@ describe('deleteGroup', () => {
 
     expect(response.status).toBe(204);
     expect(responseB.data).toStrictEqual([]);
+  });
+
+  it('should delete the stored files of the assets of the group and of its resources', async () => {
+    const { Asset, Group, Resource } = await getAppDB(app.id);
+    const group = await Group.create({ name: 'A' });
+    const otherGroup = await Group.create({ name: 'B' });
+    const resource = await Resource.create({ type: 'note', data: {}, GroupId: group.id });
+    const groupAsset = await Asset.create({ GroupId: group.id });
+    const resourceAsset = await Asset.create({ ResourceId: resource.id, ResourceType: 'note' });
+    const deletedResource = await Resource.create({ type: 'note', data: {}, GroupId: group.id });
+    const deletedResourceAsset = await Asset.create({
+      ResourceId: deletedResource.id,
+      ResourceType: 'note',
+    });
+    await deletedResource.destroy();
+    const otherAsset = await Asset.create({ GroupId: otherGroup.id });
+    for (const asset of [groupAsset, resourceAsset, deletedResourceAsset, otherAsset]) {
+      const { bucket, key } = getAppAssetLocation(app, asset.id);
+      await uploadS3File(bucket, key, Buffer.from('file'));
+    }
+
+    authorizeStudio();
+    const response = await request.delete(`/api/apps/${app.id}/groups/${group.id}`);
+
+    expect(response.status).toBe(204);
+    for (const asset of [groupAsset, resourceAsset, deletedResourceAsset]) {
+      const { bucket, key } = getAppAssetLocation(app, asset.id);
+      await expect(getS3FileStats(bucket, key)).rejects.toMatchObject({ name: 'NotFound' });
+    }
+    const { bucket, key } = getAppAssetLocation(app, otherAsset.id);
+    expect(await getS3FileStats(bucket, key)).toMatchObject({ size: 4 });
   });
 
   it('should not delete without sufficient permissions', async () => {
