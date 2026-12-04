@@ -1,12 +1,17 @@
 import { Icon } from '@appsemble/react-components';
 import classNames from 'classnames';
-import { type MouseEvent, type ReactNode, useCallback, useEffect, useState } from 'react';
+import { type ChangeEvent, type ReactNode, useCallback, useEffect, useState } from 'react';
 import { FormattedNumber, useIntl } from 'react-intl';
 
 import styles from './index.module.css';
 import { messages } from './messages.js';
 
 export interface StarRatingProps {
+  /**
+   * The id of the element that names the rating if it is interactive.
+   */
+  readonly 'aria-labelledby'?: string;
+
   /**
    * An optional additional class name to add to the root element.
    */
@@ -20,18 +25,18 @@ export interface StarRatingProps {
   readonly count?: number;
 
   /**
-   * The name for the buttons.
+   * The name for the radio buttons.
    *
    * This is useful if the component is used as a form element.
    */
   readonly name?: string;
 
   /**
-   * The change event that is triggered if a star is clicked.
+   * The change event that is triggered if a star is chosen.
    *
    * Specifying this makes the component interactive.
    */
-  readonly onChange?: (event: MouseEvent<HTMLButtonElement>, value: number) => void;
+  readonly onChange?: (event: ChangeEvent<HTMLInputElement>, value: number) => void;
 
   /**
    * The current rating value.
@@ -45,28 +50,24 @@ export interface StarRatingProps {
  * If no value or change handler is specified, nothing is returned.
  */
 export function StarRating({
+  'aria-labelledby': ariaLabelledby,
   className,
   count,
   name,
   onChange,
   value,
 }: StarRatingProps): ReactNode {
-  const { formatMessage } = useIntl();
+  const { formatMessage, formatNumber } = useIntl();
   const [localRating, setLocalRating] = useState(value);
 
-  const onClick = useCallback(
-    (event: MouseEvent<HTMLButtonElement>) => {
+  const handleChange = useCallback(
+    (event: ChangeEvent<HTMLInputElement>) => {
       onChange(event, Number(event.currentTarget.value));
     },
     [onChange],
   );
 
   const onMouseLeave = useCallback(() => setLocalRating(value), [value]);
-
-  const onMouseEnter = useCallback(
-    (event: MouseEvent<HTMLButtonElement>) => setLocalRating(Number(event.currentTarget.value)),
-    [],
-  );
 
   useEffect(() => {
     setLocalRating(value);
@@ -81,26 +82,39 @@ export function StarRating({
   return (
     <span className={classNames(styles.container, className)}>
       {onChange ? (
-        stars.map((star) => (
-          <Icon
-            aria-label={formatMessage(messages.rate, { stars: star })}
-            className={classNames(styles.starButton, styles.starIcon)}
-            component="button"
-            icon="star"
-            iconSize="2x"
-            key={star}
-            name={name}
-            onClick={onClick}
-            onMouseEnter={onMouseEnter}
-            onMouseLeave={onMouseLeave}
-            size="medium"
-            solid={star <= localRating}
-            type="button"
-            value={star}
-          />
-        ))
+        <span aria-labelledby={ariaLabelledby} role="radiogroup">
+          {stars.map((star) => (
+            <label className={styles.star} key={star}>
+              <input
+                aria-label={formatMessage(messages.rate, { stars: star })}
+                checked={star === value}
+                className="is-sr-only"
+                name={name}
+                onChange={handleChange}
+                type="radio"
+                value={star}
+              />
+              <Icon
+                className={styles.starIcon}
+                icon="star"
+                iconSize="2x"
+                onMouseEnter={() => setLocalRating(star)}
+                onMouseLeave={onMouseLeave}
+                size="large"
+                solid={star <= localRating}
+              />
+            </label>
+          ))}
+        </span>
       ) : (
-        <div className={styles.wrapper}>
+        // eslint-disable-next-line jsx-a11y/prefer-tag-over-role
+        <div
+          aria-label={formatMessage(messages.rated, {
+            rating: formatNumber(value, { maximumFractionDigits: 1 }),
+          })}
+          className={styles.wrapper}
+          role="img"
+        >
           <span className={styles.starsInactive}>
             {stars.map((star) => (
               <Icon className={styles.starIcon} icon="star" key={star} solid={false} />
