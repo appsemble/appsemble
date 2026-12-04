@@ -57,7 +57,7 @@ export function StarRating({
   onChange,
   value,
 }: StarRatingProps): ReactNode {
-  const { formatMessage } = useIntl();
+  const { formatMessage, formatNumber } = useIntl();
   const [localRating, setLocalRating] = useState(value);
 
   const handleChange = useCallback(
@@ -107,7 +107,14 @@ export function StarRating({
           ))}
         </span>
       ) : (
-        <div className={styles.wrapper}>
+        // eslint-disable-next-line jsx-a11y/prefer-tag-over-role
+        <div
+          aria-label={formatMessage(messages.rated, {
+            rating: formatNumber(value, { maximumFractionDigits: 1 }),
+          })}
+          className={styles.wrapper}
+          role="img"
+        >
           <span className={styles.starsInactive}>
             {stars.map((star) => (
               <Icon className={styles.starIcon} icon="star" key={star} solid={false} />

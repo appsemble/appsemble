@@ -5,4 +5,8 @@ export const messages = defineMessages({
     id: 'studio.fpRDGv',
     defaultMessage: 'Rate {stars, plural, one {# star} other {# stars}}',
   },
+  rated: {
+    id: 'studio.WUYNud',
+    defaultMessage: 'Rated {rating} out of 5',
+  },
 });

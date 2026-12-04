@@ -30,3 +30,13 @@ it('should report the rating of the clicked star', () => {
 
   expect(onChange).toHaveBeenCalledWith(expect.anything(), 3);
 });
+
+it('should describe a read-only rating in words', () => {
+  render(
+    <IntlProvider locale="en">
+      <StarRating value={4.33} />
+    </IntlProvider>,
+  );
+
+  expect(screen.getByRole('img', { name: 'Rated 4.3 out of 5' })).toBeDefined();
+});
