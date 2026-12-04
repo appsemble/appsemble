@@ -93,11 +93,16 @@ export const test = base.extend<LiveAppFixtures>({
     await use(async (email, password) => {
       await page.getByTestId('email').fill(email);
       await page.getByTestId('password').fill(password);
-      const loginResponse = page.waitForResponse('**/auth/oauth2/token');
-      await page.getByTestId('login').click();
+      const [response] = await Promise.all([
+        page.waitForResponse('**/auth/oauth2/token'),
+        page.getByTestId('login').click(),
+      ]);
 
-      const response = await loginResponse;
-      expect(response.status(), `Login as ${email} failed: ${await response.text()}`).toBe(200);
+      if (!response.ok()) {
+        throw new Error(
+          `Login as ${email} failed with ${response.status()}: ${await response.text()}`,
+        );
+      }
     });
   },
 

@@ -1,4 +1,4 @@
-import { test as base, expect, type Page } from '@playwright/test';
+import { test as base, type Page } from '@playwright/test';
 
 export interface StudioFixtures {
   /**
@@ -74,11 +74,16 @@ export const test = base.extend<StudioFixtures>({
 
       await page.getByRole('textbox', { name: 'Email', exact: true }).fill(email);
       await page.getByLabel('Password', { exact: true }).fill(password);
-      const loginResponse = page.waitForResponse('**/api/auth/email/login');
-      await page.getByRole('button', { name: 'Login', exact: true }).click();
+      const [response] = await Promise.all([
+        page.waitForResponse('**/api/auth/email/login'),
+        page.getByRole('button', { name: 'Login', exact: true }).click(),
+      ]);
 
-      const response = await loginResponse;
-      expect(response.status(), `Login as ${email} failed: ${await response.text()}`).toBe(200);
+      if (!response.ok()) {
+        throw new Error(
+          `Login as ${email} failed with ${response.status()}: ${await response.text()}`,
+        );
+      }
       // The studio leaves the login page once it has stored the session.
       await page.waitForURL((url) => !url.pathname.endsWith('/login'));
 
