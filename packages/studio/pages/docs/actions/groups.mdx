@@ -69,11 +69,9 @@ blocks:
 <ActionRef action={referenceSchemas.groupActions['group.member.invite']} />
 
 This action allows a user with sufficient permissions to invite app members to a group. The `role`
-specified must exist in the roles property of the app's security definition or in the predefined app
-roles in the system - `Member`, `MembersManager`, `GroupMembersManager`, `GroupsManager`,
-`ResourcesManager` and `Owner`. This action requires the `$group:member:invite` app permission. For
-more information check out [security](../app/security.md#permissions).Here is an example of how you
-can use this action.
+must be one of the roles defined in the `roles` of the app's security definition. This action
+requires the `$group:member:invite` app permission. For more information check out
+[security](../app/security.md#permissions). Here is an example of how you can use this action.
 
 ```yaml validate blocks-snippet
 blocks:
@@ -179,11 +177,10 @@ blocks:
 <ActionRef action={referenceSchemas.groupActions['group.member.role.update']} />
 
 This action allows an app member with sufficient permissions to update the role of a member in a
-group, in which the app member is a member of. The `role` specified must exist in the roles property
-of the app's security definition or in the predefined app roles in the system - `Member`,
-`MembersManager`, `GroupMembersManager`, `GroupsManager`, `ResourcesManager` and `Owner`. This
-action requires the `$group:member:role:update` app permission. For more information check out
-[security](../app/security.md#permissions).Here is an example of how you can use this action.
+group, in which the app member is a member of. The `role` must be one of the roles defined in the
+`roles` of the app's security definition. This action requires the `$group:member:role:update` app
+permission. For more information check out [security](../app/security.md#permissions). Here is an
+example of how you can use this action.
 
 ```yaml validate blocks-snippet
 blocks:
