@@ -114,7 +114,7 @@ export async function updateAppResources(ctx: Context): Promise<void> {
           const [, [resource]] = await Resource.update(
             {
               data,
-              EditorId: appMember?.sub,
+              EditorId: appMember?.sub ?? null,
             },
             { where: { id }, transaction, returning: true },
           );
@@ -129,6 +129,7 @@ export async function updateAppResources(ctx: Context): Promise<void> {
             ResourceId: resource.id,
             ResourceType: resourceType,
             AppMemberId: resource.EditorId,
+            created: resource.updated,
             data: historyDefinition === true || historyDefinition.data ? resource.data : undefined,
           })),
           { transaction },
