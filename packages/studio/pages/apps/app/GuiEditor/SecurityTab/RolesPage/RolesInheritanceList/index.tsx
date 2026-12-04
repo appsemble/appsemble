@@ -119,7 +119,11 @@ export function RolesInheritanceList({
               size="large"
               value={option}
             />
-            <Button icon="remove" onClick={() => onInputRemove(selectedIndex)} />
+            <Button
+              aria-label={formatMessage(messages.remove)}
+              icon="remove"
+              onClick={() => onInputRemove(selectedIndex)}
+            />
           </div>
         ))}
         {addNewItem && allowedToInherit.some((value) => !inherits.includes(value)) ? (

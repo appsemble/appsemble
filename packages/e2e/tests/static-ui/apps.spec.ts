@@ -45,7 +45,7 @@ test.describe('Apps', () => {
     await expect(page.getByRole('link', { name: 'Test app Test org' }).first())
       .toMatchAriaSnapshot(`
   - link "Test app Test org":
-    - figure: 
+    - figure
     - heading "Test app" [level=3]
     - heading "Test org" [level=6]
 `);

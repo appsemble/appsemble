@@ -19,7 +19,7 @@ test.describe('Organizations', () => {
   test('should cancel the deletion of invite', async ({ page, randomTestId }) => {
     const email = `${randomTestId()}@appsemble.com`;
 
-    await page.getByRole('link', { name: ' Members' }).click();
+    await page.getByRole('link', { name: 'Members', exact: true }).click();
     await page.getByRole('button', { name: 'Add members' }).click();
     await page.getByRole('textbox', { name: 'Email' }).fill(email);
     await page.locator('form').getByRole('button', { name: 'Add members' }).click();
@@ -28,7 +28,7 @@ test.describe('Organizations', () => {
     const memberRow = page.getByRole('row', { name: email });
     await expect(memberRow).toBeVisible();
 
-    await memberRow.getByRole('button', { name: '' }).click();
+    await memberRow.getByRole('button', { name: 'Delete invite' }).click();
     await page.getByRole('button', { name: 'Cancel' }).click();
     await expect(memberRow).toBeVisible();
   });
@@ -36,7 +36,7 @@ test.describe('Organizations', () => {
   test('should delete invite', async ({ page, randomTestId }) => {
     const email = `${randomTestId()}@appsemble.com`;
 
-    await page.getByRole('link', { name: ' Members' }).click();
+    await page.getByRole('link', { name: 'Members', exact: true }).click();
     await page.getByRole('button', { name: 'Add members' }).click();
     await page.getByRole('textbox', { name: 'Email' }).fill(email);
     await page.locator('form').getByRole('button', { name: 'Add members' }).click();
@@ -45,8 +45,8 @@ test.describe('Organizations', () => {
     const memberRow = page.getByRole('row', { name: email });
     await expect(memberRow).toBeVisible();
 
-    await memberRow.getByRole('button', { name: '' }).click();
-    await page.getByRole('button', { name: 'Delete invite' }).click();
+    await memberRow.getByRole('button', { name: 'Delete invite' }).click();
+    await page.getByRole('dialog').getByRole('button', { name: 'Delete invite' }).click();
     await expect(page.getByText('The invite has been deleted')).toBeVisible();
     await expect(memberRow).toBeHidden();
   });

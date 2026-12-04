@@ -117,4 +117,24 @@ export const messages = defineMessages({
     id: 'studio.fTTNTo',
     defaultMessage: 'Preview format:',
   },
+  showLeftPanel: {
+    id: 'studio.JnhgUT',
+    defaultMessage: 'Show left panel',
+  },
+  hideLeftPanel: {
+    id: 'studio.Bg3OxP',
+    defaultMessage: 'Hide left panel',
+  },
+  showRightPanel: {
+    id: 'studio.B/ASOx',
+    defaultMessage: 'Show right panel',
+  },
+  hideRightPanel: {
+    id: 'studio.b/jpK8',
+    defaultMessage: 'Hide right panel',
+  },
+  back: {
+    id: 'studio.cyR7Kh',
+    defaultMessage: 'Back',
+  },
 });

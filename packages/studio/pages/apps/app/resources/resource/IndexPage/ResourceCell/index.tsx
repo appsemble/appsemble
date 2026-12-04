@@ -2,7 +2,7 @@ import { Button, Checkbox, useToggle } from '@appsemble/react-components';
 import classNames from 'classnames';
 import { type Schema, Validator } from 'jsonschema';
 import { type ReactNode, useEffect, useRef, useState } from 'react';
-import { FormattedDate, FormattedMessage, FormattedNumber } from 'react-intl';
+import { FormattedDate, FormattedMessage, FormattedNumber, useIntl } from 'react-intl';
 
 import styles from './index.module.css';
 import { messages } from './messages.js';
@@ -20,6 +20,7 @@ interface ResourceCellProps {
 
 export function ResourceCell({ required, schema, value }: ResourceCellProps): ReactNode {
   const { valid } = validator.validate(value, { required, ...schema }, { nestedErrors: true });
+  const { formatMessage } = useIntl();
   const expandCell = useToggle();
   const contentRef = useRef<HTMLDivElement>(null);
   const [isOverflowing, setIsOverflowing] = useState(false);
@@ -140,6 +141,7 @@ export function ResourceCell({ required, schema, value }: ResourceCellProps): Re
         <>
           {expandCell.enabled ? null : <p className="pt-3 ml-1 mr-3">...</p>}
           <Button
+            aria-label={formatMessage(expandCell.enabled ? messages.showLess : messages.showMore)}
             className={classNames(String(styles.toggleButton), {
               [styles.overflowing]: isOverflowing && !expandCell.enabled,
               [styles.expanded]: expandCell.enabled,

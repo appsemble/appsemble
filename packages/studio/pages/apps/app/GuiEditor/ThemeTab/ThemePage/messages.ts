@@ -53,4 +53,8 @@ export const messages = defineMessages({
     id: 'studio.qwMDBy',
     defaultMessage: 'Default theme',
   },
+  reset: {
+    id: 'studio.jm/spn',
+    defaultMessage: 'Reset',
+  },
 });

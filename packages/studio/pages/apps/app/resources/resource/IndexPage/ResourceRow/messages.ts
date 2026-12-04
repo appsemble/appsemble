@@ -1,6 +1,10 @@
 import { defineMessages } from 'react-intl';
 
 export const messages = defineMessages({
+  actions: {
+    id: 'studio.wL7VAE',
+    defaultMessage: 'Actions',
+  },
   edit: {
     id: 'studio.wEQDC6',
     defaultMessage: 'Edit',

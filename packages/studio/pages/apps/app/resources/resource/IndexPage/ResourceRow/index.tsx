@@ -202,6 +202,7 @@ export function ResourceRow({
             value={selected}
           />
           <Dropdown
+            ariaLabel={formatMessage(messages.actions)}
             className={classNames(styles.dropdown, { 'is-up': dropdownUp })}
             dropdownIcon="ellipsis-v"
             label=""
