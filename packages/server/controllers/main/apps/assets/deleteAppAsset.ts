@@ -23,7 +23,7 @@ export async function deleteAppAsset(ctx: Context): Promise<void> {
 
   const { Asset } = await getAppDB(appId);
   const asset = await Asset.findOne({
-    attributes: ['id', 'name'],
+    attributes: ['id', 'name', 'ephemeral'],
     where: {
       id: assetId,
       ...(app.demoMode ? { seed: false, ephemeral: true } : {}),

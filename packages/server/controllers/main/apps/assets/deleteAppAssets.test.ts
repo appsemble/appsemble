@@ -394,6 +394,7 @@ describe('deleteAppAssets', () => {
         seed: false,
         ephemeral: true,
       },
+      paranoid: false,
     });
     expect(ephemeralAsset).toBeNull();
   });

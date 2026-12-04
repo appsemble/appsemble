@@ -95,6 +95,20 @@ describe('deleteAppAsset', () => {
     });
   });
 
+  it('should hard-delete ephemeral assets in demo apps', async () => {
+    await app.update({ demoMode: true });
+    const { Asset } = await getAppDB(app.id);
+    const asset = await Asset.create({ mime: 'text/plain', seed: false, ephemeral: true });
+    const { bucket, key } = getAppAssetLocation({ id: app.id }, asset.id);
+    await uploadS3File(bucket, key, Buffer.from('buffer'));
+
+    authorizeStudio();
+    const response = await request.delete(`/api/apps/${app.id}/assets/${asset.id}`);
+
+    expect(response).toMatchInlineSnapshot('HTTP/1.1 204 No Content');
+    expect(await Asset.findByPk(asset.id, { paranoid: false })).toBeNull();
+  });
+
   it('should not delete assets if the user has insufficient permissions', async () => {
     await OrganizationMember.update(
       { role: PredefinedOrganizationRole.Member },

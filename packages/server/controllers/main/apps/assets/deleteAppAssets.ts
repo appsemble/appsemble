@@ -30,7 +30,7 @@ export async function deleteAppAssets(ctx: Context): Promise<void> {
 
   const handleEphemeral = app.demoMode ? { seed: false, ephemeral: true } : {};
   const query: FindOptions = {
-    attributes: ['id', 'name'],
+    attributes: ['id', 'name', 'ephemeral'],
     where: {
       ...(isSeed
         ? { [Op.or]: [{ seed: true, ephemeral: false }, handleEphemeral] }
