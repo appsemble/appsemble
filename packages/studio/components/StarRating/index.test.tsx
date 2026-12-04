@@ -11,9 +11,9 @@ it('should offer each rating once, named after the stars it gives', () => {
     </IntlProvider>,
   );
 
-  expect(screen.getAllByRole('button')).toStrictEqual(
+  expect(screen.getAllByRole('radio')).toStrictEqual(
     ['Rate 1 star', 'Rate 2 stars', 'Rate 3 stars', 'Rate 4 stars', 'Rate 5 stars'].map((name) =>
-      screen.getByRole('button', { name }),
+      screen.getByRole('radio', { name }),
     ),
   );
 });
@@ -26,7 +26,7 @@ it('should report the rating of the clicked star', () => {
     </IntlProvider>,
   );
 
-  fireEvent.click(screen.getByRole('button', { name: 'Rate 3 stars' }));
+  fireEvent.click(screen.getByRole('radio', { name: 'Rate 3 stars' }));
 
   expect(onChange).toHaveBeenCalledWith(expect.anything(), 3);
 });

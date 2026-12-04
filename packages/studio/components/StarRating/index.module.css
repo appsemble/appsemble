@@ -22,15 +22,8 @@
   top: 0;
 }
 
-.starButton,
-.starButton:hover,
-.starButton:focus,
-.starButton:active {
-  background: none;
-  border: none;
+.star {
   cursor: pointer;
-  outline: none;
-  padding: 0;
 }
 
 .starIcon {

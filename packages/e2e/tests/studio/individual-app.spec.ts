@@ -102,6 +102,17 @@ test.describe('Individual app', () => {
     await expect(page.getByText('Clone App')).toBeVisible();
   });
 
+  test('should rate an app with the arrow keys', async ({ page }) => {
+    await page.getByRole('button', { name: 'Rate this app' }).click();
+    await page.getByRole('button', { name: 'Close' }).focus();
+    await page.keyboard.press('Tab');
+    await page.keyboard.press('ArrowRight');
+
+    const rating = page.getByRole('radiogroup', { name: 'Rating' });
+    await expect(rating.getByRole('radio', { checked: true })).toHaveAccessibleName('Rate 2 stars');
+    await expect(rating.getByRole('radio', { checked: true })).toBeFocused();
+  });
+
   test('should upload an asset larger than the proxy lets through', async ({
     clickAppSideMenuItem,
     page,
