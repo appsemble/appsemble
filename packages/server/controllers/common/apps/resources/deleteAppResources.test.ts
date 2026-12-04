@@ -16,6 +16,7 @@ import { createServer } from '../../../../utils/createServer.js';
 import {
   authorizeAppMember,
   authorizeStudio,
+  createTestAppMember,
   createTestUser,
 } from '../../../../utils/test/authorization.js';
 import { exampleApp } from '../../../../utils/test/exampleApp.js';
@@ -262,6 +263,34 @@ describe('deleteAppResources', () => {
 
       []
     `);
+  });
+
+  it('should not let demo app members delete seed resources', async () => {
+    await app.update({ demoMode: true });
+    const { Resource } = await getAppDB(app.id);
+    const seedResource = await Resource.create({
+      type: 'testResource',
+      data: { foo: 'seed' },
+      seed: true,
+    });
+    const ephemeralResource = await Resource.create({
+      type: 'testResource',
+      data: { foo: 'copy' },
+      ephemeral: true,
+    });
+    authorizeAppMember(
+      app,
+      await createTestAppMember(app.id, user.primaryEmail, PredefinedAppRole.ResourcesManager),
+    );
+
+    const response = await request.delete(`/api/apps/${app.id}/resources/testResource`, {
+      data: [seedResource.id, ephemeralResource.id],
+    });
+
+    expect(response.status).toBe(204);
+    expect(await Resource.findAll({ attributes: ['id'], raw: true })).toStrictEqual([
+      { id: seedResource.id },
+    ]);
   });
 
   it('should return 404 if the app does not exist', async () => {

@@ -27,7 +27,7 @@ export async function updateAppResources(ctx: Context): Promise<void> {
   } = ctx;
   const groupId = getSingleGroupId(selectedGroupId);
   const app = await App.findByPk(appId, {
-    attributes: ['definition', 'id', 's3Bucket'],
+    attributes: ['definition', 'demoMode', 'id', 's3Bucket'],
   });
   assertKoaCondition(app != null, ctx, 404, 'App not found');
 
@@ -66,6 +66,7 @@ export async function updateAppResources(ctx: Context): Promise<void> {
       id: resourcesPayload.map((resource) => Number(resource.id)),
       type: resourceType,
       GroupId: groupId,
+      ...(app.demoMode ? { seed: false, ephemeral: true } : {}),
     },
     include: [
       { association: 'Author', attributes: ['id', 'name'], required: false },
@@ -130,6 +131,7 @@ export async function updateAppResources(ctx: Context): Promise<void> {
             AppMemberId: resource.EditorId,
             data: historyDefinition === true || historyDefinition.data ? resource.data : undefined,
           })),
+          { transaction },
         );
       } else if (unusedAssetIds.length) {
         await Asset.destroy({
