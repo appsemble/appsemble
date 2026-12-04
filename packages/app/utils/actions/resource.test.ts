@@ -115,6 +115,7 @@ describe('resource.update.group', () => {
     });
     expect(request.method).toBe('put');
     expect(request.url).toBe(`${apiUrl}/api/apps/42/resources/pet/84/group`);
+    expect(request.params).toBeNull();
     expect(request.data).toBe('{"groupId":5}');
     expect(result).toBe(5);
   });
@@ -367,34 +368,34 @@ describe('resource selectedGroupId', () => {
     expect(request.params).toBeNull();
   });
 
-  it('keeps resources created in bulk out of the URL', async () => {
-    mock.onPost(/.*/).reply((req) => {
+  it.each([
+    ['resource.get', { id: 1, name: 'Tom' }, 'selectedGroupId=5&author=5'],
+    ['resource.history.get', { id: 1, name: 'Tom' }, 'selectedGroupId=5'],
+    ['resource.query', { name: 'Tom' }, 'selectedGroupId=5'],
+    ['resource.count', { name: 'Tom' }, 'selectedGroupId=5'],
+    ['resource.create', [{ name: 'Tom' }, { name: 'Jerry' }], 'selectedGroupId=5'],
+    ['resource.update', { id: 1, name: 'Tom' }, 'selectedGroupId=5'],
+    ['resource.update.group', { id: 1, groupId: 6 }, 'selectedGroupId=5'],
+    [
+      'resource.update.positions',
+      { id: 1, prevResourcePosition: 1, nextResourcePosition: 2 },
+      'selectedGroupId=5',
+    ],
+    ['resource.patch', { id: 1, name: 'Tom' }, 'selectedGroupId=5'],
+    ['resource.delete', { id: 1, name: 'Tom' }, 'selectedGroupId=5'],
+    ['resource.delete.bulk', [63, 64], 'selectedGroupId=5'],
+  ] as const)('keeps the input of %s out of the URL', async (type, input, query) => {
+    mock.onAny(/.*/).reply((req) => {
       request = req;
-      return [201, JSON.parse(req.data), {}];
+      return [200, {}, {}];
     });
     const action = createTestAction({
       appDefinition,
-      definition: { type: 'resource.create', resource: 'pet' },
+      definition: { type, resource: 'pet' },
       getAppMemberSelectedGroup: () => selectedGroup,
     });
-    await action([{ type: 'cat' }, { type: 'dog' }]);
-    expect(axios.getUri(request)).toBe(`${apiUrl}/api/apps/42/resources/pet?selectedGroupId=5`);
-    expect(request.data).toBe('[{"type":"cat"},{"type":"dog"}]');
-  });
-
-  it('keeps resources deleted in bulk out of the URL', async () => {
-    mock.onDelete(/.*/).reply((req) => {
-      request = req;
-      return [204, null, {}];
-    });
-    const action = createTestAction({
-      appDefinition,
-      definition: { type: 'resource.delete.bulk', resource: 'pet' },
-      getAppMemberSelectedGroup: () => selectedGroup,
-    });
-    await action([63, 64]);
-    expect(axios.getUri(request)).toBe(`${apiUrl}/api/apps/42/resources/pet?selectedGroupId=5`);
-    expect(request.data).toBe('[63,64]');
+    await action(input);
+    expect(axios.getUri(request)).toBe(`${request.url}?${query}`);
   });
 
   it('finds and deletes all resources of the group the input names', async () => {
