@@ -35,7 +35,9 @@ export async function up(transaction: Transaction, db: Sequelize): Promise<void>
     `UPDATE "Asset" AS derived
       SET "SourceAssetId" = source.id
       FROM "Asset" AS source
-      WHERE source.id = substring(derived.name FROM '^(.{36})(?:-full|[0-9]+x[0-9]+)$')`,
+      WHERE source.id = substring(derived.name FROM '^(.{36})(?:-full|[0-9]+x[0-9]+)$')
+        AND derived.filename IS NULL
+        AND derived."ResourceId" IS NULL`,
     { transaction },
   );
 

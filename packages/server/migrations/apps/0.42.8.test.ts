@@ -19,11 +19,27 @@ async function getMigratedAppDB(): Promise<Sequelize> {
   return sequelize;
 }
 
-async function insertAsset(sequelize: Sequelize, name: string): Promise<string> {
+async function insertAsset(
+  sequelize: Sequelize,
+  name: string,
+  {
+    filename = null,
+    resourceId = null,
+  }: { filename?: string | null; resourceId?: number | null } = {},
+): Promise<string> {
   const id = randomUUID();
   await sequelize.query(
-    'INSERT INTO "Asset" (id, name, created, updated) VALUES (:id, :name, now(), now())',
-    { replacements: { id, name } },
+    `INSERT INTO "Asset" (id, name, filename, "ResourceId", "ResourceType", created, updated)
+      VALUES (:id, :name, :filename, :resourceId, :resourceType, now(), now())`,
+    {
+      replacements: {
+        id,
+        name,
+        filename,
+        resourceId,
+        resourceType: resourceId == null ? null : 'note',
+      },
+    },
   );
   return id;
 }
@@ -37,7 +53,7 @@ async function getSourceAssetIds(sequelize: Sequelize): Promise<Record<string, s
 }
 
 describe('migration 0.42.8', () => {
-  it('links existing derived copies to their source asset and deletes them with it', async () => {
+  it('links existing derived copies to their source asset, leaving uploads with such names alone', async () => {
     const sequelize = await getMigratedAppDB();
     await sequelize.transaction((transaction) => down(transaction, sequelize));
 
@@ -46,6 +62,13 @@ describe('migration 0.42.8', () => {
     const sized = await insertAsset(sequelize, `${source}120x80`);
     const copyOfCopy = await insertAsset(sequelize, `${full}64x64`);
     const orphan = await insertAsset(sequelize, `${randomUUID()}-full`);
+    const [[{ id: resourceId }]] = (await sequelize.query(
+      `INSERT INTO "Resource" (type, data, created, updated)
+        VALUES ('note', '{}', now(), now()) RETURNING id`,
+    )) as [[{ id: number }], unknown];
+    const other = await insertAsset(sequelize, 'other');
+    const upload = await insertAsset(sequelize, `${other}-full`, { filename: 'photo.jpg' });
+    const resourceAsset = await insertAsset(sequelize, `${other}64x64`, { resourceId });
 
     await sequelize.transaction((transaction) => up(transaction, sequelize));
 
@@ -55,6 +78,9 @@ describe('migration 0.42.8', () => {
       [sized]: source,
       [copyOfCopy]: full,
       [orphan]: null,
+      [other]: null,
+      [upload]: null,
+      [resourceAsset]: null,
     });
 
     await sequelize.query('DELETE FROM "Asset" WHERE id = :source', {
@@ -63,6 +89,9 @@ describe('migration 0.42.8', () => {
 
     expect(await getSourceAssetIds(sequelize)).toStrictEqual({
       [orphan]: null,
+      [other]: null,
+      [upload]: null,
+      [resourceAsset]: null,
     });
   });
 });
