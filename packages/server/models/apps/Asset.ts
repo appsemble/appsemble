@@ -159,7 +159,7 @@ export function createAssetModel(sequelize: Sequelize): typeof AssetGlobal {
       Asset.belongsTo(models.AppMember, {
         foreignKey: 'AppMemberId',
         onUpdate: 'CASCADE',
-        onDelete: 'CASCADE',
+        onDelete: 'SET NULL',
       });
       Asset.belongsTo(models.Resource, {
         foreignKey: 'ResourceId',
