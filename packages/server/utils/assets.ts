@@ -35,6 +35,37 @@ export async function getAssetIdsWithCopies(
 }
 
 /**
+ * Get the ids of the assets of resources and of all image copies derived from them.
+ *
+ * @param sequelize The app database.
+ * @param resources The resources to get the asset ids of.
+ * @param transaction The transaction to query in.
+ * @returns The ids of the assets of the resources and of the copies derived from them.
+ */
+export async function getResourceAssetIds(
+  sequelize: Sequelize,
+  resources: { id: number; type: string }[],
+  transaction?: Transaction | null,
+): Promise<string[]> {
+  if (!resources.length) {
+    return [];
+  }
+  const assets = await sequelize.query<{ id: string }>(
+    'SELECT id FROM "Asset" WHERE ("ResourceId", "ResourceType") IN (:resources)',
+    {
+      replacements: { resources: resources.map(({ id, type }) => [id, type]) },
+      type: QueryTypes.SELECT,
+      transaction,
+    },
+  );
+  return getAssetIdsWithCopies(
+    sequelize,
+    assets.map(({ id }) => id),
+    transaction,
+  );
+}
+
+/**
  * Delete the files of the assets of resources and of the image copies derived from them.
  *
  * Hard-deleting a resource cascades to its assets, so their ids are collected beforehand. Within a
@@ -52,22 +83,7 @@ export async function deleteResourceAssetObjects(
   resources: { id: number; type: string }[],
   transaction?: Transaction | null,
 ): Promise<void> {
-  if (!resources.length) {
-    return;
-  }
-  const assets = await sequelize.query<{ id: string }>(
-    'SELECT id FROM "Asset" WHERE ("ResourceId", "ResourceType") IN (:resources)',
-    {
-      replacements: { resources: resources.map(({ id, type }) => [id, type]) },
-      type: QueryTypes.SELECT,
-      transaction,
-    },
-  );
-  const assetIds = await getAssetIdsWithCopies(
-    sequelize,
-    assets.map(({ id }) => id),
-    transaction,
-  );
+  const assetIds = await getResourceAssetIds(sequelize, resources, transaction);
   if (!assetIds.length) {
     return;
   }

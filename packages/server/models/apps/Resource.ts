@@ -18,7 +18,7 @@ import {
   UpdatedAt,
 } from 'sequelize-typescript';
 
-import { deleteResourceAssetObjects } from '../../utils/assets.js';
+import { deleteResourceAssetObjects, getResourceAssetIds } from '../../utils/assets.js';
 import {
   type AppMember,
   type AppModels,
@@ -399,6 +399,16 @@ export function createResourceModel(sequelize: Sequelize): typeof ResourceGlobal
     }
 
     static addHooks(models: AppModels, app: App): void {
+      const softDeleteAssets = async (
+        resources: Resource[],
+        transaction?: Transaction | null,
+      ): Promise<void> => {
+        const assetIds = await getResourceAssetIds(sequelize, resources, transaction);
+        if (assetIds.length) {
+          await models.Asset.destroy({ where: { id: assetIds }, transaction });
+        }
+      };
+
       Resource.addHook('beforeDestroy', (instance, options) =>
         beforeDestroyHook(
           instance as Resource,
@@ -411,9 +421,24 @@ export function createResourceModel(sequelize: Sequelize): typeof ResourceGlobal
       Resource.addHook('beforeBulkDestroy', (options) =>
         beforeBulkDestroyHook(options, app, models.Resource, models.AppMember),
       );
+      Resource.addHook('beforeBulkDestroy', async ({ force, transaction, where }) => {
+        if (force) {
+          return;
+        }
+        const resources = await Resource.findAll({
+          attributes: ['id', 'type'],
+          where,
+          transaction,
+        });
+        await softDeleteAssets(resources, transaction);
+      });
       Resource.addHook('afterDestroy', async (instance, { force, transaction }) => {
         const resource = instance as Resource;
-        if (force || !resource.ephemeral) {
+        if (force) {
+          return;
+        }
+        if (!resource.ephemeral) {
+          await softDeleteAssets([resource], transaction);
           return;
         }
         await deleteResourceAssetObjects(app.id!, sequelize, [resource], transaction);

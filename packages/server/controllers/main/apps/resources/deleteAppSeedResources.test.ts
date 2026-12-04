@@ -73,7 +73,9 @@ describe('deleteAppSeedResources', () => {
       seed: true,
     });
 
-    await request.delete(`/api/apps/${app.id}/resources`);
+    const response = await request.delete(`/api/apps/${app.id}/resources`);
+
+    expect(response.status).toBe(204);
 
     const seedResources = await Resource.findAll({
       where: {
@@ -82,6 +84,27 @@ describe('deleteAppSeedResources', () => {
     });
 
     expect(seedResources).toStrictEqual([]);
+  });
+
+  it('should soft-delete the assets of seed resources', async () => {
+    authorizeStudio();
+    const { Asset, Resource } = await getAppDB(app.id);
+    const resource = await Resource.create({
+      type: 'testResource',
+      data: { foo: 'I am Foo.' },
+      seed: true,
+    });
+    const asset = await Asset.create({
+      mime: 'image/png',
+      seed: true,
+      ResourceId: resource.id,
+      ResourceType: resource.type,
+    });
+
+    await request.delete(`/api/apps/${app.id}/resources`);
+
+    expect(await Asset.findByPk(asset.id)).toBeNull();
+    expect(await Asset.findByPk(asset.id, { paranoid: false })).not.toBeNull();
   });
 
   it('should delete the asset files of ephemeral resources in demo apps', async () => {

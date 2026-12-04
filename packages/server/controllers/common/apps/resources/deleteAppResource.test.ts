@@ -251,6 +251,30 @@ describe('deleteAppResource', () => {
     });
   });
 
+  it('should soft-delete the assets of a resource and their derived copies, keeping their files', async () => {
+    vi.useRealTimers();
+    const { Asset, Resource } = await getAppDB(app.id);
+    const resource = await Resource.create({ type: 'testResource', data: { foo: 'I am Foo.' } });
+    const asset = await Asset.create({
+      mime: 'image/png',
+      ResourceId: resource.id,
+      ResourceType: resource.type,
+    });
+    const copy = await Asset.create({ mime: 'image/jpeg', SourceAssetId: asset.id });
+    const { bucket, key } = getAppAssetLocation(app, asset.id);
+    await uploadS3File(bucket, key, Buffer.from('asset'));
+
+    authorizeStudio();
+    const response = await request.delete(
+      `/api/apps/${app.id}/resources/testResource/${resource.id}`,
+    );
+
+    expect(response).toMatchInlineSnapshot('HTTP/1.1 204 No Content');
+    expect(await Asset.count()).toBe(0);
+    expect(await Asset.count({ where: { id: [asset.id, copy.id] }, paranoid: false })).toBe(2);
+    expect(await getS3FileBuffer(bucket, key)).toStrictEqual(Buffer.from('asset'));
+  });
+
   it('should delete the asset files of deleted ephemeral resources in demo apps', async () => {
     vi.useRealTimers();
     await app.update({ demoMode: true });

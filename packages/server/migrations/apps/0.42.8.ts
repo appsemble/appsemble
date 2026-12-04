@@ -8,6 +8,7 @@ export const key = '0.42.8';
  * - Add column `SourceAssetId` to `Asset`, referencing the asset an image copy is derived from.
  * - Link existing derived copies (`<id>-full`, `<id><width>x<height>`) to their source asset.
  * - Add index `assetSourceAssetIdIndex`.
+ * - Add index `assetResourceIndex`.
  *
  * @param transaction Sequelize transaction
  * @param db The Sequelize Database.
@@ -43,10 +44,17 @@ export async function up(transaction: Transaction, db: Sequelize): Promise<void>
     name: 'assetSourceAssetIdIndex',
     transaction,
   });
+
+  logger.info('Adding index `assetResourceIndex` to `Asset`');
+  await queryInterface.addIndex('Asset', ['ResourceId', 'ResourceType'], {
+    name: 'assetResourceIndex',
+    transaction,
+  });
 }
 
 /**
  * Summary:
+ * - Remove index `assetResourceIndex`.
  * - Remove index `assetSourceAssetIdIndex`.
  * - Remove column `SourceAssetId` from `Asset`.
  *
@@ -55,6 +63,9 @@ export async function up(transaction: Transaction, db: Sequelize): Promise<void>
  */
 export async function down(transaction: Transaction, db: Sequelize): Promise<void> {
   const queryInterface = db.getQueryInterface();
+
+  logger.info('Removing index `assetResourceIndex` from `Asset`');
+  await queryInterface.removeIndex('Asset', 'assetResourceIndex', { transaction });
 
   logger.info('Removing index `assetSourceAssetIdIndex` from `Asset`');
   await queryInterface.removeIndex('Asset', 'assetSourceAssetIdIndex', { transaction });

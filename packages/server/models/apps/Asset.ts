@@ -146,9 +146,11 @@ export function createAssetModel(sequelize: Sequelize): typeof AssetGlobal {
     @Column(DataType.UUID)
     declare AppMemberId?: string;
 
+    @Index({ name: 'assetResourceIndex' })
     @Column(DataType.INTEGER)
     declare ResourceId?: number;
 
+    @Index({ name: 'assetResourceIndex' })
     @Column(DataType.STRING)
     declare ResourceType?: string;
 

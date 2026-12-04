@@ -13,6 +13,7 @@ import { Op } from 'sequelize';
 
 import { App, getAppDB } from '../../../models/index.js';
 import { parseAppMemberProperties } from '../../../utils/appMember.js';
+import { getAssetIdsWithCopies } from '../../../utils/assets.js';
 import { checkUserOrganizationPermissions } from '../../../utils/authorization.js';
 import { reseedResourcesRecursively } from '../../../utils/resource.js';
 
@@ -43,21 +44,21 @@ export async function reseedDemoApp(ctx: Context): Promise<void> {
     ],
   });
 
-  const { AppMember, Asset, Resource } = await getAppDB(appId);
+  const { AppMember, Asset, Resource, sequelize } = await getAppDB(appId);
   const demoAssetsToDelete = await Asset.findAll({
-    attributes: ['id', 'name'],
+    attributes: ['id'],
     where: { ephemeral: true },
+    paranoid: false,
   });
 
-  await deleteAppAssetObjects(
-    app,
+  const demoAssetIds = await getAssetIdsWithCopies(
+    sequelize,
     demoAssetsToDelete.map((asset) => asset.id),
   );
+  await deleteAppAssetObjects(app, demoAssetIds);
 
   const demoAssetsDeletionResult = await Asset.destroy({
-    where: {
-      id: { [Op.in]: demoAssetsToDelete.map((asset) => asset.id) },
-    },
+    where: { id: { [Op.in]: demoAssetIds } },
     force: true,
   });
 
