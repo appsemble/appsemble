@@ -275,32 +275,42 @@ describe('getAppResourceVersions', () => {
 
   it('should leave versions written from Studio without author', async () => {
     const { AppMember } = await getAppDB(1);
+    const app = (await App.findByPk(1))!;
     const creator = await AppMember.create({
       email: 'creator@example.com',
       name: 'Creator',
       role: 'Editor',
     });
-    authorizeAppMember((await App.findByPk(1))!, creator);
+    const author = { id: creator.id, name: 'Creator', email: 'creator@example.com' };
+    authorizeAppMember(app, creator);
     const {
       data: { id },
     } = await request.post('/api/apps/1/resources/yesHistory', { version: 1 });
     authorizeStudio(user);
     await request.put(`/api/apps/1/resources/yesHistory/${id}`, { version: 2 });
-    await request.patch(`/api/apps/1/resources/yesHistory/${id}`, { version: 3 });
-    await request.put('/api/apps/1/resources/yesHistory', [{ id, version: 4 }]);
+    authorizeAppMember(app, creator);
+    await request.put(`/api/apps/1/resources/yesHistory/${id}`, { version: 3 });
+    authorizeStudio(user);
+    await request.patch(`/api/apps/1/resources/yesHistory/${id}`, { version: 4 });
+    authorizeAppMember(app, creator);
+    await request.put(`/api/apps/1/resources/yesHistory/${id}`, { version: 5 });
+    authorizeStudio(user);
+    await request.put('/api/apps/1/resources/yesHistory', [{ id, version: 6 }]);
 
     const response = await request.get(`/api/apps/1/resources/yesHistory/${id}/versions`);
 
     expect(
-      response.data.map(({ author, data }: ResourceVersion) => ({ author, data })),
+      response.data.map(({ author: versionAuthor, data }: ResourceVersion) => ({
+        author: versionAuthor,
+        data,
+      })),
     ).toStrictEqual([
+      { author: undefined, data: { version: 6 } },
+      { author, data: { version: 5 } },
       { author: undefined, data: { version: 4 } },
-      { author: undefined, data: { version: 3 } },
+      { author, data: { version: 3 } },
       { author: undefined, data: { version: 2 } },
-      {
-        author: { id: creator.id, name: 'Creator', email: 'creator@example.com' },
-        data: { version: 1 },
-      },
+      { author, data: { version: 1 } },
     ]);
   });
 });

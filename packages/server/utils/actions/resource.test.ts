@@ -1448,6 +1448,40 @@ describe('resource', () => {
       expect(resource.EditorId).toBeNull();
     });
 
+    it('should name the app member who triggers it as editor', async () => {
+      const action: ActionDefinition = {
+        type: 'resource.update',
+        resource: 'person',
+      };
+
+      const app = await exampleApp('testorg', action);
+
+      const { AppMember, Resource } = await getAppDB(app.id);
+      const member = await AppMember.create({ email: 'editor@example.com', role: 'Reader' });
+      const resource = await Resource.create({
+        type: 'person',
+        data: {
+          firstName: 'Spongebob',
+          lastName: 'Squarepants',
+        },
+      });
+
+      // @ts-expect-error 2345 argument of type is not assignable to parameter of type
+      // (strictNullChecks) - Severe
+      await handleAction(update, {
+        app,
+        action,
+        mailer,
+        data: { id: resource.id, firstName: 'Squidward', lastName: 'Tentacles' },
+        options,
+        context: { user: { id: member.id } } as any,
+      });
+
+      await resource.reload();
+
+      expect(resource.EditorId).toBe(member.id);
+    });
+
     it('should keep an old resource version including data if history is true', async () => {
       const action: ActionDefinition = {
         type: 'resource.update',
@@ -1463,6 +1497,7 @@ describe('resource', () => {
           string: 'rev1',
         },
       });
+      vi.setSystemTime(1000);
 
       // @ts-expect-error 2345 argument of type is not assignable to parameter of type
       // (strictNullChecks) - Severe
@@ -1481,7 +1516,7 @@ describe('resource', () => {
 
       expect(result).toStrictEqual({
         $created: '1970-01-01T00:00:00.000Z',
-        $updated: '1970-01-01T00:00:00.000Z',
+        $updated: '1970-01-01T00:00:01.000Z',
         $etag: expect.any(String),
         id: 1,
         string: 'rev2',
@@ -1496,7 +1531,7 @@ describe('resource', () => {
         ResourceId: resource.id,
         ResourceType: resource.type,
         AppMemberId: null,
-        created: new Date(),
+        created: new Date(0),
         data: { string: 'rev1' },
         id: expect.stringMatching(uuid4Pattern),
       });
@@ -2317,6 +2352,40 @@ describe('resource', () => {
       expect(resource.EditorId).toBeNull();
     });
 
+    it('should name the app member who triggers it as editor', async () => {
+      const action: ActionDefinition = {
+        type: 'resource.patch',
+        resource: 'person',
+      };
+
+      const app = await exampleApp('testorg', action);
+
+      const { AppMember, Resource } = await getAppDB(app.id);
+      const member = await AppMember.create({ email: 'editor@example.com', role: 'Reader' });
+      const resource = await Resource.create({
+        type: 'person',
+        data: {
+          firstName: 'Spongebob',
+          lastName: 'Squarepants',
+        },
+      });
+
+      // @ts-expect-error 2345 argument of type is not assignable to parameter of type
+      // (strictNullChecks) - Severe
+      await handleAction(patch, {
+        app,
+        action,
+        mailer,
+        data: { id: resource.id, firstName: 'Squidward', lastName: 'Tentacles' },
+        options,
+        context: { user: { id: member.id } } as any,
+      });
+
+      await resource.reload();
+
+      expect(resource.EditorId).toBe(member.id);
+    });
+
     it('should keep an old resource version including data if history is true', async () => {
       const action: ActionDefinition = {
         type: 'resource.patch',
@@ -2332,6 +2401,7 @@ describe('resource', () => {
           string: 'rev1',
         },
       });
+      vi.setSystemTime(1000);
 
       // @ts-expect-error 2345 argument of type is not assignable to parameter of type
       // (strictNullChecks) - Severe
@@ -2350,7 +2420,7 @@ describe('resource', () => {
 
       expect(result).toStrictEqual({
         $created: '1970-01-01T00:00:00.000Z',
-        $updated: '1970-01-01T00:00:00.000Z',
+        $updated: '1970-01-01T00:00:01.000Z',
         $etag: expect.any(String),
         id: 1,
         string: 'rev2',
@@ -2365,7 +2435,7 @@ describe('resource', () => {
         ResourceId: resource.id,
         ResourceType: resource.type,
         AppMemberId: null,
-        created: new Date(),
+        created: new Date(0),
         data: { string: 'rev1' },
         id: expect.stringMatching(uuid4Pattern),
       });
