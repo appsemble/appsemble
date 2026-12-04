@@ -164,7 +164,7 @@ describe('ServiceWorkerRegistrationProvider', () => {
       renderProvider(registration);
     });
 
-    expect(screen.queryByText('ServiceWorkerError')).toBeNull();
+    expect(screen.queryByRole('dialog')).toBeNull();
   });
 
   it('should keep the app usable when an explicit update finds no remaining worker', async () => {
@@ -183,7 +183,7 @@ describe('ServiceWorkerRegistrationProvider', () => {
       await latestContext?.update();
     });
 
-    expect(screen.queryByText('ServiceWorkerError')).toBeNull();
+    expect(screen.queryByRole('dialog')).toBeNull();
   });
 
   it.each(['installing', 'waiting'] as const)(
@@ -196,7 +196,9 @@ describe('ServiceWorkerRegistrationProvider', () => {
         renderProvider(registration);
       });
 
-      expect(await screen.findByText('ServiceWorkerError')).toBeDefined();
+      expect(
+        await screen.findByRole('dialog', { name: 'Some features may be unavailable' }),
+      ).toBeDefined();
     },
   );
 
