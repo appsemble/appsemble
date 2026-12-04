@@ -5,9 +5,9 @@ import { getAppDB } from '../../../../../models/index.js';
 
 export async function deleteAppScimUser(ctx: Context): Promise<void> {
   const {
-    pathParams: { appId, appMemberId },
+    pathParams: { appId, userId },
   } = ctx;
   const { AppMember } = await getAppDB(appId);
-  const deletedRows = await AppMember.destroy({ where: { id: appMemberId } });
+  const deletedRows = await AppMember.destroy({ where: { id: userId } });
   scimAssert(deletedRows, ctx, 404, 'User not found');
 }
