@@ -56,13 +56,11 @@ export function AppScreenshot({ url }: AppScreenshotProps): ReactNode {
         onClick={modal.enable}
         type="button"
       >
-        <figure className={styles.screenshot}>
-          <img
-            alt={formatMessage(messages.screenshot, { app: app.definition.name })}
-            className={styles.screenshot}
-            src={url}
-          />
-        </figure>
+        <img
+          alt={formatMessage(messages.screenshot, { app: app.definition.name })}
+          className={styles.screenshot}
+          src={url}
+        />
       </button>
       <Modal isActive={modal.enabled} onClose={modal.disable}>
         <figure className="image">
