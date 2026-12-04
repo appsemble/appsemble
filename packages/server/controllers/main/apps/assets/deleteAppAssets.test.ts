@@ -1,4 +1,9 @@
-import { createFormData, getAppAssetLocation, uploadS3File } from '@appsemble/node-utils';
+import {
+  createFormData,
+  getAppAssetLocation,
+  getS3FileBuffer,
+  uploadS3File,
+} from '@appsemble/node-utils';
 import { PredefinedOrganizationRole } from '@appsemble/types';
 import { uuid4Pattern } from '@appsemble/utils';
 import { request, setTestApp } from 'axios-test-instance';
@@ -178,6 +183,35 @@ describe('deleteAppAssets', () => {
         deleted: expect.any(Date),
       },
     ]);
+    for (const assetId of assetIds) {
+      const { bucket, key } = getAppAssetLocation({ id: app.id }, assetId);
+      expect(await getS3FileBuffer(bucket, key)).toStrictEqual(Buffer.from('buffer'));
+    }
+  });
+
+  it('should hard-delete ephemeral assets and their derived copies in demo apps', async () => {
+    await app.update({ demoMode: true });
+    const { Asset } = await getAppDB(app.id);
+    const asset = await Asset.create({ mime: 'image/png', seed: false, ephemeral: true });
+    const copy = await Asset.create({
+      mime: 'image/jpeg',
+      seed: false,
+      ephemeral: true,
+      SourceAssetId: asset.id,
+    });
+    const locations = [asset, copy].map(({ id }) => getAppAssetLocation({ id: app.id }, id));
+    for (const { bucket, key } of locations) {
+      await uploadS3File(bucket, key, Buffer.from('buffer'));
+    }
+
+    authorizeStudio();
+    const response = await request.delete(`/api/apps/${app.id}/assets`, { data: [asset.id] });
+
+    expect(response).toMatchInlineSnapshot('HTTP/1.1 204 No Content');
+    expect(await Asset.count({ paranoid: false })).toBe(0);
+    for (const { bucket, key } of locations) {
+      await expect(getS3FileBuffer(bucket, key)).rejects.toMatchObject({ name: 'NoSuchKey' });
+    }
   });
 
   it('should delete items from cache when an asset is deleted', async () => {

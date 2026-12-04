@@ -1,7 +1,6 @@
 import {
   deleteAppAssetObjects,
   getCompressedFileMeta,
-  logger,
   type UpdateAppResourceParams,
   uploadAssets,
 } from '@appsemble/node-utils';
@@ -110,13 +109,6 @@ export async function updateAppResource({
         );
       } else if (deletedAssetIds.length) {
         await Asset.destroy({ where: { id: deletedAssetIds }, transaction });
-        transaction.afterCommit(async () => {
-          try {
-            await deleteAppAssetObjects(persistedApp, deletedAssetIds);
-          } catch (error) {
-            logger.error(error);
-          }
-        });
       }
 
       const reloaded = await newResource.reload({

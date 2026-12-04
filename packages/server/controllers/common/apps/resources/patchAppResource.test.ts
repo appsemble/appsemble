@@ -2,9 +2,13 @@ import { readFile } from 'node:fs/promises';
 
 import { PredefinedAppRole } from '@appsemble/lang-sdk';
 import * as nodeUtils from '@appsemble/node-utils';
-import { createFormData, getAppAssetLocation, getS3FileBuffer } from '@appsemble/node-utils';
+import {
+  createFormData,
+  getAppAssetLocation,
+  getS3FileBuffer,
+  uploadS3File,
+} from '@appsemble/node-utils';
 
-import { deleteAppAssetsWithLogging } from './patchAppResource.js';
 import { PredefinedOrganizationRole, type Resource as ResourceType } from '@appsemble/types';
 import { uuid4Pattern } from '@appsemble/utils';
 import { request, setTestApp } from 'axios-test-instance';
@@ -1022,6 +1026,8 @@ describe('patchAppResource', () => {
     const { Asset, Resource } = await getAppDB(app.id);
     const resource = await Resource.create({ type: 'testAssets', data: {} });
     const asset = await Asset.create({ name, ResourceId: resource.id, data: Buffer.alloc(0) });
+    const { bucket, key } = getAppAssetLocation(app, asset.id);
+    await uploadS3File(bucket, key, Buffer.from('asset'));
     await resource.update({ data: { nullableFile: asset.id } });
     authorizeStudio();
     const response = await request.patch(
@@ -1031,18 +1037,7 @@ describe('patchAppResource', () => {
 
     expect(response).toMatchObject({ status: 200, data: { nullableFile: null } });
     expect(await Asset.findByPk(asset.id)).toBeNull();
-  });
-
-  it('should log and ignore s3 deletion failures during cleanup', async () => {
-    const error = new Error('s3 failed');
-    vi.spyOn(nodeUtils, 'deleteAppAssetObjects').mockRejectedValue(error);
-    const loggerSpy = vi
-      .spyOn(nodeUtils.logger, 'error')
-      .mockImplementation(() => nodeUtils.logger);
-
-    await deleteAppAssetsWithLogging({ id: app.id }, ['asset-id']);
-
-    expect(loggerSpy).toHaveBeenCalledWith(error);
+    expect(await getS3FileBuffer(bucket, key)).toStrictEqual(Buffer.from('asset'));
   });
 
   it('should delete uploaded s3 files if patching the resource fails after upload', async () => {
