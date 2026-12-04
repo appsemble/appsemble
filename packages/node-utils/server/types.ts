@@ -416,11 +416,6 @@ export interface DeleteAppResourceParams extends GetAppSubEntityParams {
   ifMatch?: string;
 }
 
-export interface DeleteAppAssetParams extends GetAppSubEntityParams {
-  id: string;
-  transaction?: any;
-}
-
 export interface EmailParams {
   action: EmailActionDefinition;
   data: any;
@@ -566,7 +561,6 @@ export interface Options {
   deleteAppResource: (params: DeleteAppResourceParams) => Promise<void>;
   getAppAssets: (params: GetAppSubEntityParams) => Promise<Asset[]>;
   getAppAsset: (params: GetAppAssetParams) => Promise<AppAsset>;
-  deleteAppAsset: (params: DeleteAppAssetParams) => Promise<number>;
   email: (params: EmailParams) => Promise<void>;
   sendNotifications: (params: SendNotificationsParams) => Promise<void>;
   getAppVariables: (params: GetAppVariablesParams) => Promise<AppConfigEntry[]>;

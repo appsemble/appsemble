@@ -1,1 +1,1 @@
-Delete the asset files of deleted resources in `cleanup-soft-deleted-records`
+Delete asset files in cleanup, including those of deleted resources and image copies
