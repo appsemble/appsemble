@@ -24,7 +24,6 @@ import {
   authorizeAppMember,
   authorizeClientCredentials,
   authorizeStudio,
-  createTestAppMember,
   createTestUser,
 } from '../../../../utils/test/authorization.js';
 import { exampleApp } from '../../../../utils/test/exampleApp.js';
@@ -1425,44 +1424,52 @@ describe('createAppResource', () => {
     expect(Buffer.from('Test resource a').equals(seedAssetsData[0])).toBe(true);
   });
 
-  it.todo('should create resources with Positioning and grouped Positions', async () => {
-    const testApp = await App.create({
-      OrganizationId: organization.id,
-      definition: {
-        name: 'Test App',
-        defaultPage: 'Test Page',
-        security: {},
-        enforceOrderingGroupByFields: ['foo'],
-        resources: {
-          testResource: {
-            positioning: true,
-            schema: {
-              type: 'object',
-              required: ['foo'],
-              properties: {
-                foo: {
-                  type: 'string',
-                },
-              },
-            },
+  it('should place a batch of resources after the existing resources of each ordering group', async () => {
+    authorizeStudio();
+    const resources = {
+      ...app.definition.resources,
+      positioned: {
+        positioning: true,
+        enforceOrderingGroupByFields: ['groupField'],
+        schema: {
+          type: 'object' as const,
+          properties: {
+            groupField: { type: 'string' as const },
+            name: { type: 'string' as const },
           },
         },
-        pages: [],
       },
-      path: 'test-app',
-      vapidPublicKey: 'a',
-      vapidPrivateKey: 'b',
-    });
-    const appMember = await createTestAppMember(
-      testApp.id,
-      user.primaryEmail,
-      PredefinedAppRole.Owner,
+    };
+    await app.update({ definition: { ...app.definition, resources } });
+    const { Resource, sequelize } = await getAppDB(app.id);
+    await sequelize.transaction((transaction) =>
+      syncAppDefinitionIndexes({ resources, sequelize, transaction }),
     );
-    authorizeAppMember(app, appMember);
-    const resources = Array.from({ length: 10 })
-      .keys()
-      .map((item) => ({ foo: `foo ${item}`, bar: item % 2 === 0 ? item + 1 : null }));
-    await request.post<ResourceType>(`api/apps/${testApp.id}/resources/testResource`, resources);
+
+    const existing = await request.post(`/api/apps/${app.id}/resources/positioned`, [
+      { groupField: 'a', name: 'a1' },
+      { groupField: 'b', name: 'b1' },
+      { groupField: 'b', name: 'b2' },
+      { groupField: 'b', name: 'b3' },
+    ]);
+    const batch = await request.post(`/api/apps/${app.id}/resources/positioned`, [
+      { groupField: 'a', name: 'a2' },
+      { groupField: 'b', name: 'b4' },
+      { groupField: 'c', name: 'c1' },
+      { groupField: 'a', name: 'a3' },
+    ]);
+
+    expect([existing.status, batch.status]).toStrictEqual([201, 201]);
+
+    const positioned = await Resource.findAll({ where: { type: 'positioned' } });
+    const namesInOrder = (group: string): string[] =>
+      positioned
+        .filter(({ data }) => data.groupField === group)
+        .sort((x, y) => Number(x.Position) - Number(y.Position))
+        .map(({ data }) => data.name);
+    expect(namesInOrder('a')).toStrictEqual(['a1', 'a2', 'a3']);
+    expect(namesInOrder('b')).toStrictEqual(['b1', 'b2', 'b3', 'b4']);
+    expect(namesInOrder('c')).toStrictEqual(['c1']);
   });
 
   it('should number resources whose ordering group field is empty as their own group', async () => {

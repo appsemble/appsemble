@@ -82,10 +82,9 @@ blocks:
 
 <ActionRef action={referenceSchemas.appMemberActions['app.member.invite']} />
 
-The `roles` property must only contain roles from the app's security definition or from the
-predefined app roles in the system - `Member`, `MembersManager`, `GroupMembersManager`,
-`GroupsManager`, `ResourcesManager` and `Owner`. This action requires the `$member:invite` app
-permission. For more information check out [security](../app/security.md#permissions).
+The `roles` property must only contain roles defined in the `roles` of the app's security
+definition. This action requires the `$member:invite` app permission. For more information check out
+[security](../app/security.md#permissions).
 
 ```yaml validate blocks-snippet
 blocks:
