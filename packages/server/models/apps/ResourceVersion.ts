@@ -75,7 +75,7 @@ export function createResourceVersionModel(sequelize: Sequelize): typeof Resourc
       ResourceVersion.belongsTo(models.AppMember, {
         foreignKey: 'AppMemberId',
         onUpdate: 'CASCADE',
-        onDelete: 'CASCADE',
+        onDelete: 'SET NULL',
       });
     }
 
