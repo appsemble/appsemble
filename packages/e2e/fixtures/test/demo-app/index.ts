@@ -34,9 +34,17 @@ export const test = base.extend<DemoAppFixtures>({
   async createAndLoginDemoAppMember({ page }, use) {
     await use(async (role) => {
       await page.getByTestId('app-role').selectOption(role);
+      // The demo login ends the current session first, which uses the same endpoint.
+      const loginResponse = page.waitForResponse(
+        (response) =>
+          response.url().endsWith('/auth/oauth2/token') &&
+          response.request().postDataJSON().grant_type ===
+            'urn:ietf:params:oauth:grant-type:demo-login',
+      );
       await page.getByTestId('create-account').click();
 
-      await expect(page.getByText('Login failed')).toBeHidden();
+      const response = await loginResponse;
+      expect(response.status(), `Demo login as ${role} failed: ${await response.text()}`).toBe(200);
     });
   },
 });
