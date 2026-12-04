@@ -48,6 +48,8 @@ export class AssetGlobal extends Model {
 
   declare ResourceType?: string;
 
+  declare SourceAssetId?: string;
+
   declare Group?: Awaited<Group>;
 
   declare AppMember?: Awaited<AppMember>;
@@ -150,6 +152,13 @@ export function createAssetModel(sequelize: Sequelize): typeof AssetGlobal {
     @Column(DataType.STRING)
     declare ResourceType?: string;
 
+    /**
+     * The asset this image copy is derived from
+     */
+    @Index({ name: 'assetSourceAssetIdIndex' })
+    @Column(DataType.STRING)
+    declare SourceAssetId?: string;
+
     static associate(models: AppModels): void {
       Asset.belongsTo(models.Group, {
         foreignKey: 'GroupId',
@@ -166,6 +175,12 @@ export function createAssetModel(sequelize: Sequelize): typeof AssetGlobal {
         onUpdate: 'CASCADE',
         onDelete: 'CASCADE',
         constraints: false,
+      });
+      Asset.belongsTo(models.Asset, {
+        as: 'SourceAsset',
+        foreignKey: 'SourceAssetId',
+        onUpdate: 'CASCADE',
+        onDelete: 'CASCADE',
       });
     }
 
