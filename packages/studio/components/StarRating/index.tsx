@@ -100,7 +100,7 @@ export function StarRating({
                 iconSize="2x"
                 onMouseEnter={() => setLocalRating(star)}
                 onMouseLeave={onMouseLeave}
-                size="medium"
+                size="large"
                 solid={star <= localRating}
               />
             </label>
