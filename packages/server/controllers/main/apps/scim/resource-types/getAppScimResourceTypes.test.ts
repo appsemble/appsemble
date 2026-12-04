@@ -34,7 +34,7 @@ describe('getAppScimResourceTypes', () => {
     authorizeScim(scimToken);
   });
 
-  it.todo('should fetch all SCIM schemas for an app', async () => {
+  it('should fetch all SCIM resource types of an app', async () => {
     const response = await request.get(`/api/apps/${app.id}/scim/ResourceTypes`);
 
     expect(response).toMatchInlineSnapshot(`
@@ -45,7 +45,7 @@ describe('getAppScimResourceTypes', () => {
         "Resources": [
           {
             "description": "https://tools.ietf.org/html/rfc7643#section-8.7.1",
-            "endpoint": "http://localhost/api/apps/1/scim/Users",
+            "endpoint": "/Users",
             "id": "User",
             "meta": {
               "location": "http://localhost/api/apps/1/scim/ResourceTypes/User",
