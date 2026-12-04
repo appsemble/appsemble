@@ -1,9 +1,10 @@
 import { Icon } from '@appsemble/react-components';
 import classNames from 'classnames';
 import { type MouseEvent, type ReactNode, useCallback, useEffect, useState } from 'react';
-import { FormattedNumber } from 'react-intl';
+import { FormattedNumber, useIntl } from 'react-intl';
 
 import styles from './index.module.css';
+import { messages } from './messages.js';
 
 export interface StarRatingProps {
   /**
@@ -50,6 +51,7 @@ export function StarRating({
   onChange,
   value,
 }: StarRatingProps): ReactNode {
+  const { formatMessage } = useIntl();
   const [localRating, setLocalRating] = useState(value);
 
   const onClick = useCallback(
@@ -74,54 +76,44 @@ export function StarRating({
     return null;
   }
 
-  const inactiveIcons = [];
-  const activeIcons = [];
-
-  for (let i = 1; i < 6; i += 1) {
-    if (onChange) {
-      activeIcons.push(
-        <button
-          className={`icon ${styles.starButton} is-medium`}
-          key={i}
-          name={name}
-          onClick={onClick}
-          onMouseEnter={onMouseEnter}
-          onMouseLeave={onMouseLeave}
-          type="button"
-          value={i}
-        >
-          <i className={`fas fa-star fa-2x ${styles.starIcon}`} />
-        </button>,
-      );
-      inactiveIcons.push(
-        <button
-          className={`icon ${styles.starButton} is-medium`}
-          key={i}
-          name={name}
-          onClick={onClick}
-          onMouseEnter={onMouseEnter}
-          onMouseLeave={onMouseLeave}
-          type="button"
-          value={i}
-        >
-          <i className={`far fa-star fa-2x ${styles.starIcon}`} />
-        </button>,
-      );
-    } else {
-      activeIcons.push(<Icon className={styles.starIcon} icon="star" key={i} />);
-      inactiveIcons.push(<Icon className={styles.starIcon} icon="star" key={i} solid={false} />);
-    }
-  }
+  const stars = [1, 2, 3, 4, 5];
 
   return (
     <span className={classNames(styles.container, className)}>
-      <div className={styles.wrapper}>
-        <span className={styles.starsInactive}>{inactiveIcons}</span>
-        {/* eslint-disable-next-line react/forbid-dom-props */}
-        <span className={styles.starsActive} style={{ width: `${localRating * 20}%` }}>
-          {activeIcons}
-        </span>
-      </div>
+      {onChange ? (
+        stars.map((star) => (
+          <Icon
+            aria-label={formatMessage(messages.rate, { stars: star })}
+            className={classNames(styles.starButton, styles.starIcon)}
+            component="button"
+            icon="star"
+            iconSize="2x"
+            key={star}
+            name={name}
+            onClick={onClick}
+            onMouseEnter={onMouseEnter}
+            onMouseLeave={onMouseLeave}
+            size="medium"
+            solid={star <= localRating}
+            type="button"
+            value={star}
+          />
+        ))
+      ) : (
+        <div className={styles.wrapper}>
+          <span className={styles.starsInactive}>
+            {stars.map((star) => (
+              <Icon className={styles.starIcon} icon="star" key={star} solid={false} />
+            ))}
+          </span>
+          {/* eslint-disable-next-line react/forbid-dom-props */}
+          <span className={styles.starsActive} style={{ width: `${localRating * 20}%` }}>
+            {stars.map((star) => (
+              <Icon className={styles.starIcon} icon="star" key={star} />
+            ))}
+          </span>
+        </div>
+      )}
       {count == null || (
         <span>
           (<FormattedNumber value={count} />)

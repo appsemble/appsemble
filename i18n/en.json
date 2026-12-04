@@ -1371,6 +1371,7 @@
   "studio.fjPJRz": "Ephemeral",
   "studio.fnihsY": "Leave",
   "studio.foSyCj": "logo",
+  "studio.fpRDGv": "Rate {stars, plural, one {# star} other {# stars}}",
   "studio.fqFLYK": "Can’t create this {resourceType} yet: another resource already has the same values for {fields}.",
   "studio.fqTGpE": "Sentry DSN",
   "studio.fwTvvS": "The public certificate for client certificate authentication in PEM format",

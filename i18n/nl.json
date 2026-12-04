@@ -1371,6 +1371,7 @@
   "studio.fjPJRz": "Ephemeral",
   "studio.fnihsY": "Verlaten",
   "studio.foSyCj": "logo",
+  "studio.fpRDGv": "Geef {stars, plural, one {# ster} other {# sterren}}",
   "studio.fqFLYK": "Deze {resourceType} kan nog niet worden aangemaakt: een andere bron heeft al dezelfde waarden voor {fields}.",
   "studio.fqTGpE": "Sentry DSN",
   "studio.fwTvvS": "Het openbare certificaat voor authenticatie met een clientcertificaat in PEM-formaat",
