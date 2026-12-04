@@ -1,7 +1,7 @@
 import { deleteAppAssetObjects, logger } from '@appsemble/node-utils';
 import { QueryTypes, type Sequelize, type Transaction } from 'sequelize';
 
-import { App } from '../models/index.js';
+import { App, type AppDB } from '../models/index.js';
 
 /**
  * Get the ids of app assets and of all image copies derived from them.
@@ -35,34 +35,30 @@ export async function getAssetIdsWithCopies(
 }
 
 /**
- * Get the ids of the assets of resources and of all image copies derived from them.
+ * Hard-delete the ephemeral assets of an app, soft-deleted ones included, with the image copies
+ * derived from them and their files.
  *
- * @param sequelize The app database.
- * @param resources The resources to get the asset ids of.
- * @param transaction The transaction to query in.
- * @returns The ids of the assets of the resources and of the copies derived from them.
+ * The files are deleted first, so the rows remain to retry from if that fails.
+ *
+ * @param app The app to delete the ephemeral assets of.
+ * @param appDB The database of the app.
+ * @returns The number of deleted assets.
  */
-export async function getResourceAssetIds(
-  sequelize: Sequelize,
-  resources: { id: number; type: string }[],
-  transaction?: Transaction | null,
-): Promise<string[]> {
-  if (!resources.length) {
-    return [];
-  }
-  const assets = await sequelize.query<{ id: string }>(
-    'SELECT id FROM "Asset" WHERE ("ResourceId", "ResourceType") IN (:resources)',
-    {
-      replacements: { resources: resources.map(({ id, type }) => [id, type]) },
-      type: QueryTypes.SELECT,
-      transaction,
-    },
-  );
-  return getAssetIdsWithCopies(
+export async function deleteEphemeralAssets(
+  app: App,
+  { Asset, sequelize }: Pick<AppDB, 'Asset' | 'sequelize'>,
+): Promise<number> {
+  const assets = await Asset.findAll({
+    attributes: ['id'],
+    where: { ephemeral: true },
+    paranoid: false,
+  });
+  const assetIds = await getAssetIdsWithCopies(
     sequelize,
     assets.map(({ id }) => id),
-    transaction,
   );
+  await deleteAppAssetObjects(app, assetIds);
+  return Asset.destroy({ where: { id: assetIds }, force: true });
 }
 
 /**
@@ -83,7 +79,22 @@ export async function deleteResourceAssetObjects(
   resources: { id: number; type: string }[],
   transaction?: Transaction | null,
 ): Promise<void> {
-  const assetIds = await getResourceAssetIds(sequelize, resources, transaction);
+  if (!resources.length) {
+    return;
+  }
+  const assets = await sequelize.query<{ id: string }>(
+    'SELECT id FROM "Asset" WHERE ("ResourceId", "ResourceType") IN (:resources)',
+    {
+      replacements: { resources: resources.map(({ id, type }) => [id, type]) },
+      type: QueryTypes.SELECT,
+      transaction,
+    },
+  );
+  const assetIds = await getAssetIdsWithCopies(
+    sequelize,
+    assets.map(({ id }) => id),
+    transaction,
+  );
   if (!assetIds.length) {
     return;
   }

@@ -1,1 +1,1 @@
-Soft-delete the assets of a resource and their derived copies when the resource is deleted
+Soft-delete the assets of a resource when the resource is deleted

@@ -2,6 +2,7 @@ import { type DestroyOptions, Op } from 'sequelize';
 import {
   AfterDestroy,
   AllowNull,
+  BeforeBulkDestroy,
   Column,
   CreatedAt,
   DataType,
@@ -15,6 +16,7 @@ import {
   UpdatedAt,
 } from 'sequelize-typescript';
 
+import { getAssetIdsWithCopies } from '../../utils/assets.js';
 import { type AppMember, type AppModels, type Group, type Resource } from '../index.js';
 
 export class AssetGlobal extends Model {
@@ -186,12 +188,40 @@ export function createAssetModel(sequelize: Sequelize): typeof AssetGlobal {
       });
     }
 
-    @AfterDestroy
-    static async afterDestroyHook(instance: Asset, { force }: DestroyOptions): Promise<void> {
-      if (force || !instance?.ephemeral) {
+    @BeforeBulkDestroy
+    static async beforeBulkDestroyHook(options: DestroyOptions): Promise<void> {
+      if (options.force) {
         return;
       }
-      await instance.destroy({ force: true });
+      // Derived copies are soft-deleted with their source, so name lookups skip them too.
+      const assets = await Asset.findAll({
+        attributes: ['id'],
+        where: options.where,
+        transaction: options.transaction,
+      });
+      // eslint-disable-next-line no-param-reassign
+      options.where = {
+        id: await getAssetIdsWithCopies(
+          sequelize,
+          assets.map(({ id }) => id),
+          options.transaction,
+        ),
+      };
+    }
+
+    @AfterDestroy
+    static async afterDestroyHook(
+      instance: Asset,
+      { force, transaction }: DestroyOptions,
+    ): Promise<void> {
+      if (force) {
+        return;
+      }
+      if (instance.ephemeral) {
+        await instance.destroy({ force: true, transaction });
+        return;
+      }
+      await Asset.destroy({ where: { SourceAssetId: instance.id }, transaction });
     }
   }
 

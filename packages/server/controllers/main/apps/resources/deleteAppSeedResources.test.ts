@@ -87,6 +87,7 @@ describe('deleteAppSeedResources', () => {
   });
 
   it('should soft-delete the assets of seed resources', async () => {
+    vi.useRealTimers();
     authorizeStudio();
     const { Asset, Resource } = await getAppDB(app.id);
     const resource = await Resource.create({
@@ -100,11 +101,14 @@ describe('deleteAppSeedResources', () => {
       ResourceId: resource.id,
       ResourceType: resource.type,
     });
+    const { bucket, key } = getAppAssetLocation(app, asset.id);
+    await uploadS3File(bucket, key, Buffer.from('asset'));
 
     await request.delete(`/api/apps/${app.id}/resources`);
 
     expect(await Asset.findByPk(asset.id)).toBeNull();
     expect(await Asset.findByPk(asset.id, { paranoid: false })).not.toBeNull();
+    expect(await getS3FileBuffer(bucket, key)).toStrictEqual(Buffer.from('asset'));
   });
 
   it('should delete the asset files of ephemeral resources in demo apps', async () => {

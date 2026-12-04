@@ -1,6 +1,5 @@
 import {
   assertKoaCondition,
-  deleteAppAssetObjects,
   getAppAssetLocation,
   getS3File,
   getS3FileStats,
@@ -13,7 +12,7 @@ import { Op } from 'sequelize';
 
 import { App, getAppDB } from '../../../models/index.js';
 import { parseAppMemberProperties } from '../../../utils/appMember.js';
-import { getAssetIdsWithCopies } from '../../../utils/assets.js';
+import { deleteEphemeralAssets } from '../../../utils/assets.js';
 import { checkUserOrganizationPermissions } from '../../../utils/authorization.js';
 import { reseedResourcesRecursively } from '../../../utils/resource.js';
 
@@ -44,23 +43,9 @@ export async function reseedDemoApp(ctx: Context): Promise<void> {
     ],
   });
 
-  const { AppMember, Asset, Resource, sequelize } = await getAppDB(appId);
-  const demoAssetsToDelete = await Asset.findAll({
-    attributes: ['id'],
-    where: { ephemeral: true },
-    paranoid: false,
-  });
-
-  const demoAssetIds = await getAssetIdsWithCopies(
-    sequelize,
-    demoAssetsToDelete.map((asset) => asset.id),
-  );
-  await deleteAppAssetObjects(app, demoAssetIds);
-
-  const demoAssetsDeletionResult = await Asset.destroy({
-    where: { id: { [Op.in]: demoAssetIds } },
-    force: true,
-  });
+  const appDB = await getAppDB(appId);
+  const { AppMember, Asset, Resource } = appDB;
+  const demoAssetsDeletionResult = await deleteEphemeralAssets(app, appDB);
 
   logger.info(`Removed ${demoAssetsDeletionResult} ephemeral assets.`);
 

@@ -1,4 +1,9 @@
-import { getAppAssetLocation, getS3FileBuffer, uploadS3File } from '@appsemble/node-utils';
+import {
+  getAppAssetLocation,
+  getS3FileBuffer,
+  readFixture,
+  uploadS3File,
+} from '@appsemble/node-utils';
 import { PredefinedOrganizationRole } from '@appsemble/types';
 import { request, setTestApp } from 'axios-test-instance';
 import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
@@ -94,6 +99,28 @@ describe('deleteAppAsset', () => {
       deleted: expect.any(Date),
     });
     expect(await getS3FileBuffer(bucket, key)).toStrictEqual(Buffer.from('buffer'));
+  });
+
+  it('should stop serving the derived copies of a deleted asset, keeping their files', async () => {
+    const { Asset } = await getAppDB(app.id);
+    const asset = await Asset.create({ mime: 'image/png' });
+    const copy = await Asset.create({
+      name: `${asset.id}-full`,
+      mime: 'image/png',
+      SourceAssetId: asset.id,
+    });
+    const image = await readFixture('standing.png');
+    const { bucket, key } = getAppAssetLocation({ id: app.id }, copy.id);
+    await uploadS3File(bucket, key, image);
+
+    authorizeStudio();
+    const response = await request.delete(`/api/apps/${app.id}/assets/${asset.id}`);
+    const copyResponse = await request.get(`/api/apps/${app.id}/assets/${asset.id}-full`);
+
+    expect(response).toMatchInlineSnapshot('HTTP/1.1 204 No Content');
+    expect(copyResponse.status).toBe(404);
+    expect(await Asset.findByPk(copy.id, { paranoid: false })).not.toBeNull();
+    expect(await getS3FileBuffer(bucket, key)).toStrictEqual(image);
   });
 
   it('should hard-delete ephemeral assets and their derived copies in demo apps', async () => {

@@ -101,6 +101,7 @@ describe('resource cleanup', () => {
       mime: 'application/octet-stream',
       filename: 'old.bin',
     });
+    const copy = await Asset.create({ mime: 'image/jpeg', SourceAssetId: 'old-asset' });
 
     await withTempFile(Buffer.from('new asset'), async (path) => {
       const result = await handleAction(resourceActions.patch as any, {
@@ -123,6 +124,8 @@ describe('resource cleanup', () => {
     });
 
     expect(await Asset.findByPk('old-asset')).toBeNull();
+    expect(await Asset.findByPk(copy.id)).toBeNull();
+    expect(await Asset.findByPk(copy.id, { paranoid: false })).not.toBeNull();
     expect(await getS3FileBuffer(bucket, key)).toStrictEqual(Buffer.from('old asset'));
   });
 

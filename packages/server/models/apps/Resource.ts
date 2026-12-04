@@ -1,6 +1,6 @@
 import { logger } from '@appsemble/node-utils';
 import { type App, type Resource as ResourceType } from '@appsemble/types';
-import { DataTypes, type FindOptions, type Transaction } from 'sequelize';
+import { DataTypes, type FindOptions, Op, type Transaction } from 'sequelize';
 import {
   AllowNull,
   AutoIncrement,
@@ -18,7 +18,7 @@ import {
   UpdatedAt,
 } from 'sequelize-typescript';
 
-import { deleteResourceAssetObjects, getResourceAssetIds } from '../../utils/assets.js';
+import { deleteResourceAssetObjects } from '../../utils/assets.js';
 import {
   type AppMember,
   type AppModels,
@@ -403,9 +403,13 @@ export function createResourceModel(sequelize: Sequelize): typeof ResourceGlobal
         resources: Resource[],
         transaction?: Transaction | null,
       ): Promise<void> => {
-        const assetIds = await getResourceAssetIds(sequelize, resources, transaction);
-        if (assetIds.length) {
-          await models.Asset.destroy({ where: { id: assetIds }, transaction });
+        if (resources.length) {
+          await models.Asset.destroy({
+            where: {
+              [Op.or]: resources.map(({ id, type }) => ({ ResourceId: id, ResourceType: type })),
+            },
+            transaction,
+          });
         }
       };
 
