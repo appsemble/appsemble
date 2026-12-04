@@ -97,58 +97,6 @@ export const pathItems: OpenAPIV3.PathItemObject = {
     },
     security: [{ studio: [] }, { app: ['resources:manage'] }, { cli: ['resources:write'] }, {}],
   },
-  put: {
-    tags: ['common', 'app', 'resource'],
-    description: 'Update existing app resources.',
-    operationId: 'updateAppResources',
-    requestBody: {
-      required: true,
-      description: 'The resources to update',
-      content: {
-        'application/json': {
-          schema: {
-            type: 'array',
-            items: { $ref: '#/components/schemas/Resource' },
-          },
-        },
-        'multipart/form-data': {
-          schema: {
-            type: 'object',
-            required: ['resource'],
-            description: 'A `multipart/form-data` representation of a resource.',
-            additionalProperties: false,
-            properties: {
-              resource: {
-                type: 'array',
-                items: { $ref: '#/components/schemas/Resource' },
-              },
-              assets: {
-                type: 'array',
-                description: 'A list of assets that should be linked to the resources.',
-                items: {
-                  type: 'string',
-                  format: 'binary',
-                },
-              },
-            },
-          },
-        },
-        'text/csv': {
-          schema: {
-            type: 'array',
-            items: { type: 'object', additionalProperties: { type: 'string' } },
-          },
-        },
-      },
-    },
-    responses: {
-      200: {
-        description: 'The updated resources.',
-        $ref: '#/components/responses/resource',
-      },
-    },
-    security: [{ studio: [] }, { app: ['resources:manage'] }, { cli: ['resources:write'] }, {}],
-  },
   delete: {
     tags: ['common', 'app', 'resource'],
     description: 'Delete multiple app resources.',
