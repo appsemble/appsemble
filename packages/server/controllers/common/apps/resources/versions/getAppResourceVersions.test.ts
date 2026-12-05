@@ -220,8 +220,6 @@ describe('getAppResourceVersions', () => {
     await request.put(`/api/apps/1/resources/yesHistory/${id}`, { version: 2 });
     vi.advanceTimersByTime(1000);
     await request.patch(`/api/apps/1/resources/yesHistory/${id}`, { version: 3 });
-    vi.advanceTimersByTime(1000);
-    await request.put('/api/apps/1/resources/yesHistory', [{ id, version: 4 }]);
 
     authorizeStudio(user);
     const response = await request.get(`/api/apps/1/resources/yesHistory/${id}/versions`);
@@ -229,7 +227,6 @@ describe('getAppResourceVersions', () => {
     expect(
       response.data.map(({ created, data }: ResourceVersion) => ({ created, data })),
     ).toStrictEqual([
-      { created: '2000-01-01T00:00:03.000Z', data: { version: 4 } },
       { created: '2000-01-01T00:00:02.000Z', data: { version: 3 } },
       { created: '2000-01-01T00:00:01.000Z', data: { version: 2 } },
       { created: '2000-01-01T00:00:00.000Z', data: { version: 1 } },
@@ -295,7 +292,6 @@ describe('getAppResourceVersions', () => {
     authorizeAppMember(app, creator);
     await request.put(`/api/apps/1/resources/yesHistory/${id}`, { version: 5 });
     authorizeStudio(user);
-    await request.put('/api/apps/1/resources/yesHistory', [{ id, version: 6 }]);
 
     const response = await request.get(`/api/apps/1/resources/yesHistory/${id}/versions`);
 
@@ -305,7 +301,6 @@ describe('getAppResourceVersions', () => {
         data,
       })),
     ).toStrictEqual([
-      { author: undefined, data: { version: 6 } },
       { author, data: { version: 5 } },
       { author: undefined, data: { version: 4 } },
       { author, data: { version: 3 } },

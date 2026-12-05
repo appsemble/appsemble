@@ -35,7 +35,6 @@ const uploadOperations = new Set([
   'createAppAsset',
   'createAppResource',
   'updateAppResource',
-  'updateAppResources',
   'patchAppResource',
 ]);
 
