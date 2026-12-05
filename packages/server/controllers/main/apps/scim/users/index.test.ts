@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 
 import { request, setTestApp } from 'axios-test-instance';
-import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
 import { setArgv } from '../../../../../index.js';
 import { App, getAppDB, Organization } from '../../../../../models/index.js';
@@ -13,8 +13,6 @@ import { authorizeScim } from '../../../../../utils/test/authorization.js';
 let app: App;
 
 describe('scim users', () => {
-  vi.useFakeTimers().setSystemTime(new Date('2000-01-01'));
-
   beforeAll(async () => {
     setArgv({ host: 'http://localhost', secret: 'test', aesSecret: 'test' });
     const server = await createServer();
