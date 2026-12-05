@@ -218,6 +218,47 @@ describe('updateAppResourceGroup', () => {
     expect(assetResponse).toMatchObject({ status: 200, data: 'file' });
   });
 
+  it('should not move the assets of a resource that a concurrent request moved', async () => {
+    const { Asset, Resource, sequelize } = await getAppDB(app.id);
+    const groupResource = await Resource.create({
+      type: 'testResource',
+      data: { foo: 'bar' },
+      GroupId: sourceGroupId,
+    });
+    const asset = await Asset.create({
+      GroupId: sourceGroupId,
+      ResourceId: groupResource.id,
+      ResourceType: 'testResource',
+    });
+
+    authorizeAppMember(app, appMember);
+    const { keep } = await sequelize.transaction(async (transaction) => {
+      // Another request moves the resource and its assets to the target group.
+      await Resource.update(
+        { GroupId: targetGroupId },
+        { where: { id: groupResource.id }, transaction },
+      );
+      await Asset.update({ GroupId: targetGroupId }, { where: { id: asset.id }, transaction });
+      const pending = request.put(
+        `/api/apps/${app.id}/resources/testResource/${groupResource.id}/group?selectedGroupId=${sourceGroupId}`,
+        { groupId: sourceGroupId },
+      );
+      // Commit the other move once this request waits for it.
+      let waiting = 0;
+      while (!waiting) {
+        const [[row]] = (await sequelize.query(
+          "SELECT count(*)::int AS waiting FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock'",
+        )) as unknown as [{ waiting: number }[]];
+        ({ waiting } = row);
+      }
+      return { keep: pending };
+    });
+
+    expect((await keep).status).toBe(404);
+    await asset.reload();
+    expect(asset.GroupId).toBe(targetGroupId);
+  });
+
   it('should allow own:delete permission when the app member is the author of the resource', async () => {
     const customAppDefinition = {
       ...app.definition,
