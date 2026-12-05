@@ -93,9 +93,21 @@ export const test = base.extend<LiveAppFixtures>({
     await use(async (email, password) => {
       await page.getByTestId('email').fill(email);
       await page.getByTestId('password').fill(password);
-      await page.getByTestId('login').click();
+      const [response] = await Promise.all([
+        // A logout just before ends the session through the same endpoint.
+        page.waitForResponse(
+          (candidate) =>
+            candidate.url().endsWith('/auth/oauth2/token') &&
+            candidate.request().postDataJSON().grant_type === 'password',
+        ),
+        page.getByTestId('login').click(),
+      ]);
 
-      await expect(page.getByText('Login failed')).toBeHidden();
+      if (!response.ok()) {
+        throw new Error(
+          `Login as ${email} failed with ${response.status()}: ${await response.text()}`,
+        );
+      }
     });
   },
 

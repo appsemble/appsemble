@@ -1,4 +1,4 @@
-import { test as base, expect } from '@playwright/test';
+import { test as base } from '@playwright/test';
 
 export interface DemoAppFixtures {
   /**
@@ -34,9 +34,22 @@ export const test = base.extend<DemoAppFixtures>({
   async createAndLoginDemoAppMember({ page }, use) {
     await use(async (role) => {
       await page.getByTestId('app-role').selectOption(role);
-      await page.getByTestId('create-account').click();
+      const [response] = await Promise.all([
+        // The demo login ends the current session first, which uses the same endpoint.
+        page.waitForResponse(
+          (candidate) =>
+            candidate.url().endsWith('/auth/oauth2/token') &&
+            candidate.request().postDataJSON().grant_type ===
+              'urn:ietf:params:oauth:grant-type:demo-login',
+        ),
+        page.getByTestId('create-account').click(),
+      ]);
 
-      await expect(page.getByText('Login failed')).toBeHidden();
+      if (!response.ok()) {
+        throw new Error(
+          `Demo login as ${role} failed with ${response.status()}: ${await response.text()}`,
+        );
+      }
     });
   },
 });
