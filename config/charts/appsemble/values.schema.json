@@ -487,6 +487,15 @@
           "type": "object",
           "additionalProperties": false,
           "required": ["value"],
+          "if": { "required": ["locked"], "properties": { "locked": { "const": true } } },
+          "then": {
+            "properties": {
+              "value": {
+                "required": ["trustEmail"],
+                "properties": { "trustEmail": { "const": true } }
+              }
+            }
+          },
           "properties": {
             "value": {
               "type": "object",
@@ -544,7 +553,7 @@
               }
             },
             "locked": {
-              "description": "Log in the members of all apps through this provider.",
+              "description": "Log in the members of all apps through this provider. Requires `trustEmail: true`.",
               "type": "boolean"
             }
           }
@@ -711,6 +720,15 @@
             "type": "object",
             "additionalProperties": false,
             "required": ["value"],
+            "if": { "required": ["locked"], "properties": { "locked": { "const": true } } },
+            "then": {
+              "properties": {
+                "value": {
+                  "required": ["trustEmail"],
+                  "properties": { "trustEmail": { "const": true } }
+                }
+              }
+            },
             "properties": {
               "value": {
                 "type": "object",
@@ -768,7 +786,7 @@
                 }
               },
               "locked": {
-                "description": "Log in the members of all apps of the organization through this provider.",
+                "description": "Log in the members of all apps of the organization through this provider. Requires `trustEmail: true`.",
                 "type": "boolean"
               }
             }

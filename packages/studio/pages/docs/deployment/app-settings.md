@@ -94,6 +94,10 @@ login methods of the apps on, such as SAML, Appsemble login and password login.
 [Inherited login provider](../guides/oauth2.md#inherited-login-provider) describes how apps use the
 provider, which users it admits and what a changed `issuer` means for app members.
 
+A locked `login` requires `trustEmail: true`. The lock turns off the other login methods through
+which app members link their accounts, so the provider finds them by their verified email address.
+`configure-app-settings` refuses a locked `login` without it.
+
 The `sentry` group is the Sentry project to which apps report client-side errors.
 
 | Field         | Required | Description                                                      |

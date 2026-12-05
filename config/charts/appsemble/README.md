@@ -265,7 +265,9 @@ in `smtpSecret`, so `appSettings.email` only takes `locked`, which requires the 
 `clientId`, `clientSecretRef` and `name`, the label of the login button, and takes `icon`, `scope`,
 `groupClaim` and `trustEmail`. With `trustEmail: true`, a login whose verified email address belongs
 to an app member logs in as that member instead of asking to link the accounts. `appSettings.login`
-sets the server value the same way, with a `value` and an optional `locked`.
+sets the server value the same way, with a `value` and an optional `locked`. A locked `login`
+requires `trustEmail: true`, so that its apps find their existing members by their verified email
+address.
 
 `database` is the PostgreSQL server on which the server creates the databases of new apps. Its
 server value is the connection of `postgresql`, so `appSettings.database` only takes `locked`. A key

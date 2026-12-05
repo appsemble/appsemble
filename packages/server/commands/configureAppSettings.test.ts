@@ -99,6 +99,15 @@ function email(port = 587): Record<string, unknown> {
   };
 }
 
+function login(): Record<string, unknown> {
+  return {
+    issuer: 'https://login.amsterdam.example/realms/apps',
+    clientId: 'amsterdam-apps',
+    clientSecretFile: passwordFile,
+    name: 'Amsterdam account',
+  };
+}
+
 /**
  * Resolve the SMTP connection of an app without one of its own.
  *
@@ -246,14 +255,13 @@ describe('configure-app-settings', () => {
             clientSecretFile: passwordFile,
             name: 'Appsemble account',
           },
-          locked: true,
         },
       },
     });
 
     expect(await resolveLogin('amsterdam')).toStrictEqual({
       source: 'server',
-      locked: true,
+      locked: false,
       value: {
         issuer: 'https://login.appsemble.example/realms/apps',
         clientId: 'appsemble-apps',
@@ -264,6 +272,20 @@ describe('configure-app-settings', () => {
         trustEmail: false,
       },
       secrets: { clientSecret: 'smtp-password' },
+    });
+  });
+
+  it('locks a login provider which trusts verified email addresses', async () => {
+    await configure({
+      organizations: {
+        amsterdam: { login: { value: { ...login(), trustEmail: true }, locked: true } },
+      },
+    });
+
+    expect(await resolveLogin('amsterdam')).toMatchObject({
+      source: 'organization',
+      locked: true,
+      value: { trustEmail: true },
     });
   });
 
@@ -383,6 +405,16 @@ describe('configure-app-settings', () => {
         },
       }),
       'Invalid sentry app setting for organization amsterdam',
+    ],
+    [
+      'a locked login provider of the server without trustEmail',
+      () => ({ server: { login: { value: login(), locked: true } } }),
+      'The login app setting of the server is locked, so it needs trustEmail: true.',
+    ],
+    [
+      'a locked login provider of an organization without trustEmail',
+      () => ({ organizations: { amsterdam: { login: { value: login(), locked: true } } } }),
+      'The login app setting of organization amsterdam is locked, so it needs trustEmail: true.',
     ],
     [
       'a server value of email',

@@ -145,7 +145,9 @@ test.describe('App login through the inherited Keycloak OIDC provider', () => {
       server: { login: { value: provider(serverProvider) } },
       organizations: {
         [organizationId]: { login: { value: provider(organizationProvider) } },
-        [lockedOrganizationId]: { login: { value: provider(lockedProvider), locked: true } },
+        [lockedOrganizationId]: {
+          login: { value: { ...provider(lockedProvider), trustEmail: true }, locked: true },
+        },
       },
     });
   });
