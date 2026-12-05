@@ -117,6 +117,9 @@ Sometimes players (represented by group members) can’t be present at a game. I
 to report themselves absent. Players can only report their own absence using the `resource.create`
 action. Let’s say James calls in sick. Now only Manny can see this.
 
+Deleting a group also deletes its resources, their history and its assets, including the stored
+files. This cannot be undone.
+
 ### Pages
 
 Page security rules should match that of the data they display. Otherwise, they show the user a

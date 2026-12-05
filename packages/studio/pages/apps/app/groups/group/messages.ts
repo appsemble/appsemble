@@ -70,8 +70,9 @@ export const messages = defineMessages({
     defaultMessage: 'Deleting group',
   },
   deleteWarning: {
-    id: 'studio.veYfyC',
-    defaultMessage: 'Are you sure you want to delete this group? This action cannot be undone.',
+    id: 'studio.FGF+hU',
+    defaultMessage:
+      'Are you sure you want to delete this group? Its resources, their history and its assets are deleted as well. This action cannot be undone.',
   },
   deleteGroup: {
     id: 'studio.BpuMwR',
