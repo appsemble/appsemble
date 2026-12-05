@@ -127,6 +127,28 @@ describe('patchAppScimUser', () => {
     });
   });
 
+  // Microsoft Entra ID sends `active` as a string unless the SCIM compliant flag is enabled.
+  it.each([
+    { value: 'False', scimActive: false },
+    { value: 'True', scimActive: true },
+  ])('should set active to the string $value', async ({ scimActive, value }) => {
+    const { AppMember } = await getAppDB(app.id);
+    const member = await AppMember.create({
+      email: 'user@example.com',
+      role: 'User',
+      scimActive: !scimActive,
+    });
+
+    const response = await request.patch(`/api/apps/${app.id}/scim/Users/${member.id}`, {
+      schemas: ['urn:ietf:params:scim:api:messages:2.0:PatchOp'],
+      Operations: [{ op: 'Replace', path: 'active', value }],
+    });
+
+    expect(response.status).toBe(200);
+    await member.reload();
+    expect(member.scimActive).toBe(scimActive);
+  });
+
   it('should reject a boolean value for a string attribute', async () => {
     const { AppMember } = await getAppDB(app.id);
     const member = await AppMember.create({ email: 'user@example.com', role: 'User' });
