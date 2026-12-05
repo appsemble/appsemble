@@ -94,7 +94,12 @@ export const test = base.extend<LiveAppFixtures>({
       await page.getByTestId('email').fill(email);
       await page.getByTestId('password').fill(password);
       const [response] = await Promise.all([
-        page.waitForResponse('**/auth/oauth2/token'),
+        // A logout just before ends the session through the same endpoint.
+        page.waitForResponse(
+          (candidate) =>
+            candidate.url().endsWith('/auth/oauth2/token') &&
+            candidate.request().postDataJSON().grant_type === 'password',
+        ),
         page.getByTestId('login').click(),
       ]);
 
