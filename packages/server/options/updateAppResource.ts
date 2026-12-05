@@ -83,6 +83,7 @@ export async function updateAppResource({
           preparedAssets.map((asset) => ({
             ...asset,
             ...getCompressedFileMeta(asset),
+            GroupId: newResource.GroupId,
             ResourceId: id,
             ResourceType: type,
             AppMemberId: member?.sub,

@@ -955,6 +955,28 @@ describe('updateAppResource', () => {
     expect(Buffer.from('Test resource a').equals(assetsData[0])).toBe(true);
   });
 
+  it('should let a patch in the group of the resource keep a file it uploads', async () => {
+    vi.useRealTimers();
+    const { Group, Resource } = await getAppDB(app.id);
+    const group = await Group.create({ name: 'Test Group' });
+    const resource = await Resource.create({ type: 'testAssets', data: {}, GroupId: group.id });
+    authorizeStudio();
+    const updateResponse = await request.put<ResourceType>(
+      `/api/apps/${app.id}/resources/testAssets/${resource.id}?selectedGroupId=${group.id}`,
+      createFormData({ resource: { file: '0' }, assets: Buffer.from('Test resource a') }),
+    );
+    const patchResponse = await request.patch<ResourceType>(
+      `/api/apps/${app.id}/resources/testAssets/${resource.id}?selectedGroupId=${group.id}`,
+      createFormData({ resource: { file: updateResponse.data.file } }),
+    );
+
+    expect(updateResponse.status).toBe(200);
+    expect(patchResponse).toMatchObject({
+      status: 200,
+      data: { file: updateResponse.data.file },
+    });
+  });
+
   it('should disallow unused assets', async () => {
     const { Resource } = await getAppDB(app.id);
     const resource = await Resource.create({ type: 'testAssets', data: {} });

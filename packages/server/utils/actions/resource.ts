@@ -329,6 +329,7 @@ export async function update({
             preparedAssets.map((asset) => ({
               ...asset,
               ...getCompressedFileMeta(asset),
+              GroupId: lockedResource.GroupId,
               ResourceId: lockedResource.id,
               ResourceType: action.resource,
             })),
@@ -485,6 +486,7 @@ export async function patch({
             preparedAssets.map((asset) => ({
               ...asset,
               ...getCompressedFileMeta(asset),
+              GroupId: lockedResource.GroupId,
               ResourceId: lockedResource.id,
               ResourceType: action.resource,
             })),
