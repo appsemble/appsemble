@@ -17,6 +17,7 @@ import {
   revokeAppMemberRefreshSession,
   rotateAppMemberRefreshSession,
 } from '../../utils/appMemberRefreshSession.js';
+import { resolveInheritedAppSetting } from '../../utils/appSettings.js';
 import { createJWTResponse } from '../../utils/createJWTResponse.js';
 import { GrantError, hasScope } from '../../utils/oauth2.js';
 import { type TotpChallenge, requireTotp } from '../../utils/totp.js';
@@ -225,7 +226,10 @@ export async function appsTokenHandler(ctx: Context): Promise<void> {
         if (!app) {
           throw new GrantError('invalid_client');
         }
-        if (!app.showAppsembleLogin) {
+        if (
+          !app.showAppsembleLogin ||
+          (await resolveInheritedAppSetting('login', app.id))?.locked
+        ) {
           throw new GrantError('unauthorized_client', 403);
         }
         const { AppMember } = await getAppDB(appId);

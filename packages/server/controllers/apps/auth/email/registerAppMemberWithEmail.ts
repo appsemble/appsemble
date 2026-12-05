@@ -18,6 +18,7 @@ import { App, type AppMember, AppMessages, getAppDB } from '../../../../models/i
 import { getAppUrl } from '../../../../utils/app.js';
 import { parseAppMemberProperties } from '../../../../utils/appMember.js';
 import { createAppMemberRefreshSession } from '../../../../utils/appMemberRefreshSession.js';
+import { resolveInheritedAppSetting } from '../../../../utils/appSettings.js';
 import { checkAppSecurityPolicy } from '../../../../utils/auth.js';
 import { assertPasswordNotBreached } from '../../../../utils/breachedPassword.js';
 import { createJWTResponse } from '../../../../utils/createJWTResponse.js';
@@ -68,7 +69,12 @@ export async function registerAppMemberWithEmail(ctx: Context): Promise<void> {
   });
 
   assertKoaCondition(app != null, ctx, 404, 'App could not be found.');
-  assertKoaCondition(app.showAppsembleLogin, ctx, 403, 'Appsemble login is disabled for this app');
+  assertKoaCondition(
+    app.showAppsembleLogin && !(await resolveInheritedAppSetting('login', app.id))?.locked,
+    ctx,
+    403,
+    'Appsemble login is disabled for this app',
+  );
   assertKoaCondition(
     app.enableSelfRegistration,
     ctx,

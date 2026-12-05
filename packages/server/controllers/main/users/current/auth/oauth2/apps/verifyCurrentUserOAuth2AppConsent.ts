@@ -2,6 +2,7 @@ import { assertKoaCondition } from '@appsemble/node-utils';
 import { type Context } from 'koa';
 
 import { App, getAppDB, User, UserAppAccount } from '../../../../../../../models/index.js';
+import { resolveInheritedAppSetting } from '../../../../../../../utils/appSettings.js';
 import { mayJoinApp } from '../../../../../../../utils/auth.js';
 import { createAppOAuth2AuthorizationCode } from '../../../../../../../utils/oauth2.js';
 
@@ -25,7 +26,7 @@ export async function verifyCurrentUserOAuth2AppConsent(ctx: Context): Promise<v
   });
   assertKoaCondition(app != null, ctx, 404, 'App not found');
   assertKoaCondition(
-    app.showAppsembleOAuth2Login,
+    app.showAppsembleOAuth2Login && !(await resolveInheritedAppSetting('login', app.id))?.locked,
     ctx,
     403,
     'Appsemble OAuth2 login is disabled for this app',
