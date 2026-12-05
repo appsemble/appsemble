@@ -178,6 +178,14 @@ describe('linkCurrentAppMember', () => {
       expect([response.status, await getUserOf(jane)]).toStrictEqual([404, null]);
     });
 
+    it('should not link an account which lacks the email address of the member', async () => {
+      const user = await createTestUser('john@example.com');
+
+      const response = await link(user.id, 'user:', 'jane@example.com');
+
+      expect([response.status, await getUserOf(jane)]).toStrictEqual([404, null]);
+    });
+
     it('should not link an account which another member uses', async () => {
       const user = await createTestUser('jane@example.com');
       await john.update({ userId: user.id });
