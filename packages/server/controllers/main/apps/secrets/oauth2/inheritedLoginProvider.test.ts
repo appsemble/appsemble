@@ -598,6 +598,15 @@ describe('inherited login provider', () => {
     expect([untrusted.status, await getMemberId(await login())]).toStrictEqual([409, jane.id]);
   });
 
+  it('should log in a member by an email address which the provider writes in capitals', async () => {
+    const jane = await createTestAppMember(app.id, 'jane@example.com');
+    await jane.update({ emailVerified: true });
+    await setProvider({ trustEmail: true });
+    account.email = 'Jane@Example.com';
+
+    expect(await getMemberId(await login())).toBe(jane.id);
+  });
+
   it('should not log in a demo member by email address through a provider trusted with it', async () => {
     const { AppMember } = await getAppDB(app.id);
     const demo = await AppMember.create({

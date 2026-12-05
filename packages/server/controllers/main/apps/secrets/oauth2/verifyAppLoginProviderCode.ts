@@ -110,7 +110,7 @@ export async function verifyAppLoginProviderCode(ctx: Context): Promise<void> {
   } catch {
     throwKoaError(ctx, 401, 'The login provider response is invalid');
   }
-  const email = info.email as string;
+  const email = (info.email as string).toLowerCase();
   const emailVerified = info.email_verified === true;
   const resolvedRoleMappings = resolveLoginRoleMappings(
     normalizeLoginGroups(info[provider.value.groupClaim] as string[] | string | undefined),
