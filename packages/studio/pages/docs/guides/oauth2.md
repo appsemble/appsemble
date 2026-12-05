@@ -80,8 +80,8 @@ such as after an issuer change or with a subject per client.
 The system administrator can lock the inherited provider for every app of an organization or of the
 installation. The **OAuth2** segment then says so, the Studio refuses to create or update OAuth2
 secrets, and the app logs users in through the inherited provider. The OAuth2 secrets of the app
-stay stored, unused, and work again once the provider is unlocked. A lock leaves the other login
-methods on, such as SAML, Appsemble login and password login.
+stay stored, unused, and work again once the provider is unlocked. A lock also turns off the other
+login methods of the app: the password login, the Appsemble OAuth2 login and its SAML secrets.
 
 ### Issuer change
 

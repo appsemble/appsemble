@@ -89,8 +89,9 @@ member. It keeps members whom the provider gives another subject, such as after 
 when Microsoft Entra ID gives the inherited client another subject than the app's own OAuth2 secret.
 Only set it for a provider which verifies the email addresses of its users.
 
-A locked `login` makes every app of its level log users in through the provider. It leaves the other
-login methods of the apps on, such as SAML, Appsemble login and password login.
+A locked `login` makes the provider the only login method of every app of its level. The server
+refuses the password login, the Appsemble OAuth2 login and the apps' own SAML secrets, and Studio
+shows these login methods as off.
 [Inherited login provider](../guides/oauth2.md#inherited-login-provider) describes how apps use the
 provider, which users it admits and what a changed `issuer` means for app members.
 
