@@ -30,17 +30,14 @@ export async function getAppScimUsers(ctx: Context): Promise<void> {
   }> {
     const whereClause: WhereOptions<any> = {};
     const attribute = queryFilter.attrPath.toLowerCase();
-    const value =
-      typeof queryFilter.compValue === 'string'
-        ? queryFilter.compValue.toLowerCase()
-        : queryFilter.compValue;
+    const value = queryFilter.compValue;
 
     if (queryFilter.op !== 'eq') {
       return { count: 0, rows: [] };
     }
 
     if (attribute === 'username') {
-      whereClause.email = where(fn('LOWER', col('email')), value);
+      whereClause.email = where(fn('LOWER', col('email')), String(value).toLowerCase());
     }
     if (attribute === 'externalid') {
       whereClause.scimExternalId = value;

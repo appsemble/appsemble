@@ -175,6 +175,27 @@ describe('getAppScimUsers', () => {
     });
   });
 
+  // RFC 7643 defines externalId as case exact.
+  it('should return a SCIM user based on querying their externalId', async () => {
+    const { AppMember } = await getAppDB(app.id);
+    const member = await AppMember.create({
+      email: 'spongebob@krustykrab.example',
+      role: 'User',
+      scimExternalId: 'Spgb',
+    });
+    await AppMember.create({ email: 'other@example.com', role: 'User', scimExternalId: 'spgb' });
+
+    const response = await request.get(`/api/apps/${app.id}/scim/Users`, {
+      params: { filter: 'externalId eq "Spgb"' },
+    });
+
+    expect(response.status).toBe(200);
+    expect(response.data).toMatchObject({
+      Resources: [{ id: member.id, externalId: 'Spgb' }],
+      totalResults: 1,
+    });
+  });
+
   it('should return empty resources when user is not found', async () => {
     const { AppMember } = await getAppDB(app.id);
     await AppMember.create({
