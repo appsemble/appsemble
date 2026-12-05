@@ -13,6 +13,9 @@ const app = {
   definition: { name: 'Test app' },
   path: 'test-app',
   locked: 'unlocked',
+  enableSelfRegistration: true,
+  showAppsembleLogin: true,
+  showAppsembleOAuth2Login: true,
 };
 const transport = axios.defaults.adapter;
 
@@ -26,9 +29,13 @@ afterEach(() => {
  * Render the secrets page of an app with the given email settings.
  *
  * @param emailSettings The response of the email settings API.
+ * @param loginProvider The response of the login provider API.
  * @returns The bodies of the app updates the page sends.
  */
-function renderSecrets(emailSettings: Record<string, unknown>): FormData[] {
+function renderSecrets(
+  emailSettings: Record<string, unknown>,
+  loginProvider: unknown = [],
+): FormData[] {
   const updates: FormData[] = [];
   axios.defaults.adapter = (config: InternalAxiosRequestConfig) => {
     if (config.method === 'patch') {
@@ -40,7 +47,9 @@ function renderSecrets(emailSettings: Record<string, unknown>): FormData[] {
           ? emailSettings
           : config.url === '/api/apps/1/payment'
             ? {}
-            : [],
+            : config.url === '/api/apps/1/login-provider'
+              ? loginProvider
+              : [],
       status: 200,
       statusText: 'OK',
       headers: {},
@@ -113,4 +122,54 @@ it('should only let a lock fix the SMTP connection, not the email name', async (
     smtpFields.map((field) => (field.type === 'checkbox' ? field.checked : field.value)),
   ).toStrictEqual(['smtp.example.com', '587', true, 'app@example.com', '']);
   expect([...updates[0].entries()]).toStrictEqual([['emailName', 'Parking permits']]);
+});
+
+const provider = {
+  source: 'organization',
+  value: {
+    issuer: 'https://login.amsterdam.example/realms/apps',
+    clientId: 'amsterdam-apps',
+    name: 'Amsterdam account',
+    icon: 'building',
+    scope: 'openid email profile',
+    groupClaim: 'groups',
+  },
+};
+
+const loginMethods = [
+  'Display Appsemble OAuth2 login method',
+  'Display Appsemble login method',
+  'Enable self registration',
+];
+
+function getLoginMethods(): [checked: boolean, disabled: boolean][] {
+  return loginMethods.map((name) => {
+    const checkbox = screen.getByRole<HTMLInputElement>('checkbox', { name });
+    return [checkbox.checked, checkbox.disabled];
+  });
+}
+
+it('should show the login methods of a locked login provider as off and fixed', async () => {
+  const locked = { ...provider, locked: true };
+  renderSecrets({}, { setting: locked, inherited: locked, roleMappings: [] });
+
+  expect(
+    await screen.findByText(
+      'The system administrator fixed the login provider of this app, which turns these login methods off.',
+    ),
+  ).toBeDefined();
+  expect(getLoginMethods()).toStrictEqual(loginMethods.map(() => [false, true]));
+  expect(
+    screen.getByText(
+      'The system administrator fixed the login provider of this app, so the app does not use SAML secrets.',
+    ),
+  ).toBeDefined();
+});
+
+it('should let the app choose its login methods under a login provider which is not locked', async () => {
+  const inherited = { ...provider, locked: false };
+  renderSecrets({}, { setting: inherited, inherited, roleMappings: [] });
+
+  expect(await screen.findAllByText('Amsterdam account')).not.toHaveLength(0);
+  expect(getLoginMethods()).toStrictEqual(loginMethods.map(() => [true, false]));
 });
