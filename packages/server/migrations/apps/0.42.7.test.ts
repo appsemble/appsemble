@@ -55,4 +55,45 @@ describe('migration 0.42.7', () => {
       assets: [{ AppMemberId: null }],
     });
   });
+
+  it('should move the assets of resources to the group of their resource', async () => {
+    await Organization.create({ id: 'testorganization', name: 'Test Organization' });
+    const app = await App.create({
+      OrganizationId: 'testorganization',
+      definition: { name: 'Test App', defaultPage: 'Test' },
+      path: 'test-app',
+      vapidPublicKey: 'a',
+      vapidPrivateKey: 'b',
+    });
+    const { Asset, Group, Resource, sequelize } = await getAppDB(app.id);
+    const oldGroup = await Group.create({ name: 'Old' });
+    const newGroup = await Group.create({ name: 'New' });
+
+    async function createResourceAsset(from: number | null, to: number | null): Promise<string> {
+      const resource = await Resource.create({ type: 'note', data: {}, GroupId: to });
+      const asset = await Asset.create({
+        ResourceId: resource.id,
+        ResourceType: 'note',
+        GroupId: from,
+      });
+      return asset.id;
+    }
+
+    const movedBetweenGroups = await createResourceAsset(oldGroup.id, newGroup.id);
+    const movedOutOfGroup = await createResourceAsset(oldGroup.id, null);
+    const movedIntoGroup = await createResourceAsset(null, newGroup.id);
+    const notMoved = await createResourceAsset(oldGroup.id, oldGroup.id);
+    const groupAsset = await Asset.create({ GroupId: oldGroup.id });
+
+    await sequelize.transaction((transaction) => up(transaction, sequelize));
+
+    const assets = await Asset.findAll({ attributes: ['id', 'GroupId'], raw: true });
+    expect(Object.fromEntries(assets.map(({ GroupId, id }) => [id, GroupId]))).toStrictEqual({
+      [movedBetweenGroups]: newGroup.id,
+      [movedOutOfGroup]: null,
+      [movedIntoGroup]: newGroup.id,
+      [notMoved]: oldGroup.id,
+      [groupAsset.id]: oldGroup.id,
+    });
+  });
 });

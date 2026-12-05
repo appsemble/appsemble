@@ -19,7 +19,7 @@ export async function updateAppResourceGroup(ctx: Context): Promise<void> {
     attributes: ['id'],
   });
   assertKoaCondition(app != null, ctx, 404, 'App not found');
-  const { Resource } = await getAppDB(appId);
+  const { Asset, Resource, sequelize } = await getAppDB(appId);
   const resource = await Resource.findOne({
     where: {
       id: resourceId,
@@ -52,7 +52,14 @@ export async function updateAppResourceGroup(ctx: Context): Promise<void> {
     groupId,
   });
 
-  await resource.update({ GroupId: groupId });
+  // The assets of a resource are in its group, so deleting a group deletes them with its resources.
+  await sequelize.transaction(async (transaction) => {
+    await resource.update({ GroupId: groupId }, { transaction });
+    await Asset.update(
+      { GroupId: groupId },
+      { where: { ResourceId: resource.id, ResourceType: resourceType }, transaction },
+    );
+  });
 
   ctx.status = 200;
   ctx.body = groupId;
