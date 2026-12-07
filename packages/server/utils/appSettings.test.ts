@@ -58,10 +58,9 @@ describe('resolveAppSetting', () => {
         host: 'smtp.appsemble.example',
         port: 587,
         secure: false,
-        user: 'appsemble',
         from: 'noreply@appsemble.example',
       },
-      secrets: { password: 'server-password' },
+      secrets: { user: 'appsemble', password: 'server-password' },
       locked: false,
     });
   });

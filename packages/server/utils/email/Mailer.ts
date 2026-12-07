@@ -507,7 +507,7 @@ export class Mailer {
     const sender = {
       name: from || emailName || setting?.value.name || 'Appsemble',
       address: (setting
-        ? (setting.value.from ?? setting.value.user)
+        ? (setting.value.from ?? setting.value.user ?? setting.secrets.user)
         : (addrs.parseOneAddress(argv.smtpFrom) as ParsedMailbox | null)?.address) as string,
     };
 
