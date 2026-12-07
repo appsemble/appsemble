@@ -29,9 +29,9 @@ export function ImageField({
   return (
     <>
       <button className={`${styles.button} ${styles.root}`} onClick={modal.enable} type="button">
-        <figure className={`image mr-3 is-${size}x${size} ${styles.root}`}>
+        <span className={`image mr-3 is-${size}x${size} ${styles.root}`}>
           <img alt={alt} className={`${styles.img} ${rounded && 'is-rounded'}`} src={src} />
-        </figure>
+        </span>
       </button>
       <Modal
         closeButtonLabel={utils.formatMessage('closeImage')}

@@ -172,10 +172,10 @@ export function Card({ content, onUpdate }: CardProps): VNode {
       <div className="card-content">
         <div className={`media ${styles.media}`}>
           <AvatarWrapper action={actions.onAvatarClick} onAvatarClick={onAvatarClick}>
-            <figure className={`image is-48x48 ${color} ${styles.avatarIcon}`}>
+            <span className={`image is-48x48 ${color} ${styles.avatarIcon}`}>
               <Icon icon={icon} size="large" />
               <span className="is-sr-only">{status}</span>
-            </figure>
+            </span>
           </AvatarWrapper>
           <header className="media-content">
             {isPreactChild(title) ? (

@@ -57,15 +57,15 @@ it('should render a clickable image', () => {
       class="button root"
       type="button"
     >
-      <figure
-        class="mr-3 root"
+      <span
+        class="is-block mr-3 root"
       >
         <img
           alt="enlargeImage"
           class="img"
           src="https://appsemble.app/api/apps/70/assets/test-asset"
         />
-      </figure>
+      </span>
     </button>
   `);
 });

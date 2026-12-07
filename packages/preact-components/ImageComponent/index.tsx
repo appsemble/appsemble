@@ -160,7 +160,7 @@ export function ImageComponent({
       {src ? (
         <>
           <button className={`${styles.button} ${styles.root}`} onClick={handleClick} type="button">
-            <figure
+            <span
               className={`image mr-2 ${styles.root}`}
               // eslint-disable-next-line react/forbid-dom-props
               style={{ width: `${width}px`, height: `${height}px` }}
@@ -179,7 +179,7 @@ export function ImageComponent({
                     : undefined
                 }
               />
-            </figure>
+            </span>
           </button>
           <Modal
             closeButtonLabel={closeButtonLabel}
