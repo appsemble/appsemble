@@ -239,15 +239,24 @@ describe('updateAppResourceGroup', () => {
         { where: { id: groupResource.id }, transaction },
       );
       await Asset.update({ GroupId: targetGroupId }, { where: { id: asset.id }, transaction });
-      const pending = request.put(
-        `/api/apps/${app.id}/resources/testResource/${groupResource.id}/group?selectedGroupId=${sourceGroupId}`,
-        { groupId: sourceGroupId },
-      );
+      let done = false;
+      const pending = request
+        .put(
+          `/api/apps/${app.id}/resources/testResource/${groupResource.id}/group?selectedGroupId=${sourceGroupId}`,
+          { groupId: sourceGroupId },
+        )
+        .finally(() => {
+          done = true;
+        });
       // Commit the other move once this request waits for it.
+      const [[{ pid }]] = (await sequelize.query('SELECT pg_backend_pid() AS pid', {
+        transaction,
+      })) as unknown as [{ pid: number }[]];
       let waiting = 0;
-      while (!waiting) {
+      while (!done && !waiting) {
         const [[row]] = (await sequelize.query(
-          "SELECT count(*)::int AS waiting FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock'",
+          'SELECT count(*)::int AS waiting FROM pg_stat_activity WHERE :pid = ANY(pg_blocking_pids(pid))',
+          { replacements: { pid } },
         )) as unknown as [{ waiting: number }[]];
         ({ waiting } = row);
       }
