@@ -5,6 +5,7 @@ import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
 import { setArgv } from '../../../../../index.js';
 import { App, getAppDB, Organization } from '../../../../../models/index.js';
+import { type ScimUser } from '../../../../../types/index.js';
 import { argv } from '../../../../../utils/argv.js';
 import { createServer } from '../../../../../utils/createServer.js';
 import { encrypt } from '../../../../../utils/crypto.js';
@@ -44,18 +45,22 @@ describe('scim users', () => {
     authorizeScim(scimToken);
   });
 
-  async function setManager(appMemberId: string, managerId: string): Promise<void> {
-    const response = await request.patch(`/api/apps/${app.id}/scim/Users/${appMemberId}`, {
-      schemas: ['urn:ietf:params:scim:api:messages:2.0:PatchOp'],
-      Operations: [
-        {
-          op: 'add',
-          path: 'urn:ietf:params:scim:schemas:extension:enterprise:2.0:User:manager',
-          value: managerId,
-        },
-      ],
-    });
+  async function setManager(appMemberId: string, managerId: string): Promise<ScimUser> {
+    const response = await request.patch<ScimUser>(
+      `/api/apps/${app.id}/scim/Users/${appMemberId}`,
+      {
+        schemas: ['urn:ietf:params:scim:api:messages:2.0:PatchOp'],
+        Operations: [
+          {
+            op: 'add',
+            path: 'urn:ietf:params:scim:schemas:extension:enterprise:2.0:User:manager',
+            value: managerId,
+          },
+        ],
+      },
+    );
     expect(response.status).toBe(200);
+    return response.data;
   }
 
   it("should create a group if the user contains a manager ID of a group that doesn't exist yet", async () => {
@@ -103,5 +108,24 @@ describe('scim users', () => {
       { AppMemberId: manager.id, Group: { name: manager.id }, role: 'manager' },
       { AppMemberId: member.id, Group: { name: manager.id }, role: 'member' },
     ]);
+  });
+
+  it('should move a user to the group of their new manager', async () => {
+    const { AppMember, Group, GroupMember } = await getAppDB(app.id);
+    const member = await AppMember.create({ email: 'user1@example.com', role: 'User' });
+    const oldManager = await AppMember.create({ email: 'user2@example.com', role: 'User' });
+    const newManager = await AppMember.create({ email: 'user3@example.com', role: 'User' });
+    await setManager(member.id, oldManager.id);
+
+    const user = await setManager(member.id, newManager.id);
+
+    expect(user['urn:ietf:params:scim:schemas:extension:enterprise:2.0:User']).toStrictEqual({
+      manager: { value: newManager.id },
+    });
+    const groupMembers = await GroupMember.findAll({
+      where: { AppMemberId: member.id },
+      include: [Group],
+    });
+    expect(groupMembers).toMatchObject([{ Group: { name: newManager.id }, role: 'member' }]);
   });
 });

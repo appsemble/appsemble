@@ -109,6 +109,17 @@ export async function patchAppScimUser(ctx: Context): Promise<void> {
   await sequelize.transaction(async (transaction) => {
     const promises: Promise<unknown>[] = [member.save({ transaction })];
     if (managerId != null && managerId !== '') {
+      // A user has one manager, so they leave the group of their previous manager.
+      promises.push(
+        GroupMember.destroy({
+          where: {
+            id: member.GroupMembers.filter(({ Group: group }) => group?.name !== managerId).map(
+              ({ id }) => id,
+            ),
+          },
+          transaction,
+        }),
+      );
       const appMembers = await AppMember.findAll();
       let group = await Group.findOne({
         where: { name: managerId },
@@ -153,6 +164,7 @@ export async function patchAppScimUser(ctx: Context): Promise<void> {
     }
     return Promise.all(promises);
   });
+  await member.reload();
 
   ctx.body = convertAppMemberToScimUser(appId, member);
 }
