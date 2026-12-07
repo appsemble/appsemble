@@ -76,6 +76,18 @@ describe('scim users', () => {
     ]);
   });
 
+  it('should create a group for a manager ID that is not an app member ID', async () => {
+    const { AppMember, Group, GroupMember } = await getAppDB(app.id);
+    const member = await AppMember.create({ email: 'user@example.com', role: 'User' });
+
+    await setManager(member.id, 'ptrk');
+
+    const groupMembers = await GroupMember.findAll({ include: [Group] });
+    expect(groupMembers).toMatchObject([
+      { AppMemberId: member.id, Group: { name: 'ptrk' }, role: 'member' },
+    ]);
+  });
+
   it('should add member to an existing group if the user contains a manager ID of a group that already exists', async () => {
     const { AppMember, Group, GroupMember } = await getAppDB(app.id);
     const manager = await AppMember.create({ email: 'user1@example.com', role: 'User' });

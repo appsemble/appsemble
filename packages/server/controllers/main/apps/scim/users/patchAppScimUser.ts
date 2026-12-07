@@ -1,4 +1,5 @@
 import { scimAssert } from '@appsemble/node-utils';
+import { uuid4Pattern } from '@appsemble/utils';
 import { type Context } from 'koa';
 
 import { App, getAppDB } from '../../../../../models/index.js';
@@ -147,7 +148,6 @@ export async function patchAppScimUser(ctx: Context): Promise<void> {
       );
     }
     if (managerId) {
-      const appMembers = await AppMember.findAll();
       let group = await Group.findOne({
         where: { name: managerId },
         include: [{ model: GroupMember, as: 'Members', required: false }],
@@ -172,8 +172,9 @@ export async function patchAppScimUser(ctx: Context): Promise<void> {
 
       // Check if manager has an AppMember account, but isn't assigned to the group yet
       if (
-        appMembers.some((m) => m.id === managerId) &&
-        !group.Members?.some((m) => m.AppMemberId === managerId)
+        !group.Members?.some((m) => m.AppMemberId === managerId) &&
+        uuid4Pattern.test(managerId) &&
+        (await AppMember.count({ where: { id: managerId } }))
       ) {
         promises.push(
           GroupMember.create(
