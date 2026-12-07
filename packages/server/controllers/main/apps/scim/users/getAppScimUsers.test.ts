@@ -227,6 +227,23 @@ describe('getAppScimUsers', () => {
     expect(response.data).toMatchObject({ Resources: [], totalResults: 0 });
   });
 
+  it('should count a user in several groups once', async () => {
+    const { AppMember, Group, GroupMember } = await getAppDB(app.id);
+    const manager = await AppMember.create({ email: 'krabs@krustykrab.example', role: 'User' });
+    const member = await AppMember.create({ email: 'patrick@krustykrab.example', role: 'User' });
+    const managerGroup = await Group.create({ name: manager.id });
+    const memberGroup = await Group.create({ name: member.id });
+    await GroupMember.create({ GroupId: managerGroup.id, AppMemberId: member.id, role: 'member' });
+    await GroupMember.create({ GroupId: memberGroup.id, AppMemberId: member.id, role: 'manager' });
+
+    const response = await request.get(`/api/apps/${app.id}/scim/Users`, {
+      params: { filter: 'userName eq "patrick@krustykrab.example"' },
+    });
+
+    expect(response.status).toBe(200);
+    expect(response.data).toMatchObject({ Resources: [{ id: member.id }], totalResults: 1 });
+  });
+
   it('should return empty resources when user is not found', async () => {
     const { AppMember } = await getAppDB(app.id);
     await AppMember.create({

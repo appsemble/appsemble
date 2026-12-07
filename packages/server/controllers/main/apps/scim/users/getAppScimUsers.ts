@@ -69,6 +69,8 @@ export async function getAppScimUsers(ctx: Context): Promise<void> {
   const whereClause = filter ? await getWhereClause(parse(filter)) : {};
   const members = whereClause
     ? await AppMember.findAndCountAll({
+        // The included group memberships add a row per membership.
+        distinct: true,
         limit: count,
         offset: startIndex - 1,
         where: whereClause,
