@@ -179,6 +179,26 @@ describe('createAppScimUser', () => {
     ]);
   });
 
+  it('should create a group for a manager id that is not an app member id', async () => {
+    const response = await request.post(`/api/apps/${app.id}/scim/Users`, {
+      schemas: [
+        'urn:ietf:params:scim:schemas:core:2.0:User',
+        'urn:ietf:params:scim:schemas:extension:enterprise:2.0:User',
+      ],
+      userName: 'spongebob@krustykrab.example',
+      externalId: 'spgb',
+      active: true,
+      'urn:ietf:params:scim:schemas:extension:enterprise:2.0:User': { manager: 'ptrk' },
+    });
+
+    expect(response.status).toBe(201);
+    const { Group, GroupMember } = await getAppDB(app.id);
+    const groupMembers = await GroupMember.findAll({ include: [Group] });
+    expect(groupMembers).toMatchObject([
+      { AppMemberId: response.data.id, Group: { name: 'ptrk' }, role: 'member' },
+    ]);
+  });
+
   it('should add members to an existing group matching the manager id', async () => {
     const { AppMember, Group, GroupMember } = await getAppDB(app.id);
     const manager = await AppMember.create({ email: 'krabs@krustykrab.example', role: 'User' });
@@ -210,9 +230,8 @@ describe('createAppScimUser', () => {
     ]);
   });
 
-  // The manager value is the id of the manager's SCIM user (RFC 7643 section 4.3), but creating a
-  // user looks up the manager of a new group by externalId.
-  it.fails('should make an existing manager the manager of a new group', async () => {
+  // The manager value is the id of the manager's SCIM user (RFC 7643 section 4.3).
+  it('should make an existing manager the manager of a new group', async () => {
     const { AppMember, Group, GroupMember } = await getAppDB(app.id);
     const manager = await AppMember.create({ email: 'krabs@krustykrab.example', role: 'User' });
 
