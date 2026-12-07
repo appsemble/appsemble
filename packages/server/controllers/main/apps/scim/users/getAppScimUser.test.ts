@@ -127,4 +127,18 @@ describe('getAppScimUser', () => {
     );
     expect(response.data.id).toBe(member.id);
   });
+
+  it('should not report a manager as their own manager', async () => {
+    const { AppMember, Group, GroupMember } = await getAppDB(app.id);
+    const manager = await AppMember.create({ email: 'krabs@krustykrab.example', role: 'User' });
+    const group = await Group.create({ name: manager.id });
+    await GroupMember.create({ GroupId: group.id, AppMemberId: manager.id, role: 'manager' });
+
+    const response = await request.get(`/api/apps/${app.id}/scim/Users/${manager.id}`);
+
+    expect(response.status).toBe(200);
+    expect(
+      response.data['urn:ietf:params:scim:schemas:extension:enterprise:2.0:User'],
+    ).toBeUndefined();
+  });
 });
