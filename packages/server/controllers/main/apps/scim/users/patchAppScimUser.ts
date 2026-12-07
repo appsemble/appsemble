@@ -30,7 +30,8 @@ export async function patchAppScimUser(ctx: Context): Promise<void> {
   const operations = getCaseInsensitive(body, 'operations');
   scimAssert(Array.isArray(operations), ctx, 400, 'Expected operations to be array');
 
-  let managerId: string | undefined;
+  // `null` removes the manager.
+  let managerId: string | null | undefined;
 
   // Using a const arrow function instead of a regular function statement here prevents
   // the function being hoisted, and therefore `member` being captured in a closure
@@ -74,6 +75,22 @@ export async function patchAppScimUser(ctx: Context): Promise<void> {
     }
   };
 
+  const remove = (path: string): void => {
+    const lower = path.toLowerCase();
+    if (lower === 'locale') {
+      member.set('locale', null);
+    } else if (lower === 'name.formatted') {
+      member.set('name', null);
+    } else if (lower === 'timezone') {
+      member.set('timezone', null);
+    } else if (lower === 'urn:ietf:params:scim:schemas:extension:enterprise:2.0:user:manager') {
+      managerId = null;
+    } else {
+      // Required and unknown attributes can't be removed.
+      scimAssert(false, ctx, 400, `Cannot remove ${path}`);
+    }
+  };
+
   for (const operation of operations) {
     scimAssert(
       typeof operation === 'object' && operation != null,
@@ -83,18 +100,26 @@ export async function patchAppScimUser(ctx: Context): Promise<void> {
     );
 
     let op = getCaseInsensitive(operation, 'op');
-    scimAssert(typeof op === 'string', ctx, 400, 'Only add and replace operations are supported');
-    op = op.toLowerCase();
     scimAssert(
-      op === 'add' || op === 'replace',
+      typeof op === 'string',
       ctx,
       400,
-      'Only add and replace operations are supported',
+      'Only add, remove, and replace operations are supported',
+    );
+    op = op.toLowerCase();
+    scimAssert(
+      op === 'add' || op === 'remove' || op === 'replace',
+      ctx,
+      400,
+      'Only add, remove, and replace operations are supported',
     );
 
     const value = getCaseInsensitive(operation, 'value');
     const path = getCaseInsensitive(operation, 'path');
-    if (path == null && typeof value === 'object' && value != null) {
+    if (op === 'remove') {
+      scimAssert(typeof path === 'string', ctx, 400, 'Expected path to be string');
+      remove(path);
+    } else if (path == null && typeof value === 'object' && value != null) {
       for (const [key, val] of Object.entries(value)) {
         if (typeof val === 'string' || typeof val === 'boolean') {
           replace(key, val);
@@ -108,7 +133,7 @@ export async function patchAppScimUser(ctx: Context): Promise<void> {
 
   await sequelize.transaction(async (transaction) => {
     const promises: Promise<unknown>[] = [member.save({ transaction })];
-    if (managerId != null && managerId !== '') {
+    if (managerId !== undefined && managerId !== '') {
       // A user has one manager, so they leave the group of their previous manager.
       promises.push(
         GroupMember.destroy({
@@ -120,6 +145,8 @@ export async function patchAppScimUser(ctx: Context): Promise<void> {
           transaction,
         }),
       );
+    }
+    if (managerId) {
       const appMembers = await AppMember.findAll();
       let group = await Group.findOne({
         where: { name: managerId },
