@@ -260,6 +260,7 @@ describe('updateAppResourceGroup', () => {
         )) as unknown as [{ waiting: number }[]];
         ({ waiting } = row);
       }
+      expect(waiting).toBe(1);
       return { keep: pending };
     });
 
