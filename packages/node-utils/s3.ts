@@ -304,9 +304,12 @@ export async function getS3File(bucket: string, key: string): Promise<Readable> 
 /**
  * Read an object in bounded ranges so a dropped connection only costs the current range.
  *
+ * A single connection to the object storage can be far slower than the storage itself, so the
+ * ranges after the first one are read several at a time. They are still returned in order.
+ *
  * @param bucket The bucket containing the object.
  * @param key The object key.
- * @param signal The signal that cancels an in-progress range.
+ * @param signal The signal that cancels the in-progress ranges.
  * @returns Complete, contiguous byte ranges of the same object version.
  */
 export async function* getS3FileInRanges(
@@ -317,12 +320,10 @@ export async function* getS3FileInRanges(
   const rangeSize = 8 * 1024 * 1024;
   let size: number | undefined;
   let etag: string | undefined;
-  let start = 0;
 
-  while (size === undefined || start < size) {
+  async function getRange(start: number): Promise<Buffer> {
     const end = (size === undefined ? start + rangeSize : Math.min(start + rangeSize, size)) - 1;
     const range = `bytes=${start}-${end}`;
-    let contents: Buffer;
     for (let attempt = 1; ; attempt += 1) {
       const { Body, ContentLength, ContentRange, ETag, $metadata } = await s3Client.send(
         new GetObjectCommand({ Bucket: bucket, Key: key, Range: range, IfMatch: etag }),
@@ -349,6 +350,7 @@ export async function* getS3FileInRanges(
       }
       etag = ETag;
       size = total;
+      let contents: Buffer;
       try {
         contents = await streamToBuffer(signal ? addAbortSignal(signal, body) : body);
       } catch (error) {
@@ -370,10 +372,24 @@ export async function* getS3FileInRanges(
       if (contents.length !== ContentLength) {
         throw new Error(`Incomplete S3 response for ${key} range ${range}`);
       }
-      break;
+      return contents;
     }
-    yield contents;
-    start += contents.length;
+  }
+
+  // The first range reveals the size and the version of the object the other ranges are pinned to.
+  let chunk: Buffer | undefined = await getRange(0);
+  const pending: Promise<Buffer>[] = [];
+  let offset = chunk.length;
+  while (chunk) {
+    while (pending.length < 8 && offset < size!) {
+      const range = getRange(offset);
+      // A range can fail while an earlier one is awaited. Awaiting it in turn still throws.
+      range.catch(() => null);
+      pending.push(range);
+      offset += rangeSize;
+    }
+    yield chunk;
+    chunk = await pending.shift();
   }
 }
 

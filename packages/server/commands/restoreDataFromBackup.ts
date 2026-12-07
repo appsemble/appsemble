@@ -27,7 +27,7 @@ export const description =
   'Restore appsemble data from a specified backup for the main database and app databases';
 
 const localDevelopmentAesSecret = 'Local Appsemble development AES secret';
-const restoreBackupListAttempts = 3;
+const restoreAttempts = 3;
 
 export function assertRestoreDataFromBackupAesSecret(
   aesSecret: string | null | undefined,
@@ -87,12 +87,12 @@ async function listRestoreBackups(bucket: string, prefix: string): Promise<S3Obj
     try {
       return await listS3Objects(bucket, prefix);
     } catch (error) {
-      if (attempt >= restoreBackupListAttempts || !isConnectionTimeout(error)) {
+      if (attempt >= restoreAttempts || !isConnectionTimeout(error)) {
         throw error;
       }
 
       logger.warn(
-        `S3 connection timed out while resolving the latest backup. Retrying ${attempt}/${restoreBackupListAttempts}`,
+        `S3 connection timed out while resolving the latest backup. Retrying ${attempt}/${restoreAttempts}`,
       );
       await sleep(attempt * 1000);
     }
@@ -226,10 +226,17 @@ export function skipUnprivilegedStatements(): Transform {
 
   return new Transform({
     transform(chunk, encoding, callback) {
-      const text = carry + decoder.write(chunk);
+      // A row of binary data is a single line of many megabytes. Searching only the new text for
+      // the end of the line keeps the work linear in the size of such a row.
+      const text = decoder.write(chunk);
       const lastNewline = text.lastIndexOf('\n');
+      if (lastNewline === -1) {
+        carry += text;
+        callback();
+        return;
+      }
+      const stripped = stripExtensionStatements(carry + text.slice(0, lastNewline + 1));
       carry = text.slice(lastNewline + 1);
-      const stripped = stripExtensionStatements(text.slice(0, lastNewline + 1));
       callback(null, stripped === '' ? undefined : stripped);
     },
     flush(callback) {
@@ -390,41 +397,63 @@ export async function restoreDataFromBackup({
     paranoid: false,
   });
   const dbPassword = databasePassword;
+  const failedAppIds: number[] = [];
 
-  for (const app of apps) {
-    // Point the app at the new database. This is not a restore: until it lands the app row still
-    // holds the source database credentials, so a failure here must abort rather than be tolerated.
-    await app.update({
-      dbHost: databaseHost,
-      dbPort: databasePort,
-      dbUser: databaseUser,
-      dbPassword: encrypt(dbPassword, effectiveAesSecret),
-    });
+  // Most app databases are small, so the time per database goes to connecting and recreating it.
+  // Restoring several at once keeps that from adding up over hundreds of apps.
+  const queue = [...apps];
+  await Promise.all(
+    Array.from({ length: 4 }, async () => {
+      for (let app = queue.shift(); app; app = queue.shift()) {
+        // Point the app at the new database. This is not a restore: until it lands the app row
+        // still holds the source database credentials, so a failure here must abort rather than be
+        // tolerated.
+        await app.update({
+          dbHost: databaseHost,
+          dbPort: databasePort,
+          dbUser: databaseUser,
+          dbPassword: encrypt(dbPassword, effectiveAesSecret),
+        });
 
-    try {
-      const dbName = app.dbName ?? `app-${app.id}`;
+        const dbName = app.dbName ?? `app-${app.id}`;
+        const appDbUrl = buildPostgresUri({
+          dbHost: databaseDirectHost,
+          dbName,
+          dbPassword,
+          dbPort: databaseDirectPort,
+          dbUser: databaseUser,
+          ssl: databaseSsl,
+        });
+        const key = `sql/apps/${app.id}/${resolvedRestoreBackupFilename}`;
 
-      const appDbUrl = buildPostgresUri({
-        dbHost: databaseDirectHost,
-        dbName,
-        dbPassword,
-        dbPort: databaseDirectPort,
-        dbUser: databaseUser,
-        ssl: databaseSsl,
-      });
-
-      const key = `sql/apps/${app.id}/${resolvedRestoreBackupFilename}`;
-      await recreateDatabase(dbName, adminUri);
-      await restoreDatabaseFromS3(appDbUrl, backupsBucket, key);
-    } catch (err) {
-      logger.error(`Failed to restore app ${app.id} database:`);
-      logger.error(err);
-    }
-  }
+        for (let attempt = 1; ; attempt += 1) {
+          try {
+            await recreateDatabase(dbName, adminUri);
+            await restoreDatabaseFromS3(appDbUrl, backupsBucket, key);
+            break;
+          } catch (err) {
+            logger.error(
+              `Failed to restore app ${app.id} database (attempt ${attempt}/${restoreAttempts}):`,
+            );
+            logger.error(err);
+            if (attempt >= restoreAttempts) {
+              failedAppIds.push(app.id);
+              break;
+            }
+            await sleep(attempt * 10_000);
+          }
+        }
+      }
+    }),
+  );
 
   await db.close();
 
-  return failed;
+  if (failedAppIds.length) {
+    logger.error(`Failed to restore the databases of apps ${failedAppIds.join(', ')}`);
+  }
+
+  return failedAppIds.length > 0;
 }
 
 export async function handler(): Promise<void> {

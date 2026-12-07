@@ -698,6 +698,42 @@ describe('requests', () => {
     });
   });
 
+  it('reads the ranges of a large backup at the same time and restores them in order', async () => {
+    initS3Client({ ...credentials, port });
+    const rangeSize = 8 * 1024 * 1024;
+    const payload = Buffer.concat(
+      ['a', 'b', 'c', 'd'].map((fill) => Buffer.alloc(rangeSize, fill)).concat(Buffer.from('end')),
+    );
+    let open = 0;
+    let mostOpen = 0;
+    respond = (request, response) => {
+      const [, first, last] = /^bytes=(\d+)-(\d+)$/.exec(request.headers.range!)!;
+      const start = Number(first);
+      const end = Math.min(Number(last), payload.length - 1);
+      const index = start / rangeSize;
+      open += 1;
+      mostOpen = Math.max(mostOpen, open);
+      // Later ranges arrive first, so only an ordered read restores the original bytes.
+      setTimeout(
+        () => {
+          open -= 1;
+          response.writeHead(206, {
+            'Content-Length': end - start + 1,
+            'Content-Range': `bytes ${start}-${end}/${payload.length}`,
+            ETag: '"backup"',
+          });
+          response.end(payload.subarray(start, end + 1));
+        },
+        index ? (5 - index) * 50 : 0,
+      );
+    };
+
+    const restored = await streamToBuffer(Readable.from(getS3FileInRanges('backups', 'backup')));
+
+    expect(restored.equals(payload)).toBe(true);
+    expect(mostOpen).toBeGreaterThan(1);
+  });
+
   it('rejects a response that does not provide the requested range', async () => {
     initS3Client({ ...credentials, port });
     await expect(

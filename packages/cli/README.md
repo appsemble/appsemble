@@ -260,6 +260,10 @@ npm run appsemble -- restore-data-from-backup --restoreBackupFilename latest --b
 To restore a specific backup instead, pass its full filename to `--restoreBackupFilename` (for
 example `appsemble_prod_backup_20250101093045123.sql.gz`).
 
+The command restores several app databases at a time and retries an app database that fails while it
+restores the others. It exits with a non-zero status when the main database or any app database
+could not be restored.
+
 After restoring the backup, run the re-encryption command:
 
 ```sh

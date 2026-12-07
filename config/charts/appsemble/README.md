@@ -935,6 +935,13 @@ so such parts are removed without manual action. The SQL dumps are never deleted
 add an `Expiration` rule on the `sql/` prefix with the number of days to keep them (appsemble.app
 keeps 30).
 
+`restoreDataFromBackup.enabled=true` restores the database backups of `restoreDataFromBackup.bucket`
+with a hook Job that runs before the migrations, within the install timeout. The Job fails when the
+main database or any app database could not be restored. When a restore may take longer than the
+install timeout, run it before the install instead: render the Job with the release values and
+`helm template --set restoreDataFromBackup.enabled=true --show-only templates/restore-data-from-backup.yaml`,
+apply it, wait for it to complete, and install with `restoreDataFromBackup.enabled=false`.
+
 To restore app asset backups, run `sh scripts/s3-assets-restore.sh` with `BACKUP_S3_*` pointing at
 the backup object storage and `RESTORE_S3_*` pointing at the object storage to restore into. The
 script restores `current` by default. Set `RESTORE_SOURCE=snapshot` and `SNAPSHOT_ID=<yyyy-mm-01>`
