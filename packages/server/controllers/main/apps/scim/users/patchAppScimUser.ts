@@ -48,6 +48,15 @@ export async function patchAppScimUser(ctx: Context): Promise<void> {
       member.scimActive = String(value).toLowerCase() === 'true';
       return;
     }
+    if (lower === 'urn:ietf:params:scim:schemas:extension:enterprise:2.0:user:manager') {
+      // RFC 7643 section 4.3 defines the manager as a complex attribute, but some SCIM clients
+      // send its value only.
+      const id =
+        typeof value === 'object' && value != null ? getCaseInsensitive(value, 'value') : value;
+      scimAssert(typeof id === 'string', ctx, 400, 'Expected manager to be a string');
+      managerId = id;
+      return;
+    }
     scimAssert(typeof value === 'string', ctx, 400, 'Expected value to be a string');
 
     if (lower === 'externalid') {
@@ -60,12 +69,6 @@ export async function patchAppScimUser(ctx: Context): Promise<void> {
       member.timezone = value;
     } else if (lower === 'username') {
       member.email = value;
-    } else if (lower === 'urn:ietf:params:scim:schemas:extension:enterprise:2.0:user:manager') {
-      if (!value || typeof value === 'string') {
-        managerId = value;
-      } else if (typeof value === 'object') {
-        managerId = getCaseInsensitive(value, 'value') as string;
-      }
     } else {
       throwKoaError(ctx, 400, `Unknown path: ${path}`);
     }
@@ -90,19 +93,16 @@ export async function patchAppScimUser(ctx: Context): Promise<void> {
     );
 
     const value = getCaseInsensitive(operation, 'value');
-    if (typeof value === 'string' || typeof value === 'boolean') {
-      const path = getCaseInsensitive(operation, 'path');
-      scimAssert(typeof path === 'string', ctx, 400, 'Expected path to be string');
-
-      replace(path, value);
-    } else if (typeof value === 'object' && value != null) {
+    const path = getCaseInsensitive(operation, 'path');
+    if (path == null && typeof value === 'object' && value != null) {
       for (const [key, val] of Object.entries(value)) {
         if (typeof val === 'string' || typeof val === 'boolean') {
           replace(key, val);
         }
       }
     } else {
-      throwKoaError(ctx, 400, 'Expected value to be string or object');
+      scimAssert(typeof path === 'string', ctx, 400, 'Expected path to be string');
+      replace(path, value);
     }
   }
 

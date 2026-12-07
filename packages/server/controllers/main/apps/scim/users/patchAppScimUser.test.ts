@@ -160,4 +160,29 @@ describe('patchAppScimUser', () => {
     await member.reload();
     expect(member.email).toBe('user@example.com');
   });
+
+  // RFC 7643 section 4.3 defines the manager as a complex attribute.
+  it('should set the manager from a complex value', async () => {
+    const { AppMember, Group, GroupMember } = await getAppDB(app.id);
+    const member = await AppMember.create({ email: 'user@example.com', role: 'User' });
+    const manager = await AppMember.create({ email: 'krabs@krustykrab.example', role: 'User' });
+
+    const response = await request.patch(`/api/apps/${app.id}/scim/Users/${member.id}`, {
+      schemas: ['urn:ietf:params:scim:api:messages:2.0:PatchOp'],
+      Operations: [
+        {
+          op: 'replace',
+          path: 'urn:ietf:params:scim:schemas:extension:enterprise:2.0:User:manager',
+          value: { value: manager.id },
+        },
+      ],
+    });
+
+    expect(response.status).toBe(200);
+    const groupMembers = await GroupMember.findAll({ include: [Group], order: [['role', 'ASC']] });
+    expect(groupMembers).toMatchObject([
+      { AppMemberId: manager.id, Group: { name: manager.id }, role: 'manager' },
+      { AppMemberId: member.id, Group: { name: manager.id }, role: 'member' },
+    ]);
+  });
 });
