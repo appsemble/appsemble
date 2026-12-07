@@ -1,3 +1,5 @@
+import { randomUUID } from 'node:crypto';
+
 import { request, setTestApp } from 'axios-test-instance';
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -194,6 +196,35 @@ describe('getAppScimUsers', () => {
       Resources: [{ id: member.id, externalId: 'Spgb' }],
       totalResults: 1,
     });
+  });
+
+  // Microsoft Entra ID checks the manager of a user this way before it updates the manager.
+  it('should return a SCIM user based on querying their id and manager', async () => {
+    const { AppMember, Group, GroupMember } = await getAppDB(app.id);
+    const manager = await AppMember.create({ email: 'krabs@krustykrab.example', role: 'User' });
+    const member = await AppMember.create({ email: 'spongebob@krustykrab.example', role: 'User' });
+    const group = await Group.create({ name: manager.id });
+    await GroupMember.create({ GroupId: group.id, AppMemberId: manager.id, role: 'manager' });
+    await GroupMember.create({ GroupId: group.id, AppMemberId: member.id, role: 'member' });
+
+    const response = await request.get(`/api/apps/${app.id}/scim/Users`, {
+      params: { filter: `id eq "${member.id}" and manager eq "${manager.id}"` },
+    });
+
+    expect(response.status).toBe(200);
+    expect(response.data).toMatchObject({ Resources: [{ id: member.id }], totalResults: 1 });
+  });
+
+  it('should return empty resources when the user has another manager', async () => {
+    const { AppMember } = await getAppDB(app.id);
+    const member = await AppMember.create({ email: 'spongebob@krustykrab.example', role: 'User' });
+
+    const response = await request.get(`/api/apps/${app.id}/scim/Users`, {
+      params: { filter: `id eq "${member.id}" and manager eq "${randomUUID()}"` },
+    });
+
+    expect(response.status).toBe(200);
+    expect(response.data).toMatchObject({ Resources: [], totalResults: 0 });
   });
 
   it('should return empty resources when user is not found', async () => {

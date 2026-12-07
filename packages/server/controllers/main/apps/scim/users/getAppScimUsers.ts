@@ -1,8 +1,9 @@
+import { uuid4Pattern } from '@appsemble/utils';
 import { type Context } from 'koa';
-import { type Compare, parse } from 'scim2-parse-filter';
-import { col, fn, where, type WhereOptions } from 'sequelize';
+import { type Filter, parse } from 'scim2-parse-filter';
+import { col, fn, Op, where, type WhereOptions } from 'sequelize';
 
-import { type AppMember, getAppDB } from '../../../../../models/index.js';
+import { getAppDB } from '../../../../../models/index.js';
 import { convertAppMemberToScimUser } from '../../../../../utils/scim.js';
 
 export async function getAppScimUsers(ctx: Context): Promise<void> {
@@ -11,7 +12,6 @@ export async function getAppScimUsers(ctx: Context): Promise<void> {
     queryParams: { count = 50, filter, startIndex = 1 },
   } = ctx;
   const { AppMember, Group, GroupMember } = await getAppDB(appId);
-  const parsedFilter = filter ? (parse(filter) as Compare) : undefined;
   const include = [
     {
       model: GroupMember,
@@ -24,45 +24,57 @@ export async function getAppScimUsers(ctx: Context): Promise<void> {
     },
   ];
 
-  async function getUserResources(queryFilter: Compare): Promise<{
-    count: number;
-    rows: AppMember[];
-  }> {
-    const whereClause: WhereOptions<any> = {};
-    const attribute = queryFilter.attrPath.toLowerCase();
-    const value = queryFilter.compValue;
-
-    if (queryFilter.op !== 'eq') {
-      return { count: 0, rows: [] };
+  /**
+   * Convert a SCIM filter into a where clause for app members.
+   *
+   * Microsoft Entra ID only uses the `eq` and `and` operators. Before it updates the manager of a
+   * user, it checks the current one using `id eq "<user id>" and manager eq "<manager id>"`.
+   *
+   * @param scimFilter The parsed SCIM filter.
+   * @returns The where clause, or `undefined` if no app member matches the filter.
+   */
+  async function getWhereClause(scimFilter: Filter): Promise<WhereOptions | undefined> {
+    if (scimFilter.op === 'and') {
+      const clauses = await Promise.all(scimFilter.filters.map(getWhereClause));
+      return clauses.every((clause) => clause != null) ? { [Op.and]: clauses } : undefined;
+    }
+    if (scimFilter.op !== 'eq' || typeof scimFilter.compValue !== 'string') {
+      return;
     }
 
+    const value = scimFilter.compValue;
+    const attribute = scimFilter.attrPath
+      .toLowerCase()
+      .replace(/^urn:ietf:params:scim:schemas:extension:enterprise:2\.0:user:/, '');
     if (attribute === 'username') {
-      whereClause.email = where(fn('LOWER', col('email')), String(value).toLowerCase());
+      return where(fn('LOWER', col('email')), value.toLowerCase());
     }
     if (attribute === 'externalid') {
-      whereClause.scimExternalId = value;
+      return { scimExternalId: value };
     }
+    // App member IDs are UUIDs, so no other value matches.
+    if (attribute === 'id' && uuid4Pattern.test(value)) {
+      return { id: value };
+    }
+    if (attribute === 'manager' || attribute === 'manager.value') {
+      const groupMembers = await GroupMember.findAll({
+        attributes: ['AppMemberId'],
+        where: { role: 'member' },
+        include: [{ model: Group, attributes: [], where: { name: value } }],
+      });
+      return { id: groupMembers.map((groupMember) => groupMember.AppMemberId) };
+    }
+  }
 
-    if (Object.keys(whereClause).length > 0) {
-      const members = await AppMember.findAndCountAll({
+  const whereClause = filter ? await getWhereClause(parse(filter)) : {};
+  const members = whereClause
+    ? await AppMember.findAndCountAll({
         limit: count,
         offset: startIndex - 1,
         where: whereClause,
         include,
-      });
-      return members;
-    }
-
-    return { count: 0, rows: [] };
-  }
-
-  const members = parsedFilter
-    ? await getUserResources(parsedFilter)
-    : await AppMember.findAndCountAll({
-        limit: count,
-        offset: startIndex - 1,
-        include,
-      });
+      })
+    : { count: 0, rows: [] };
 
   ctx.body = {
     schemas: ['urn:ietf:params:scim:api:messages:2.0:ListResponse'],
