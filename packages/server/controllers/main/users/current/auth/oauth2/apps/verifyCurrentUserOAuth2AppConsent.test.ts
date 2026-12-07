@@ -95,6 +95,43 @@ describe('verifyCurrentUserOAuth2AppConsent', () => {
     });
   });
 
+  it('should refuse an app member who agreed before the app disabled Appsemble OAuth2 login', async () => {
+    const app = await App.create({
+      OrganizationId: organization.id,
+      path: 'app',
+      definition: {
+        security: {
+          default: {
+            role: 'User',
+            policy: 'everyone',
+          },
+          roles: { User: {} },
+        },
+      },
+      showAppsembleOAuth2Login: false,
+      vapidPublicKey: '',
+      vapidPrivateKey: '',
+    });
+    const { AppMember, OAuth2AuthorizationCode } = await getAppDB(app.id);
+    await AppMember.create({
+      userId: user.id,
+      email: user.primaryEmail,
+      consent: new Date(),
+      role: 'User',
+    });
+    authorizeStudio();
+    const response = await request.post(
+      `/api/users/current/auth/oauth2/apps/${app.id}/consent/verify`,
+      {
+        redirectUri: 'http://app.org.localhost:9999',
+        scope: 'openid',
+      },
+    );
+
+    expect(response.status).toBe(403);
+    expect(await OAuth2AuthorizationCode.count()).toBe(0);
+  });
+
   it('should verify consent only for the current app', async () => {
     const app = await App.create({
       OrganizationId: organization.id,
@@ -233,14 +270,23 @@ describe('verifyCurrentUserOAuth2AppConsent', () => {
     });
   });
 
-  it('should block if user has agreed before but isn’t allowed anymore due to the policy', async () => {
+  it('should log in an app member who agreed before to an invite-only app', async () => {
     const app = await App.create({
       OrganizationId: organization.id,
       path: 'app',
       domain: 'app.example',
-      definition: { security: { default: { policy: 'invite' } } },
+      definition: {
+        security: { default: { role: 'User', policy: 'invite' }, roles: { User: {} } },
+      },
       vapidPublicKey: '',
       vapidPrivateKey: '',
+    });
+    const { AppMember } = await getAppDB(app.id);
+    await AppMember.create({
+      userId: user.id,
+      email: user.primaryEmail,
+      consent: new Date(),
+      role: 'User',
     });
 
     authorizeStudio();
@@ -251,15 +297,7 @@ describe('verifyCurrentUserOAuth2AppConsent', () => {
         scope: 'openid',
       },
     );
-    expect(response).toMatchObject({
-      status: 400,
-      data: {
-        error: 'Bad Request',
-        data: { isAllowed: false },
-        message: 'User is not allowed to login due to the app’s security policy',
-        statusCode: 400,
-      },
-    });
+    expect(response).toMatchObject({ status: 200, data: { isAllowed: true } });
   });
 
   it('should block if user isn’t allowed due to the policy', async () => {

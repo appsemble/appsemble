@@ -38,6 +38,7 @@ describe('patchCurrentAppMember', () => {
       vapidPublicKey: '',
       vapidPrivateKey: '',
       definition: {},
+      showAppsembleLogin: true,
     });
 
     appMember = await createTestAppMember(app.id);

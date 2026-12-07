@@ -115,6 +115,7 @@ describe('registerAppMemberWithEmail', () => {
         },
       },
       path: 'test-app',
+      showAppsembleLogin: true,
       vapidPublicKey: 'a',
       vapidPrivateKey: 'b',
       OrganizationId: organization.id,
@@ -183,6 +184,25 @@ describe('registerAppMemberWithEmail', () => {
 
     const { AppMember } = await getAppDB(app.id);
     expect(await AppMember.count({ where: { email: 'test@example.com' } })).toBe(1);
+  });
+
+  it('should not register an app member if the app disables Appsemble login', async () => {
+    const app = await createDefaultAppWithSecurity(organization);
+    await app.update({ showAppsembleLogin: false });
+
+    const response = await request.post(
+      `/api/apps/${app.id}/auth/email/register`,
+      createFormData({
+        email: 'test@example.com',
+        password: 'password',
+        timezone: 'Europe/Amsterdam',
+      }),
+    );
+
+    expect(response.status).toBe(403);
+    expect(response.data).not.toHaveProperty('access_token');
+    const { AppMember } = await getAppDB(app.id);
+    expect(await AppMember.count()).toBe(0);
   });
 
   it('should accept a display name', async () => {

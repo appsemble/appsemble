@@ -30,6 +30,7 @@ describe('getCurrentAppMember', () => {
       vapidPublicKey: '',
       vapidPrivateKey: '',
       definition: {},
+      showAppsembleLogin: true,
     });
 
     await createTestAppMember(app.id);
