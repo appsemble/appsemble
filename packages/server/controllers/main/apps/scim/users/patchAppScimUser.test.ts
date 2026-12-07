@@ -235,4 +235,27 @@ describe('patchAppScimUser', () => {
     await member.reload();
     expect(member.email).toBe('user@example.com');
   });
+
+  it('should answer an unknown path with a SCIM error', async () => {
+    const { AppMember } = await getAppDB(app.id);
+    const member = await AppMember.create({ email: 'user@example.com', role: 'User' });
+
+    const response = await request.patch(`/api/apps/${app.id}/scim/Users/${member.id}`, {
+      schemas: ['urn:ietf:params:scim:api:messages:2.0:PatchOp'],
+      Operations: [{ op: 'replace', path: 'nickName', value: 'Pat' }],
+    });
+
+    expect(response).toMatchInlineSnapshot(`
+      HTTP/1.1 400 Bad Request
+      Content-Type: application/scim+json
+
+      {
+        "detail": "Unknown path: nickName",
+        "schemas": [
+          "urn:ietf:params:scim:api:messages:2.0:Error",
+        ],
+        "status": "400",
+      }
+    `);
+  });
 });

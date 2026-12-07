@@ -1,4 +1,4 @@
-import { scimAssert, throwKoaError } from '@appsemble/node-utils';
+import { scimAssert } from '@appsemble/node-utils';
 import { type Context } from 'koa';
 
 import { App, getAppDB } from '../../../../../models/index.js';
@@ -71,7 +71,7 @@ export async function patchAppScimUser(ctx: Context): Promise<void> {
     } else if (lower === 'username') {
       member.email = value;
     } else {
-      throwKoaError(ctx, 400, `Unknown path: ${path}`);
+      scimAssert(false, ctx, 400, `Unknown path: ${path}`);
     }
   };
 

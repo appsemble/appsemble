@@ -31,6 +31,7 @@ export function scimAssert(
       schemas: ['urn:ietf:params:scim:api:messages:2.0:Error'],
       status: String(status),
     };
+    ctx.type = 'application/scim+json';
     ctx.throw();
   }
 }

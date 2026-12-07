@@ -5,7 +5,10 @@ export function errorMiddleware(): Middleware {
     try {
       await next();
     } catch (error: unknown) {
-      ctx.response.type = 'json';
+      // Keep JSON based media types, such as application/scim+json.
+      if (!ctx.response.is('+json')) {
+        ctx.response.type = 'json';
+      }
       if (ctx.status && ctx.body) {
         ctx.app.emit('event', error, ctx);
       } else if (
