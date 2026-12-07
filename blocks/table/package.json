@@ -27,7 +27,7 @@
   "devDependencies": {
     "@appsemble/block-interaction-tests": "0.42.6",
     "@testing-library/preact": "3.2.6",
-    "@testing-library/user-event": "14.6.13",
+    "@testing-library/user-event": "14.6.14",
     "vitest": "4.1.12"
   }
 }
