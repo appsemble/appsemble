@@ -77,6 +77,6 @@ export function processStyle(theme: QueryParamTheme): string {
 export function createVariablesCss(variables: Record<string, string>): string {
   const entries = Object.entries(variables);
   return entries.length
-    ? `:root{${entries.map(([name, value]) => `--${name}:${value}`).join(';')}}`
+    ? `:root,:host{${entries.map(([name, value]) => `--${name}:${value}`).join(';')}}`
     : '';
 }

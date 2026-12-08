@@ -90,7 +90,9 @@ describe('bulmaHandler', () => {
       `/bulma/${bulmaVersion}/bulma.min.css?variables=${variables}`,
     );
     expect(response.status).toBe(200);
-    expect(response.data).toContain(":root{--font-display:'Baloo 2', cursive;--night:#0E1220}");
+    expect(response.data).toContain(
+      ":root,:host{--font-display:'Baloo 2', cursive;--night:#0E1220}",
+    );
 
     const theme = await vi.waitFor(async () => {
       const persisted = await Theme.findOne();
