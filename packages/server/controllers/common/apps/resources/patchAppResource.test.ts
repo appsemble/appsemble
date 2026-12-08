@@ -632,6 +632,42 @@ describe('patchAppResource', () => {
     `);
   });
 
+  it('should count $expires from the date property only if the patch writes it', async () => {
+    await app.update({
+      definition: {
+        ...app.definition,
+        resources: {
+          ...app.definition.resources,
+          booking: {
+            expires: { after: '30d', from: 'day' },
+            schema: {
+              type: 'object',
+              required: ['day'],
+              properties: { day: { type: 'string', format: 'date' }, note: { type: 'string' } },
+            },
+          },
+        },
+      },
+    });
+
+    authorizeStudio();
+    const {
+      data: { id },
+    } = await request.post<ResourceType>(`/api/apps/${app.id}/resources/booking`, {
+      day: '1970-03-10',
+    });
+
+    const kept = await request.patch<ResourceType>(`/api/apps/${app.id}/resources/booking/${id}`, {
+      note: 'Bring the key',
+    });
+    const moved = await request.patch<ResourceType>(`/api/apps/${app.id}/resources/booking/${id}`, {
+      day: '1970-03-20',
+    });
+
+    expect(kept.data.$expires).toBe('1970-04-09T00:00:00.000Z');
+    expect(moved.data.$expires).toBe('1970-04-19T00:00:00.000Z');
+  });
+
   it('should not set $expires if the date has already passed', async () => {
     // 10 minutes
     vi.useRealTimers();

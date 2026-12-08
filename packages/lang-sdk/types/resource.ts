@@ -138,16 +138,31 @@ export interface ResourceDefinition {
   unique?: ResourceUniqueConstraint[];
 
   /**
-   * A time string representing when a resource should expire.
+   * When a resource expires: a time string counted from its creation, or a time string counted from
+   * a date property of the resource.
    *
    * @example '1d 8h 30m'
    */
-  expires?: string;
+  expires?: ResourceExpiry | string;
 
   /**
    * Whether the resource should be able to be transferred when cloning the app it belongs to.
    */
   clonable?: boolean;
+}
+
+export interface ResourceExpiry {
+  /**
+   * A time string representing how long after the date in `from` a resource expires.
+   *
+   * @example '30d'
+   */
+  after: string;
+
+  /**
+   * The name of a required property with format `date` or `date-time` to count the expiry from.
+   */
+  from: string;
 }
 
 export interface ResourceReferenceActionTrigger {

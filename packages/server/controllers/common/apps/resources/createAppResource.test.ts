@@ -524,6 +524,50 @@ describe('createAppResource', () => {
     `);
   });
 
+  it('should count resource expiration from a date property', async () => {
+    await app.update({
+      definition: {
+        ...app.definition,
+        resources: {
+          ...app.definition.resources,
+          booking: {
+            expires: { after: '30d', from: 'day' },
+            schema: {
+              type: 'object',
+              required: ['day'],
+              properties: { day: { type: 'string', format: 'date' } },
+            },
+          },
+          appointment: {
+            expires: { after: '1h', from: 'start' },
+            schema: {
+              type: 'object',
+              required: ['start'],
+              properties: { start: { type: 'string', format: 'date-time' } },
+            },
+          },
+        },
+      },
+    });
+
+    authorizeStudio();
+    const booking = await request.post<ResourceType>(`/api/apps/${app.id}/resources/booking`, {
+      day: '1970-03-10',
+    });
+    const appointment = await request.post<ResourceType>(
+      `/api/apps/${app.id}/resources/appointment`,
+      { start: '1970-03-10T10:30:00+02:00' },
+    );
+    const explicit = await request.post<ResourceType>(`/api/apps/${app.id}/resources/booking`, {
+      day: '1970-03-10',
+      $expires: '1970-01-01T00:05:00.000Z',
+    });
+
+    expect(booking.data.$expires).toBe('1970-04-09T00:00:00.000Z');
+    expect(appointment.data.$expires).toBe('1970-03-10T09:30:00.000Z');
+    expect(explicit.data.$expires).toBe('1970-01-01T00:05:00.000Z');
+  });
+
   it('should not set resource expiration if given date has already passed', async () => {
     // 10 minutes
     vi.useRealTimers();
