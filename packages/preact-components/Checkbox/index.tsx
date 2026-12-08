@@ -57,13 +57,6 @@ type CheckboxProps = Omit<
    * @default 'normal'
    */
   size?: BulmaSize;
-
-  /**
-   * Whether the label should be displayed to the right of the checkbox or to the left.
-   *
-   * By default (false), the label will be rendered after the checkbox.
-   */
-  rtl?: boolean;
 };
 
 /**
@@ -83,7 +76,6 @@ export const Checkbox = forwardRef<HTMLInputElement, CheckboxProps>(
       switchOptions,
       size = 'normal',
       color,
-      rtl,
       ...props
     },
     ref,
@@ -106,7 +98,6 @@ export const Checkbox = forwardRef<HTMLInputElement, CheckboxProps>(
           className={classNames(isSwitch ? 'switch' : 'is-checkradio', {
             [`is-${color}`]: color,
             [`is-${size}`]: size,
-            'is-rtl': rtl,
             'is-outlined': switchOptions?.outlined,
             'is-thin': switchOptions?.thin,
             'is-rounded': switchOptions?.rounded,

@@ -42,13 +42,6 @@ type CheckboxProps = Omit<
   readonly switch?: boolean;
 
   /**
-   * Whether the label should be displayed to the right of the checkbox or to the left.
-   *
-   * By default (false), the label will be rendered after the checkbox.
-   */
-  readonly rtl?: boolean;
-
-  /**
    * Sets the indeterminate state on the checkbox.
    */
   readonly indeterminate?: boolean;
@@ -69,7 +62,6 @@ export const Checkbox = forwardRef<HTMLInputElement, CheckboxProps>(
       id = name,
       switch: isSwitch,
       indeterminate,
-      rtl,
       ...props
     },
     ref,
@@ -100,7 +92,7 @@ export const Checkbox = forwardRef<HTMLInputElement, CheckboxProps>(
           {...aria}
           {...props}
           checked={value}
-          className={classNames(isSwitch ? 'switch' : 'is-checkradio', { 'is-rtl': rtl })}
+          className={isSwitch ? 'switch' : 'is-checkradio'}
           id={id}
           name={name}
           onChange={handleChange}
