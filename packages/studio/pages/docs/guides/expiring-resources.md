@@ -25,6 +25,11 @@ Once a resource has expired, the daily cleanup deletes it permanently, together 
 its assets, including the asset files in storage. This also applies to a resource that was deleted
 before it expired.
 
+The [delete triggers](./resource-referencing.md#triggers) of resources that reference an expired
+resource apply as they do to any other delete. Referencing resources with cascade delete are deleted
+permanently with it, also when they were deleted before. Cascade update clears their reference. A
+trigger without a cascading strategy keeps the expired resource as long as resources reference it.
+
 The syntax used for `expires` supports the following units which can be combined:
 
 ```
