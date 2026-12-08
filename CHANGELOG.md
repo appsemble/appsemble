@@ -2,6 +2,58 @@
 
 All notable changes to this project will be documented in this file.
 
+## \[[0.42.7](https://gitlab.com/appsemble/appsemble/-/releases/0.42.7)] - 2026-12-08
+
+### Added
+
+- React-components: Add `ariaLabel` to `Dropdown` to name a toggle button that shows no label.
+- React-components: Add `labelId` to `FormComponent` to name a group of controls after its label.
+
+### Removed
+
+- Server: Remove the bulk update of app resources, `PUT /api/apps/{appId}/resources/{type}`.
+
+### Fixed
+
+- Block(`list`): Name the buttons that move an item up or down.
+- App: Give the service worker error dialog a readable title.
+- App: Keep the input of resource actions out of the URL.
+- App: Name the buttons that only show an icon for assistive technology.
+- App: Translate the name of the menu button in the top navigation.
+- E2e: Fail the app and Studio login fixtures when the login fails.
+- E2e: Support apps with a translated login route in the app login fixtures.
+- Preact-components: Hide icons from assistive technology so the title names an icon-only button.
+- React-components: Hide icons from assistive technology so the title names an icon-only button.
+- Server: Allow app members with the invite permission to invite app members from an app.
+- Server: Create many resources at once without a position lookup per resource.
+- Server: Date older resource versions at the time they were written, not the time they were
+  replaced.
+- Server: Delete the stored files of the assets of a group and of its resources when the group is
+  deleted.
+- Server: Fix creating app members using SCIM.
+- Server: Fix patching app members using SCIM.
+- Server: Keep resources, their history and assets when deleting the app member who wrote them.
+- Server: Keep the SMTP user of the server out of the email settings of apps in Studio and the API.
+- Server: Let SCIM clients delete app members.
+- Server: Log and report object storage errors of chunked uploads.
+- Server: Name the app member who created a resource as the author of its first version.
+- Server: Protect demo seed resources from bulk deletes.
+- Server: Report bearer tokens and filtering in the SCIM service provider configuration.
+- Server: Stop crediting the previous editor of a resource with updates made from Studio, the CLI or
+  a server-side action.
+- Studio: Describe the star rating of apps and reviews in words for assistive technology.
+- Studio: Name the app screenshot buttons for screen readers in Chromium.
+- Studio: Name the buttons that only show an icon for assistive technology.
+- Studio: Name the star buttons of the app rating form after the rating they give.
+- Studio: Name the stars of the app rating form after its label and announce the chosen rating.
+- Studio: Show which star of the app rating form has keyboard focus.
+- Studio: Warn that deleting a group also deletes its resources, their history and its assets.
+- Utils: Serve SCIM discovery endpoints at their standard paths.
+
+### Security
+
+- Server: Rate limit password sign-in, password reset requests and SSO discovery.
+
 ## \[[0.42.6](https://gitlab.com/appsemble/appsemble/-/releases/0.42.6)] - 2026-12-02
 
 ### Added
