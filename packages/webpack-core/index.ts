@@ -2,7 +2,7 @@ import { createRequire } from 'node:module';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { bulmaVersion, faVersion, logger } from '@appsemble/node-utils';
+import { logger } from '@appsemble/node-utils';
 import CaseSensitivePathsPlugin from 'case-sensitive-paths-webpack-plugin';
 import CssMinimizerPlugin from 'css-minimizer-webpack-plugin';
 import HtmlWebpackPlugin, { type MinifyOptions } from 'html-webpack-plugin';
@@ -104,10 +104,6 @@ function shared(env: string, { mode }: CliConfigOptions): Configuration {
     plugins: [
       new HtmlWebpackPlugin({
         template: fileURLToPath(new URL('index.html', projectURL)),
-        templateParameters: {
-          bulmaURL: `/bulma/${bulmaVersion}/bulma.min.css`,
-          faURL: `/fa/${faVersion}/css/all.min.css`,
-        },
         filename: 'index.html',
         minify,
       }),
