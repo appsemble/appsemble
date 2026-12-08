@@ -86,8 +86,8 @@ Example: 30d
               type: 'string',
               description: `The name of the property to count the expiry from.
 
-The property must be required and have format \`date\` or \`date-time\`. A date counts from its start
-in UTC. The expiry is computed again whenever the property is written.
+The property must be a required string with format \`date\` or \`date-time\`. A date counts from its
+start in UTC. The expiry is computed again whenever the property is written.
 `,
             },
           },

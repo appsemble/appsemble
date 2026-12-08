@@ -67,6 +67,6 @@ resources:
       from: date
 ```
 
-The property must be required and have format `date` or `date-time`. A date counts from its start in
-UTC, so a booking on 10 March expires at the start of 10 April. The expiry is computed again
-whenever the property is written, for example when a booking moves to another date.
+The property must be a required string with format `date` or `date-time`. A date counts from its
+start in UTC, so a booking on 10 March expires at the start of 10 April. The expiry is computed
+again whenever the property is written, for example when a booking moves to another date.
