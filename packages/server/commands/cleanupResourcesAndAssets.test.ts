@@ -291,8 +291,21 @@ describe('cleanupResourcesAndAssets', () => {
           defaultPage: 'Test Page',
           resources: {
             owner: { schema: { type: 'object' } },
+            vet: { schema: { type: 'object' } },
             housePet: pet(),
-            farmPet: pet('update'),
+            farmPet: {
+              schema: {
+                type: 'object',
+                properties: { ownerId: { type: 'integer' }, vetId: { type: 'integer' } },
+              },
+              references: {
+                ownerId: pet('update').references!.ownerId,
+                vetId: {
+                  resource: 'vet',
+                  delete: { triggers: [{ type: 'delete', cascade: 'update' }] },
+                },
+              },
+            },
             wildPet: pet('delete'),
           },
         },
@@ -352,6 +365,48 @@ describe('cleanupResourcesAndAssets', () => {
       for (const { bucket, key } of files) {
         await expect(getS3FileStats(bucket, key)).rejects.toMatchObject({ name: 'NotFound' });
       }
+    });
+
+    it('clears every reference to resources that expire together', async () => {
+      const app = await createApp();
+      const { Resource } = await getAppDB(app.id);
+      const expires = new Date(Date.now() - 60_000);
+      const owner = await Resource.create({ type: 'owner', data: {}, expires });
+      const vet = await Resource.create({ type: 'vet', data: {}, expires });
+      const farmPet = await Resource.create({
+        type: 'farmPet',
+        data: { ownerId: owner.id, vetId: vet.id },
+      });
+
+      await cleanupResourcesAndAssets();
+
+      // The command closes the app database, so open it again to read the result.
+      const reopened = await getAppDB(app.id, undefined, undefined, true);
+      expect((await reopened.Resource.findByPk(farmPet.id))?.data).toStrictEqual({
+        ownerId: null,
+        vetId: null,
+      });
+    });
+
+    it('keeps the references for the next run if the files cannot be deleted', async () => {
+      const app = await createApp();
+      const { Asset, Resource } = await getAppDB(app.id);
+      const owner = await Resource.create({
+        type: 'owner',
+        data: {},
+        expires: new Date(Date.now() - 60_000),
+      });
+      await Asset.create({ ResourceId: owner.id, ResourceType: 'owner' });
+      const farmPet = await Resource.create({ type: 'farmPet', data: { ownerId: owner.id } });
+      vi.spyOn(S3Client.prototype, 'send').mockRejectedValueOnce(new Error('S3 unavailable'));
+
+      await cleanupResourcesAndAssets();
+
+      // The command closes the app database, so open it again to read the result.
+      const reopened = await getAppDB(app.id, undefined, undefined, true);
+      expect((await reopened.Resource.findByPk(farmPet.id))?.data).toStrictEqual({
+        ownerId: owner.id,
+      });
     });
 
     it('keeps an expired resource that a reference without cascade prevents deleting', async () => {
