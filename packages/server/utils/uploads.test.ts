@@ -12,7 +12,12 @@ import {
   readFixture,
 } from '@appsemble/node-utils';
 import { PredefinedOrganizationRole } from '@appsemble/types';
-import { ListMultipartUploadsCommand, ListObjectsV2Command, S3Client } from '@aws-sdk/client-s3';
+import {
+  ListMultipartUploadsCommand,
+  ListObjectsV2Command,
+  S3,
+  S3Client,
+} from '@aws-sdk/client-s3';
 import { type AxiosResponse } from 'axios';
 import { request, setTestApp } from 'axios-test-instance';
 import FormData from 'form-data';
@@ -40,6 +45,7 @@ const tus = { 'tus-resumable': '1.0.0' };
 
 let user: User;
 let app: App;
+let errors: unknown[];
 
 // The start of an MP4 file, so uploads are validated as the video they claim to be.
 const mp4Header = Buffer.from([
@@ -142,9 +148,11 @@ describe('uploads', () => {
     setArgv({ host: 'http://localhost', secret: 'test' });
     const server = await createServer();
     await setTestApp(server);
+    server.on('error', (error) => errors.push(error));
   });
 
   beforeEach(async () => {
+    errors = [];
     setArgv({ host: 'http://localhost', secret: 'test' });
     user = await createTestUser();
     const organization = await Organization.create({ id: 'testorganization' });
@@ -563,6 +571,25 @@ describe('uploads', () => {
     const response = await createUpload(1025);
 
     expect(response.status).toBe(413);
+  });
+
+  it('should report a failure of the object store and answer 500', async () => {
+    const error = new Error('Access Denied');
+    vi.spyOn(S3.prototype, 'createMultipartUpload').mockRejectedValue(error);
+
+    const response = await createUpload(1024);
+
+    expect(response.status).toBe(500);
+    expect(errors).toStrictEqual([error]);
+  });
+
+  it('should not report a request the protocol refuses', async () => {
+    const { headers } = await createUpload(1024);
+
+    const response = await appendChunk(headers.location, 1, Buffer.alloc(1));
+
+    expect(response.status).toBe(409);
+    expect(errors).toStrictEqual([]);
   });
 
   it('should let apps on other origins read the headers of the protocol', async () => {

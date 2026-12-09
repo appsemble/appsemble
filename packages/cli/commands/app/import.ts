@@ -39,13 +39,10 @@ export async function handler(args: ImportAppArgs): Promise<void> {
 
   logger.info(`Importing app to organization: ${organization}`);
   const zipFile = await readFile(inputFile);
-  const config = {
-    base: remote,
-    headers: {
-      'Content-Type': 'application/zip',
-    },
-  };
-  await axios.post(`/api/apps/import/organization/${organization}`, zipFile, config);
+  await axios.post(`/api/organizations/${organization}/apps/import`, zipFile, {
+    baseURL: remote,
+    headers: { 'Content-Type': 'application/zip' },
+  });
 
   logger.info('Importing app completed successfully');
 }

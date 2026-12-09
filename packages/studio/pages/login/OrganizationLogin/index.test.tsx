@@ -1,6 +1,7 @@
+import { noop } from '@appsemble/utils';
 import { storageKey } from '@appsemble/web-utils';
 import { fireEvent, render, screen } from '@testing-library/react';
-import axios, { AxiosError } from 'axios';
+import axios, { type AxiosAdapter, AxiosError } from 'axios';
 import { IntlProvider } from 'react-intl';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
@@ -352,6 +353,38 @@ it('shows a discovery failure without moving to password sign-in', async () => {
     'Unable to find your sign-in options. Please try again.',
   );
   expect(screen.queryByLabelText('Password')).toBeNull();
+});
+
+it.each([
+  ['/api/auth/email/discover', noop],
+  [
+    '/api/auth/email/login',
+    async () => {
+      fireEvent.change(await screen.findByLabelText('Password'), { target: { value: 'password' } });
+      fireEvent.click(screen.getByRole('button', { name: 'Login' }));
+    },
+  ],
+])('asks to try again later when %s is rate limited', async (url, signIn) => {
+  const respond = axios.defaults.adapter as AxiosAdapter;
+  axios.defaults.adapter = (config) =>
+    config.url === url
+      ? Promise.reject(
+          new AxiosError('Too Many Requests', 'ERR_BAD_REQUEST', config, undefined, {
+            data: {},
+            status: 429,
+            statusText: 'Too Many Requests',
+            headers: {},
+            config,
+          }),
+        )
+      : respond(config);
+  renderLogin();
+  await continueWithEmail('personal@example.com');
+  await signIn();
+  expect(await screen.findByRole('alert')).toHaveProperty(
+    'textContent',
+    'Too many attempts. Try again later.',
+  );
 });
 
 it('prevents changing sign-in methods while discovery is pending', async () => {

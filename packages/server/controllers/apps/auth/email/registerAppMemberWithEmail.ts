@@ -24,9 +24,9 @@ import { createJWTResponse } from '../../../../utils/createJWTResponse.js';
 import { assertSlidingWindowRateLimit } from '../../../../utils/ratelimit/assertSlidingWindowRateLimit.js';
 import { requireTotp, throwTotpRequired } from '../../../../utils/totp.js';
 
-const MAX_REGISTRATION_ATTEMPTS = 5;
+export const MAX_REGISTRATION_ATTEMPTS = 5;
 // 1 hour
-const MAX_REGISTRATION_ATTEMPTS_WINDOW = 60 * 60 * 1000;
+export const MAX_REGISTRATION_ATTEMPTS_WINDOW = 60 * 60 * 1000;
 const RATE_LIMIT_KEY = 'registerAppMemberWithEmail';
 
 const DUPLICATE_APP_MEMBER_REGISTRATION_MESSAGE =

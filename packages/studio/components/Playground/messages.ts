@@ -13,4 +13,12 @@ export const messages = defineMessages({
     id: 'studio.VT5lYT',
     defaultMessage: 'Remapper: {error}',
   },
+  showEditor: {
+    id: 'studio.7G12zF',
+    defaultMessage: 'Show editor',
+  },
+  hideEditor: {
+    id: 'studio.Hd2z8z',
+    defaultMessage: 'Hide editor',
+  },
 });

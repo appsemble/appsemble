@@ -23,11 +23,7 @@ export function FooterListItem({ item }: { item: FooterItem }): VNode | null {
   const action = item.onClick ? actions[item.onClick] : undefined;
   const content = (
     <>
-      {item.icon ? (
-        <span aria-hidden="true" className="mr-1">
-          <Icon icon={item.icon} />
-        </span>
-      ) : null}
+      {item.icon ? <Icon className="mr-1" icon={item.icon} /> : null}
       {label}
     </>
   );

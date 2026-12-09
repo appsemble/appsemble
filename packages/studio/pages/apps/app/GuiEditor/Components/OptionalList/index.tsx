@@ -70,7 +70,11 @@ export function OptionalList({
                 size="large"
                 value={option}
               />
-              <Button icon="remove" onClick={() => onItemRemove(selectedIndex)} />
+              <Button
+                aria-label={formatMessage(messages.remove)}
+                icon="remove"
+                onClick={() => onItemRemove(selectedIndex)}
+              />
             </div>
           ))}
           {addNewItem && options.length > 0 ? (
@@ -104,7 +108,11 @@ export function OptionalList({
               size="large"
               value={option}
             />
-            <Button icon="remove" onClick={() => onItemRemove(selectedIndex)} />
+            <Button
+              aria-label={formatMessage(messages.remove)}
+              icon="remove"
+              onClick={() => onItemRemove(selectedIndex)}
+            />
           </div>
         ))}
         {addNewItem && options.length > 0 ? (

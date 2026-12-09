@@ -34,17 +34,32 @@ describe('getAppScimResourceType', () => {
     authorizeScim(scimToken);
   });
 
-  it('should fetch a SCIM schema for an app', async () => {
-    const response = await request.get(`/api/apps/${app.id}/scim/getSCIMResourceTypes/User`);
+  it('should fetch the SCIM user resource type of an app', async () => {
+    const response = await request.get(`/api/apps/${app.id}/scim/ResourceTypes/User`);
 
     expect(response).toMatchInlineSnapshot(`
-      HTTP/1.1 404 Not Found
-      Content-Type: application/json; charset=utf-8
+      HTTP/1.1 200 OK
+      Content-Type: application/scim+json
 
       {
-        "error": "Not Found",
-        "message": "URL not found",
-        "statusCode": 404,
+        "description": "https://tools.ietf.org/html/rfc7643#section-8.7.1",
+        "endpoint": "/Users",
+        "id": "User",
+        "meta": {
+          "location": "http://localhost/api/apps/1/scim/ResourceTypes/User",
+          "resourceType": "ResourceType",
+        },
+        "name": "User",
+        "schema": "urn:ietf:params:scim:schemas:core:2.0:User",
+        "schemaExtensions": [
+          {
+            "required": false,
+            "schema": "urn:ietf:params:scim:schemas:extension:enterprise:2.0:User",
+          },
+        ],
+        "schemas": [
+          "urn:ietf:params:scim:schemas:core:2.0:ResourceType",
+        ],
       }
     `);
   });

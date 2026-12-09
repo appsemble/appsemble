@@ -55,7 +55,7 @@ export function List({
   const [draggedItemIndex, setDraggedItemIndex] = useState<number | null>(null);
   const {
     actions: { onDrop },
-    utils: { isMobile },
+    utils: { formatMessage, isMobile },
   } = useBlock();
 
   useEffect(() => {
@@ -183,12 +183,19 @@ export function List({
                 {onDrop.type === 'noop' ? null : (
                   <div className="is-flex is-flex-direction-column mr-4">
                     {index > 0 ? (
-                      <Button className="mb-4" onClick={() => handleMoveUp(index)}>
+                      <Button
+                        aria-label={formatMessage('moveUp')}
+                        className="mb-4"
+                        onClick={() => handleMoveUp(index)}
+                      >
                         <Icon icon="arrow-up" size="medium" />
                       </Button>
                     ) : null}
                     {index < itemList.length - 1 ? (
-                      <Button onClick={() => handleMoveDown(index)}>
+                      <Button
+                        aria-label={formatMessage('moveDown')}
+                        onClick={() => handleMoveDown(index)}
+                      >
                         <Icon icon="arrow-down" size="medium" />
                       </Button>
                     ) : null}
@@ -257,7 +264,7 @@ export function List({
         </ul>
       );
     },
-    [isMobile, onDrop, currentLine, draggedItemIndex, isDragging],
+    [formatMessage, isMobile, onDrop, currentLine, draggedItemIndex, isDragging],
   );
 
   useEffect(() => {

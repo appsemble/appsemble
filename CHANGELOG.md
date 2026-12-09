@@ -2,6 +2,121 @@
 
 All notable changes to this project will be documented in this file.
 
+## \[[0.42.7](https://gitlab.com/appsemble/appsemble/-/releases/0.42.7)] - 2026-12-08
+
+### Added
+
+- React-components: Add `ariaLabel` to `Dropdown` to name a toggle button that shows no label.
+- React-components: Add `labelId` to `FormComponent` to name a group of controls after its label.
+
+### Removed
+
+- Server: Remove the bulk update of app resources, `PUT /api/apps/{appId}/resources/{type}`.
+
+### Fixed
+
+- Block(`list`): Name the buttons that move an item up or down.
+- App: Give the service worker error dialog a readable title.
+- App: Keep the input of resource actions out of the URL.
+- App: Name the buttons that only show an icon for assistive technology.
+- App: Translate the name of the menu button in the top navigation.
+- E2e: Fail the app and Studio login fixtures when the login fails.
+- E2e: Support apps with a translated login route in the app login fixtures.
+- Preact-components: Hide icons from assistive technology so the title names an icon-only button.
+- React-components: Hide icons from assistive technology so the title names an icon-only button.
+- Server: Allow app members with the invite permission to invite app members from an app.
+- Server: Create many resources at once without a position lookup per resource.
+- Server: Date older resource versions at the time they were written, not the time they were
+  replaced.
+- Server: Delete the stored files of the assets of a group and of its resources when the group is
+  deleted.
+- Server: Fix creating app members using SCIM.
+- Server: Fix patching app members using SCIM.
+- Server: Keep resources, their history and assets when deleting the app member who wrote them.
+- Server: Keep the SMTP user of the server out of the email settings of apps in Studio and the API.
+- Server: Let SCIM clients delete app members.
+- Server: Log and report object storage errors of chunked uploads.
+- Server: Name the app member who created a resource as the author of its first version.
+- Server: Protect demo seed resources from bulk deletes.
+- Server: Report bearer tokens and filtering in the SCIM service provider configuration.
+- Server: Stop crediting the previous editor of a resource with updates made from Studio, the CLI or
+  a server-side action.
+- Studio: Describe the star rating of apps and reviews in words for assistive technology.
+- Studio: Name the app screenshot buttons for screen readers in Chromium.
+- Studio: Name the buttons that only show an icon for assistive technology.
+- Studio: Name the star buttons of the app rating form after the rating they give.
+- Studio: Name the stars of the app rating form after its label and announce the chosen rating.
+- Studio: Show which star of the app rating form has keyboard focus.
+- Studio: Warn that deleting a group also deletes its resources, their history and its assets.
+- Utils: Serve SCIM discovery endpoints at their standard paths.
+
+### Security
+
+- Server: Rate limit password sign-in, password reset requests and SSO discovery.
+
+## \[[0.42.6](https://gitlab.com/appsemble/appsemble/-/releases/0.42.6)] - 2026-12-02
+
+### Added
+
+- App: Send large files to the resource API in resumable chunks.
+- Cli: Send assets larger than `--chunk-size` in resumable chunks.
+- Server: Accept files in resumable chunks at `/api/apps/{appId}/uploads`.
+- Server: Add the `uploadChunkSize` and `uploadMaxSize` Helm chart values.
+- Server: Add the command `configure-app-settings` for the settings which apps inherit.
+- Server: Create the databases of new apps on the database server of their organization or app.
+- Server: Let apps inherit an OpenID Connect login provider from the server or organization app
+  settings.
+- Server: Let the Helm chart lock the SMTP connection of apps at the server or organization level.
+- Server: Let the Helm chart lock the database server of new apps at the server or organization
+  level.
+- Server: Let the Helm chart set and lock the Sentry DSN of apps at the server and organization
+  level.
+- Server: Report errors of apps without a Sentry DSN to their organization's, set in the Helm chart.
+- Server: Send email of apps without their own SMTP server through their organization's, set in the
+  Helm chart.
+- Studio: Show the SMTP server an app inherits and let app developers return to it.
+- Studio: Show the Sentry DSN an app inherits and let app developers return to it.
+- Studio: Show the database server of an app and where it comes from.
+- Studio: Show the login provider an app inherits and edit the app's role mappings for it.
+- Studio: Upload large assets and resource files in resumable chunks.
+
+### Changed
+
+- Node-utils: Let the `createSettings` option return the Sentry DSN of the settings, which `getCsp`
+  receives.
+- Server: Stop reporting errors of apps without a Sentry DSN to the Sentry DSN of the server itself.
+
+### Removed
+
+- Cli: Remove the `--db-name`, `--db-host`, `--db-port`, `--db-user` and `--db-password` options of
+  apps.
+- Server: Remove the database fields of apps from creating and updating an app.
+- Utils: Remove unused `seed` query parameter from the app assets query.
+
+### Fixed
+
+- App: Show a load error instead of crashing when the app messages response is empty.
+- Cli: Fail `app publish` and `app update` on a failed seed asset upload, keeping the asset it
+  replaces.
+- Cli: Fail `asset publish` and other writes that a proxy answers with a redirect.
+- Cli: Fix the `app import` command.
+- Cli: Renew the access token before it expires, so commands that take longer than an hour keep
+  working.
+- Node-utils: Update the image of existing companion containers when their app definition changes.
+- Server: Fix app imports mixing up screenshots and leaving files behind.
+- Server: Keep a sender name with a colon, quotes or parentheses intact in emails.
+- Server: Keep resource positions and ETags on app publish unless their ordering changes.
+- Server: Limit request body sizes and remove temporary upload files.
+- Server: Return 404 instead of 500 for resource and member requests to a missing app.
+- Studio: Store an empty app email name as empty, not as the text null.
+
+### Security
+
+- Node-utils: Return only the Appsemble log lines of the requested companion container.
+- Server: Limit group managers to managing the members of their own group.
+- Server: Require permission to delete app members to delete the seed members of a demo app.
+- Server: Require permission to update an app to read its companion container logs.
+
 ## \[[0.42.5](https://gitlab.com/appsemble/appsemble/-/releases/0.42.5)] - 2026-11-29
 
 ### Changed

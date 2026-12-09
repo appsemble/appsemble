@@ -506,6 +506,16 @@ declare module '@appsemble/sdk' {
      * The accessible name of a dropdown without a label.
      */
     moreOptions: never;
+
+    /**
+     * The accessible name of the button that moves an item up.
+     */
+    moveUp: never;
+
+    /**
+     * The accessible name of the button that moves an item down.
+     */
+    moveDown: never;
   }
 
   interface Parameters {

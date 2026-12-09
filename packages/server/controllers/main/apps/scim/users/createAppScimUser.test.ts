@@ -1,8 +1,10 @@
+import { randomUUID } from 'node:crypto';
+
 import { request, setTestApp } from 'axios-test-instance';
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { setArgv } from '../../../../../index.js';
-import { App, getAppDB, Organization, User } from '../../../../../models/index.js';
+import { App, getAppDB, Organization } from '../../../../../models/index.js';
 import { argv } from '../../../../../utils/argv.js';
 import { createServer } from '../../../../../utils/createServer.js';
 import { encrypt } from '../../../../../utils/crypto.js';
@@ -11,8 +13,6 @@ import { authorizeScim } from '../../../../../utils/test/authorization.js';
 let app: App;
 
 describe('createAppScimUser', () => {
-  vi.useFakeTimers().setSystemTime(new Date('2000-01-01'));
-
   beforeAll(async () => {
     setArgv({ host: 'http://localhost', secret: 'test', aesSecret: 'test' });
     const server = await createServer();
@@ -21,6 +21,7 @@ describe('createAppScimUser', () => {
   });
 
   beforeEach(async () => {
+    vi.setSystemTime(new Date('2000-01-01'));
     const organization = await Organization.create({ id: 'testorganization' });
     const scimToken = 'test';
     app = await App.create({
@@ -44,7 +45,7 @@ describe('createAppScimUser', () => {
     authorizeScim(scimToken);
   });
 
-  it.todo('should create a user and app member', async () => {
+  it('should create a user and app member', async () => {
     const response = await request.post(`/api/apps/${app.id}/scim/Users`, {
       ScHeMaS: [
         'urn:ietf:params:scim:schemas:core:2.0:User',
@@ -64,10 +65,14 @@ describe('createAppScimUser', () => {
     });
 
     expect(response).toMatchInlineSnapshot(
-      { data: { id: expect.any(String), meta: { location: expect.any(String) } } },
+      {
+        headers: { location: expect.any(String) },
+        data: { id: expect.any(String), meta: { location: expect.any(String) } },
+      },
       `
       HTTP/1.1 201 Created
       Content-Type: application/scim+json
+      Location: Any<String>
 
       {
         "active": true,
@@ -92,177 +97,63 @@ describe('createAppScimUser', () => {
       }
     `,
     );
+    const location = `http://localhost/api/apps/${app.id}/scim/Users/${response.data.id}`;
+    expect(response.headers.location).toBe(location);
+    expect(response.data.meta.location).toBe(location);
 
     const { AppMember } = await getAppDB(app.id);
     const member = await AppMember.findByPk(response.data.id);
     expect(member).toMatchObject({
       email: 'spongebob@krustykrab.example',
-      id: response.data.id,
+      locale: 'nl_NL',
       name: 'Spongebob Squarepants',
-      role: 'User',
+      roles: ['User'],
+      scimActive: true,
       scimExternalId: 'spgb',
+      timezone: 'Etc/UTC',
     });
   });
 
-  it.todo('should throw an error when app has no roles', async () => {
-    app.update({
-      definition: {
-        security: null,
-      },
-    });
+  it('should throw an error when app has no roles', async () => {
+    await app.update({ definition: {} });
 
     const response = await request.post(`/api/apps/${app.id}/scim/Users`, {
-      ScHeMaS: [
-        'urn:ietf:params:scim:schemas:core:2.0:User',
-        'urn:ietf:params:scim:schemas:extension:enterprise:2.0:User',
-      ],
-      ExTeRnAlId: 'spgb',
-      UsErNaMe: 'spongebob@krustykrab.example',
+      schemas: ['urn:ietf:params:scim:schemas:core:2.0:User'],
+      externalId: 'spgb',
+      userName: 'spongebob@krustykrab.example',
       active: true,
-      MeTa: {
-        ReSoUrCeTyPe: 'User',
-      },
     });
 
-    expect(response).toMatchInlineSnapshot(`
-      HTTP/1.1 400 Bad Request
-      Content-Type: application/json; charset=utf-8
-
-      {
-        "error": "Bad Request",
-        "message": "App does not have a security definition in place to handle SCIM users. See SCIM documentation for more info.",
-        "statusCode": 400,
-      }
-    `);
+    expect(response.status).toBe(503);
+    expect(response.data).toStrictEqual({
+      detail:
+        'App does not have a security definition in place to handle SCIM users. See SCIM documentation for more info.',
+      schemas: ['urn:ietf:params:scim:api:messages:2.0:Error'],
+      status: '503',
+    });
   });
 
-  it.todo('should accept partial data', async () => {
+  it('should accept partial data', async () => {
     const response = await request.post(`/api/apps/${app.id}/scim/Users`, {
-      sChEmAs: [
-        'urn:ietf:params:scim:schemas:core:2.0:User',
-        'urn:ietf:params:scim:schemas:extension:enterprise:2.0:User',
-      ],
+      sChEmAs: ['urn:ietf:params:scim:schemas:core:2.0:User'],
       uSeRnAmE: 'spongebob@krustykrab.example',
       eXtErNaLiD: 'spgb',
       active: true,
-      mEtA: {
-        rEsOuRcEtYpE: 'User',
-      },
     });
 
-    expect(response).toMatchInlineSnapshot(
-      { data: { id: expect.any(String), meta: { location: expect.any(String) } } },
-      `
-      HTTP/1.1 201 Created
-      Content-Type: application/scim+json
-
-      {
-        "active": true,
-        "externalId": "spgb",
-        "id": Any<String>,
-        "locale": "en",
-        "meta": {
-          "created": "2000-01-01T00:00:00.000Z",
-          "lastModified": "2000-01-01T00:00:00.000Z",
-          "location": Any<String>,
-          "resourceType": "User",
-        },
-        "schemas": [
-          "urn:ietf:params:scim:schemas:core:2.0:User",
-          "urn:ietf:params:scim:schemas:extension:enterprise:2.0:User",
-        ],
-        "timezone": "Europe/Amsterdam",
-        "userName": "spongebob@krustykrab.example",
-      }
-    `,
-    );
-
+    expect(response.status).toBe(201);
     const { AppMember } = await getAppDB(app.id);
     const member = await AppMember.findByPk(response.data.id);
     expect(member).toMatchObject({
       email: 'spongebob@krustykrab.example',
-      id: response.data.id,
-      role: 'User',
+      roles: ['User'],
+      scimActive: true,
       scimExternalId: 'spgb',
     });
   });
 
-  it.todo('should create a group matching the manager id', async () => {
-    const response = await request.post(`/api/apps/${app.id}/scim/Users`, {
-      sChEmAs: [
-        'urn:ietf:params:scim:schemas:core:2.0:User',
-        'urn:ietf:params:scim:schemas:extension:enterprise:2.0:User',
-      ],
-      uSeRnAmE: 'spongebob@krustykrab.example',
-      eXtErNaLiD: 'spgb',
-      active: true,
-      mEtA: {
-        rEsOuRcEtYpE: 'User',
-      },
-      'urn:ietf:params:scim:schemas:extension:enterprise:2.0:User': {
-        mAnAgEr: 'krbs',
-      },
-    });
-
-    expect(response).toMatchInlineSnapshot(
-      { data: { id: expect.any(String), meta: { location: expect.any(String) } } },
-      `
-      HTTP/1.1 201 Created
-      Content-Type: application/scim+json
-
-      {
-        "active": true,
-        "externalId": "spgb",
-        "id": Any<String>,
-        "locale": "en",
-        "meta": {
-          "created": "2000-01-01T00:00:00.000Z",
-          "lastModified": "2000-01-01T00:00:00.000Z",
-          "location": Any<String>,
-          "resourceType": "User",
-        },
-        "schemas": [
-          "urn:ietf:params:scim:schemas:core:2.0:User",
-          "urn:ietf:params:scim:schemas:extension:enterprise:2.0:User",
-        ],
-        "timezone": "Europe/Amsterdam",
-        "urn:ietf:params:scim:schemas:extension:enterprise:2.0:User": {
-          "manager": {
-            "value": "krbs",
-          },
-        },
-        "userName": "spongebob@krustykrab.example",
-      }
-    `,
-    );
-
-    const { AppMember, Group, GroupMember } = await getAppDB(app.id);
-    const member = await AppMember.findByPk(response.data.id, {
-      include: [
-        {
-          model: GroupMember,
-          include: [Group],
-        },
-      ],
-    });
-    expect(member).toMatchObject({
-      GroupMembers: [
-        {
-          Group: { name: 'krbs' },
-          role: 'member',
-          GroupId: 1,
-        },
-      ],
-      email: 'spongebob@krustykrab.example',
-      id: response.data.id,
-      role: 'User',
-      scimExternalId: 'spgb',
-    });
-  });
-
-  it.todo('should add members to an existing group matching the manager id', async () => {
-    const { AppMember, Group, GroupMember } = await getAppDB(app.id);
-    const group = await Group.create({ name: 'krbs' });
+  it('should create a group matching the manager id', async () => {
+    const managerId = randomUUID();
 
     const response = await request.post(`/api/apps/${app.id}/scim/Users`, {
       sChEmAs: [
@@ -272,168 +163,77 @@ describe('createAppScimUser', () => {
       uSeRnAmE: 'spongebob@krustykrab.example',
       eXtErNaLiD: 'spgb',
       active: true,
-      mEtA: {
-        rEsOuRcEtYpE: 'User',
-      },
       'urn:ietf:params:scim:schemas:extension:enterprise:2.0:User': {
-        mAnAgEr: 'krbs',
+        mAnAgEr: managerId,
       },
     });
 
-    expect(response).toMatchInlineSnapshot(
-      { data: { id: expect.any(String), meta: { location: expect.any(String) } } },
-      `
-      HTTP/1.1 201 Created
-      Content-Type: application/scim+json
-
-      {
-        "active": true,
-        "externalId": "spgb",
-        "id": Any<String>,
-        "locale": "en",
-        "meta": {
-          "created": "2000-01-01T00:00:00.000Z",
-          "lastModified": "2000-01-01T00:00:00.000Z",
-          "location": Any<String>,
-          "resourceType": "User",
-        },
-        "schemas": [
-          "urn:ietf:params:scim:schemas:core:2.0:User",
-          "urn:ietf:params:scim:schemas:extension:enterprise:2.0:User",
-        ],
-        "timezone": "Europe/Amsterdam",
-        "urn:ietf:params:scim:schemas:extension:enterprise:2.0:User": {
-          "manager": {
-            "value": "krbs",
-          },
-        },
-        "userName": "spongebob@krustykrab.example",
-      }
-    `,
-    );
-
-    const member = await AppMember.findByPk(response.data.id, {
-      include: [
-        {
-          model: GroupMember,
-          include: [Group],
-        },
-      ],
-    });
-
-    expect(member).toMatchObject({
-      GroupMembers: [
-        {
-          GroupId: group.id,
-        },
-      ],
-      email: 'spongebob@krustykrab.example',
-      id: response.data.id,
-      role: 'User',
-      scimExternalId: 'spgb',
-    });
+    expect(response.status).toBe(201);
+    expect(
+      response.data['urn:ietf:params:scim:schemas:extension:enterprise:2.0:User'],
+    ).toStrictEqual({ manager: { value: managerId } });
+    const { Group, GroupMember } = await getAppDB(app.id);
+    const groupMembers = await GroupMember.findAll({ include: [Group] });
+    expect(groupMembers).toMatchObject([
+      { AppMemberId: response.data.id, Group: { name: managerId }, role: 'member' },
+    ]);
   });
 
-  it.todo('should make members manager of a group matching their id', async () => {
+  it('should add members to an existing group matching the manager id', async () => {
     const { AppMember, Group, GroupMember } = await getAppDB(app.id);
-    const group = await Group.create({ name: 'krbs' });
+    const manager = await AppMember.create({ email: 'krabs@krustykrab.example', role: 'User' });
+    const group = await Group.create({ name: manager.id });
+    await GroupMember.create({ GroupId: group.id, AppMemberId: manager.id, role: 'manager' });
 
     const response = await request.post(`/api/apps/${app.id}/scim/Users`, {
       sChEmAs: [
         'urn:ietf:params:scim:schemas:core:2.0:User',
         'urn:ietf:params:scim:schemas:extension:enterprise:2.0:User',
       ],
-      uSeRnAmE: 'krabs@krustykrab.example',
+      uSeRnAmE: 'spongebob@krustykrab.example',
+      eXtErNaLiD: 'spgb',
       active: true,
-      eXtErNaLiD: 'krbs',
-      mEtA: {
-        rEsOuRcEtYpE: 'User',
+      'urn:ietf:params:scim:schemas:extension:enterprise:2.0:User': {
+        mAnAgEr: manager.id,
       },
     });
 
-    expect(response).toMatchInlineSnapshot(
-      { data: { id: expect.any(String), meta: { location: expect.any(String) } } },
-      `
-      HTTP/1.1 201 Created
-      Content-Type: application/scim+json
-
-      {
-        "active": true,
-        "externalId": "krbs",
-        "id": Any<String>,
-        "locale": "en",
-        "meta": {
-          "created": "2000-01-01T00:00:00.000Z",
-          "lastModified": "2000-01-01T00:00:00.000Z",
-          "location": Any<String>,
-          "resourceType": "User",
-        },
-        "schemas": [
-          "urn:ietf:params:scim:schemas:core:2.0:User",
-          "urn:ietf:params:scim:schemas:extension:enterprise:2.0:User",
-        ],
-        "timezone": "Europe/Amsterdam",
-        "userName": "krabs@krustykrab.example",
-      }
-    `,
-    );
-
-    const member = await AppMember.findByPk(response.data.id, {
-      include: [
-        {
-          model: GroupMember,
-        },
-      ],
+    expect(response.status).toBe(201);
+    const groupMembers = await GroupMember.findAll({
+      attributes: ['AppMemberId', 'GroupId', 'role'],
+      order: [['role', 'ASC']],
+      raw: true,
     });
-    expect(member).toMatchObject({
-      GroupMembers: [
-        {
-          GroupId: group.id,
-          role: 'manager',
-        },
-      ],
-      email: 'krabs@krustykrab.example',
-      id: response.data.id,
-      role: 'User',
-      scimExternalId: 'krbs',
-    });
+    expect(groupMembers).toStrictEqual([
+      { AppMemberId: manager.id, GroupId: group.id, role: 'manager' },
+      { AppMemberId: response.data.id, GroupId: group.id, role: 'member' },
+    ]);
   });
 
-  it.todo(
-    'should assign manager to group that was created before their group’s creation, with the appropriate role',
-    async () => {
-      const user = await User.create({ timezone: '' });
-      const { AppMember, Group, GroupMember } = await getAppDB(app.id);
-      const appMember = await AppMember.create({
-        userId: user.id,
-        email: 'user@example.com',
-        role: 'User',
-        scimExternalId: 'krbs',
-        timezone: 'Europe/Amsterdam',
-      });
+  // The manager value is the id of the manager's SCIM user (RFC 7643 section 4.3), but creating a
+  // user looks up the manager of a new group by externalId.
+  it.fails('should make an existing manager the manager of a new group', async () => {
+    const { AppMember, Group, GroupMember } = await getAppDB(app.id);
+    const manager = await AppMember.create({ email: 'krabs@krustykrab.example', role: 'User' });
 
-      await request.post(`/api/apps/${app.id}/scim/Users`, {
-        sChEmAs: [
-          'urn:ietf:params:scim:schemas:core:2.0:User',
-          'urn:ietf:params:scim:schemas:extension:enterprise:2.0:User',
-        ],
-        uSeRnAmE: 'spgb@krustykrab.example',
-        eXtErNaLiD: 'spgb',
-        active: true,
-        mEtA: {
-          rEsOuRcEtYpE: 'User',
-        },
-        'urn:ietf:params:scim:schemas:extension:enterprise:2.0:User': {
-          mAnAgEr: 'krbs',
-        },
-      });
-      const result = (await Group.findOne({
-        where: { name: appMember.scimExternalId },
-      }).then((group) =>
-        GroupMember.findOne({ where: { GroupId: group!.id, AppMemberId: appMember.id } }),
-      ))!;
+    const response = await request.post(`/api/apps/${app.id}/scim/Users`, {
+      sChEmAs: [
+        'urn:ietf:params:scim:schemas:core:2.0:User',
+        'urn:ietf:params:scim:schemas:extension:enterprise:2.0:User',
+      ],
+      uSeRnAmE: 'spongebob@krustykrab.example',
+      eXtErNaLiD: 'spgb',
+      active: true,
+      'urn:ietf:params:scim:schemas:extension:enterprise:2.0:User': {
+        mAnAgEr: manager.id,
+      },
+    });
 
-      expect(result.role).toBe('manager');
-    },
-  );
+    expect(response.status).toBe(201);
+    const groupMembers = await GroupMember.findAll({ include: [Group], order: [['role', 'ASC']] });
+    expect(groupMembers).toMatchObject([
+      { AppMemberId: manager.id, Group: { name: manager.id }, role: 'manager' },
+      { AppMemberId: response.data.id, Group: { name: manager.id }, role: 'member' },
+    ]);
+  });
 });

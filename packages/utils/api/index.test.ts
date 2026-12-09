@@ -1,4 +1,5 @@
 import { createValidator } from 'koas-core/lib/validation.js';
+import { OpenAPIV3 } from 'openapi-types';
 import { describe, expect, it } from 'vitest';
 
 import { api } from './index.js';
@@ -156,5 +157,27 @@ describe('schemas', () => {
       expect(schema).not.toHaveProperty('then');
       expect(schema).not.toHaveProperty('uniqueItems');
     });
+  });
+});
+
+describe('security requirements', () => {
+  const { components, paths } = api('');
+  const operations = Object.values(paths).flatMap((pathItem) =>
+    Object.values(OpenAPIV3.HttpMethods).flatMap((method) => pathItem?.[method] ?? []),
+  );
+
+  it.each(
+    operations.map((operation) => [operation.operationId, operation.security ?? []] as const),
+  )('%s lists only scopes its security schemes declare', (operationId, security) => {
+    for (const requirement of security) {
+      for (const [name, scopes] of Object.entries(requirement)) {
+        const scheme = components!.securitySchemes![name] as OpenAPIV3.SecuritySchemeObject;
+        const declared =
+          scheme.type === 'oauth2'
+            ? Object.values(scheme.flows).flatMap((flow) => Object.keys(flow.scopes))
+            : [];
+        expect(scopes.filter((scope) => !declared.includes(scope))).toStrictEqual([]);
+      }
+    }
   });
 });

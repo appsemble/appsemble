@@ -33,6 +33,22 @@ function selectedGroupIdRemapper(
   };
 }
 
+/**
+ * Add the query parameters a resource action sets itself.
+ *
+ * The parameters extend the result of the query remapper. Without a query remapper the query holds
+ * only these parameters, so the action input stays out of the URL.
+ *
+ * @param query The query remapper steps to add the parameters to.
+ * @param params The parameters to add. Their remappers resolve against the result of the query
+ *   remapper, or against the action input without one.
+ */
+function addQueryParams(query: Remapper[], params: Record<string, Remapper>): void {
+  if (Object.keys(params).length) {
+    query.push(query.length ? { 'object.assign': params } : { 'object.from': params });
+  }
+}
+
 function getOptimisticRetries(optimistic: { retries?: number } | undefined): number {
   return Math.max(0, optimistic?.retries ?? 0);
 }
@@ -96,7 +112,7 @@ export const historyGet: ActionCreator<'resource.history.get'> = (args) => {
       query:
         selectedGroupId || definition.selectedGroupId
           ? {
-              'object.assign': {
+              'object.from': {
                 selectedGroupId: selectedGroupIdRemapper(
                   selectedGroupId,
                   definition.selectedGroupId,
@@ -134,22 +150,20 @@ export const get: ActionCreator<'resource.get'> = (args) => {
     .concat(definition?.query ?? resource?.query?.query ?? null)
     .filter(Boolean);
 
+  const params: Record<string, Remapper> = {};
   if (view) {
-    query.push({ 'object.assign': { view } });
+    params.view = view;
   }
 
   const selectedGroup = getAppMemberSelectedGroup?.();
   if (selectedGroup || definition.selectedGroupId) {
-    query.push({
-      'object.assign': {
-        selectedGroupId: selectedGroupIdRemapper(selectedGroup, definition.selectedGroupId),
-      },
-    });
+    params.selectedGroupId = selectedGroupIdRemapper(selectedGroup, definition.selectedGroupId);
   }
 
   if (selectedGroup) {
-    query.push({ 'object.assign': { author: selectedGroup?.id } });
+    params.author = selectedGroup?.id;
   }
+  addQueryParams(query, params);
 
   return request({
     ...args,
@@ -184,22 +198,20 @@ export const query: ActionCreator<'resource.query'> = (args) => {
     .concat(definition?.query ?? resource?.query?.query ?? null)
     .filter(Boolean);
 
+  const params: Record<string, Remapper> = {};
   if (view) {
-    queryRemapper.push({ 'object.assign': { view } });
+    params.view = view;
   }
 
   if (own) {
-    queryRemapper.push({ 'object.assign': { $own: own } });
+    params.$own = own;
   }
 
   const selectedGroup = getAppMemberSelectedGroup?.();
   if (selectedGroup || definition.selectedGroupId) {
-    queryRemapper.push({
-      'object.assign': {
-        selectedGroupId: selectedGroupIdRemapper(selectedGroup, definition.selectedGroupId),
-      },
-    });
+    params.selectedGroupId = selectedGroupIdRemapper(selectedGroup, definition.selectedGroupId);
   }
+  addQueryParams(queryRemapper, params);
 
   return request({
     ...args,
@@ -229,18 +241,16 @@ export const count: ActionCreator<'resource.count'> = (args) => {
     .concat(definition?.query ?? resource?.count?.query ?? null)
     .filter(Boolean);
 
+  const params: Record<string, Remapper> = {};
   if (own) {
-    queryRemapper.push({ 'object.assign': { $own: own } });
+    params.$own = own;
   }
 
   const selectedGroup = getAppMemberSelectedGroup?.();
   if (selectedGroup || definition.selectedGroupId) {
-    queryRemapper.push({
-      'object.assign': {
-        selectedGroupId: selectedGroupIdRemapper(selectedGroup, definition.selectedGroupId),
-      },
-    });
+    params.selectedGroupId = selectedGroupIdRemapper(selectedGroup, definition.selectedGroupId);
   }
+  addQueryParams(queryRemapper, params);
 
   return request({
     ...args,
@@ -271,10 +281,8 @@ export const create: ActionCreator<'resource.create'> = (args) => {
 
   const selectedGroup = getAppMemberSelectedGroup?.();
   if (selectedGroup || definition.selectedGroupId) {
-    queryRemapper.push({
-      'object.assign': {
-        selectedGroupId: selectedGroupIdRemapper(selectedGroup, definition.selectedGroupId),
-      },
+    addQueryParams(queryRemapper, {
+      selectedGroupId: selectedGroupIdRemapper(selectedGroup, definition.selectedGroupId),
     });
   }
 
@@ -313,10 +321,8 @@ export const update: ActionCreator<'resource.update'> = (args) => {
 
   const selectedGroup = getAppMemberSelectedGroup?.();
   if (selectedGroup || definition.selectedGroupId) {
-    queryRemapper.push({
-      'object.assign': {
-        selectedGroupId: selectedGroupIdRemapper(selectedGroup, definition.selectedGroupId),
-      },
+    addQueryParams(queryRemapper, {
+      selectedGroupId: selectedGroupIdRemapper(selectedGroup, definition.selectedGroupId),
     });
   }
 
@@ -384,10 +390,8 @@ export const updateGroup: ActionCreator<'resource.update.group'> = (args) => {
   const queryRemapper = ([] as any[]).concat(actionQuery).filter(Boolean);
   const selectedGroup = getAppMemberSelectedGroup?.();
   if (selectedGroup || definition.selectedGroupId) {
-    queryRemapper.push({
-      'object.assign': {
-        selectedGroupId: selectedGroupIdRemapper(selectedGroup, definition.selectedGroupId),
-      },
+    addQueryParams(queryRemapper, {
+      selectedGroupId: selectedGroupIdRemapper(selectedGroup, definition.selectedGroupId),
     });
   }
   const resource = appDefinition.resources?.[resourceType];
@@ -405,7 +409,7 @@ export const updateGroup: ActionCreator<'resource.update.group'> = (args) => {
         },
       },
       method,
-      query: queryRemapper,
+      query: queryRemapper.length ? queryRemapper : undefined,
       proxy: false,
       type: 'request',
       url: {
@@ -425,10 +429,8 @@ export const updatePositions: ActionCreator<'resource.update.positions'> = (args
   const queryRemapper = ([] as any[]).concat(actionQuery).filter(Boolean);
   const selectedGroup = getAppMemberSelectedGroup?.();
   if (selectedGroup || definition.selectedGroupId) {
-    queryRemapper.push({
-      'object.assign': {
-        selectedGroupId: selectedGroupIdRemapper(selectedGroup, definition.selectedGroupId),
-      },
+    addQueryParams(queryRemapper, {
+      selectedGroupId: selectedGroupIdRemapper(selectedGroup, definition.selectedGroupId),
     });
   }
   const resource = appDefinition.resources?.[resourceType];
@@ -451,7 +453,7 @@ export const updatePositions: ActionCreator<'resource.update.positions'> = (args
         },
       },
       method,
-      query: queryRemapper,
+      query: queryRemapper.length ? queryRemapper : undefined,
       proxy: false,
       type: 'request',
       url: {
@@ -485,10 +487,8 @@ export const patch: ActionCreator<'resource.patch'> = (args) => {
 
   const selectedGroup = getAppMemberSelectedGroup?.();
   if (selectedGroup || definition.selectedGroupId) {
-    queryRemapper.push({
-      'object.assign': {
-        selectedGroupId: selectedGroupIdRemapper(selectedGroup, definition.selectedGroupId),
-      },
+    addQueryParams(queryRemapper, {
+      selectedGroupId: selectedGroupIdRemapper(selectedGroup, definition.selectedGroupId),
     });
   }
 
@@ -568,10 +568,8 @@ export const remove: ActionCreator<'resource.delete'> = (args) => {
 
   const selectedGroup = getAppMemberSelectedGroup?.();
   if (selectedGroup || definition.selectedGroupId) {
-    queryRemapper.push({
-      'object.assign': {
-        selectedGroupId: selectedGroupIdRemapper(selectedGroup, definition.selectedGroupId),
-      },
+    addQueryParams(queryRemapper, {
+      selectedGroupId: selectedGroupIdRemapper(selectedGroup, definition.selectedGroupId),
     });
   }
 
@@ -608,19 +606,18 @@ export const removeAll: ActionCreator<'resource.delete.all'> = (args) => {
   const queryRemapper: Remapper = [];
   const selectedGroup = getAppMemberSelectedGroup?.();
   if (selectedGroup || definition.selectedGroupId) {
-    queryRemapper.push({
-      'object.assign': {
-        selectedGroupId: selectedGroupIdRemapper(selectedGroup, definition.selectedGroupId),
-      },
+    addQueryParams(queryRemapper, {
+      selectedGroupId: selectedGroupIdRemapper(selectedGroup, definition.selectedGroupId),
     });
   }
 
+  // The query action resolves the selected group from the same input itself.
   const [queryExistingResources] = query({
     ...args,
     definition: {
       ...definition,
       type: 'resource.query',
-      query: queryRemapper.length ? queryRemapper : undefined,
+      query: queryRemapper.length ? [] : undefined,
     },
   });
 
@@ -660,10 +657,8 @@ export const removeBulk: ActionCreator<'resource.delete.bulk'> = (args) => {
   const queryRemapper: Remapper = [];
   const selectedGroup = getAppMemberSelectedGroup?.();
   if (selectedGroup || definition.selectedGroupId) {
-    queryRemapper.push({
-      'object.assign': {
-        selectedGroupId: selectedGroupIdRemapper(selectedGroup, definition.selectedGroupId),
-      },
+    addQueryParams(queryRemapper, {
+      selectedGroupId: selectedGroupIdRemapper(selectedGroup, definition.selectedGroupId),
     });
   }
 

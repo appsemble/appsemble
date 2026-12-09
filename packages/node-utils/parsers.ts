@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
-import { createWriteStream } from 'node:fs';
+import { createWriteStream, type WriteStream } from 'node:fs';
+import { rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { parse } from 'node:querystring';
@@ -9,13 +10,43 @@ import { noop } from '@appsemble/utils';
 import busboy from 'busboy';
 import { parse as parseCSV } from 'csv-parse';
 import { type Context } from 'koa';
-import { bufferParser, type Parser } from 'koas-body-parser';
+import { type Parser } from 'koas-body-parser';
 import { SchemaValidationError } from 'koas-core';
 import { type OpenAPIV3 } from 'openapi-types';
+import raw from 'raw-body';
 import { is } from 'type-is';
 
 import { logger } from './logger.js';
 import { TempFile } from './server/types.js';
+
+const tempFilePaths = new WeakMap<Context, string[]>();
+
+/**
+ * Remove the temporary files the multipart parser wrote for a request.
+ *
+ * @param ctx The Koa context of the request.
+ */
+export async function removeTempFiles(ctx: Context): Promise<void> {
+  await Promise.all((tempFilePaths.get(ctx) ?? []).map((path) => rm(path, { force: true })));
+}
+
+/**
+ * The largest request body the server reads into memory. Uploaded files stream to disk instead.
+ */
+export const maxBodySize = '10mb';
+
+export const bufferParser: Parser<Buffer> = (body, mediaTypeObject, options, ctx) =>
+  raw(body, { length: ctx.request.length, limit: maxBodySize });
+
+export const textParser: Parser<string> = (body, mediaTypeObject, options, ctx) =>
+  raw(body, {
+    encoding: ctx.request.charset || 'utf8',
+    length: ctx.request.length,
+    limit: maxBodySize,
+  });
+
+export const jsonParser: Parser<unknown> = async (body, mediaTypeObject, options, ctx) =>
+  JSON.parse(await textParser(body, mediaTypeObject, options, ctx));
 
 export const xWwwFormUrlencodedParser: Parser<unknown> = async (
   body,
@@ -27,25 +58,26 @@ export const xWwwFormUrlencodedParser: Parser<unknown> = async (
   return parse(String(buffer));
 };
 
-export const csvParser: Parser<unknown[]> = (body, mediaTypeObject, options, ctx) =>
-  new Promise((resolve, reject) => {
-    body.pipe(
-      parseCSV(
-        {
-          bom: true,
-          columns: true,
-          delimiter: ctx.queryParams?.delimiter?.replace(/\\t/g, '\t') ?? ',',
-        },
-        (error, records) => {
-          if (error) {
-            reject(error);
-          } else {
-            resolve(records);
-          }
-        },
-      ),
+export const csvParser: Parser<unknown[]> = async (body, mediaTypeObject, options, ctx) => {
+  const content = await textParser(body, mediaTypeObject, options, ctx);
+  return new Promise((resolve, reject) => {
+    parseCSV(
+      content,
+      {
+        bom: true,
+        columns: true,
+        delimiter: ctx.queryParams?.delimiter?.replace(/\\t/g, '\t') ?? ',',
+      },
+      (error, records) => {
+        if (error) {
+          reject(error);
+        } else {
+          resolve(records);
+        }
+      },
     );
   });
+};
 
 /**
  * Parse a raw string value based on a JSON schema.
@@ -100,6 +132,9 @@ const parseMultipart = async (
   const response: Record<string, any> = {};
   const tempFiles: Record<string, TempFile | TempFile[]> = {};
   const fileWrites: Promise<void>[] = [];
+  const fileWriteStreams: WriteStream[] = [];
+  const paths: string[] = [];
+  tempFilePaths.set(ctx, paths);
 
   function addTempFile(fieldName: string, tempFile: Promise<TempFile>): void {
     const propertySchema = resolveRef(properties[fieldName]);
@@ -132,23 +167,34 @@ const parseMultipart = async (
 
   await new Promise<void>((resolve, reject) => {
     function onError(error: Error): void {
-      bb.removeAllListeners();
+      bb.removeAllListeners('file').removeAllListeners('close');
       logger.error(error);
-      reject(error);
+      // Closing the files first lets the caller remove all of them.
+      for (const fileWriteStream of fileWriteStreams) {
+        fileWriteStream.destroy();
+      }
+      Promise.allSettled(fileWrites).then(() => reject(error));
+    }
+
+    function onFormError(error: Error): void {
+      // Busboy only fails on a malformed form, which the client can fix.
+      onError(Object.assign(error, { status: 400 }));
     }
 
     bb.on('file', (fieldName, stream, { filename, mimeType: mime }) => {
       const path = join(tmpdir(), `${Date.now()}-${randomUUID()}`);
+      paths.push(path);
 
       try {
         const fileWriteStream = createWriteStream(path);
+        fileWriteStreams.push(fileWriteStream);
         addTempFile(
           fieldName,
           finished(fileWriteStream).then(() => new TempFile({ path, mime, filename })),
         );
         stream.pipe(fileWriteStream);
 
-        stream.on('error', onError);
+        stream.on('error', onFormError);
         fileWriteStream.on('error', onError);
       } catch (error) {
         onError(error as Error);
@@ -174,20 +220,17 @@ const parseMultipart = async (
           response[fieldName] = fromString(propertySchema, content);
         }
       })
-      .on('close', async () => {
+      .on('close', () => {
         bb.removeAllListeners();
-        try {
-          await Promise.all(fileWrites);
-          resolve();
-        } catch (error) {
-          reject(error);
-        }
+        Promise.all(fileWrites).then(() => resolve(), onError);
       })
-      .on('error', onError)
+      .on('error', onFormError)
       .on('partsLimit', onError)
       .on('filesLimit', onError)
       .on('fieldsLimit', onError);
 
+    // A request that is aborted never ends the form, so busboy would wait for it forever.
+    finished(ctx.req).catch(onError);
     ctx.req.pipe(bb);
   });
 

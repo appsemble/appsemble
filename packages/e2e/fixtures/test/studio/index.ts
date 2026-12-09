@@ -1,4 +1,4 @@
-import { test as base, expect, type Page } from '@playwright/test';
+import { test as base, type Page } from '@playwright/test';
 
 export interface StudioFixtures {
   /**
@@ -70,30 +70,28 @@ export const test = base.extend<StudioFixtures>({
 
   async loginUserOnPage({}, use) {
     await use(async (email, password, page, saveInStorageState = false) => {
-      let accessToken = '';
-      // Get the access token from the "login" response
-      page.on('response', async (response) => {
-        if (!response.url().endsWith('/api/auth/email/login')) {
-          return;
-        }
-        accessToken = (await response.json()).access_token as string;
-        expect(accessToken).toStrictEqual(expect.any(String));
-      });
-
       await page.goto('/en/login?personal=1');
 
       await page.getByRole('textbox', { name: 'Email', exact: true }).fill(email);
       await page.getByLabel('Password', { exact: true }).fill(password);
-      await page.getByRole('button', { name: 'Login', exact: true }).click();
-      await page.waitForResponse('**/api/auth/email/login');
+      const [response] = await Promise.all([
+        page.waitForResponse('**/api/auth/email/login'),
+        page.getByRole('button', { name: 'Login', exact: true }).click(),
+      ]);
 
-      await expect(page.getByText('Login failed')).toBeHidden();
+      if (!response.ok()) {
+        throw new Error(
+          `Login as ${email} failed with ${response.status()}: ${await response.text()}`,
+        );
+      }
+      // The studio leaves the login page once it has stored the session.
+      await page.waitForURL((url) => !url.pathname.endsWith('/login'));
 
       if (saveInStorageState) {
         await page.context().storageState({ path: '.auth/user.json' });
       }
 
-      return accessToken;
+      return (await response.json()).access_token as string;
     });
   },
 

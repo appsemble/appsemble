@@ -95,7 +95,7 @@ export const pathItems: OpenAPIV3.PathItemObject = {
         },
       },
     },
-    security: [{ studio: [] }, { app: ['app:write'] }],
+    security: [{ studio: [] }, { app: [] }],
   },
   delete: {
     tags: ['app', 'invite'],

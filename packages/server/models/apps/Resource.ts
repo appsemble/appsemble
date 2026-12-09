@@ -384,13 +384,13 @@ export function createResourceModel(sequelize: Sequelize): typeof ResourceGlobal
       Resource.belongsTo(models.AppMember, {
         foreignKey: { name: 'AuthorId', allowNull: true },
         onUpdate: 'CASCADE',
-        onDelete: 'CASCADE',
+        onDelete: 'SET NULL',
         as: 'Author',
       });
       Resource.belongsTo(models.AppMember, {
         foreignKey: { name: 'EditorId', allowNull: true },
         onUpdate: 'CASCADE',
-        onDelete: 'CASCADE',
+        onDelete: 'SET NULL',
         as: 'Editor',
       });
       Resource.hasMany(models.Asset, { onDelete: 'CASCADE', constraints: false });

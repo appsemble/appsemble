@@ -526,7 +526,11 @@ export function ThemePage({
             value={theme.tileLayer}
           />
           {inheritors.tileLayer === '' && (
-            <IconButton icon="close" onClick={() => onReset('tileLayer')} />
+            <IconButton
+              aria-label={formatMessage(messages.reset)}
+              icon="close"
+              onClick={() => onReset('tileLayer')}
+            />
           )}
         </div>
       </div>
@@ -542,7 +546,13 @@ export function ThemePage({
             options={['custom', 'google']}
             value={theme.font.source || 'google'}
           />
-          {inheritors.font === '' && <IconButton icon="close" onClick={() => onReset('font')} />}
+          {inheritors.font === '' && (
+            <IconButton
+              aria-label={formatMessage(messages.reset)}
+              icon="close"
+              onClick={() => onReset('font')}
+            />
+          )}
         </div>
         <label className="label">{formatMessage(messages.fontFamily)}</label>
         <div className={styles.resetItem}>
@@ -557,7 +567,13 @@ export function ThemePage({
             options={theme.font.source === 'google' ? googleFonts : [theme.font.family]}
             value={theme.font.family}
           />
-          {inheritors.font === '' && <IconButton icon="close" onClick={() => onReset('font')} />}
+          {inheritors.font === '' && (
+            <IconButton
+              aria-label={formatMessage(messages.reset)}
+              icon="close"
+              onClick={() => onReset('font')}
+            />
+          )}
         </div>
       </div>
     </>

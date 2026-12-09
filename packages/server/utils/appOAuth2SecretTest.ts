@@ -12,6 +12,10 @@ import { App, type AppOAuth2Secret, getAppDB } from '../models/index.js';
  */
 export const appOAuth2SecretTestTimeout = 10_000;
 
+export const MAX_APP_OAUTH2_SECRET_TEST_ATTEMPTS = 30;
+// 10 minutes
+export const MAX_APP_OAUTH2_SECRET_TEST_ATTEMPTS_WINDOW = 10 * 60 * 1000;
+
 export type AppOAuth2SecretTestValues = Pick<
   AppOAuth2Secret,
   | 'authorizationUrl'
@@ -54,9 +58,13 @@ export async function getAppOAuth2SecretTestValues(
     organizationId: app.OrganizationId,
     requiredPermissions: [OrganizationPermission.UpdateAppSecrets],
   });
-  await assertSlidingWindowRateLimit(ctx, 'testAppOAuth2Secret', 30, 10 * 60 * 1000, {
-    identifierFunction: () => ctx.user!.id,
-  });
+  await assertSlidingWindowRateLimit(
+    ctx,
+    'testAppOAuth2Secret',
+    MAX_APP_OAUTH2_SECRET_TEST_ATTEMPTS,
+    MAX_APP_OAUTH2_SECRET_TEST_ATTEMPTS_WINDOW,
+    { identifierFunction: () => ctx.user!.id },
+  );
 
   let stored: AppOAuth2SecretTestValues | null = null;
   if (id != null) {

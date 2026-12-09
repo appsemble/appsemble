@@ -15,6 +15,7 @@ import {
   OrganizationMember,
   type User,
 } from '../../../../../models/index.js';
+import { MAX_APP_OAUTH2_SECRET_TEST_ATTEMPTS } from '../../../../../utils/appOAuth2SecretTest.js';
 import { setArgv } from '../../../../../utils/argv.js';
 import { createServer } from '../../../../../utils/createServer.js';
 import {
@@ -342,7 +343,7 @@ describe('testAppOAuth2SecretConnection', () => {
 
   it('should limit how often a user tests', async () => {
     const responses = await Promise.all(
-      Array.from({ length: 31 }, () =>
+      Array.from({ length: MAX_APP_OAUTH2_SECRET_TEST_ATTEMPTS + 1 }, () =>
         request.post(`/api/apps/${app.id}/secrets/oauth2/test-connection`, {}),
       ),
     );

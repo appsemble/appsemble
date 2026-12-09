@@ -48,10 +48,10 @@ the Appsemble installation. If none is configured, no real email is sent. See
 [Inherited app settings](../deployment/app-settings.md).
 
 The **Email settings** segment shows which SMTP server the app uses. For an inherited server it
-shows where it comes from and its host, port, security, user, sender address and sender name, but
-never its password. Fill in the settings to give the app its own SMTP server. To inherit again,
-click **Remove the SMTP server of this app**. This removes the app's own host, username and
-password.
+shows where it comes from and its host, port, security, sender address and sender name, but never
+its password. For the SMTP server of an organization it also shows the user. Fill in the settings to
+give the app its own SMTP server. To inherit again, click **Remove the SMTP server of this app**.
+This removes the app's own host, username and password.
 
 The system administrator can fix the SMTP server for every app of an organization or installation.
 The segment then says so, the SMTP server settings cannot be changed, and the app sends through the

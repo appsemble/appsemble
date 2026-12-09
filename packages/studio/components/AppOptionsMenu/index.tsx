@@ -1,7 +1,7 @@
 import { Button, Checkbox, useClickOutside, useToggle } from '@appsemble/react-components';
 import { type App as AppType } from '@appsemble/types';
 import { type ReactNode, useCallback, useRef } from 'react';
-import { FormattedMessage } from 'react-intl';
+import { FormattedMessage, useIntl } from 'react-intl';
 
 import styles from './index.module.css';
 import { messages } from './messages.js';
@@ -36,6 +36,7 @@ export function AppOptionsMenu({
   showExport,
   showExportResources,
 }: AppOptionsMenuProps): ReactNode {
+  const { formatMessage } = useIntl();
   const { disable, enabled: isActive, toggle } = useToggle(false);
 
   const handleMenuItemClick = useCallback(
@@ -85,6 +86,7 @@ export function AppOptionsMenu({
         <Button
           aria-controls="dropdown-menu"
           aria-haspopup="true"
+          aria-label={formatMessage(messages.options)}
           className="ml-2"
           icon="ellipsis-vertical"
           id="app-options-menu"

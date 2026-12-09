@@ -721,6 +721,28 @@ no two apps can share a bucket; when the prefix is empty, apps cannot name their
 server never creates such a bucket, and the chart's asset backups leave it out: its owner provisions
 and backs it up. Changing the bucket later does not move existing assets.
 
+### Permissions
+
+The credentials in the `s3` secret need `s3:ListBucket` on the bucket (`arn:aws:s3:::<bucket>`) and
+the other actions on its keys. With `s3.bucket` set the server uses the prefixes `apps/`, `blocks/`
+and `uploads/`; a policy scoped to prefixes must include all three.
+
+| Action                        | Used for                                                                                                                                                              |
+| ----------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `s3:GetObject`                | Serving app assets and block assets; reading the state of a resumable upload, and its file when a request uses it                                                     |
+| `s3:PutObject`                | Storing app assets and block assets; creating a resumable upload and storing its chunks (CreateMultipartUpload, UploadPart and CompleteMultipartUpload fall under it) |
+| `s3:DeleteObject`             | Deleting app assets and block assets, and finished, cancelled or expired uploads                                                                                      |
+| `s3:AbortMultipartUpload`     | Cancelling a resumable upload; aborting the multipart upload of a file whose size is not known in advance when it fails                                               |
+| `s3:ListMultipartUploadParts` | Finding how far a resumable upload got when a chunk arrives or a client resumes                                                                                       |
+| `s3:ListBucket`               | Finding expired uploads under `uploads/` in the daily cleanup; in the default layout, checking whether a bucket exists                                                |
+
+The Studio, apps and CLI send every file larger than `uploadChunkSize` as a resumable upload under
+`uploads/`, so without these actions there no such file can be uploaded. In the default layout the
+server also needs `s3:CreateBucket`, and `s3:PutBucketPolicy` when `blockAssets.publicUrl` is set.
+
+An app's own bucket (`appsemble app publish --s3-bucket`) holds no uploads, so it needs neither
+`s3:ListMultipartUploadParts` nor `s3:ListBucket`.
+
 ### Provisioning the bucket
 
 Create the bucket before installing the chart and, when `blockAssets.publicUrl` is set, allow

@@ -4,6 +4,8 @@
   "error": "Er is een fout opgetreden bij het ophalen van de gegevens.",
   "loading": "Laden",
   "moreOptions": "Meer opties",
+  "moveDown": "Omlaag verplaatsen",
+  "moveUp": "Omhoog verplaatsen",
   "noData": "Er zijn geen gegevens beschikbaar.",
   "toggleList": "Items tonen of verbergen"
 }

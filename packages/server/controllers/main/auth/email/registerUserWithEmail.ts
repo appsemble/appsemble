@@ -11,9 +11,9 @@ import { assertPasswordNotBreached } from '../../../../utils/breachedPassword.js
 import { createJWTResponse } from '../../../../utils/createJWTResponse.js';
 import { assertSlidingWindowRateLimit } from '../../../../utils/ratelimit/assertSlidingWindowRateLimit.js';
 
-const MAX_REGISTRATION_ATTEMPTS = 5;
+export const MAX_REGISTRATION_ATTEMPTS = 5;
 // 1 hour
-const MAX_REGISTRATION_ATTEMPTS_WINDOW = 60 * 60 * 1000;
+export const MAX_REGISTRATION_ATTEMPTS_WINDOW = 60 * 60 * 1000;
 const RATE_LIMIT_KEY = 'registerUserWithEmail';
 
 export async function registerUserWithEmail(ctx: Context): Promise<void> {

@@ -5,6 +5,7 @@ import { request, setTestApp } from 'axios-test-instance';
 import { compare } from 'bcrypt';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { MAX_REGISTRATION_ATTEMPTS } from './registerAppMemberWithEmail.js';
 import {
   App,
   BlockVersion,
@@ -462,7 +463,7 @@ describe('registerAppMemberWithEmail', () => {
       email: 'test@example.com',
     });
 
-    for (let attempt = 0; attempt < 5; attempt += 1) {
+    for (let attempt = 0; attempt < MAX_REGISTRATION_ATTEMPTS; attempt += 1) {
       const response = await request.post(
         `/api/apps/${app.id}/auth/email/register`,
         createFormData({

@@ -1,8 +1,10 @@
+import { randomUUID } from 'node:crypto';
+
 import { request, setTestApp } from 'axios-test-instance';
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { setArgv } from '../../../../../index.js';
-import { App, getAppDB, Organization, User } from '../../../../../models/index.js';
+import { App, getAppDB, Organization } from '../../../../../models/index.js';
 import { argv } from '../../../../../utils/argv.js';
 import { createServer } from '../../../../../utils/createServer.js';
 import { encrypt } from '../../../../../utils/crypto.js';
@@ -44,129 +46,64 @@ describe('scim users', () => {
     authorizeScim(scimToken);
   });
 
-  it.todo(
-    "should create a group if the user contains a manager ID of a group that doesn't exist yet",
-    async () => {
-      const user = await User.create({ timezone: 'Europe/Amsterdam' });
-      const { AppMember, Group } = await getAppDB(app.id);
-      const member = await AppMember.create({
-        email: 'user@example.com',
-        userId: user.id,
-        role: 'User',
-      });
+  async function setManager(appMemberId: string, managerId: string): Promise<void> {
+    const response = await request.patch(`/api/apps/${app.id}/scim/Users/${appMemberId}`, {
+      schemas: ['urn:ietf:params:scim:api:messages:2.0:PatchOp'],
+      Operations: [
+        {
+          op: 'add',
+          path: 'urn:ietf:params:scim:schemas:extension:enterprise:2.0:User:manager',
+          value: managerId,
+        },
+      ],
+    });
+    expect(response.status).toBe(200);
+  }
 
-      await request.patch(`/api/apps/${app.id}/scim/Users/${member.id}`, {
-        ScHeMaS: [
-          'urn:ietf:params:scim:schemas:core:2.0:User',
-          'urn:ietf:params:scim:schemas:extension:enterprise:2.0:User',
-        ],
-        oPeRaTiOnS: [
-          {
-            op: 'add',
-            path: 'urn:ietf:params:scim:schemas:extension:enterprise:2.0:user:manager',
-            value: 'krbs',
-          },
-        ],
-      });
+  it("should create a group if the user contains a manager ID of a group that doesn't exist yet", async () => {
+    const { AppMember, Group, GroupMember } = await getAppDB(app.id);
+    const member = await AppMember.create({ email: 'user@example.com', role: 'User' });
+    const managerId = randomUUID();
 
-      const group = await Group.findOne({ where: { name: 'krbs' } });
+    await setManager(member.id, managerId);
 
-      expect(group).toMatchObject({
-        AppId: 1,
-        annotations: null,
-        id: 1,
-        name: 'krbs',
-      });
-    },
-  );
+    const groupMembers = await GroupMember.findAll({ include: [Group] });
+    expect(groupMembers).toMatchObject([
+      { AppMemberId: member.id, Group: { name: managerId }, role: 'member' },
+    ]);
+  });
 
-  it.todo(
-    'should add member to an existing group if the user contains a manager ID of a group that already exists',
-    async () => {
-      const user1 = await User.create({ timezone: 'Europe/Amsterdam' });
-      const user2 = await User.create({ timezone: 'Europe/Amsterdam' });
-      const { AppMember, Group, GroupMember } = await getAppDB(app.id);
-      const member1 = await AppMember.create({
-        email: 'user1@example.com',
-        userId: user1.id,
-        role: 'User',
-      });
-      const member2 = await AppMember.create({
-        email: 'user2@example.com',
-        userId: user2.id,
-        role: 'User',
-      });
-      const group = await Group.create({ AppId: app.id, name: member1.id });
-      await GroupMember.create({ GroupId: group.id, AppMemberId: member1.id, role: 'manager' });
+  it('should add member to an existing group if the user contains a manager ID of a group that already exists', async () => {
+    const { AppMember, Group, GroupMember } = await getAppDB(app.id);
+    const manager = await AppMember.create({ email: 'user1@example.com', role: 'User' });
+    const member = await AppMember.create({ email: 'user2@example.com', role: 'User' });
+    const group = await Group.create({ name: manager.id });
+    await GroupMember.create({ GroupId: group.id, AppMemberId: manager.id, role: 'manager' });
 
-      await request.patch(`/api/apps/${app.id}/scim/Users/${member2.id}`, {
-        ScHeMaS: [
-          'urn:ietf:params:scim:schemas:core:2.0:User',
-          'urn:ietf:params:scim:schemas:extension:enterprise:2.0:User',
-        ],
-        oPeRaTiOnS: [
-          {
-            op: 'add',
-            path: 'urn:ietf:params:scim:schemas:extension:enterprise:2.0:user:manager',
-            value: member1.id,
-          },
-        ],
-      });
+    await setManager(member.id, manager.id);
 
-      const result = await GroupMember.findOne({
-        where: { GroupId: group.id, AppMemberId: member2.id },
-      });
+    const groupMembers = await GroupMember.findAll({
+      attributes: ['AppMemberId', 'GroupId', 'role'],
+      order: [['role', 'ASC']],
+      raw: true,
+    });
+    expect(groupMembers).toStrictEqual([
+      { AppMemberId: manager.id, GroupId: group.id, role: 'manager' },
+      { AppMemberId: member.id, GroupId: group.id, role: 'member' },
+    ]);
+  });
 
-      expect(result).toMatchObject({
-        AppMemberId: member2.id,
-        GroupId: 1,
-        role: 'Member',
-      });
-    },
-  );
+  it('should assign existing manager to new group as manager', async () => {
+    const { AppMember, Group, GroupMember } = await getAppDB(app.id);
+    const member = await AppMember.create({ email: 'user1@example.com', role: 'User' });
+    const manager = await AppMember.create({ email: 'user2@example.com', role: 'User' });
 
-  it.todo(
-    'should assign existing manager to new group as manager',
-    async () => {
-      const user1 = await User.create({ timezone: 'Europe/Amsterdam' });
-      const user2 = await User.create({ timezone: 'Europe/Amsterdam' });
-      const { AppMember, Group, GroupMember } = await getAppDB(app.id);
-      const member1 = await AppMember.create({
-        email: 'user1@example.com',
-        userId: user1.id,
-        role: 'User',
-      });
-      const member2 = await AppMember.create({
-        email: 'user2@example.com',
-        userId: user2.id,
-        role: 'User',
-      });
+    await setManager(member.id, manager.id);
 
-      await request.patch(`/api/apps/${app.id}/scim/Users/${member1.id}`, {
-        ScHeMaS: [
-          'urn:ietf:params:scim:schemas:core:2.0:User',
-          'urn:ietf:params:scim:schemas:extension:enterprise:2.0:User',
-        ],
-        oPeRaTiOnS: [
-          {
-            op: 'add',
-            path: 'urn:ietf:params:scim:schemas:extension:enterprise:2.0:user:manager',
-            value: member2.id,
-          },
-        ],
-      });
-
-      const result = await GroupMember.findOne({
-        where: { AppMemberId: member2.id },
-        include: [{ model: Group, where: { AppId: app.id } }],
-      });
-
-      expect(result).toMatchObject({
-        AppMemberId: member2.id,
-        GroupId: 1,
-        role: 'GroupMembersManager',
-      });
-    },
-    50_000,
-  );
+    const groupMembers = await GroupMember.findAll({ include: [Group], order: [['role', 'ASC']] });
+    expect(groupMembers).toMatchObject([
+      { AppMemberId: manager.id, Group: { name: manager.id }, role: 'manager' },
+      { AppMemberId: member.id, Group: { name: manager.id }, role: 'member' },
+    ]);
+  });
 });
