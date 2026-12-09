@@ -1607,6 +1607,8 @@ update dependencies:
       --set "valkey.resources.requests.memory=32Mi"
       --set "valkey.resources.limits.cpu=250m"
       --set "valkey.resources.limits.memory=128Mi"
+      --set "imapSecret=imap"
+      --set "stripeApiSecretKey=stripe-api-secret-key"
       --set "stripeWebhookSecret=stripe-webhook-secret-$CI_MERGE_REQUEST_IID"
       --set "pgbouncer.enabled=true"
       --set "backups.enabled=false"
@@ -1719,6 +1721,9 @@ staging:
       --set "ingress.annotations.nginx\.ingress\.kubernetes\.io/hsts-max-age=\"31536000\""
       --set "migrateTo=next"
       --set "oauthSecret=oauth2"
+      --set "imapSecret=imap"
+      --set "stripeApiSecretKey=stripe-api-secret-key"
+      --set "stripeWebhookSecret=stripe-webhook-secret"
       --set "skipCustomDomains=true"
       --set 'resources.deployment.requests.memory=1536Mi'
       --set 'seaweedfs.allInOne.data.size=40Gi'
@@ -1817,6 +1822,9 @@ production:
       --set "ingress.tlsSecretName=appsemble-tls"
       --set "ingress.tlsWildcardSecretName=appsemble-tls-wildcard"
       --set "oauthSecret=oauth2"
+      --set "imapSecret=imap"
+      --set "stripeApiSecretKey=stripe-api-secret-key"
+      --set "stripeWebhookSecret=stripe-webhook-secret"
       --set 'postgresSSL=false'
       --set 'seaweedfs.allInOne.data.size=50Gi'
       --set "seaweedfs.allInOne.resources.requests.cpu=250m"
