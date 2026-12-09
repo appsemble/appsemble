@@ -426,8 +426,8 @@ export async function processResourceBody(
           }
           if (typeof expires === 'object') {
             const item = Array.isArray(resource) ? resource[path[0] as number] : resource;
-            const from = item[expires.from] as string | undefined;
-            if (from != null) {
+            const from = item[expires.from];
+            if (typeof from === 'string') {
               return addMilliseconds(new Date(from), expiresDuration!);
             }
           }
