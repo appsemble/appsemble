@@ -362,7 +362,7 @@
     },
     "imapSecret": {
       "type": "string",
-      "description": "The secret to use for configuring IMAP. The secret should contain the following values: `imap-host`, `imap-port`, `imap-secure`, `imap-user`, `imap-pass`, `imap-copy-to-sent-folder`."
+      "description": "The secret to use for configuring IMAP. The secret should contain the following values: `imap-host`, `imap-port`, `imap-secure`, `imap-user`, `imap-pass`, `imap-copy-to-sent-folder`. IMAP is off when empty."
     },
     "adminApiSecret": {
       "type": "string",
@@ -845,11 +845,11 @@
     },
     "stripeApiSecretKey": {
       "type": ["string", "null"],
-      "description": "Api key used for connecting to Stripe."
+      "description": "The secret which holds the Stripe API key under the key `stripe-api-secret-key`. Stripe is off when empty."
     },
     "stripeWebhookSecret": {
       "type": ["string", "null"],
-      "description": "Secret used for authenticating incoming Stripe webhooks."
+      "description": "The secret which holds the Stripe webhook signing secret under the key `stripe-webhook-secret`."
     },
     "cronjob": {
       "type": "object",
