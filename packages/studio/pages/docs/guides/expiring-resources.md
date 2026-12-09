@@ -48,25 +48,28 @@ also be manually set by including the `$expires` property with a valid ISO 8601 
 
 ## Expiring after a date
 
-A resource can also expire a set time after a date of its own, such as the date of a booking. Set
-`after` to a time string and `from` to the name of the property that holds the date:
+A resource can also expire a set time after a date of its own, such as the date a loan is returned.
+Set `after` to a time string and `from` to the name of the property that holds the date:
 
 ```yaml validate resources-snippet
 resources:
-  booking:
+  loan:
     schema:
       type: object
       additionalProperties: false
-      required: [date]
+      required: [item]
       properties:
-        date:
+        item:
+          type: string
+        returned:
           type: string
           format: date
     expires:
-      after: 31d # a booking expires 31 days after the start of its date
-      from: date
+      after: 31d # a loan expires 31 days after the start of the day it is returned
+      from: returned
 ```
 
-The property must be a required string with format `date` or `date-time`. A date counts from its
-start in UTC, so a booking on 10 March expires at the start of 10 April. The expiry is computed
-again whenever the property is written, for example when a booking moves to another date.
+The property must be a string with format `date` or `date-time`. A date counts from its start in
+UTC, so a loan returned on 10 March expires at the start of 10 April. The property may be optional:
+a resource without a value does not expire until it gets one. The expiry is computed again whenever
+the property is written, and removing the value removes the expiry.

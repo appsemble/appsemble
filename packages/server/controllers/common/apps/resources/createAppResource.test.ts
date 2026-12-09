@@ -594,6 +594,36 @@ describe('createAppResource', () => {
     expect(response.status).toBe(400);
   });
 
+  it('should not expire a resource without the date to count expiration from', async () => {
+    await app.update({
+      definition: {
+        ...app.definition,
+        resources: {
+          ...app.definition.resources,
+          loan: {
+            expires: { after: '31d', from: 'returned' },
+            schema: {
+              type: 'object',
+              required: ['item'],
+              properties: {
+                item: { type: 'string' },
+                returned: { type: 'string', format: 'date' },
+              },
+            },
+          },
+        },
+      },
+    });
+
+    authorizeStudio();
+    const response = await request.post<ResourceType>(`/api/apps/${app.id}/resources/loan`, {
+      item: 'Drill',
+    });
+
+    expect(response.status).toBe(201);
+    expect(response.data.$expires).toBeUndefined();
+  });
+
   it('should not set resource expiration if given date has already passed', async () => {
     // 10 minutes
     vi.useRealTimers();

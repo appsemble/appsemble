@@ -1752,11 +1752,10 @@ describe('validateAppDefinition', () => {
   });
 
   it.each(['date', 'date-time'])(
-    'should allow resources to expire after a required %s property',
+    'should allow resources to expire after an optional %s property',
     async (format) => {
       const app = createTestApp();
       app.resources!.person.schema.properties = { birthday: { type: 'string', format } };
-      app.resources!.person.schema.required = ['birthday'];
       app.resources!.person.expires = { after: '30d', from: 'birthday' };
 
       const result = await validateAppDefinition(app, () => []);
@@ -1766,16 +1765,14 @@ describe('validateAppDefinition', () => {
   );
 
   it.each([
-    ['an unknown', { name: { type: 'string' } }, ['name']],
-    ['an optional', { birthday: { type: 'string', format: 'date' } }, []],
-    ['a non-date', { birthday: { type: 'string' } }, ['birthday']],
-    ['a non-string', { birthday: { type: 'integer', format: 'date' } }, ['birthday']],
+    ['an unknown', { name: { type: 'string' } }],
+    ['a non-date', { birthday: { type: 'string' } }],
+    ['a non-string', { birthday: { type: 'integer', format: 'date' } }],
   ] as const)(
     'should report resources that expire after %s property',
-    async (description, properties, required) => {
+    async (description, properties) => {
       const app = createTestApp();
       app.resources!.person.schema.properties = properties;
-      app.resources!.person.schema.required = [...required];
       app.resources!.person.expires = { after: '30d', from: 'birthday' };
 
       const result = await validateAppDefinition(app, () => []);
@@ -1783,7 +1780,7 @@ describe('validateAppDefinition', () => {
       expect(result.valid).toBe(false);
       expect(result.errors).toStrictEqual([
         new ValidationError(
-          'must be a required string property with format date or date-time',
+          'must be a string property with format date or date-time',
           'birthday',
           undefined,
           ['resources', 'person', 'expires', 'from'],

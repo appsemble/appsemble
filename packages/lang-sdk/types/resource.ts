@@ -160,8 +160,7 @@ export interface ResourceExpiry {
   after: string;
 
   /**
-   * The name of a required string property with format `date` or `date-time` to count the expiry
-   * from.
+   * The name of a string property with format `date` or `date-time` to count the expiry from.
    */
   from: string;
 }
