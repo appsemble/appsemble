@@ -415,6 +415,9 @@ describe('cleanupResourcesAndAssets', () => {
       const expires = new Date(Date.now() - 60_000);
       const referenced = await Resource.create({ type: 'owner', data: {}, expires });
       await Resource.create({ type: 'housePet', data: { ownerId: referenced.id } });
+      // The cascades of other references do not apply to a resource that is kept.
+      const wildPet = await Resource.create({ type: 'wildPet', data: { ownerId: referenced.id } });
+      const farmPet = await Resource.create({ type: 'farmPet', data: { ownerId: referenced.id } });
       const unreferenced = await Resource.create({ type: 'owner', data: {}, expires });
       const deletedPet = await Resource.create({
         type: 'housePet',
@@ -431,6 +434,11 @@ describe('cleanupResourcesAndAssets', () => {
         paranoid: false,
       });
       expect(owners.map(({ id }) => id)).toStrictEqual([referenced.id]);
+      for (const { id } of [wildPet, farmPet]) {
+        expect((await reopened.Resource.findByPk(id))?.data).toStrictEqual({
+          ownerId: referenced.id,
+        });
+      }
     });
   });
 
