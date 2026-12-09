@@ -344,6 +344,7 @@ export interface ParseQueryParams {
   $filter: string;
   $orderby: string;
   resourceDefinition: ResourceDefinition;
+  view?: string;
 }
 
 export interface GetAppResourceParams extends GetAppSubEntityParams {

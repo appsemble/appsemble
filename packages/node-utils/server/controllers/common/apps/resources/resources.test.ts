@@ -447,6 +447,7 @@ describe('createGetResourceById', () => {
   beforeEach(() => {
     mockGetApp = vi.fn();
     mockGetAppResource = vi.fn();
+    mockParseQuery = vi.fn().mockReturnValue({ where: {}, order: [] });
     mockGetAppUrl = vi.fn();
     mockGetAppMessages = vi.fn();
     mockGetAppVariables = vi.fn();
@@ -518,13 +519,18 @@ describe('createGetResourceById', () => {
           }),
         }),
         findOptions: expect.objectContaining({
-          where: expect.objectContaining({
-            id: 1,
-            type: 'mockResourceType',
-            expires: expect.objectContaining({
-              or: expect.arrayContaining([{ gt: expect.any(Date) }, null]),
-            }),
-          }),
+          where: {
+            and: [
+              {},
+              expect.objectContaining({
+                id: 1,
+                type: 'mockResourceType',
+                expires: expect.objectContaining({
+                  or: expect.arrayContaining([{ gt: expect.any(Date) }, null]),
+                }),
+              }),
+            ],
+          },
         }),
       }),
     );
@@ -589,6 +595,7 @@ describe('createGetResourceById', () => {
       getAppVariables: mockGetAppVariables as (
         params: GetAppSubEntityParams,
       ) => Promise<AppConfigEntry[]>,
+      parseQuery: mockParseQuery as (params: ParseQueryParams) => ParsedQuery,
       checkAppPermissions: mockCheckAppPermissions as (params: CheckAppPermissionsParams) => void,
       getCurrentAppMember: mockGetCurrentAppMember as (params: GetCurrentAppMemberParams) => void,
       getCurrentAppMemberSelectedGroup: mockGetCurrentAppMemberSelectedGroup as (

@@ -64,3 +64,31 @@ When making a request using this view, the response will no longer include the `
   "table": "5A"
 }
 ```
+
+A query through a view filters and sorts only on the properties the view returns unchanged, such as
+`table` above. Every property counts when the remapper of the view is `root: null`. The server
+refuses a query that filters or sorts on anything else, such as `$filter=name eq 'Jane'`, because it
+would pick out resources by what the view leaves out.
+
+A view can also have a `filter`, an
+[OData filter](filtering-queries.md#filtering-resources-from-the-appsemble-api) that every resource
+returned through the view matches. It may use any property. This view returns whole reservations,
+but only those a manager has confirmed:
+
+```yaml validate resources-snippet
+resources:
+  reservation:
+    schema:
+      type: object
+      additionalProperties: false
+      properties:
+        table:
+          type: string
+        confirmed:
+          type: boolean
+    views:
+      confirmed:
+        filter: confirmed eq true
+        remap:
+          root: null
+```

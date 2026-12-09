@@ -15,6 +15,7 @@ import {
   throwKoaError,
 } from '@appsemble/node-utils';
 import { type DefaultContext, type DefaultState, type ParameterizedContext } from 'koa';
+import { isEqual } from 'lodash-es';
 import {
   literal,
   type ModelStatic,
@@ -385,6 +386,11 @@ export function getGroupIdWhere(
 /**
  * Generate Sequelize filter objects based on ODATA filters present in the request.
  *
+ * A query through a view only selects the resources that match the view's filter, and filters
+ * and sorts only on the properties the view returns unchanged: all of them for `root: null`, or
+ * those of `object.from` entries such as `table: { prop: table }`. Otherwise it could select
+ * resources by what the view leaves out.
+ *
  * @param query The query parameters to extract the parameters from.
  * @returns An object containing the generated order and query options.
  */
@@ -393,36 +399,63 @@ export function parseQuery({
   $orderby,
   resourceDefinition,
   tableName,
+  view,
 }: Pick<QueryParams, '$filter' | '$orderby'> & {
   resourceDefinition: ResourceDefinition;
-} & { tableName: string }): {
+  tableName: string;
+  view?: string;
+}): {
   order: Order;
   query: WhereOptions;
 } {
+  const viewDefinition = view ? resourceDefinition.views?.[view] : undefined;
+  const remapper = viewDefinition?.remap as { 'object.from'?: Record<string, unknown> } | undefined;
+  const assertViewReturns = (name: string): void => {
+    // The query passes `$created` and the like as `__created__`.
+    const property = name.split('/')[0].replace(/^__(\w+)__$/, '$$$1');
+    if (
+      viewDefinition &&
+      !isEqual(remapper, { root: null }) &&
+      !isEqual(remapper?.['object.from']?.[property], { prop: property })
+    ) {
+      throw new Error(`View ${view} does not return ${property}`);
+    }
+  };
   const order = $orderby
     ? odataOrderbyToSequelize(
         $orderby
           .replaceAll(/(^|\B)\$created(\b|$)/g, '__created__')
           .replaceAll(/(^|\B)\$updated(\b|$)/g, '__updated__'),
-        renameODataWithCasting,
+        (name, type) => {
+          assertViewReturns(name);
+          return renameODataWithCasting(name, type);
+        },
         resourceDefinition,
       )
     : undefined;
-  const query = $filter
-    ? odataFilterToSequelize(
-        $filter
-          .replaceAll(/(^|\B)\$created(\b|$)/g, '__created__')
-          .replaceAll(/(^|\B)\$updated(\b|$)/g, '__updated__')
-          .replaceAll(/(^|\B)\$author\/id(\b|$)/g, '__author__')
-          .replaceAll(/(^|\B)\$group\/id(\b|$)/g, '__group__')
-          .replaceAll(/(^|\B)\$clonable(\b|$)/g, '__clonable__')
-          .replaceAll(/(^|\B)\$seed(\b|$)/g, '__seed__')
-          .replaceAll(/(^|\B)\$ephemeral(\b|$)/g, '__ephemeral__'),
-        tableName,
-        renameOData,
-        ['data'],
-      )
-    : undefined;
+  const filterToSequelize = (filter: string, rename: (name: string) => string): WhereOptions =>
+    odataFilterToSequelize(
+      filter
+        .replaceAll(/(^|\B)\$created(\b|$)/g, '__created__')
+        .replaceAll(/(^|\B)\$updated(\b|$)/g, '__updated__')
+        .replaceAll(/(^|\B)\$author\/id(\b|$)/g, '__author__')
+        .replaceAll(/(^|\B)\$group\/id(\b|$)/g, '__group__')
+        .replaceAll(/(^|\B)\$clonable(\b|$)/g, '__clonable__')
+        .replaceAll(/(^|\B)\$seed(\b|$)/g, '__seed__')
+        .replaceAll(/(^|\B)\$ephemeral(\b|$)/g, '__ephemeral__'),
+      tableName,
+      rename,
+      ['data'],
+    );
+  const filters = [
+    $filter &&
+      filterToSequelize($filter, (name) => {
+        assertViewReturns(name);
+        return renameOData(name);
+      }),
+    viewDefinition?.filter && filterToSequelize(viewDefinition.filter, renameOData),
+  ].filter(Boolean);
+  const query = filters.length > 1 ? { [Op.and]: filters } : filters[0];
 
   // @ts-expect-error 2322 null is not assignable to type (strictNullChecks)
   return { order, query };

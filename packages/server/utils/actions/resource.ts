@@ -90,9 +90,14 @@ export async function get({
       { association: 'Editor', attributes: ['id', 'name'], required: false },
     ],
     where: {
-      id: resourceId,
-      type: action.resource,
-      expires: { [Op.or]: [{ [Op.gt]: new Date() }, null] },
+      [Op.and]: [
+        parseQuery({ resourceDefinition, tableName: 'Resource', view }).query,
+        {
+          id: resourceId,
+          type: action.resource,
+          expires: { [Op.or]: [{ [Op.gt]: new Date() }, null] },
+        },
+      ],
     },
   });
 
@@ -139,7 +144,7 @@ export async function query({
 
   const resourceDefinition = getResourceDefinition(app.definition, action.resource, context, view);
 
-  const parsed = parseQuery({ ...queryParams, resourceDefinition, tableName: 'Resource' });
+  const parsed = parseQuery({ ...queryParams, resourceDefinition, tableName: 'Resource', view });
   const include = queryParams?.$select?.split?.(',').map((s) => s.trim());
 
   const resources = await Resource.findAll({

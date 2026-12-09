@@ -1975,6 +1975,80 @@ describe('queryAppResources', () => {
     `);
   });
 
+  it('should query through a view within its filter, on the properties it returns', async () => {
+    const { definition } = app;
+    await app.update({
+      definition: {
+        ...definition,
+        security: {
+          ...definition.security,
+          guest: {
+            permissions: [
+              '$resource:testResourceB:query:public',
+              '$resource:testResourceB:query:whole',
+            ],
+          },
+        },
+        resources: {
+          ...definition.resources,
+          testResourceB: {
+            ...definition.resources!.testResourceB,
+            views: {
+              public: {
+                filter: "bar ne 'c'",
+                remap: {
+                  'object.from': {
+                    id: { prop: 'id' },
+                    bar: { prop: 'bar' },
+                    $created: { prop: '$created' },
+                  },
+                },
+              },
+              whole: { filter: "bar ne 'c'", remap: { root: null } },
+            },
+          },
+        },
+      },
+    });
+    const { Resource } = await getAppDB(app.id);
+    await Resource.create({ type: 'testResourceB', data: { bar: 'a', testResourceId: 1 } });
+    await Resource.create({ type: 'testResourceB', data: { bar: 'b', testResourceId: 2 } });
+    await Resource.create({ type: 'testResourceB', data: { bar: 'c', testResourceId: 2 } });
+    const query = (params: Record<string, string>): Promise<{ status: number; data: unknown }> =>
+      request.get(`/api/apps/${app.id}/resources/testResourceB`, {
+        params: { view: 'public', ...params },
+      });
+
+    expect(await query({})).toMatchObject({ status: 200, data: [{ id: 1 }, { id: 2 }] });
+    expect(await query({ $filter: "bar eq 'a'" })).toMatchObject({
+      status: 200,
+      data: [{ id: 1, bar: 'a' }],
+    });
+    expect(await query({ $filter: "$created lt '2100-01-01T00:00:00Z'" })).toMatchObject({
+      status: 200,
+      data: [{ id: 1 }, { id: 2 }],
+    });
+    expect(await query({ $orderby: 'bar desc' })).toMatchObject({
+      status: 200,
+      data: [
+        { id: 2, bar: 'b' },
+        { id: 1, bar: 'a' },
+      ],
+    });
+    expect(await query({ view: 'whole', $filter: 'testResourceId eq 2' })).toMatchObject({
+      status: 200,
+      data: [{ id: 2, bar: 'b', testResourceId: 2 }],
+    });
+    for (const params of [
+      { $filter: 'testResourceId eq 1' },
+      { $filter: "startswith(bar,'a') and testResourceId lt 2" },
+      { $filter: "$updated lt '2100-01-01T00:00:00Z'" },
+      { $orderby: 'testResourceId desc' },
+    ] as Record<string, string>[]) {
+      expect(await query(params)).toMatchObject({ status: 400 });
+    }
+  });
+
   it('should be able to fetch a public resource', async () => {
     const { Resource } = await getAppDB(app.id);
     await Resource.create({

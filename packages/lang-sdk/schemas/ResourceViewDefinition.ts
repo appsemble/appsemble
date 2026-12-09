@@ -21,6 +21,13 @@ export const ResourceViewDefinition: OpenAPIV3.NonArraySchemaObject = {
         $ref: '#/components/schemas/RemapperDefinition',
         description: 'The modified view.',
       },
+      filter: {
+        type: 'string',
+        description: `An OData filter that every resource returned through the view matches.
+
+A query through the view may only filter and sort on properties the view returns unchanged.
+`,
+      },
     },
   },
 };

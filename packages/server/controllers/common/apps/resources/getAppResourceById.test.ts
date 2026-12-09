@@ -136,6 +136,53 @@ describe('getAppResourceById', () => {
     `);
   });
 
+  it('should not return a resource outside the filter of a view', async () => {
+    const { definition } = app;
+    await app.update({
+      definition: {
+        ...definition,
+        security: {
+          ...definition.security,
+          roles: { Reader: { permissions: ['$resource:testResourceB:get:public'] } },
+        },
+        resources: {
+          ...definition.resources,
+          testResourceB: {
+            ...definition.resources!.testResourceB,
+            views: {
+              public: { filter: "bar ne 'c'", remap: { 'object.from': { bar: { prop: 'bar' } } } },
+            },
+          },
+        },
+      },
+    });
+    const { AppMember, Resource } = await getAppDB(app.id);
+    authorizeAppMember(
+      app,
+      await AppMember.create({
+        email: user.primaryEmail,
+        userId: user.id,
+        role: 'Reader',
+        timezone: 'Europe/Amsterdam',
+      }),
+    );
+    const inside = await Resource.create({
+      type: 'testResourceB',
+      data: { bar: 'a', testResourceId: 1 },
+    });
+    const outside = await Resource.create({
+      type: 'testResourceB',
+      data: { bar: 'c', testResourceId: 3 },
+    });
+    const get = (id: number): Promise<{ status: number; data: unknown }> =>
+      request.get(`/api/apps/${app.id}/resources/testResourceB/${id}`, {
+        params: { view: 'public' },
+      });
+
+    expect(await get(inside.id)).toMatchObject({ status: 200, data: { bar: 'a' } });
+    expect(await get(outside.id)).toMatchObject({ status: 404 });
+  });
+
   it('should return 404 if the app does not exist', async () => {
     authorizeStudio();
     const response = await request.get('/api/apps/404/resources/testResource/1');

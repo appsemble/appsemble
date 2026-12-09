@@ -59,6 +59,7 @@ export function generateResourceQuery(
       // @ts-expect-error 2322 null is not assignable to type (strictNullChecks)
       resourceDefinition,
       tableName: 'Resource',
+      view: ctx.queryParams.view,
     });
   } catch (error: unknown) {
     if (error instanceof Error) {

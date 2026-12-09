@@ -9,7 +9,11 @@ import {
 } from '@appsemble/node-utils';
 import { type Context, type Middleware } from 'koa';
 
-import { appWideGroupId, getGroupIdWhere } from '../../../../utils/resources.js';
+import {
+  appWideGroupId,
+  generateResourceQuery,
+  getGroupIdWhere,
+} from '../../../../utils/resources.js';
 
 export function createGetAppResourceByIdController(options: Options): Middleware {
   return async (ctx: Context) => {
@@ -28,13 +32,22 @@ export function createGetAppResourceByIdController(options: Options): Middleware
 
     assertKoaCondition(app != null, ctx, 404, 'App not found');
 
+    const resourceDefinition = view
+      ? getResourceDefinition(app.definition, resourceType, ctx, view)
+      : undefined;
+
     const findOptions: FindOptions = {
       where: {
-        id: resourceId,
-        type: resourceType,
-        GroupId: getGroupIdWhere(selectedGroupId),
-        expires: { or: [{ gt: new Date() }, null] },
-        ...(app.demoMode ? { seed: false, ephemeral: true } : {}),
+        and: [
+          generateResourceQuery(ctx, options, resourceDefinition).where,
+          {
+            id: resourceId,
+            type: resourceType,
+            GroupId: getGroupIdWhere(selectedGroupId),
+            expires: { or: [{ gt: new Date() }, null] },
+            ...(app.demoMode ? { seed: false, ephemeral: true } : {}),
+          },
+        ],
       },
     };
 
@@ -71,13 +84,11 @@ export function createGetAppResourceByIdController(options: Options): Middleware
         ctx,
       );
 
-      const resourceDefinition = getResourceDefinition(app.definition, resourceType, ctx, view);
-
       // No ETag for view responses: the response body is a remapped projection
       // that does not uniquely identify the raw resource representation, so a
       // shared ETag across views would violate RFC 7232's representation-
       // identity requirement and confuse conditional GETs/caches.
-      ctx.body = remap(resourceDefinition.views?.[view].remap ?? null, resource, context);
+      ctx.body = remap(resourceDefinition!.views?.[view].remap ?? null, resource, context);
       return;
     }
 
