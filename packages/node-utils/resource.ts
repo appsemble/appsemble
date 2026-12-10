@@ -431,9 +431,20 @@ export async function processResourceBody(
               return knownExpires;
             }
             const from = item[expires.from];
-            return typeof from === 'string'
-              ? addMilliseconds(new Date(from), expiresDuration!)
-              : null;
+            if (typeof from !== 'string') {
+              return null;
+            }
+            const date = new Date(from);
+            if (Number.isNaN(date.getTime())) {
+              customErrors.push(
+                new ValidationError('is not a valid date', from, undefined, [
+                  ...path.slice(0, -1),
+                  expires.from,
+                ]),
+              );
+              return;
+            }
+            return addMilliseconds(date, expiresDuration!);
           }
           if (knownExpires) {
             return knownExpires;

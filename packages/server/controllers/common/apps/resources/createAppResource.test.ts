@@ -568,31 +568,32 @@ describe('createAppResource', () => {
     expect(explicit.data.$expires).toBe('1970-01-01T00:05:00.000Z');
   });
 
-  it('should reject a date to count resource expiration from that is not a string', async () => {
-    await app.update({
-      definition: {
-        ...app.definition,
-        resources: {
-          ...app.definition.resources,
-          booking: {
-            expires: { after: '30d', from: 'day' },
-            schema: {
-              type: 'object',
-              required: ['day'],
-              properties: { day: { type: 'string', format: 'date' } },
+  it.each([[{ toString: 5 }], ['1970-00-10']])(
+    'should reject %j as the date to count resource expiration from',
+    async (day) => {
+      await app.update({
+        definition: {
+          ...app.definition,
+          resources: {
+            ...app.definition.resources,
+            booking: {
+              expires: { after: '30d', from: 'day' },
+              schema: {
+                type: 'object',
+                required: ['day'],
+                properties: { day: { type: 'string', format: 'date' } },
+              },
             },
           },
         },
-      },
-    });
+      });
 
-    authorizeStudio();
-    const response = await request.post(`/api/apps/${app.id}/resources/booking`, {
-      day: { toString: 5 },
-    });
+      authorizeStudio();
+      const response = await request.post(`/api/apps/${app.id}/resources/booking`, { day });
 
-    expect(response.status).toBe(400);
-  });
+      expect(response.status).toBe(400);
+    },
+  );
 
   it('should only expire the resources that have the date to count expiration from', async () => {
     await app.update({
