@@ -588,26 +588,56 @@ describe('createAppResource', () => {
     );
     const explicit = await request.post<ResourceType>(`/api/apps/${app.id}/resources/booking`, {
       day: '1970-03-10',
-      $expires: '1970-01-01T00:05:00.000Z',
+      $expires: '2099-01-01T00:00:00.000Z',
     });
 
     expect(booking.data.$expires).toBe('1970-04-09T00:00:00.000Z');
     expect(appointment.data.$expires).toBe('1970-03-10T09:30:00.000Z');
-    expect(explicit.data.$expires).toBe('1970-01-01T00:05:00.000Z');
+    expect(explicit.data.$expires).toBe('1970-04-09T00:00:00.000Z');
   });
 
-  it('should reject a date to count resource expiration from that is not a string', async () => {
+  it.each([[{ toString: 5 }], ['1970-00-10']])(
+    'should reject %j as the date to count resource expiration from',
+    async (day) => {
+      await app.update({
+        definition: {
+          ...app.definition,
+          resources: {
+            ...app.definition.resources,
+            booking: {
+              expires: { after: '30d', from: 'day' },
+              schema: {
+                type: 'object',
+                required: ['day'],
+                properties: { day: { type: 'string', format: 'date' } },
+              },
+            },
+          },
+        },
+      });
+
+      authorizeStudio();
+      const response = await request.post(`/api/apps/${app.id}/resources/booking`, { day });
+
+      expect(response.status).toBe(400);
+    },
+  );
+
+  it('should only expire the resources that have the date to count expiration from', async () => {
     await app.update({
       definition: {
         ...app.definition,
         resources: {
           ...app.definition.resources,
-          booking: {
-            expires: { after: '30d', from: 'day' },
+          loan: {
+            expires: { after: '31d', from: 'returned' },
             schema: {
               type: 'object',
-              required: ['day'],
-              properties: { day: { type: 'string', format: 'date' } },
+              required: ['item'],
+              properties: {
+                item: { type: 'string' },
+                returned: { type: 'string', format: 'date' },
+              },
             },
           },
         },
@@ -615,11 +645,16 @@ describe('createAppResource', () => {
     });
 
     authorizeStudio();
-    const response = await request.post(`/api/apps/${app.id}/resources/booking`, {
-      day: { toString: 5 },
-    });
+    const response = await request.post<ResourceType[]>(`/api/apps/${app.id}/resources/loan`, [
+      { item: 'Drill' },
+      { item: 'Saw', returned: '1970-03-10' },
+    ]);
 
-    expect(response.status).toBe(400);
+    expect(response.status).toBe(201);
+    expect(response.data.map(({ $expires }) => $expires)).toStrictEqual([
+      undefined,
+      '1970-04-10T00:00:00.000Z',
+    ]);
   });
 
   it('should not set resource expiration if given date has already passed', async () => {

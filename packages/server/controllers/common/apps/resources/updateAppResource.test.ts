@@ -917,6 +917,85 @@ describe('updateAppResource', () => {
     expect(response.data.$expires).toBe('1970-04-19T00:00:00.000Z');
   });
 
+  it('should count $expires from the date property, not from the $expires it was read with', async () => {
+    await app.update({
+      definition: {
+        ...app.definition,
+        resources: {
+          ...app.definition.resources,
+          loan: {
+            expires: { after: '31d', from: 'returned' },
+            schema: {
+              type: 'object',
+              required: ['item'],
+              properties: {
+                item: { type: 'string' },
+                returned: { type: 'string', format: 'date' },
+              },
+            },
+          },
+        },
+      },
+    });
+
+    authorizeStudio();
+    const {
+      data: { $created, $updated, id, ...read },
+    } = await request.post<ResourceType>(`/api/apps/${app.id}/resources/loan`, {
+      item: 'Drill',
+      returned: '1970-03-10',
+    });
+
+    const moved = await request.put<ResourceType>(`/api/apps/${app.id}/resources/loan/${id}`, {
+      ...read,
+      returned: '1970-03-20',
+    });
+    const reopened = await request.put<ResourceType>(`/api/apps/${app.id}/resources/loan/${id}`, {
+      ...read,
+      returned: undefined,
+    });
+
+    expect(moved.data.$expires).toBe('1970-04-20T00:00:00.000Z');
+    expect(reopened.data.$expires).toBeUndefined();
+  });
+
+  it('should drop $expires when the date property is left out', async () => {
+    await app.update({
+      definition: {
+        ...app.definition,
+        resources: {
+          ...app.definition.resources,
+          loan: {
+            expires: { after: '31d', from: 'returned' },
+            schema: {
+              type: 'object',
+              required: ['item'],
+              properties: {
+                item: { type: 'string' },
+                returned: { type: 'string', format: 'date' },
+              },
+            },
+          },
+        },
+      },
+    });
+
+    authorizeStudio();
+    const {
+      data: { id },
+    } = await request.post<ResourceType>(`/api/apps/${app.id}/resources/loan`, {
+      item: 'Drill',
+      returned: '1970-03-10',
+    });
+
+    const response = await request.put<ResourceType>(`/api/apps/${app.id}/resources/loan/${id}`, {
+      item: 'Drill',
+    });
+
+    expect(response.status).toBe(200);
+    expect(response.data.$expires).toBeUndefined();
+  });
+
   it('should not set $expires if the date has already passed', async () => {
     // 10 minutes
     vi.useRealTimers();

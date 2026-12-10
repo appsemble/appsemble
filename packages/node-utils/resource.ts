@@ -405,6 +405,30 @@ export async function processResourceBody(
         }
 
         if (propertyName === '$expires') {
+          // The date decides the expiry, also over an `$expires` in the body: clients send back the
+          // `$expires` they read, which would keep an expiry the date no longer gives.
+          if (typeof expires === 'object') {
+            const item = Array.isArray(resource) ? resource[path[0] as number] : resource;
+            // A patch that leaves the date out keeps it, and with it the expiry.
+            if (isPatchRequest && !Object.hasOwn(item, expires.from)) {
+              return knownExpires;
+            }
+            const from = item[expires.from];
+            if (typeof from !== 'string') {
+              return null;
+            }
+            const date = new Date(from);
+            if (Number.isNaN(date.getTime())) {
+              customErrors.push(
+                new ValidationError('is not a valid date', from, undefined, [
+                  ...path.slice(0, -1),
+                  expires.from,
+                ]),
+              );
+              return;
+            }
+            return addMilliseconds(date, expiresDuration!);
+          }
           if (value !== undefined) {
             const date = parseISO(value);
 
@@ -424,17 +448,10 @@ export async function processResourceBody(
             }
             return date;
           }
-          if (typeof expires === 'object') {
-            const item = Array.isArray(resource) ? resource[path[0] as number] : resource;
-            const from = item[expires.from];
-            if (typeof from === 'string') {
-              return addMilliseconds(new Date(from), expiresDuration!);
-            }
-          }
           if (knownExpires) {
             return knownExpires;
           }
-          if (typeof expires === 'string' && expiresDuration) {
+          if (expiresDuration) {
             return addMilliseconds(new Date(), expiresDuration);
           }
         }

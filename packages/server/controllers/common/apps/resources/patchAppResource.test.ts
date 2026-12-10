@@ -672,6 +672,45 @@ describe('patchAppResource', () => {
     expect(moved.data.$expires).toBe('1970-04-19T00:00:00.000Z');
   });
 
+  it('should count $expires from the date property a patch sets and drop it when cleared', async () => {
+    await app.update({
+      definition: {
+        ...app.definition,
+        resources: {
+          ...app.definition.resources,
+          loan: {
+            expires: { after: '31d', from: 'returned' },
+            schema: {
+              type: 'object',
+              required: ['item'],
+              properties: {
+                item: { type: 'string' },
+                returned: { type: 'string', format: 'date' },
+              },
+            },
+          },
+        },
+      },
+    });
+
+    authorizeStudio();
+    const {
+      data: { id },
+    } = await request.post<ResourceType>(`/api/apps/${app.id}/resources/loan`, { item: 'Drill' });
+
+    const returned = await request.patch<ResourceType>(`/api/apps/${app.id}/resources/loan/${id}`, {
+      returned: '1970-03-10',
+    });
+    const cleared = await request.patch<ResourceType>(`/api/apps/${app.id}/resources/loan/${id}`, {
+      returned: null,
+    });
+
+    expect(returned.data.$expires).toBe('1970-04-10T00:00:00.000Z');
+    expect(cleared.status).toBe(200);
+    expect(cleared.data.returned).toBeUndefined();
+    expect(cleared.data.$expires).toBeUndefined();
+  });
+
   it('should not set $expires if the date has already passed', async () => {
     // 10 minutes
     vi.useRealTimers();
