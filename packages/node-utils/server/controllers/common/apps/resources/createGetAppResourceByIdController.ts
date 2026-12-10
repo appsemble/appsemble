@@ -9,11 +9,7 @@ import {
 } from '@appsemble/node-utils';
 import { type Context, type Middleware } from 'koa';
 
-import {
-  appWideGroupId,
-  generateResourceQuery,
-  getGroupIdWhere,
-} from '../../../../utils/resources.js';
+import { appWideGroupId, getGroupIdWhere } from '../../../../utils/resources.js';
 
 export function createGetAppResourceByIdController(options: Options): Middleware {
   return async (ctx: Context) => {
@@ -23,7 +19,7 @@ export function createGetAppResourceByIdController(options: Options): Middleware
       user: authSubject,
     } = ctx;
 
-    const { checkAppPermissions, getApp, getAppResource } = options;
+    const { checkAppPermissions, getApp, getAppResource, parseQuery } = options;
 
     const app = await getApp({
       context: ctx,
@@ -39,7 +35,9 @@ export function createGetAppResourceByIdController(options: Options): Middleware
     const findOptions: FindOptions = {
       where: {
         and: [
-          generateResourceQuery(ctx, options, resourceDefinition).where,
+          (resourceDefinition &&
+            parseQuery({ resourceDefinition, tableName: 'Resource', view }).where) ||
+            {},
           {
             id: resourceId,
             type: resourceType,

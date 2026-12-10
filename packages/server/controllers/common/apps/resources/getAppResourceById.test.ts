@@ -183,6 +183,21 @@ describe('getAppResourceById', () => {
     expect(await get(outside.id)).toMatchObject({ status: 404 });
   });
 
+  it('should not tell a caller without permission which resources match a filter', async () => {
+    const { Resource } = await getAppDB(app.id);
+    const resource = await Resource.create({
+      type: 'testResourceB',
+      data: { bar: 'secret', testResourceId: 1 },
+    });
+    const get = (filter: string): Promise<{ status: number }> =>
+      request.get(`/api/apps/${app.id}/resources/testResourceB/${resource.id}`, {
+        params: { $filter: filter },
+      });
+
+    expect(await get("bar eq 'secret'")).toMatchObject({ status: 403 });
+    expect(await get("bar eq 'other'")).toMatchObject({ status: 403 });
+  });
+
   it('should return 404 if the app does not exist', async () => {
     authorizeStudio();
     const response = await request.get('/api/apps/404/resources/testResource/1');

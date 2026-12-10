@@ -1986,6 +1986,7 @@ describe('queryAppResources', () => {
             permissions: [
               '$resource:testResourceB:query:public',
               '$resource:testResourceB:query:whole',
+              '$resource:testResourceB:query:renamed',
             ],
           },
         },
@@ -2005,6 +2006,7 @@ describe('queryAppResources', () => {
                 },
               },
               whole: { filter: "bar ne 'c'", remap: { root: null } },
+              renamed: { remap: { 'object.from': { bar: { prop: 'testResourceId' } } } },
             },
           },
         },
@@ -2038,6 +2040,11 @@ describe('queryAppResources', () => {
     expect(await query({ view: 'whole', $filter: 'testResourceId eq 2' })).toMatchObject({
       status: 200,
       data: [{ id: 2, bar: 'b', testResourceId: 2 }],
+    });
+    // A view that returns another property under the name of a hidden one does not return it.
+    expect(await query({ view: 'renamed' })).toMatchObject({ status: 200 });
+    expect(await query({ view: 'renamed', $filter: "bar eq 'a'" })).toMatchObject({
+      status: 400,
     });
     for (const params of [
       { $filter: 'testResourceId eq 1' },
