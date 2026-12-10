@@ -22,7 +22,8 @@ In the above example, a resource will be removed 36 hours after it was created, 
 otherwise specified.
 
 Once a resource has expired, the daily cleanup deletes it permanently, together with its history and
-its assets, including the asset files in storage.
+its assets, including the asset files in storage. This also applies to a resource that was deleted
+before it expired.
 
 The syntax used for `expires` supports the following units which can be combined:
 

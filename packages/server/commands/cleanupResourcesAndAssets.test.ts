@@ -243,6 +243,34 @@ describe('cleanupResourcesAndAssets', () => {
     expect(await getS3FileStats(currentFile.bucket, currentFile.key)).toMatchObject({ size: 4 });
   });
 
+  it('permanently deletes a resource that was deleted before it expired', async () => {
+    await Organization.create({ id: 'testorganization', name: 'Test Organization' });
+    const app = await App.create({
+      definition: { name: 'Test App', defaultPage: 'Test Page' },
+      vapidPublicKey: 'a',
+      vapidPrivateKey: 'b',
+      OrganizationId: 'testorganization',
+    });
+    const { Asset, Resource } = await getAppDB(app.id);
+    const deleted = await Resource.create({
+      type: 'photo',
+      data: {},
+      expires: new Date(Date.now() - 60_000),
+    });
+    const asset = await Asset.create({ ResourceId: deleted.id, ResourceType: 'photo' });
+    const { bucket, key } = getAppAssetLocation(app, asset.id);
+    await uploadS3File(bucket, key, Buffer.from('file'));
+    await deleted.destroy();
+
+    await cleanupResourcesAndAssets();
+
+    // The command closes the app database, so open it again to read the result.
+    const reopened = await getAppDB(app.id, undefined, undefined, true);
+    expect(await reopened.Resource.count({ paranoid: false })).toBe(0);
+    expect(await reopened.Asset.count({ paranoid: false })).toBe(0);
+    await expect(getS3FileStats(bucket, key)).rejects.toMatchObject({ name: 'NotFound' });
+  });
+
   it('keeps an expired resource for the next run if its files cannot be deleted', async () => {
     await Organization.create({ id: 'testorganization', name: 'Test Organization' });
     const app = await App.create({

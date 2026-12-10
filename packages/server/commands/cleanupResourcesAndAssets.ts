@@ -135,11 +135,13 @@ export async function cleanupResourcesAndAssets(): Promise<void> {
 
       logger.info(`Removed ${assetsDeletionResult} assets.`);
 
+      // Deleted resources are included, so a resource deleted earlier is not kept past its expiry.
       const resourcesToDestroy = await Resource.findAll({
         attributes: ['id', 'type'],
         where: {
           [Op.or]: [{ expires: { [Op.lt]: date } }, { ephemeral: true }],
         },
+        paranoid: false,
       });
 
       logger.info(
