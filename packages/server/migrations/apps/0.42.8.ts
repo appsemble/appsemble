@@ -7,6 +7,8 @@ export const key = '0.42.8';
  * Summary:
  * - Add column `SourceAssetId` to `Asset`, referencing the asset an image copy is derived from.
  * - Link existing derived copies (`<id>-full`, `<id><width>x<height>`) to their source asset.
+ * - Soft-delete the derived copies whose source asset no longer exists.
+ * - Soft-delete the derived copies of soft-deleted assets, with the same timestamp.
  * - Add index `assetSourceAssetIdIndex`.
  * - Add index `assetResourceIndex`.
  *
@@ -38,6 +40,33 @@ export async function up(transaction: Transaction, db: Sequelize): Promise<void>
       WHERE source.id = substring(derived.name FROM '^(.{36})(?:-full|[0-9]+x[0-9]+)$')
         AND derived.filename IS NULL
         AND derived."ResourceId" IS NULL`,
+    { transaction },
+  );
+
+  logger.info('Soft-deleting derived assets whose source asset no longer exists');
+  await db.query(
+    `UPDATE "Asset" AS derived
+      SET deleted = now()
+      WHERE derived.name ~ '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}(-full|[0-9]+x[0-9]+)$'
+        AND derived.filename IS NULL
+        AND derived."ResourceId" IS NULL
+        AND derived."SourceAssetId" IS NULL
+        AND derived.deleted IS NULL
+        AND NOT EXISTS (SELECT 1 FROM "Asset" AS source WHERE source.id = left(derived.name, 36))`,
+    { transaction },
+  );
+
+  logger.info('Soft-deleting derived assets of soft-deleted assets');
+  await db.query(
+    `WITH RECURSIVE "deletedTree" AS (
+       SELECT id, deleted FROM "Asset" WHERE deleted IS NOT NULL
+       UNION
+       SELECT copy.id, "deletedTree".deleted
+         FROM "Asset" AS copy JOIN "deletedTree" ON copy."SourceAssetId" = "deletedTree".id
+     )
+     UPDATE "Asset" SET deleted = "deletedTree".deleted
+       FROM "deletedTree"
+       WHERE "Asset".id = "deletedTree".id AND "Asset".deleted IS NULL`,
     { transaction },
   );
 

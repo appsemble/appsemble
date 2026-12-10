@@ -94,4 +94,41 @@ describe('migration 0.42.8', () => {
       [resourceAsset]: null,
     });
   });
+
+  it('soft-deletes the derived copies of deleted or missing source assets', async () => {
+    const sequelize = await getMigratedAppDB();
+    await sequelize.transaction((transaction) => down(transaction, sequelize));
+
+    const live = await insertAsset(sequelize, 'live');
+    const liveCopy = await insertAsset(sequelize, `${live}-full`);
+    const deleted = await insertAsset(sequelize, 'deleted');
+    await sequelize.query(
+      `UPDATE "Asset" SET deleted = '2026-01-02T03:04:05Z' WHERE id = :deleted`,
+      { replacements: { deleted } },
+    );
+    const deletedCopy = await insertAsset(sequelize, `${deleted}-full`);
+    const deletedCopyOfCopy = await insertAsset(sequelize, `${deletedCopy}64x64`);
+    const orphan = await insertAsset(sequelize, `${randomUUID()}120x80`);
+    const orphanCopy = await insertAsset(sequelize, `${orphan}64x64`);
+    const upload = await insertAsset(sequelize, `${randomUUID()}-full`, { filename: 'a.jpg' });
+
+    await sequelize.transaction((transaction) => up(transaction, sequelize));
+
+    const rows = await sequelize.query<{ id: string; deleted: Date | null }>(
+      'SELECT id, deleted FROM "Asset"',
+      { type: QueryTypes.SELECT },
+    );
+    expect(
+      Object.fromEntries(rows.map(({ deleted: at, id }) => [id, at?.toISOString() ?? null])),
+    ).toStrictEqual({
+      [live]: null,
+      [liveCopy]: null,
+      [deleted]: '2026-01-02T03:04:05.000Z',
+      [deletedCopy]: '2026-01-02T03:04:05.000Z',
+      [deletedCopyOfCopy]: '2026-01-02T03:04:05.000Z',
+      [orphan]: expect.any(String),
+      [orphanCopy]: expect.any(String),
+      [upload]: null,
+    });
+  });
 });
