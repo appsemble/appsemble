@@ -4,6 +4,8 @@
   "error": "Der opstod en fejl under hentning af dataene.",
   "loading": "",
   "moreOptions": "",
+  "moveDown": "",
+  "moveUp": "",
   "noData": "Der er ingen data tilgængelige.",
   "toggleList": ""
 }

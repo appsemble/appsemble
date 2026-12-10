@@ -62,6 +62,7 @@ export async function indexHandler(ctx: Context): Promise<void> {
     sentryDsn,
     sentryEnvironment,
     customDomainAppCollection: appCollectionId ? { id: appCollectionId, realHost: host } : null,
+    uploadChunkSize: argv.uploadChunkSize,
   });
   const csp = makeCSP({
     'report-uri': [reportUri ?? false],

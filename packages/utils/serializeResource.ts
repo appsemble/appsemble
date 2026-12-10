@@ -6,6 +6,10 @@ interface ResourceSchema {
   properties?: Record<string, unknown>;
 }
 
+// FormData wraps a blob that is not a file in a new file. Wrapping each blob once makes every
+// serialization of a resource send the same files, so a request sent again can reuse their uploads.
+const files = new WeakMap<Blob, File>();
+
 /**
  * Works on a resource on the client, for example passed from the form block
  *
@@ -51,7 +55,12 @@ export function serializeResource(
   const form = new FormData();
   form.set('resource', JSON.stringify(resource));
   for (const asset of assets) {
-    form.append('assets', asset);
+    let file = asset instanceof File ? asset : files.get(asset);
+    if (!file) {
+      file = new File([asset], 'blob', { type: asset.type });
+      files.set(asset, file);
+    }
+    form.append('assets', file);
   }
   return form;
 }

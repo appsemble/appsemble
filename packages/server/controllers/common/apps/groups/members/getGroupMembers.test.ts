@@ -13,7 +13,11 @@ import {
 } from '../../../../../models/index.js';
 import { setArgv } from '../../../../../utils/argv.js';
 import { createServer } from '../../../../../utils/createServer.js';
-import { authorizeStudio, createTestUser } from '../../../../../utils/test/authorization.js';
+import {
+  authorizeAppMember,
+  authorizeStudio,
+  createTestUser,
+} from '../../../../../utils/test/authorization.js';
 
 let organization: Organization;
 let app: App;
@@ -142,5 +146,24 @@ describe('getGroupMembers', () => {
       status: 404,
       data: { message: 'Group not found.' },
     });
+  });
+
+  it('should not allow a manager of one group to list the members of another group', async () => {
+    const { AppMember, Group, GroupMember } = await getAppDB(app.id);
+    const groupA = await Group.create({ name: 'A' });
+    const groupB = await Group.create({ name: 'B' });
+    const groupManager = await AppMember.create({ email: 'manager@example.com', role: 'Reader' });
+    await GroupMember.create({
+      AppMemberId: groupManager.id,
+      GroupId: groupA.id,
+      role: PredefinedAppRole.GroupMembersManager,
+    });
+    authorizeAppMember(app, groupManager);
+
+    const response = await request.get(
+      `/api/apps/${app.id}/groups/${groupB.id}/members?selectedGroupId=${groupA.id}`,
+    );
+
+    expect(response.status).toBe(403);
   });
 });

@@ -7,6 +7,7 @@ import { Redis } from 'ioredis';
 import type Koa from 'koa';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
+import { MAX_REGISTRATION_ATTEMPTS } from './registerUserWithEmail.js';
 import { EmailAuthorization, User } from '../../../../models/index.js';
 import { setArgv, updateArgv } from '../../../../utils/argv.js';
 import { createServer } from '../../../../utils/createServer.js';
@@ -274,7 +275,7 @@ describe('registerUserWithEmail', () => {
 
     const data = { email: 'test@example.com', password: 'password', timezone: 'Europe/Amsterdam' };
     expect((await request.post('/api/auth/email/register', data)).status).toBe(201);
-    for (let attempt = 0; attempt < 5; attempt += 1) {
+    for (let attempt = 0; attempt < MAX_REGISTRATION_ATTEMPTS; attempt += 1) {
       expect((await request.post('/api/auth/email/register', data)).status).toBe(409);
     }
     client.disconnect();

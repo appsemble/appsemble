@@ -15,6 +15,7 @@ import {
   type AssetOwner,
   deleteAppAssetObjects,
   getCompressedFileMeta,
+  getDereferencedAssetIds,
   getRemapperContext,
   getResourceDefinition,
   logger,
@@ -269,8 +270,9 @@ export async function update({
   if (!resource) {
     throw new Error('Resource not found');
   }
-  const { getAppAssets } = options;
+  const { getAppAssets, getCurrentAppMember } = options;
   const appAssets = await getAppAssets({ context, app: app.toJSON() });
+  const appMember = await getCurrentAppMember({ context, app: app.toJSON() });
 
   const [updatedResource, preparedAssets, deletedAssetIds] = await processResourceBody(
     context,
@@ -313,8 +315,12 @@ export async function update({
 
       const oldData = lockedResource.data;
       const previousEditorId = lockedResource.EditorId;
+      const previousUpdated = lockedResource.updated;
       const promises: Promise<unknown>[] = [
-        lockedResource.update({ data, clonable, expires }, { transaction }),
+        lockedResource.update(
+          { data, clonable, expires, EditorId: appMember?.sub ?? null },
+          { transaction },
+        ),
       ];
 
       if (preparedAssets.length) {
@@ -338,6 +344,7 @@ export async function update({
               ResourceId: lockedResource.id,
               ResourceType: action.resource,
               AppMemberId: previousEditorId,
+              created: previousUpdated,
               data: definition.history === true || definition.history.data ? oldData : undefined,
             },
             { transaction },
@@ -418,8 +425,9 @@ export async function patch({
     throw new Error('Resource not found');
   }
 
-  const { getAppAssets } = options;
+  const { getAppAssets, getCurrentAppMember } = options;
   const appAssets = await getAppAssets({ context, app: app.toJSON() });
+  const appMember = await getCurrentAppMember({ context, app: app.toJSON() });
 
   const [patchedResource, preparedAssets, deletedAssetIds] = await processResourceBody(
     context,
@@ -439,7 +447,7 @@ export async function patch({
     ...data
   } = patchedResource as Record<string, unknown>;
 
-  const shouldDeleteDereferencedAssets = !definition.history && deletedAssetIds.length > 0;
+  let dereferencedAssetIds: string[] = [];
   let uploadedAssetIds: string[] = [];
 
   let patchedResourceModel: ResourceGlobal | undefined;
@@ -463,8 +471,12 @@ export async function patch({
       const oldData = lockedResource.data;
       const patchedData = { ...oldData, ...data };
       const previousEditorId = lockedResource.EditorId;
+      const previousUpdated = lockedResource.updated;
       const promises: Promise<unknown>[] = [
-        lockedResource.update({ data: patchedData, clonable, expires }, { transaction }),
+        lockedResource.update(
+          { data: patchedData, clonable, expires, EditorId: appMember?.sub ?? null },
+          { transaction },
+        ),
       ];
 
       if (preparedAssets.length) {
@@ -488,13 +500,21 @@ export async function patch({
               ResourceId: lockedResource.id,
               ResourceType: action.resource,
               AppMemberId: previousEditorId,
+              created: previousUpdated,
               data: definition.history === true || definition.history.data ? oldData : undefined,
             },
             { transaction },
           ),
         );
-      } else if (shouldDeleteDereferencedAssets) {
-        promises.push(Asset.destroy({ where: { id: deletedAssetIds }, transaction }));
+      } else {
+        // Assets of properties the patch leaves out stay referenced.
+        dereferencedAssetIds = getDereferencedAssetIds(
+          appAssets.filter((asset) => deletedAssetIds.includes(asset.id)),
+          patchedData,
+        );
+        if (dereferencedAssetIds.length) {
+          promises.push(Asset.destroy({ where: { id: dereferencedAssetIds }, transaction }));
+        }
       }
 
       await Promise.all(promises);
@@ -508,8 +528,8 @@ export async function patch({
     throw error;
   }
 
-  if (shouldDeleteDereferencedAssets) {
-    await resourceCleanup.deleteDereferencedS3Assets(app, deletedAssetIds);
+  if (dereferencedAssetIds.length) {
+    await resourceCleanup.deleteDereferencedS3Assets(app, dereferencedAssetIds);
   }
 
   return addResourceEtag(patchedResourceModel!.toJSON());

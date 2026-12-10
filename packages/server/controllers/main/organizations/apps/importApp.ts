@@ -1,19 +1,23 @@
 import { randomUUID } from 'node:crypto';
-import { createReadStream, createWriteStream, existsSync, mkdirSync } from 'node:fs';
-import { stat, writeFile } from 'node:fs/promises';
+import { createReadStream, createWriteStream } from 'node:fs';
+import { mkdtemp, rm, stat, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { basename, dirname, join } from 'node:path';
+import { Readable } from 'node:stream';
+import { buffer, text } from 'node:stream/consumers';
 import { pipeline } from 'node:stream/promises';
 
 import { AppValidator, validateAppDefinition } from '@appsemble/lang-sdk';
 import {
   assertKoaCondition,
+  deleteAppAssetObjects,
   getAppAssetLocation,
   getSupportedLanguages,
   handleValidatorResult,
   hashFile,
   replaceAssetFunctions,
   type TempFile,
+  throwKoaError,
   uploadS3File,
 } from '@appsemble/node-utils';
 import {
@@ -51,10 +55,39 @@ import { syncAppDefinitionIndexes } from '../../../../utils/appDefinitionIndexes
 import { processHooks, processReferenceHooks } from '../../../../utils/resource.js';
 import { assertResourceUniqueConstraintSchemaValues } from '../../../../utils/resourceUniqueIndexes.js';
 
+const maxUnpackedSize = 256 * 2 ** 20;
+const maxAssetSize = 2 ** 30;
+
+/**
+ * Create a function that unpacks zip entries, refusing them with 413 once they unpack to more
+ * bytes together than the limit allows.
+ *
+ * @param ctx The Koa context of the import request.
+ * @param limit The number of bytes the entries may unpack to together.
+ * @returns A function that unpacks a zip entry into chunks.
+ */
+function createUnpacker(
+  ctx: Context,
+  limit: number,
+): (entry: JSZip.JSZipObject) => AsyncGenerator<Buffer> {
+  let remaining = limit;
+  return async function* unpack(entry) {
+    for await (const chunk of new Readable().wrap(entry.nodeStream())) {
+      remaining -= chunk.length;
+      assertKoaCondition(
+        remaining >= 0,
+        ctx,
+        413,
+        `Unpacking the zip exceeds the limit of ${limit / 2 ** 20} MB`,
+      );
+      yield chunk;
+    }
+  };
+}
+
 export async function importApp(ctx: Context): Promise<void> {
   const {
     pathParams: { organizationId },
-    request: { body: importFile },
   } = ctx;
 
   await checkUserOrganizationPermissions({
@@ -62,10 +95,15 @@ export async function importApp(ctx: Context): Promise<void> {
     organizationId,
     requiredPermissions: [OrganizationPermission.CreateApps],
   });
+  // The body parser skips this operation, so the zip is only buffered for permitted users.
+  const importFile = await buffer(ctx.req);
 
   let result: Partial<App> = {};
+  const unpack = createUnpacker(ctx, maxUnpackedSize);
   // TODO: assert that some file/folder structure is present in the zip file
-  const zip = await JSZip.loadAsync(importFile);
+  const zip = await JSZip.loadAsync(importFile).catch(() =>
+    throwKoaError(ctx, 400, 'The imported file is not a valid zip file'),
+  );
   try {
     const definitionFile = zip.file('app-definition.yaml');
     assertKoaCondition(
@@ -75,7 +113,7 @@ export async function importApp(ctx: Context): Promise<void> {
       'app-definition.yaml file not found in the zip file',
     );
 
-    const yaml = await definitionFile.async('text');
+    const yaml = await text(unpack(definitionFile));
     const theme = zip.folder('theme');
     const definition = parse(yaml, { maxAliasCount: 10_000 });
 
@@ -98,13 +136,14 @@ export async function importApp(ctx: Context): Promise<void> {
     for (const json of i18nFolder) {
       messagesByLanguage.set(
         normalizeLocale(basename(json.name, '.json')),
-        JSON.parse(await json.async('text')),
+        JSON.parse(await text(unpack(json))),
       );
     }
     assertMessageSlugs(ctx, definition, messagesByLanguage, messagesByLanguage.keys());
 
     const path = normalize(definition.name);
-    const icon = await zip.file('icon.png')?.async('nodebuffer');
+    const iconFile = zip.file('icon.png');
+    const icon = iconFile ? await buffer(unpack(iconFile)) : undefined;
     const keys = webpush.generateVAPIDKeys();
     result = {
       definition,
@@ -125,17 +164,19 @@ export async function importApp(ctx: Context): Promise<void> {
     await setAppPath(ctx, result, path);
     const coreStyleFile = theme?.file('core/index.css');
     if (coreStyleFile) {
-      const coreStyle = await coreStyleFile.async('text');
+      const coreStyle = await text(unpack(coreStyleFile));
       result.coreStyle = validateStyle(coreStyle);
     }
     const sharedStyleFile = theme?.file('shared/index.css');
     if (sharedStyleFile) {
-      const sharedStyle = await sharedStyleFile.async('text');
+      const sharedStyle = await text(unpack(sharedStyleFile));
       result.sharedStyle = validateStyle(sharedStyle);
     }
 
     let rec: App;
     let record: App | undefined;
+    const uploadsPath = await mkdtemp(join(tmpdir(), 'app-import-'));
+    const uploadedAssetIds: string[] = [];
     try {
       await transactional(async (transaction) => {
         record = await App.create(result);
@@ -191,7 +232,7 @@ export async function importApp(ctx: Context): Promise<void> {
           for (const file of resourcesFolder) {
             const [, resourceJsonName] = file.name.split('/');
             const [resourceType] = resourceJsonName.split('.');
-            const resourcesText = await file.async('text');
+            const resourcesText = await text(unpack(file));
             const resources = JSON.parse(resourcesText);
             const resourceDefinition = record!.definition.resources?.[resourceType];
 
@@ -237,21 +278,27 @@ export async function importApp(ctx: Context): Promise<void> {
               const { name } = jsZipObject;
 
               const tempPath = join(tmpdir(), `${Date.now()}-${randomUUID()}`);
-              const fileWriteStream = createWriteStream(tempPath);
-              await pipeline(jsZipObject.nodeStream(), fileWriteStream);
-              const stats = await stat(tempPath);
+              try {
+                const fileWriteStream = createWriteStream(tempPath);
+                // Assets stream to disk, so each one has its own limit.
+                await pipeline(createUnpacker(ctx, maxAssetSize)(jsZipObject), fileWriteStream);
+                const stats = await stat(tempPath);
 
-              const asset = await Asset.create(
-                {
-                  filename: name,
-                  mime: lookup(name),
-                  sha256: await hashFile(tempPath),
-                },
-                { transaction: appTransaction },
-              );
+                const asset = await Asset.create(
+                  {
+                    filename: name,
+                    mime: lookup(name),
+                    sha256: await hashFile(tempPath),
+                  },
+                  { transaction: appTransaction },
+                );
 
-              const { bucket, key } = getAppAssetLocation({ id: appId }, asset.id);
-              await uploadS3File(bucket, key, createReadStream(tempPath), stats.size);
+                const { bucket, key } = getAppAssetLocation({ id: appId }, asset.id);
+                await uploadS3File(bucket, key, createReadStream(tempPath), stats.size);
+                uploadedAssetIds.push(asset.id);
+              } finally {
+                await rm(tempPath, { force: true });
+              }
             }
           }
 
@@ -268,7 +315,7 @@ export async function importApp(ctx: Context): Promise<void> {
                 where: { name: blockName, organizationId: orgName },
               });
               assertKoaCondition(blockVersion != null, ctx, 404, 'Block not found');
-              const style = validateStyle(await block.async('text'));
+              const style = validateStyle(await text(unpack(block)));
               await AppBlockStyle.create(
                 {
                   style: replaceAssetFunctions(style, appId, argv.host),
@@ -287,7 +334,7 @@ export async function importApp(ctx: Context): Promise<void> {
           ?.filter((filename) => !['.DS_Store'].includes(filename)) ?? []) {
           if (!jsZipObject.dir) {
             const { name } = jsZipObject;
-            const contents = await jsZipObject.async('nodebuffer');
+            const contents = await buffer(unpack(jsZipObject));
 
             const screenshotDirectoryPath = dirname(name);
             const screenshotDirectoryName = basename(screenshotDirectoryPath);
@@ -297,17 +344,7 @@ export async function importApp(ctx: Context): Promise<void> {
               ? normalizedScreenshotDirectoryName
               : 'unspecified';
 
-            const uploadsPath = join(tmpdir(), 'screenshots');
-            if (!existsSync(uploadsPath)) {
-              mkdirSync(uploadsPath);
-            }
-
-            const languagePath = join(uploadsPath, language);
-            if (!existsSync(languagePath)) {
-              mkdirSync(languagePath);
-            }
-
-            const screenshotPath = join(languagePath, basename(name));
+            const screenshotPath = join(uploadsPath, randomUUID());
             await writeFile(screenshotPath, contents);
 
             screenshots.push({
@@ -325,14 +362,9 @@ export async function importApp(ctx: Context): Promise<void> {
           (filename) => filename.toLowerCase().startsWith('readme') && filename.endsWith('md'),
         )) {
           const { name } = jsZipObject;
-          const contents = await jsZipObject.async('nodebuffer');
+          const contents = await buffer(unpack(jsZipObject));
 
-          const uploadsPath = join(tmpdir(), 'readmes');
-          if (!existsSync(uploadsPath)) {
-            mkdirSync(uploadsPath);
-          }
-
-          const readmePath = join(uploadsPath, basename(name));
+          const readmePath = join(uploadsPath, randomUUID());
           await writeFile(readmePath, contents);
 
           readmeFiles.push({
@@ -347,9 +379,12 @@ export async function importApp(ctx: Context): Promise<void> {
     } catch (error: unknown) {
       if (record) {
         await App.destroy({ where: { id: record.id }, force: true, individualHooks: true });
+        await deleteAppAssetObjects({ id: record.id }, uploadedAssetIds);
       }
 
       throw error;
+    } finally {
+      await rm(uploadsPath, { force: true, recursive: true });
     }
     ctx.body = rec.toJSON();
     ctx.status = 201;

@@ -2,9 +2,16 @@ import { readFixture } from '@appsemble/node-utils';
 import { PredefinedOrganizationRole } from '@appsemble/types';
 import { request, setTestApp } from 'axios-test-instance';
 import type Koa from 'koa';
-import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeAll, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 
-import { App, getAppDB, Organization, OrganizationMember, User } from '../../../../models/index.js';
+import {
+  App,
+  AppEmailQuotaLog,
+  getAppDB,
+  Organization,
+  OrganizationMember,
+  User,
+} from '../../../../models/index.js';
 import { setArgv } from '../../../../utils/argv.js';
 import { createServer } from '../../../../utils/createServer.js';
 import { authorizeStudio, createTestUser } from '../../../../utils/test/authorization.js';
@@ -88,12 +95,25 @@ describe('resendAppInvite', () => {
       app: expect.objectContaining({
         OrganizationId: app.OrganizationId,
         emailName: app.emailName,
-        emailPort: app.emailPort,
-        emailHost: app.emailHost,
-        emailPassword: app.emailPassword,
-        emailUser: app.emailUser,
       }),
     });
+  });
+
+  it('should count a resent invitation against the email quota of the app', async () => {
+    setArgv({ host: 'http://localhost', secret: 'test', enableAppEmailQuota: true });
+    onTestFinished(() => {
+      setArgv({ host: 'http://localhost', secret: 'test' });
+    });
+    const { AppInvite } = await getAppDB(app.id);
+    await AppInvite.create({ email: 'test@example.com', key: 'test-key', roles: ['User'] });
+
+    authorizeStudio();
+    const response = await request.post(`/api/apps/${app.id}/invites/resend`, {
+      email: 'test@example.com',
+    });
+
+    expect(response.status).toBe(204);
+    expect(await AppEmailQuotaLog.count({ where: { AppId: app.id } })).toBe(1);
   });
 
   it('should resend an invitation with the default app language if present', async () => {
@@ -128,10 +148,6 @@ describe('resendAppInvite', () => {
       app: expect.objectContaining({
         OrganizationId: app.OrganizationId,
         emailName: app.emailName,
-        emailPort: app.emailPort,
-        emailHost: app.emailHost,
-        emailPassword: app.emailPassword,
-        emailUser: app.emailUser,
       }),
     });
   });
@@ -175,10 +191,6 @@ describe('resendAppInvite', () => {
       app: expect.objectContaining({
         OrganizationId: app.OrganizationId,
         emailName: app.emailName,
-        emailPort: app.emailPort,
-        emailHost: app.emailHost,
-        emailPassword: app.emailPassword,
-        emailUser: app.emailUser,
       }),
     });
   });
@@ -224,10 +236,6 @@ describe('resendAppInvite', () => {
       app: expect.objectContaining({
         OrganizationId: app.OrganizationId,
         emailName: app.emailName,
-        emailPort: app.emailPort,
-        emailHost: app.emailHost,
-        emailPassword: app.emailPassword,
-        emailUser: app.emailUser,
       }),
     });
   });

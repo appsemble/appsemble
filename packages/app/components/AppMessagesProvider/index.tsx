@@ -101,6 +101,9 @@ export function AppMessagesProvider({ children }: IntlMessagesProviderProps): VN
     axios
       .get<AppMessages>(`${apiUrl}/api/apps/${appId}/messages/${lang}`)
       .then(({ data }) => {
+        if (!data.messages) {
+          throw new Error('The messages response contains no messages');
+        }
         if (active) {
           setMessages(data.messages);
           setMessagesLanguage(lang);

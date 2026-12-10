@@ -9,7 +9,13 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { AppRoutes } from '../index.js';
 
 vi.hoisted(() => {
-  window.settings = { enableRegistration: true, logins: [], sentryDsn: '', sentryEnvironment: '' };
+  window.settings = {
+    enableRegistration: true,
+    logins: [],
+    sentryDsn: '',
+    sentryEnvironment: '',
+    uploadChunkSize: 8 * 1024 * 1024,
+  };
 });
 vi.mock('../../../../components/UserProvider/index.js', () => ({
   useUser: () => ({ organizations: [{ id: 'org', roles: ['Owner'] }], userInfo: {} }),
@@ -42,14 +48,19 @@ const responses: Record<string, unknown> = {
       authorizationUrl: 'https://sso.example/authorize',
       tokenUrl: 'https://sso.example/token',
       clientId: 'client',
-      clientSecret: '',
       icon: 'key',
       scope: 'openid',
       incomplete: true,
     },
   ],
+  'get /api/apps/1/database': {
+    source: 'server',
+    host: 'postgresql.example.com',
+    port: 5432,
+    name: 'app-1',
+  },
   'get /api/apps/1/secrets/saml': [],
-  'get /api/apps/1/secrets/scim': { enabled: true },
+  'get /api/apps/1/secrets/scim': { enabled: true, incomplete: true },
 };
 
 const changes: Record<string, string> = {

@@ -37,10 +37,10 @@ import {
   setAppPath,
 } from '../../../utils/app.js';
 import { argv } from '../../../utils/argv.js';
+import { resolveOrganizationAppSetting } from '../../../utils/appSettings.js';
 import { checkUserOrganizationPermissions } from '../../../utils/authorization.js';
 import { getBlockVersions } from '../../../utils/block.js';
 import { checkAppLimit } from '../../../utils/checkAppLimit.js';
-import { encrypt } from '../../../utils/crypto.js';
 import { syncAppDefinitionIndexes } from '../../../utils/appDefinitionIndexes.js';
 import { isValidSentryDsn } from '../../../utils/sentry.js';
 import { createAppBuildManifest } from '../../../utils/appBuildManifest.js';
@@ -53,11 +53,6 @@ export async function createApp(ctx: Context): Promise<void> {
         controllerCode,
         controllerImplementations,
         coreStyle,
-        dbHost,
-        dbName,
-        dbPassword,
-        dbPort,
-        dbUser,
         demoMode,
         domain,
         googleAnalyticsID,
@@ -140,6 +135,15 @@ export async function createApp(ctx: Context): Promise<void> {
       assertKoaCondition(isValidSentryDsn(sentryDsn), ctx, 400, 'Invalid Sentry DSN');
     }
 
+    if (sentryDsn || sentryEnvironment) {
+      assertKoaCondition(
+        !(await resolveOrganizationAppSetting('sentry', OrganizationId))?.locked,
+        ctx,
+        403,
+        'The Sentry DSN of this app is fixed by the system administrator',
+      );
+    }
+
     const path = normalize(definition.name);
     const keys = webpush.generateVAPIDKeys();
 
@@ -169,27 +173,11 @@ export async function createApp(ctx: Context): Promise<void> {
       controllerImplementations,
       displayAppMemberName: false,
       displayInstallationPrompt: false,
-      dbName,
-      dbHost,
-      dbPort,
-      dbUser,
       s3Bucket,
       supportedLanguages: supportedLanguagesArray.length
         ? supportedLanguagesArray
         : [definition.defaultLanguage ?? defaultLocale],
     };
-
-    if (dbPassword) {
-      if (!argv.aesSecret && process.env.NODE_ENV === 'production') {
-        throw new AppsembleError(
-          'Missing aes secret env variable. This is insecure and should be allowed only in development!',
-        );
-      }
-      result.dbPassword = encrypt(
-        dbPassword,
-        argv.aesSecret || 'Local Appsemble development AES secret',
-      );
-    }
 
     if (password) {
       result.password = await hashAppPassword(ctx, password);

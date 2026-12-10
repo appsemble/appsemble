@@ -9,7 +9,6 @@ import { checkAuthSubjectAppPermissions } from '../../../../utils/authorization.
 export async function updateAppMemberRole(ctx: Context): Promise<void> {
   const {
     pathParams: { appId, appMemberId },
-    queryParams: { selectedGroupId },
     request: {
       body: { roles },
     },
@@ -48,7 +47,6 @@ export async function updateAppMemberRole(ctx: Context): Promise<void> {
     context: ctx,
     appId,
     requiredPermissions: [AppPermission.UpdateAppMemberRoles],
-    groupId: selectedGroupId,
   });
 
   const updatedAppMember = await appMember.update({ roles: normalizedRoles });

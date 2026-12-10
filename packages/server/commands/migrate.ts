@@ -5,7 +5,7 @@ import { type Argv } from 'yargs';
 
 import { databaseBuilder } from './builder/database.js';
 import { migrations } from '../migrations/main/index.js';
-import { App, closeAppDB, getAppDB, initDB } from '../models/index.js';
+import { App, closeAppDB, getAppDB, initDB, Meta } from '../models/index.js';
 import { argv } from '../utils/argv.js';
 import { getDirectPostgresConnection } from '../utils/database.js';
 import { syncAppDefinitionIndexes } from '../utils/appDefinitionIndexes.js';
@@ -88,8 +88,17 @@ export async function handler(): Promise<void> {
     logger.warn('Features related to file uploads will not work correctly!');
   }
 
-  await migrate(db, migrateTo, migrations);
-  await migrateAppDatabases(db);
+  // A downgrade migrates the app databases first, because the server reaches them through columns
+  // of the main database which its down migrations may remove.
+  const current =
+    (await db.getQueryInterface().tableExists('Meta')) && (await Meta.findOne())?.version;
+  if (current && migrateTo !== 'next' && semver.lt(migrateTo, current)) {
+    await migrateAppDatabases(db);
+    await migrate(db, migrateTo, migrations);
+  } else {
+    await migrate(db, migrateTo, migrations);
+    await migrateAppDatabases(db);
+  }
   await db.close();
   process.exit();
 }

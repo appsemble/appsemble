@@ -65,7 +65,7 @@ export function builder(yargs: Argv): Argv {
       required: true,
     })
     .option('sentry-allowed-domains', {
-      desc: 'Domains for apps where Sentry integration should be injected if Sentry is configured. Comma separated domains and wildcards are allowed.',
+      desc: 'Domains on which Studio, and apps that use the server value of their Sentry DSN, report to Sentry. Comma separated domains and wildcards are allowed.',
       default: '*',
     })
     .option('disable-registration', {
@@ -139,6 +139,16 @@ export function builder(yargs: Argv): Argv {
       desc: 'The default security contact email for reporting security vulnerabilities.',
       default: 'security@appsemble.com',
     })
+    .option('upload-chunk-size', {
+      desc: 'The size in bytes of the chunks in which clients send large files, and of the parts in which the server stages them in S3.',
+      type: 'number',
+      default: 8 * 1024 * 1024,
+    })
+    .option('upload-max-size', {
+      desc: 'The largest file in bytes a client may send in chunks.',
+      type: 'number',
+      default: 1024 * 1024 * 1024,
+    })
     .option('valkey-host', {
       desc: 'The host of the Valkey server. If not specified, Valkey features will be disabled.',
     })
@@ -207,6 +217,14 @@ export async function handler({ webpackConfigs }: AdditionalArguments = {}): Pro
   app.on('error', (err, ctx: Context) => {
     if (err.expose) {
       // It is thrown by `ctx.throw()` or `ctx.assert()`.
+      return;
+    }
+    if (
+      err.headerSent &&
+      (err.code === 'ERR_STREAM_PREMATURE_CLOSE' ||
+        (err.syscall && ['ECONNRESET', 'EPIPE'].includes(err.code)))
+    ) {
+      // The client closed the connection while the response was being sent.
       return;
     }
     logger.error(err);

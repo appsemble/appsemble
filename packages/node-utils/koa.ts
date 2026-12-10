@@ -1,10 +1,19 @@
 import { convertToCsv } from '@appsemble/utils';
 import { type Context } from 'koa';
-import { bufferParser, jsonParser, bodyParser as koaBodyParser } from 'koas-body-parser';
+import { bodyParser as koaBodyParser } from 'koas-body-parser';
 import { type Plugin } from 'koas-core';
 import { serializer as koaSerializer } from 'koas-serializer';
 
-import { csvParser, streamParser, xWwwFormUrlencodedParser } from './parsers.js';
+import {
+  bufferParser,
+  createStreamParser,
+  csvParser,
+  jsonParser,
+  removeTempFiles,
+  textParser,
+  type UploadResolver,
+  xWwwFormUrlencodedParser,
+} from './parsers.js';
 
 function serializer(): Plugin {
   return koaSerializer({
@@ -17,17 +26,36 @@ function serializer(): Plugin {
   });
 }
 
-function bodyParser(): Plugin {
-  return koaBodyParser({
-    ignore: ['acceptPayment', 'acceptAppPayment'],
+interface BodyParserOptions {
+  /**
+   * Resolves the ID of a finished upload, sent in place of a file part.
+   */
+  resolveUpload?: UploadResolver;
+}
+
+function bodyParser({ resolveUpload }: BodyParserOptions = {}): Plugin {
+  const plugin = koaBodyParser({
+    ignore: ['acceptPayment', 'acceptAppPayment', 'importApp'],
     parsers: {
+      'application/json': jsonParser,
       'application/scim+json': jsonParser,
       'application/x-www-form-urlencoded': xWwwFormUrlencodedParser,
       'text/csv': csvParser,
-      'multipart/form-data': streamParser,
+      'multipart/form-data': createStreamParser(resolveUpload),
+      'text/plain': textParser,
       '*/*': bufferParser,
     },
   });
+  return (options) => {
+    const middleware = plugin(options);
+    return async (ctx, next) => {
+      try {
+        await middleware(ctx, next);
+      } finally {
+        await removeTempFiles(ctx);
+      }
+    };
+  };
 }
 
 export { bodyParser, serializer };

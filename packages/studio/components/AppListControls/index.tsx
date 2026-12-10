@@ -127,6 +127,7 @@ export function AppListControls({
                   <Button
                     aria-controls="dropdown-trigger"
                     aria-haspopup="true"
+                    aria-label={formatMessage(messages.options)}
                     icon={isActive ? 'chevron-up' : 'chevron-down'}
                     onClick={toggle}
                   />

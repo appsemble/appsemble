@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { reencryptSecrets } from './reencryptSecrets.js';
 import {
   App,
+  DeploymentAppSetting,
   getAppDB,
   Organization,
   OrganizationSso,
@@ -20,6 +21,22 @@ describe('reencryptSecrets', () => {
     await Organization.create({
       id: 'testorganization',
       name: 'Test Organization',
+    });
+  });
+
+  it('keeps the SMTP password of an organization usable after key rotation', async () => {
+    const setting = await DeploymentAppSetting.create({
+      OrganizationId: 'testorganization',
+      group: 'email',
+      value: { host: 'smtp.example.com', port: 587, secure: false, user: 'apps@example.com' },
+      secrets: encrypt(JSON.stringify({ password: 'smtp-password' }), OLD_AES_SECRET),
+    });
+
+    await reencryptSecrets({ oldAesSecret: OLD_AES_SECRET, newAesSecret: NEW_AES_SECRET });
+    await setting.reload();
+
+    expect(JSON.parse(decrypt(setting.secrets!, NEW_AES_SECRET))).toStrictEqual({
+      password: 'smtp-password',
     });
   });
 

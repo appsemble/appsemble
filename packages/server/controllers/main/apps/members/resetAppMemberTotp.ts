@@ -15,17 +15,7 @@ export async function resetAppMemberTotp(ctx: Context): Promise<void> {
   } = ctx;
 
   const app = await App.findByPk(appId, {
-    attributes: [
-      'id',
-      'definition',
-      'emailName',
-      'emailHost',
-      'emailUser',
-      'emailPassword',
-      'emailPort',
-      'emailSecure',
-      'OrganizationId',
-    ],
+    attributes: ['id', 'definition', 'emailName', 'OrganizationId'],
   });
   assertKoaCondition(app != null, ctx, 404, 'App not found');
 
@@ -56,7 +46,6 @@ export async function resetAppMemberTotp(ctx: Context): Promise<void> {
       },
     });
 
-    // The member is loaded partially, and updating the instance would overwrite its properties.
     await AppMember.update(
       {
         totpSecret: null,

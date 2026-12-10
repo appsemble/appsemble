@@ -37,7 +37,7 @@ it('should render Font Awesome icons like before', () => {
     wrapper: Provider,
   });
   expect(container.innerHTML).toBe(
-    '<span class="icon is-large foo"><i class="fas fa-home fa-2x"></i></span>',
+    '<span class="icon is-large foo"><i aria-hidden="true" class="fas fa-home fa-2x"></i></span>',
   );
 });
 
@@ -113,7 +113,9 @@ it('should refuse to render outside a block and an icon provider', () => {
 
 it('should render Font Awesome icons inside an icon provider', () => {
   const { container } = render(<Icon icon="home" />, { wrapper: AppProvider });
-  expect(container.innerHTML).toBe('<span class="icon"><i class="fas fa-home"></i></span>');
+  expect(container.innerHTML).toBe(
+    '<span class="icon"><i aria-hidden="true" class="fas fa-home"></i></span>',
+  );
 });
 
 it('should apply size, color, and class names to Font Awesome icons', () => {
@@ -121,7 +123,7 @@ it('should apply size, color, and class names to Font Awesome icons', () => {
     wrapper: AppProvider,
   });
   expect(container.innerHTML).toBe(
-    '<span class="icon is-large foo has-text-primary"><i class="fas fa-home fa-2x"></i></span>',
+    '<span class="icon is-large foo has-text-primary"><i aria-hidden="true" class="fas fa-home fa-2x"></i></span>',
   );
 });
 

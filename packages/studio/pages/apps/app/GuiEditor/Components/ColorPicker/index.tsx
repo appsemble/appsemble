@@ -1,7 +1,9 @@
 import { IconButton } from '@appsemble/react-components';
 import { type ChangeEvent, type ReactNode, useCallback, useState } from 'react';
+import { useIntl } from 'react-intl';
 
 import styles from './index.module.css';
+import { messages } from './messages.js';
 
 interface ColorPickerProps {
   readonly selectedColor: string;
@@ -21,6 +23,7 @@ export function ColorPicker({
   onReset,
   selectedColor,
 }: ColorPickerProps): ReactNode {
+  const { formatMessage } = useIntl();
   const [color, setColor] = useState<string>('#000000');
 
   const setCurrentColor = useCallback(
@@ -44,7 +47,9 @@ export function ColorPicker({
             type="color"
             value={selectedColor}
           />
-          {canReset ? <IconButton icon="close" onClick={onReset} /> : null}
+          {canReset ? (
+            <IconButton aria-label={formatMessage(messages.reset)} icon="close" onClick={onReset} />
+          ) : null}
         </div>
       </div>
     );
@@ -69,7 +74,9 @@ export function ColorPicker({
           type="color"
           value={selectedColor}
         />
-        {canReset ? <IconButton icon="close" onClick={onReset} /> : null}
+        {canReset ? (
+          <IconButton aria-label={formatMessage(messages.reset)} icon="close" onClick={onReset} />
+        ) : null}
       </div>
     </div>
   );

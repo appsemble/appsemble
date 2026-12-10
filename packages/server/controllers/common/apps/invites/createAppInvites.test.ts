@@ -1,3 +1,4 @@
+import { PredefinedAppRole } from '@appsemble/lang-sdk';
 import { PredefinedOrganizationRole } from '@appsemble/types';
 import { request, setTestApp } from 'axios-test-instance';
 import type Koa from 'koa';
@@ -12,7 +13,12 @@ import {
 } from '../../../../models/index.js';
 import { setArgv } from '../../../../utils/argv.js';
 import { createServer } from '../../../../utils/createServer.js';
-import { authorizeStudio, createTestUser } from '../../../../utils/test/authorization.js';
+import {
+  authorizeAppMember,
+  authorizeStudio,
+  createTestAppMember,
+  createTestUser,
+} from '../../../../utils/test/authorization.js';
 
 let organization: Organization;
 let app: App;
@@ -178,5 +184,76 @@ describe('createAppInvite', () => {
         roles: ['Reader', 'Editor'],
       }),
     ]);
+  });
+
+  it('should allow an app member with invite permission to invite app members', async () => {
+    authorizeAppMember(
+      app,
+      await createTestAppMember(app.id, 'manager@example.com', PredefinedAppRole.MembersManager),
+    );
+
+    const response = await request.post(`/api/apps/${app.id}/invites`, [
+      { email: 'invitee@example.com', roles: ['Reader'] },
+    ]);
+
+    expect(response).toMatchInlineSnapshot(`
+      HTTP/1.1 200 OK
+      Content-Type: application/json; charset=utf-8
+
+      [
+        {
+          "email": "invitee@example.com",
+          "roles": [
+            "Reader",
+          ],
+        },
+      ]
+    `);
+  });
+
+  it('should not allow an app member without invite permission to invite app members', async () => {
+    authorizeAppMember(app, await createTestAppMember(app.id, 'member@example.com'));
+
+    const response = await request.post(`/api/apps/${app.id}/invites`, [
+      { email: 'invitee@example.com', roles: ['Reader'] },
+    ]);
+
+    expect(response).toMatchInlineSnapshot(`
+      HTTP/1.1 403 Forbidden
+      Content-Type: application/json; charset=utf-8
+
+      {
+        "error": "Forbidden",
+        "message": "App member does not have sufficient app permissions.",
+        "statusCode": 403,
+      }
+    `);
+  });
+
+  it('should not allow a members manager of only a group to invite app members', async () => {
+    await OrganizationMember.update(
+      { role: PredefinedOrganizationRole.Member },
+      { where: { OrganizationId: organization.id, UserId: user.id } },
+    );
+    const { AppInvite, AppMember, Group, GroupMember } = await getAppDB(app.id);
+    const group = await Group.create({ name: 'A' });
+    const groupManager = await AppMember.create({
+      email: user.primaryEmail,
+      userId: user.id,
+      role: 'Reader',
+    });
+    await GroupMember.create({
+      AppMemberId: groupManager.id,
+      GroupId: group.id,
+      role: PredefinedAppRole.MembersManager,
+    });
+    authorizeStudio();
+
+    const response = await request.post(`/api/apps/${app.id}/invites?selectedGroupId=${group.id}`, [
+      { email: 'invitee@example.com', roles: ['Editor'] },
+    ]);
+
+    expect(response.status).toBe(403);
+    expect(await AppInvite.count()).toBe(0);
   });
 });

@@ -68,31 +68,46 @@ export const test = base.extend<LiveAppFixtures>({
 
   async loginAppAppsembleOAuth({ page }, use) {
     await use(async () => {
-      await page.waitForURL('**/Login**');
+      // The login page is found by its button, because apps translate the name of its route.
+      const loginButton = page.getByTestId('login-with-appsemble');
+      await loginButton.waitFor();
       const loginUrl = new URL(page.url());
       const redirect = loginUrl.searchParams.get('redirect');
 
-      await page.getByTestId('login-with-appsemble').click();
+      await loginButton.click();
 
       // The OAuth2 callback is done once the app navigates from its Callback page to the
       // redirect, or without one to its default page.
       await page.waitForURL(
         redirect
           ? `**${redirect}`
-          : (url) => url.origin === loginUrl.origin && !/\/(Callback|Login)$/.test(url.pathname),
+          : (url) =>
+              url.origin === loginUrl.origin &&
+              url.pathname !== loginUrl.pathname &&
+              !url.pathname.endsWith('/Callback'),
       );
     });
   },
 
   async loginAppAppsembleLogin({ page }, use) {
     await use(async (email, password) => {
-      await page.waitForURL('**/Login**');
-
       await page.getByTestId('email').fill(email);
       await page.getByTestId('password').fill(password);
-      await page.getByTestId('login').click();
+      const [response] = await Promise.all([
+        // A logout just before ends the session through the same endpoint.
+        page.waitForResponse(
+          (candidate) =>
+            candidate.url().endsWith('/auth/oauth2/token') &&
+            candidate.request().postDataJSON().grant_type === 'password',
+        ),
+        page.getByTestId('login').click(),
+      ]);
 
-      await expect(page.getByText('Login failed')).toBeHidden();
+      if (!response.ok()) {
+        throw new Error(
+          `Login as ${email} failed with ${response.status()}: ${await response.text()}`,
+        );
+      }
     });
   },
 

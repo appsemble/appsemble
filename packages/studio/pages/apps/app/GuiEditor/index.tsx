@@ -626,6 +626,9 @@ export default function EditPage(): ReactNode {
               }`}
             />
             <Button
+              aria-label={formatMessage(
+                leftPanelOpen ? messages.hideLeftPanel : messages.showLeftPanel,
+              )}
               className="is-primary"
               icon={leftPanelOpen ? 'angles-left' : 'angles-right'}
               onClick={handleLeftPanelToggle}
@@ -684,6 +687,9 @@ export default function EditPage(): ReactNode {
           <BugButton />
           <div className={styles.panelTopRight}>
             <Button
+              aria-label={formatMessage(
+                rightPanelOpen ? messages.hideRightPanel : messages.showRightPanel,
+              )}
               className={classNames('is-primary', {
                 'is-hidden': currentTab.tabName === 'resources',
               })}
@@ -755,6 +761,7 @@ export default function EditPage(): ReactNode {
               />
               {toggleResourceDetails.enabled || toggleResourceDefinition.enabled ? (
                 <Button
+                  aria-label={formatMessage(messages.back)}
                   className={classNames(
                     'is-danger is-rounded is-light mt-3',
                     String(styles.goBack),

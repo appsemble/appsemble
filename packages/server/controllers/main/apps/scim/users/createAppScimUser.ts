@@ -11,7 +11,8 @@ export async function createAppScimUser(ctx: Context): Promise<void> {
     request: { body },
   } = ctx;
   const app = await App.findOne({
-    where: { id: appId, attributes: ['id'] },
+    attributes: ['id'],
+    where: { id: appId },
   });
   assertKoaCondition(app != null, ctx, 404, 'App not found');
 
@@ -67,10 +68,10 @@ export async function createAppScimUser(ctx: Context): Promise<void> {
   const defaultRole = (await App.findByPk(appId, { attributes: ['definition'] }))?.definition
     .security?.default?.role;
 
-  assertKoaCondition(
+  scimAssert(
     defaultRole != null,
     ctx,
-    400,
+    503,
     'App does not have a security definition in place to handle SCIM users. See SCIM documentation for more info.',
   );
   try {
@@ -131,7 +132,9 @@ export async function createAppScimUser(ctx: Context): Promise<void> {
         );
       }
     });
-    ctx.body = convertAppMemberToScimUser(appId, member!);
+    const user = convertAppMemberToScimUser(appId, member!);
+    ctx.set('Location', user.meta.location);
+    ctx.body = user;
   } catch {
     scimAssert(false, ctx, 409, 'Conflict');
   }

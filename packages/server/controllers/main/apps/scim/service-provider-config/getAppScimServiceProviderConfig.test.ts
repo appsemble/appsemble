@@ -34,7 +34,7 @@ describe('getAppScimServiceProviderConfig', () => {
     authorizeScim(scimToken);
   });
 
-  it.todo('should fetch all SCIM schemas for an app', async () => {
+  it('should fetch the SCIM service provider configuration of an app', async () => {
     const response = await request.get(`/api/apps/${app.id}/scim/ServiceProviderConfig`);
 
     expect(response).toMatchInlineSnapshot(`
@@ -44,9 +44,9 @@ describe('getAppScimServiceProviderConfig', () => {
       {
         "authenticationSchemes": [
           {
-            "description": "",
-            "name": "HTTPBasic",
-            "type": "httpbasic",
+            "description": "Authentication with the SCIM token of the app as a bearer token",
+            "name": "OAuth Bearer Token",
+            "type": "oauthbearertoken",
           },
         ],
         "bulk": {
@@ -62,7 +62,7 @@ describe('getAppScimServiceProviderConfig', () => {
         },
         "filter": {
           "maxResults": 9007199254740991,
-          "supported": false,
+          "supported": true,
         },
         "patch": {
           "supported": true,

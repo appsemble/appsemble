@@ -16,7 +16,7 @@ import { type Argv } from 'yargs';
 
 import { backupsBuilder } from './builder/backups.js';
 import { databaseBuilder } from './builder/database.js';
-import { App, initDB } from '../models/index.js';
+import { App, DeploymentAppSetting, initDB } from '../models/index.js';
 import { argv } from '../utils/argv.js';
 import { encrypt } from '../utils/crypto.js';
 import { buildPostgresUri, getDirectPostgresConnection } from '../utils/database.js';
@@ -391,6 +391,10 @@ export async function restoreDataFromBackup({
     return true;
   }
 
+  // The deployment-managed app settings belong to the installation the backup comes from. This
+  // installation applies its own with the next run of `configure-app-settings`.
+  await DeploymentAppSetting.destroy({ truncate: true });
+
   // Restore app databases
   const apps = await App.findAll({
     attributes: ['id', 'dbName', 'dbUser', 'dbPassword', 'dbHost', 'dbPort'],
@@ -407,12 +411,15 @@ export async function restoreDataFromBackup({
       for (let app = queue.shift(); app; app = queue.shift()) {
         // Point the app at the new database. This is not a restore: until it lands the app row
         // still holds the source database credentials, so a failure here must abort rather than be
-        // tolerated.
+        // tolerated. This also moves apps whose database was on the database server of their
+        // organization or the app.
         await app.update({
           dbHost: databaseHost,
           dbPort: databasePort,
           dbUser: databaseUser,
           dbPassword: encrypt(dbPassword, effectiveAesSecret),
+          dbSsl: null,
+          dbSource: 'server',
         });
 
         const dbName = app.dbName ?? `app-${app.id}`;

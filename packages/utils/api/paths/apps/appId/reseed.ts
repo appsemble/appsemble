@@ -8,6 +8,6 @@ export const pathItems: OpenAPIV3.PathItemObject = {
     responses: {
       200: { description: 'The app has successfully been reseeded.' },
     },
-    security: [{ studio: ['apps:write'] }],
+    security: [{ studio: [] }],
   },
 };

@@ -15,7 +15,6 @@ export const pathItems: OpenAPIV3.PathItemObject = {
     tags: ['common', 'app-member'],
     description: 'Patch the properties of an app member.',
     operationId: 'patchAppMemberProperties',
-    parameters: [{ $ref: '#/components/parameters/selectedGroupId' }],
     requestBody: {
       content: {
         'multipart/form-data': {
@@ -51,7 +50,6 @@ export const pathItems: OpenAPIV3.PathItemObject = {
     tags: ['common', 'app-member', 'update'],
     description: 'Update the properties of an app member.',
     operationId: 'updateAppMemberProperties',
-    parameters: [{ $ref: '#/components/parameters/selectedGroupId' }],
     requestBody: {
       content: {
         'multipart/form-data': {

@@ -47,6 +47,7 @@ import { AsyncDataView } from '../../../../../../components/AsyncDataView/index.
 import { HeaderControl } from '../../../../../../components/HeaderControl/index.js';
 import { JSONSchemaEditor } from '../../../../../../components/JSONSchemaEditor/index.js';
 import { useApp } from '../../../index.js';
+import { uploadLargeResourceAssets } from '../../../../../../utils/uploads.js';
 
 const defaultHiddenProperties = new Set(['$created', '$updated', '$editor']);
 
@@ -348,10 +349,11 @@ export function IndexPage({
       setCreateClientErrors([]);
       const assetPaths = new Map<number, (number | string)[]>();
       try {
-        const { data } = await axios.post<Resource>(
-          resourceURL,
-          serializeResource(values[resourceName], (index, path) => assetPaths.set(index, path)),
+        const body = serializeResource(values[resourceName], (index, path) =>
+          assetPaths.set(index, path),
         );
+        await uploadLargeResourceAssets(body, app.id, resourceName, 'create');
+        const { data } = await axios.post<Resource>(resourceURL, body);
 
         setResources((resources) => [...resources, data]);
         updatePagination(count + 1);
@@ -397,6 +399,7 @@ export function IndexPage({
       }
     },
     [
+      app.id,
       count,
       createModal,
       formatMessage,

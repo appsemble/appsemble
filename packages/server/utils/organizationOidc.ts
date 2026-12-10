@@ -18,18 +18,32 @@ import { type OrganizationSso } from '../models/main/OrganizationSso.js';
 import { argv } from './argv.js';
 import { decrypt, encrypt } from './crypto.js';
 
-export const organizationSsoFlowCookie = 'organization-oidc';
-
 /**
- * An authorization at an organization's provider which the Studio callback completes.
+ * The state of an authorization code flow which the Studio callback completes.
  */
-export interface OrganizationSsoFlow {
-  organizationId: string;
-  configurationUpdated: number;
+export interface OidcFlow {
   state: string;
   nonce: string;
   codeVerifier: string;
   expires: number;
+}
+
+/**
+ * The flow cookie of an authorization at an organization's provider.
+ *
+ * @param organizationId The ID of the organization.
+ * @returns The name and path of the cookie.
+ */
+export function organizationSsoFlowCookie(organizationId: string): { name: string; path: string } {
+  return { name: 'organization-oidc', path: `/api/organizations/${organizationId}/sso` };
+}
+
+/**
+ * An authorization at an organization's provider which the Studio callback completes.
+ */
+export interface OrganizationSsoFlow extends OidcFlow {
+  organizationId: string;
+  configurationUpdated: number;
   email?: string;
   linkUserId?: string;
   candidateId?: string;
@@ -63,13 +77,25 @@ export function isOrganizationSsoIssuerAllowed(
   );
 }
 
-function discover(sso: OrganizationSso): Promise<Configuration> {
-  const issuer = new URL(sso.issuer);
+/**
+ * Discover an OpenID Connect provider using the shared outbound request policy.
+ *
+ * @param issuerUrl The issuer of the provider.
+ * @param clientId The client ID at the provider.
+ * @param clientSecret The client secret at the provider.
+ * @returns The discovered OpenID Connect client configuration.
+ */
+export function discoverOidcProvider(
+  issuerUrl: string,
+  clientId: string,
+  clientSecret: string,
+): Promise<Configuration> {
+  const issuer = new URL(issuerUrl);
   const localDevelopmentIssuer =
     process.env.NODE_ENV !== 'production' &&
     issuer.protocol === 'http:' &&
     ['localhost', '127.0.0.1', '[::1]'].includes(issuer.hostname);
-  return discovery(issuer, sso.clientId, decrypt(sso.clientSecret, argv.aesSecret), undefined, {
+  return discovery(issuer, clientId, clientSecret, undefined, {
     async [customFetch](url, options) {
       const response = await axios.request({
         url,
@@ -92,6 +118,10 @@ function discover(sso: OrganizationSso): Promise<Configuration> {
       ...(localDevelopmentIssuer ? [allowInsecureRequests] : []),
     ],
   });
+}
+
+function discover(sso: OrganizationSso): Promise<Configuration> {
+  return discoverOidcProvider(sso.issuer, sso.clientId, decrypt(sso.clientSecret, argv.aesSecret));
 }
 
 /**
@@ -127,6 +157,86 @@ export function getOrganizationOidcConfiguration(sso: OrganizationSso): Promise<
 }
 
 /**
+ * Start an authorization code flow with PKCE at an OpenID Connect provider.
+ *
+ * The flow is kept in an encrypted cookie for the Studio callback, which completes it within ten
+ * minutes.
+ *
+ * @param ctx The request which starts the authorization.
+ * @param config The discovered provider configuration.
+ * @param cookie The name and path of the flow cookie.
+ * @param scope The scope to request from the provider.
+ * @param data What the callback needs besides the flow itself.
+ * @param parameters Additional parameters of the authorization request.
+ * @returns The provider authorization URL.
+ */
+export async function startOidcAuthorization(
+  ctx: Context,
+  config: Configuration,
+  cookie: { name: string; path: string },
+  scope: string,
+  data: object,
+  parameters: Record<string, string> = {},
+): Promise<string> {
+  const codeVerifier = randomPKCECodeVerifier();
+  const flow: OidcFlow = {
+    ...data,
+    state: randomState(),
+    nonce: randomNonce(),
+    codeVerifier,
+    expires: Date.now() + 10 * 60 * 1000,
+  };
+  const authorizationUrl = buildAuthorizationUrl(config, {
+    redirect_uri: String(new URL('/callback', argv.host)),
+    scope,
+    state: flow.state,
+    nonce: flow.nonce,
+    // eslint-disable-next-line @typescript-eslint/naming-convention
+    code_challenge: await calculatePKCECodeChallenge(codeVerifier),
+    // eslint-disable-next-line @typescript-eslint/naming-convention
+    code_challenge_method: 'S256',
+    ...parameters,
+  });
+  ctx.cookies.set(
+    cookie.name,
+    encrypt(JSON.stringify(flow), argv.aesSecret).toString('base64url'),
+    {
+      httpOnly: true,
+      secure: new URL(argv.host).protocol === 'https:',
+      sameSite: 'lax',
+      signed: false,
+      path: cookie.path,
+      maxAge: 10 * 60 * 1000,
+      overwrite: true,
+    },
+  );
+  return String(authorizationUrl);
+}
+
+/**
+ * Read and clear the flow cookie of an authorization which the Studio callback completes.
+ *
+ * @param ctx The request of the Studio callback.
+ * @param cookie The name and path of the flow cookie.
+ * @returns The flow, or `null` if the cookie is missing or invalid.
+ */
+export function takeOidcFlow<T extends OidcFlow>(
+  ctx: Context,
+  cookie: { name: string; path: string },
+): T | null {
+  const value = ctx.cookies.get(cookie.name, { signed: false });
+  ctx.cookies.set(cookie.name, null, { signed: false, path: cookie.path, overwrite: true });
+  if (!value) {
+    return null;
+  }
+  try {
+    return JSON.parse(decrypt(Buffer.from(value, 'base64url'), argv.aesSecret)) as T;
+  } catch {
+    return null;
+  }
+}
+
+/**
  * Start an authorization at an organization's provider.
  *
  * The flow is kept in an encrypted cookie for the callback, which completes it within ten
@@ -144,41 +254,17 @@ export async function startOrganizationSsoAuthorization(
   purpose: Pick<OrganizationSsoFlow, 'candidateId' | 'credentials' | 'email' | 'linkUserId'>,
   scope = sso.scope,
 ): Promise<string> {
-  const config = await getOrganizationOidcConfiguration(sso);
-  const codeVerifier = randomPKCECodeVerifier();
-  const flow: OrganizationSsoFlow = {
-    organizationId: sso.OrganizationId,
-    configurationUpdated: sso.configurationUpdated.getTime(),
-    state: randomState(),
-    nonce: randomNonce(),
-    codeVerifier,
-    expires: Date.now() + 10 * 60 * 1000,
-    ...purpose,
-  };
-  const authorizationUrl = buildAuthorizationUrl(config, {
-    redirect_uri: String(new URL('/callback', argv.host)),
+  return startOidcAuthorization(
+    ctx,
+    await getOrganizationOidcConfiguration(sso),
+    organizationSsoFlowCookie(sso.OrganizationId),
     scope,
-    state: flow.state,
-    nonce: flow.nonce,
-    // eslint-disable-next-line @typescript-eslint/naming-convention
-    code_challenge: await calculatePKCECodeChallenge(codeVerifier),
-    // eslint-disable-next-line @typescript-eslint/naming-convention
-    code_challenge_method: 'S256',
-    // eslint-disable-next-line @typescript-eslint/naming-convention
-    ...(purpose.linkUserId ? { max_age: '0' } : {}),
-  });
-  ctx.cookies.set(
-    organizationSsoFlowCookie,
-    encrypt(JSON.stringify(flow), argv.aesSecret).toString('base64url'),
     {
-      httpOnly: true,
-      secure: new URL(argv.host).protocol === 'https:',
-      sameSite: 'lax',
-      signed: false,
-      path: `/api/organizations/${sso.OrganizationId}/sso`,
-      maxAge: 10 * 60 * 1000,
-      overwrite: true,
+      organizationId: sso.OrganizationId,
+      configurationUpdated: sso.configurationUpdated.getTime(),
+      ...purpose,
     },
+    // eslint-disable-next-line @typescript-eslint/naming-convention
+    purpose.linkUserId ? { max_age: '0' } : {},
   );
-  return String(authorizationUrl);
 }

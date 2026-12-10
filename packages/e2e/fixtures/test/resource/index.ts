@@ -2,7 +2,12 @@ import { type Resource } from '@appsemble/types';
 import { test as base, type Response } from '@playwright/test';
 
 import { expect } from '../../expect/index.js';
-import { type TrackedResource } from './types.js';
+
+export interface TrackedResource {
+  appId: number;
+  id: number;
+  type: string;
+}
 
 export interface ResourceFixtures {
   /**
@@ -111,21 +116,18 @@ export const test = base.extend<ResourceFixtures>({
           params: { $select: 'id' },
         });
         const resources = (await queryResponse.json()) as Resource[];
-        const response = await request.delete(`/api/apps/${appId}/resources/${resourceType}`, {
+        await request.delete(`/api/apps/${appId}/resources/${resourceType}`, {
           data: resources.map(({ id }) => id),
         });
-        expect(response.status()).toBe(204);
       } else {
-        const response = await request.delete(`/api/apps/${appId}/resources`);
-        expect(response.status()).toBe(204);
+        await request.delete(`/api/apps/${appId}/resources`);
       }
     });
   },
 
   async deleteResource({ request }, use) {
     await use(async (appId, resourceType, id) => {
-      const response = await request.delete(`/api/apps/${appId}/resources/${resourceType}/${id}`);
-      expect(response.status()).toBe(204);
+      await request.delete(`/api/apps/${appId}/resources/${resourceType}/${id}`);
     });
   },
 
@@ -153,6 +155,21 @@ export const test = base.extend<ResourceFixtures>({
 
   trackCreatedResources: [
     async ({ page, trackBrowserResources, trackedResources }, use) => {
+      /**
+       * Checks if resource exists in trackedResources list
+       *
+       * @param resource Resource to perform check on
+       * @returns Index of resource in array if found, or -1 if not found
+       */
+      function isBeingTracked(resource: TrackedResource): number {
+        return trackedResources.findIndex(
+          (entry) =>
+            entry.appId === resource.appId &&
+            entry.id === resource.id &&
+            entry.type === resource.type,
+        );
+      }
+
       if (!trackBrowserResources) {
         await use(() => Promise.resolve());
         return;
@@ -161,7 +178,8 @@ export const test = base.extend<ResourceFixtures>({
       const pendingResponses: Promise<void>[] = [];
 
       function onResponse(response: Response): void {
-        if (response.request().method() !== 'POST' || !response.ok()) {
+        const method = response.request().method();
+        if ((method !== 'POST' && method !== 'DELETE') || !response.ok()) {
           return;
         }
 
@@ -179,14 +197,12 @@ export const test = base.extend<ResourceFixtures>({
             type: decodeURIComponent(type),
           };
 
-          if (
-            !trackedResources.some(
-              (entry) =>
-                entry.appId === trackedResource.appId &&
-                entry.id === trackedResource.id &&
-                entry.type === trackedResource.type,
-            )
-          ) {
+          const trackedIndex = isBeingTracked(trackedResource);
+          if (method === 'DELETE' && trackedIndex > -1) {
+            trackedResources.splice(trackedIndex, 1);
+          }
+
+          if (method === 'POST' && trackedIndex === -1) {
             trackedResources.push(trackedResource);
           }
         });

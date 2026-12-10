@@ -24,14 +24,21 @@ export function OAuth2AppCallback({ session }: OAuth2AppCallbackProps): ReactNod
       return;
     }
     const [, appId] = appRequest.get('client_id').split(':');
+    const inherited = session.id === 'inherited';
 
     axios
-      .post<Record<string, string>>(`/api/apps/${appId}/secrets/oauth2/${session.id}/verify`, {
-        code,
-        scope: appRequest.get('scope'),
-        redirectUri: appRequest.get('redirect_uri'),
-        timezone,
-      })
+      .post<Record<string, string>>(
+        inherited
+          ? `/api/apps/${appId}/login-provider/verify`
+          : `/api/apps/${appId}/secrets/oauth2/${session.id}/verify`,
+        {
+          code,
+          scope: appRequest.get('scope'),
+          redirectUri: appRequest.get('redirect_uri'),
+          timezone,
+          ...(inherited ? { state, iss: qs.get('iss') ?? undefined } : {}),
+        },
+      )
       .then(({ data }) => oauth2Redirect(appRequest, data))
       .catch((err) => {
         if (!axios.isAxiosError(err) || err.response.status >= 500) {

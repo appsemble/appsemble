@@ -4,6 +4,8 @@
   "error": "При получении данных произошла ошибка.",
   "loading": "",
   "moreOptions": "",
+  "moveDown": "",
+  "moveUp": "",
   "noData": "Данных нет.",
   "toggleList": ""
 }

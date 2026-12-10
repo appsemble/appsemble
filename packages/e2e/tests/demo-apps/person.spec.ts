@@ -1,6 +1,7 @@
+import { createHash, randomBytes } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 
-import { type AppsembleMessages } from '@appsemble/types';
+import { type AppsembleMessages, type Resource } from '@appsemble/types';
 
 import { expect, authenticatedTest as test } from '../../index.js';
 
@@ -92,5 +93,43 @@ test.describe('Person', () => {
     await expect(page.getByText(lastName)).toBeVisible();
     await expect(page.getByText(email)).toBeVisible();
     await expect(page.getByText(description)).toBeVisible();
+  });
+
+  test('should submit a person with a picture larger than the proxy lets through', async ({
+    page,
+    request,
+  }) => {
+    // The end-to-end server sits behind a proxy that refuses request bodies above 20 MB.
+    const picture = randomBytes(39 * 1024 * 1024);
+    const firstName = `Large picture ${Date.now()}`;
+
+    const submitButton = page.locator('button[type="submit"]');
+    await expect(submitButton).toBeEnabled({ timeout: 15_000 });
+    await expect(async () => {
+      await page.getByPlaceholder('Last name').fill('Uploader');
+      await page.getByPlaceholder('Email').fill('uploader@example.com');
+      await page.getByPlaceholder('First name').fill(firstName);
+      await expect(page.getByPlaceholder('First name')).toHaveValue(firstName, { timeout: 1000 });
+      await expect(page.getByPlaceholder('Last name')).toHaveValue('Uploader', { timeout: 1000 });
+    }).toPass({ timeout: 10_000 });
+    await page.locator('input[type="file"]').setInputFiles({
+      name: 'picture.bin',
+      mimeType: 'application/octet-stream',
+      buffer: picture,
+    });
+    await submitButton.click();
+    await expect(page.getByText(firstName)).toBeVisible({ timeout: 60_000 });
+
+    const resources = (await (
+      await request.get(`/api/apps/${appId}/resources/person`, {
+        params: { $filter: `firstName eq '${firstName}'` },
+      })
+    ).json()) as Resource[];
+    const asset = await request.get(`/api/apps/${appId}/assets/${resources[0].picture}`);
+    expect(
+      createHash('sha256')
+        .update(await asset.body())
+        .digest('hex'),
+    ).toBe(createHash('sha256').update(picture).digest('hex'));
   });
 });

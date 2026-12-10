@@ -545,6 +545,27 @@ describe('createAppFromTemplate', () => {
     }
   });
 
+  it('should not leave a stream open if reading the asset stats fails', async () => {
+    const [, template] = templates;
+    vi.useRealTimers();
+    authorizeStudio();
+    const nodeUtils = await import('@appsemble/node-utils');
+    const getFile = vi.spyOn(nodeUtils, 'getS3File');
+    vi.spyOn(nodeUtils, 'getS3FileStats').mockRejectedValueOnce(new Error('S3 unavailable'));
+
+    const { status } = await request.post('/api/app-templates', {
+      templateId: template.id,
+      name: 'Test app',
+      description: 'This is a test app',
+      organizationId: 'testorganization',
+      assets: true,
+    });
+
+    expect(status).toBe(500);
+    const streams = await Promise.all(getFile.mock.results.map(({ value }) => value));
+    expect(streams.every(({ destroyed }) => destroyed)).toBe(true);
+  });
+
   it('should include the app’s styles when cloning an app', async () => {
     const [, template] = templates;
     vi.useRealTimers();

@@ -17,4 +17,12 @@ export const messages = defineMessages({
     id: 'studio.vdaySH',
     defaultMessage: 'Whitespace',
   },
+  showMore: {
+    id: 'studio.aWpBzj',
+    defaultMessage: 'Show more',
+  },
+  showLess: {
+    id: 'studio.qyJtWy',
+    defaultMessage: 'Show less',
+  },
 });

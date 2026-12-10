@@ -131,8 +131,9 @@ The long description will be rendered on the app details page. Markdown content 
       type: 'string',
       description: `The Sentry DSN to use for this app.
 
-If this is specified, the given Sentry DSN will be used for error tracking. Apps without a custom
-domain fall back to use the Appsemble server Sentry DSN.
+If this is specified, the given Sentry DSN will be used for error tracking. Apps without one use
+the Sentry DSN of their organization or the server default for apps. A Sentry DSN which the system
+administrator locks replaces this one.
 `,
       format: 'url',
     },

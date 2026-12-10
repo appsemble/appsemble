@@ -34,7 +34,7 @@ export async function deleteGroupMember(ctx: Context): Promise<void> {
     context: ctx,
     appId,
     requiredPermissions: [AppPermission.RemoveGroupMembers],
-    groupId: selectedGroupId,
+    groupId: selectedGroupId == null ? null : groupMember.GroupId,
   });
 
   await groupMember.destroy();

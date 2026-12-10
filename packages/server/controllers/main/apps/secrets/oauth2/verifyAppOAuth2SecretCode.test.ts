@@ -88,7 +88,7 @@ describe('verifyAppOAuth2SecretCode', () => {
     vi.useRealTimers();
   });
 
-  it('should throw 400 if the referer is missing', async () => {
+  it('should throw 403 if the referer is missing', async () => {
     authorizeStudio();
     const response = await request.post(`/api/apps/9999/secrets/oauth2/${secret.id}/verify`, {
       code: 'authorization_code',
@@ -97,33 +97,37 @@ describe('verifyAppOAuth2SecretCode', () => {
       timezone: 'Europe/Amsterdam',
     });
     expect(response).toMatchInlineSnapshot(`
-      HTTP/1.1 400 Bad Request
+      HTTP/1.1 403 Forbidden
       Content-Type: application/json; charset=utf-8
 
       {
-        "error": "Bad Request",
-        "message": "The referer header is invalid",
-        "statusCode": 400,
+        "error": "Forbidden",
+        "message": "The login request origin is invalid",
+        "statusCode": 403,
       }
     `);
   });
 
-  it('should throw 400 if the referer is invalid', async () => {
+  it('should throw 403 if the referer is invalid', async () => {
     authorizeStudio();
-    const response = await request.post(`/api/apps/9999/secrets/oauth2/${secret.id}/verify`, {
-      code: 'authorization_code',
-      redirectUri: 'http://localhost',
-      scope: 'resources:manage',
-      timezone: 'Europe/Amsterdam',
-    });
+    const response = await request.post(
+      `/api/apps/9999/secrets/oauth2/${secret.id}/verify`,
+      {
+        code: 'authorization_code',
+        redirectUri: 'http://localhost',
+        scope: 'resources:manage',
+        timezone: 'Europe/Amsterdam',
+      },
+      { headers: { referer: 'https://example.com' } },
+    );
     expect(response).toMatchInlineSnapshot(`
-      HTTP/1.1 400 Bad Request
+      HTTP/1.1 403 Forbidden
       Content-Type: application/json; charset=utf-8
 
       {
-        "error": "Bad Request",
-        "message": "The referer header is invalid",
-        "statusCode": 400,
+        "error": "Forbidden",
+        "message": "The login request origin is invalid",
+        "statusCode": 403,
       }
     `);
   });

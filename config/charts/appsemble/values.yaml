@@ -101,7 +101,7 @@ hostAliases: []
 
 smtpSecret: smtp
 
-imapSecret: imap
+imapSecret: ''
 
 adminApiSecret: admin-api-secret
 
@@ -113,13 +113,17 @@ organizationSso: {}
 
 organizationSsoIssuers: []
 
+appSettings: {}
+
+organizationAppSettings: {}
+
 provision: null
 
 secretSecret: appsemble
 
-stripeApiSecretKey: stripe-api-secret-key
+stripeApiSecretKey: ''
 
-stripeWebhookSecret: stripe-webhook-secret
+stripeWebhookSecret: ''
 
 cronjob:
   # Deploy the app cron runner and generic maintenance CronJobs. Every install needs these,
@@ -220,6 +224,9 @@ remote: https://appsemble.app
 syncOrganizationBlocks: []
 
 securityEmail: security@appsemble.com
+
+uploadChunkSize: 8388608
+uploadMaxSize: 1073741824
 
 verbosity: 0
 

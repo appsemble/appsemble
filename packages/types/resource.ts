@@ -38,7 +38,7 @@ export interface Resource {
   $author?: ResourceAuthor;
 
   /**
-   * The user who last updated the resource.
+   * The user who created or last updated the resource.
    */
   $editor?: ResourceAuthor;
 

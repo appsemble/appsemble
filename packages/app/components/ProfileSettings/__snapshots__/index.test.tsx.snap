@@ -24,6 +24,7 @@ HTMLCollection [
         class="icon is-left"
       >
         <i
+          aria-hidden="true"
           class="fas fa-user"
         />
       </span>
@@ -90,6 +91,7 @@ HTMLCollection [
               class="icon"
             >
               <i
+                aria-hidden="true"
                 class="fas fa-upload"
               />
             </span>
@@ -143,6 +145,7 @@ HTMLCollection [
               class="icon is-large"
             >
               <i
+                aria-hidden="true"
                 class="fas fa-camera fa-2x"
               />
             </span>
@@ -183,6 +186,7 @@ HTMLCollection [
         class="icon is-left"
       >
         <i
+          aria-hidden="true"
           class="fas fa-language"
         />
       </span>
@@ -246,6 +250,7 @@ HTMLCollection [
         class="icon is-left"
       >
         <i
+          aria-hidden="true"
           class="fas fa-user"
         />
       </span>
@@ -287,6 +292,7 @@ HTMLCollection [
         class="icon is-left"
       >
         <i
+          aria-hidden="true"
           class="fas fa-phone"
         />
       </span>
@@ -350,6 +356,7 @@ HTMLCollection [
               class="icon"
             >
               <i
+                aria-hidden="true"
                 class="fas fa-upload"
               />
             </span>
@@ -403,6 +410,7 @@ HTMLCollection [
               class="icon is-large"
             >
               <i
+                aria-hidden="true"
                 class="fas fa-camera fa-2x"
               />
             </span>
@@ -443,6 +451,7 @@ HTMLCollection [
         class="icon is-left"
       >
         <i
+          aria-hidden="true"
           class="fas fa-language"
         />
       </span>

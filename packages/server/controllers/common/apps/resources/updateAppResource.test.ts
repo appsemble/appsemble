@@ -484,6 +484,22 @@ describe('updateAppResource', () => {
     `);
   });
 
+  it('should return 404 if the app does not exist', async () => {
+    authorizeStudio();
+    const response = await request.put('/api/apps/404/resources/testResource/1', { foo: 'bar' });
+
+    expect(response).toMatchInlineSnapshot(`
+      HTTP/1.1 404 Not Found
+      Content-Type: application/json; charset=utf-8
+
+      {
+        "error": "Not Found",
+        "message": "App not found",
+        "statusCode": 404,
+      }
+    `);
+  });
+
   it('should validate resources', async () => {
     const { Resource } = await getAppDB(app.id);
     const resource = await Resource.create({

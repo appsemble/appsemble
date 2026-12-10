@@ -37,4 +37,8 @@ export const messages = defineMessages({
     id: 'studio.xrk6zg',
     defaultMessage: 'Updated',
   },
+  options: {
+    id: 'studio.NDV5Mq',
+    defaultMessage: 'Options',
+  },
 });

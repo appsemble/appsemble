@@ -34,7 +34,7 @@ kubectl create secret generic valkey \
   --from-literal "password=$(openssl rand -base64 30)"
 ```
 
-Next, an SMTP and IMAP secret are needed for sending emails.
+Next, an SMTP secret is needed for sending emails.
 
 ```sh
 kubectl create secret generic smtp \
@@ -46,6 +46,14 @@ kubectl create secret generic smtp \
   --from-literal 'from=my-smtp-from'
 ```
 
+You can leave its values empty by writing e.g. `--from-literal 'host='`, but you won’t be able to
+send any mail, and Appsemble will output mails in the logs instead.
+
+**Optional**
+
+To copy sent mail to the sent folder of an IMAP mailbox, create an IMAP secret and set
+`imapSecret=imap`.
+
 ```sh
 kubectl create secret generic imap \
   --from-literal 'imap-host=my-imap-host' \
@@ -55,11 +63,6 @@ kubectl create secret generic imap \
   --from-literal 'imap-pass=my-imap-pass' \
   --from-literal 'imap-copy-to-sent-folder=my-imap-copy-to-sent-folder'
 ```
-
-You can leave those empty by writing e.g. `--from-literal 'smtp-host='`, but you won’t be able to
-send any mail, and Appsemble will output mails in the logs instead.
-
-**Optional**
 
 Appsemble supports login with various OAuth2 providers. If desired, create an OAuth2 secret
 containing the client ids and client secrets for each provider.
@@ -73,7 +76,9 @@ kubectl create secret generic oauth2 \
 ```
 
 Appsemble integrates with [Sentry] for error reporting. This requires to configure a Sentry DSN.
-This is read from a secret.
+This is read from a secret. The server and Studio report their errors to this DSN. Apps report to
+the DSN in `appSettings.sentry` or of their organization instead, see
+[Inherited app settings](#inherited-app-settings).
 
 ```sh
 kubectl create secret generic sentry \
@@ -91,9 +96,33 @@ kubectl create secret generic admin-api-secret \
 Now the chart can be installed.
 
 ```sh
-helm repo add appsemble https://charts.appsemble.com
-helm repo update
-helm install my-appsemble appsemble/appsemble --set 'ingress.host=my-appsemble.example.com'
+helm install my-appsemble oci://registry.gitlab.com/appsemble/appsemble/charts/appsemble \
+  --set 'ingress.host=my-appsemble.example.com'
+```
+
+A version can be pushed again, while a digest pins the exact chart. `helm pull` prints the digest of
+a version:
+
+```sh
+helm pull oci://registry.gitlab.com/appsemble/appsemble/charts/appsemble --version <version>
+```
+
+Argo CD (3.1 and later) installs the chart by digest from a native OCI source:
+
+```yaml
+source:
+  repoURL: oci://registry.gitlab.com/appsemble/appsemble/charts/appsemble
+  path: .
+  targetRevision: sha256:<digest> # <version>
+```
+
+The release pipeline signs each chart with [Cosign](https://docs.sigstore.dev/cosign/) keyless.
+Verify a digest before pinning it:
+
+```sh
+cosign verify registry.gitlab.com/appsemble/appsemble/charts/appsemble@sha256:<digest> \
+  --certificate-identity 'https://gitlab.com/appsemble/appsemble//.gitlab-ci.yml@refs/tags/<version>' \
+  --certificate-oidc-issuer https://gitlab.com
 ```
 
 ### Provisioning
@@ -172,11 +201,120 @@ and `oidc`, the organization's own provider, and defaults to all of them. Group 
 exactly, and permissions from multiple mapped roles combine across the organization. Staff without a
 matching group have no organization access.
 
+### Inherited app settings
+
+Apps inherit some settings unless they set their own. A setting has three levels: the server, the
+organization and the app. `appSettings` holds the server level of the whole installation, and
+`organizationAppSettings` holds the organization level, keyed by organization ID. Each level holds
+setting groups, each with a `value` and an optional `locked`. A secret in a value is a reference to
+a Kubernetes Secret, such as `passwordRef` for `password` and `clientSecretRef` for `clientSecret`.
+
+```yaml
+appSettings:
+  email:
+    locked: false
+  sentry:
+    value:
+      dsn: https://0123456789abcdef@sentry.example.com/2
+      environment: production
+
+organizationAppSettings:
+  example:
+    email:
+      value:
+        host: smtp.example.com
+        port: 587
+        secure: false
+        user: apps@example.com
+        passwordRef:
+          name: example-smtp
+          key: password
+        from: noreply@example.com
+        name: Example
+      locked: true
+    login:
+      value:
+        issuer: https://login.example.com/realms/example
+        clientId: appsemble
+        clientSecretRef:
+          name: example-login
+          key: client-secret
+        name: Example account
+        groupClaim: roles
+```
+
+An app uses its own value, else its organization's, else the server's. A locked level wins over the
+levels below it: the API then refuses an app value of its own, and the server ignores app values
+stored earlier until the level is unlocked. A level always replaces a whole group, so a password and
+its user come from the same level.
+
+`email` is the SMTP connection for app emails. `from` is the sender address and defaults to `user`.
+`user` and `passwordRef` are optional together, for a relay without authentication; such a relay
+needs `from`. `name` is the sender name of emails which neither the app nor the email action names.
+An organization connection may use a private address. The server value of `email` is the connection
+in `smtpSecret`, so `appSettings.email` only takes `locked`, which requires the `host` of
+`smtpSecret`.
+
+`login` is the OpenID Connect provider through which app members log in. It requires `issuer`,
+`clientId`, `clientSecretRef` and `name`, the label of the login button, and takes `icon`, `scope`,
+`groupClaim` and `trustEmail`. With `trustEmail: true`, a login whose verified email address belongs
+to an app member logs in as that member instead of asking to link the accounts. `appSettings.login`
+sets the server value the same way, with a `value` and an optional `locked`.
+
+`database` is the PostgreSQL server on which the server creates the databases of new apps. Its
+server value is the connection of `postgresql`, so `appSettings.database` only takes `locked`. A key
+`<organization>/<app path>` in `organizationAppSettings` gives the app which gets that path in that
+organization a database server of its own. It takes only `database`, without `locked`. App paths are
+unique across the installation and follow from the app name, so a new app whose path another app
+already holds gets another one, such as `payroll-2`, and its organization's database server. Apps
+cannot choose a database server themselves.
+
+```yaml
+organizationAppSettings:
+  example:
+    database:
+      value:
+        host: postgresql.example.com
+        port: 5432
+        user: example-apps
+        passwordRef:
+          name: example-postgresql
+          key: password
+        ssl: true
+  example/payroll:
+    database:
+      value:
+        host: payroll-postgresql.example.com
+        port: 5432
+        user: payroll
+        passwordRef:
+          name: payroll-postgresql
+          key: password
+        ssl: true
+```
+
+The `user` needs the `CREATEDB` attribute and no other rights: the server connects to the `postgres`
+database as this user to create and drop app databases, and apps connect to their database as the
+same user. App databases are named after the app ID, so a database server serves one installation.
+The server picks the database server when it creates an app, and the app keeps that connection,
+password included, so a changed or locked value moves no existing database.
+
+`sentry` is the Sentry project to which apps report client-side errors: its `dsn` and an optional
+`environment`. A DSN is not a secret, because every browser which opens an app receives it. Apps
+never report to the DSN in `sentry.secret`. Apps report to the server value only on the domains in
+`sentry.allowedDomains`, and to the DSN of their organization or their own DSN on any domain.
+
+A Job stores both values in the database with the server command `configure-app-settings` after each
+install, upgrade and rollback; each organization must exist. Removing an organization or a group
+from the map makes its apps inherit the server value again. Studio shows app developers which value
+an app uses and where it comes from, never a secret. See
+[Inherited app settings](https://appsemble.app/docs/deployment/app-settings).
+
 ### Upgrading
 
 ```sh
-helm repo update
-helm upgrade my-appsemble appsemble/appsemble --set 'ingress.host=my-appsemble.example.com'
+helm upgrade my-appsemble oci://registry.gitlab.com/appsemble/appsemble/charts/appsemble \
+  --set 'ingress.host=my-appsemble.example.com'
 ```
 
 Make sure `ingress.host` resolves to the ingress controller with both `A` and `AAAA` records. Point
@@ -190,7 +328,7 @@ record on `ingress.host` no longer resolves anything below it. Set the `dns` val
 create an `A` and `AAAA` record for both host names of every organization:
 
 ```sh
-helm install my-appsemble appsemble/appsemble \
+helm install my-appsemble oci://registry.gitlab.com/appsemble/appsemble/charts/appsemble \
 --set "dns.provider=desec" \
 --set "dns.zone=example.com" \
 --set "dns.secret=appsemble-dns" \
@@ -292,7 +430,7 @@ kubectl wait --for=condition=complete job/my-appsemble-migrate --timeout=10m
 To force migration to the latest known version during upgrade:
 
 ```sh
-helm upgrade my-appsemble appsemble/appsemble \
+helm upgrade my-appsemble oci://registry.gitlab.com/appsemble/appsemble/charts/appsemble \
   --set 'ingress.host=my-appsemble.example.com' \
   --set 'migrateTo=next'
 ```
@@ -305,7 +443,8 @@ back with an upgrade of the current chart instead. It runs the current image's m
 the previous version, then rolls out the previous server image:
 
 ```sh
-helm upgrade my-appsemble appsemble/appsemble --version <current> \
+helm upgrade my-appsemble oci://registry.gitlab.com/appsemble/appsemble/charts/appsemble \
+  --version <current> \
   --set 'ingress.host=my-appsemble.example.com' \
   --set 'image.tag=<previous>' \
   --set 'migrateImage.tag=<current>' \
@@ -468,10 +607,12 @@ readiness. `/api/health` is a deprecated alias of `/health/ready`.
 ## Valkey
 
 The chart deploys one Valkey pod by default. Valkey holds the app-serving cache (with a default
-`appServingCacheTtl` of 300 seconds) and the sliding-window counters for e-mail registration and app
-password rate limits. It holds no sessions or queues. If Valkey restarts, the cache and counters
-reset; the server keeps serving requests and reconnects when Valkey returns. Cache operations fail
-fast during the outage, and registration requests and password attempts proceed without rate limits.
+`appServingCacheTtl` of 300 seconds), the sliding-window counters for e-mail registration and app
+password rate limits, and the locks that keep replicas from writing to one upload at once. It holds
+no sessions or queues. If Valkey restarts, the cache and counters reset; the server keeps serving
+requests and reconnects when Valkey returns. Cache operations fail fast during the outage,
+registration requests and password attempts proceed without rate limits, and files sent in chunks
+fail until Valkey is back.
 
 The bundled Valkey has no persistent volume because its data is disposable. It has no replicas: the
 dependency chart does not promote a replica when the primary fails, so replicas would not keep the
@@ -568,9 +709,10 @@ production.
 | ------------------------ | ----------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------ |
 | App asset                | bucket `app-<appId>`, key `<assetId>`                                                           | bucket `s3.bucket`, key `apps/<appId>/<assetId>`                                     |
 | Block asset              | bucket `appsemble-block-assets`, key `<org>/<block>/<version>/<blockVersionId>/<filename>`      | bucket `s3.bucket`, key `blocks/<org>/<block>/<version>/<blockVersionId>/<filename>` |
+| Upload in progress       | bucket `appsemble-uploads`, key `uploads/<uploadId>`                                            | bucket `s3.bucket`, key `uploads/<uploadId>`                                         |
 | Bucket creation          | at runtime by the server                                                                        | never; the bucket is pre-provisioned                                                 |
 | Block assets public read | the server sets a bucket policy on `appsemble-block-assets` when `blockAssets.publicUrl` is set | granted on `blocks/*` when provisioning the bucket; the server sets no policy        |
-| Credentials need         | create buckets, put bucket policies, object CRUD                                                | get, put, delete and list objects in the one bucket                                  |
+| Credentials need         | create buckets, put bucket policies, object CRUD, multipart uploads                             | get, put, delete and list objects and multipart uploads in the one bucket            |
 
 The single bucket suits providers that limit the number of buckets, credentials that cannot create
 buckets, and buckets claimed through Kubernetes. `blockAssets.publicUrl` serves block assets from
@@ -581,6 +723,28 @@ in that pre-provisioned bucket, key `<assetId>`. The name must start with `s3.ap
 no two apps can share a bucket; when the prefix is empty, apps cannot name their own bucket. The
 server never creates such a bucket, and the chart's asset backups leave it out: its owner provisions
 and backs it up. Changing the bucket later does not move existing assets.
+
+### Permissions
+
+The credentials in the `s3` secret need `s3:ListBucket` on the bucket (`arn:aws:s3:::<bucket>`) and
+the other actions on its keys. With `s3.bucket` set the server uses the prefixes `apps/`, `blocks/`
+and `uploads/`; a policy scoped to prefixes must include all three.
+
+| Action                        | Used for                                                                                                                                                              |
+| ----------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `s3:GetObject`                | Serving app assets and block assets; reading the state of a resumable upload, and its file when a request uses it                                                     |
+| `s3:PutObject`                | Storing app assets and block assets; creating a resumable upload and storing its chunks (CreateMultipartUpload, UploadPart and CompleteMultipartUpload fall under it) |
+| `s3:DeleteObject`             | Deleting app assets and block assets, and finished, cancelled or expired uploads                                                                                      |
+| `s3:AbortMultipartUpload`     | Cancelling a resumable upload; aborting the multipart upload of a file whose size is not known in advance when it fails                                               |
+| `s3:ListMultipartUploadParts` | Finding how far a resumable upload got when a chunk arrives or a client resumes                                                                                       |
+| `s3:ListBucket`               | Finding expired uploads under `uploads/` in the daily cleanup; in the default layout, checking whether a bucket exists                                                |
+
+The Studio, apps and CLI send every file larger than `uploadChunkSize` as a resumable upload under
+`uploads/`, so without these actions there no such file can be uploaded. In the default layout the
+server also needs `s3:CreateBucket`, and `s3:PutBucketPolicy` when `blockAssets.publicUrl` is set.
+
+An app's own bucket (`appsemble app publish --s3-bucket`) holds no uploads, so it needs neither
+`s3:ListMultipartUploadParts` nor `s3:ListBucket`.
 
 ### Provisioning the bucket
 
@@ -764,14 +928,19 @@ upgrade; it needs network access to `remote`, and the install or upgrade fails w
 | `affinity`                                  | `{}`                           |                                                                                                                                           |
 | `hostAliases`                               | `[]`                           | Extra hosts file entries for the pods that send email, such as an SMTP relay reached under its certificate name.                          |
 | `smtpSecret`                                | `smtp`                         | The secret to use for configuring SMTP. The secret should contain the following values: `host`, `port`, `secure`, `user`, `pass`, `from`. |
+| `imapSecret`                                | `''`                           | The secret to use for configuring IMAP, see [New installation](#new-installation). IMAP is off when empty.                                |
 | `oauthSecret`                               | `nil`                          | The secret which holds client ids and client secrets for OAuth2 providers.                                                                |
 | `organizationSso`                           | `{}`                           | Deployment-managed organization SSO settings and Kubernetes client-secret references.                                                     |
 | `organizationSsoIssuers`                    | `[]`                           | OpenID Connect issuers which organization Owners may configure for single sign-on in Studio.                                              |
+| `appSettings`                               | `{}`                           | The server values and locks of the settings which apps inherit. See [Inherited app settings](#inherited-app-settings).                    |
+| `organizationAppSettings`                   | `{}`                           | Settings which the apps of an organization, or a single app, inherit. See [Inherited app settings](#inherited-app-settings).              |
 | `provision`                                 | `nil`                          | The organization, service account and user to provision. See [Provisioning](#provisioning).                                               |
-| `sentry.allowedDomains`                     | `[]`                           | A list of domains on which Sentry integration will be enabled. Wildcards are supported.                                                   |
+| `sentry.allowedDomains`                     | `[]`                           | Domains on which Studio, and apps that use the server value of `appSettings.sentry`, report to Sentry. Wildcards are supported.           |
 | `sentry.secret`                             | `nil`                          | The secret from which to read the [Sentry] DSN.                                                                                           |
 | `sentry.environment`                        | `nil`                          | The environment to send with Sentry error reports.                                                                                        |
 | `secretSecret`                              | `appsemble`                    | The Kubernetes secret which holds the `SECRET` environment variable.                                                                      |
+| `stripeApiSecretKey`                        | `''`                           | The secret which holds the Stripe API key under the key `stripe-api-secret-key`. Stripe is off when empty.                                |
+| `stripeWebhookSecret`                       | `''`                           | The secret which holds the Stripe webhook signing secret under the key `stripe-webhook-secret`.                                           |
 | `cronjob.jobsHistoryLimit`                  | 3                              | How long to keep logs for cronjobs in days.                                                                                               |
 | `cronjob.ttlSecondsAfterFinished`           | 86400                          | Seconds after a CronJob's Job finishes before Kubernetes automatically deletes it.                                                        |
 | `cronjob.enabled`                           | true                           | Deploy the app cron runner and generic maintenance CronJobs (independent of ingress/route).                                               |
@@ -814,6 +983,8 @@ upgrade; it needs network access to `remote`, and the install or upgrade fails w
 | `remote`                                    | `https://appsemble.app`        | The server to copy a block version from when an app uses one this server lacks. `null` disables it.                                       |
 | `syncOrganizationBlocks`                    | `[]`                           | The organizations whose blocks are synchronized from `remote` on install and upgrade. See [Synchronizing blocks](#synchronizing-blocks).  |
 | `securityEmail`                             | `security@appsemble.com`       | The default security contact email for reporting security vulnerabilities.                                                                |
+| `uploadChunkSize`                           | `8388608`                      | The size in bytes of the chunks in which clients send large files. Keep it below the body limit of every proxy in front.                  |
+| `uploadMaxSize`                             | `1073741824`                   | The largest file in bytes a client may send in chunks.                                                                                    |
 | `verbosity`                                 | `0`                            | Log levels above `info`: 1 for `verbose`, 2 for `silly`. From `verbose` on, logs include sent emails with their links.                    |
 | `rejectBreachedPasswords`                   | `false`                        | If `true`, reject new passwords that appear in the Have I Been Pwned Pwned Passwords data set.                                            |
 | `ssrfAllowIpAddressList`                    | `[]`                           | Private IPs, CIDRs or host names apps may connect to. See [Connections to private addresses](#connections-to-private-addresses).          |

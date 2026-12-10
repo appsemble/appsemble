@@ -188,4 +188,29 @@ describe('cleanupResourcesAndAssets', () => {
     const answer = await ReopenedResource.findOne({ where: { type: 'answer', ephemeral: true } });
     expect(answer?.data).toMatchObject({ surveyId: survey?.id });
   });
+
+  it('does not leave a stream open if reading the asset stats fails', async () => {
+    await Organization.create({ id: 'testorganization', name: 'Test Organization' });
+    const { id: appId } = await App.create({
+      demoMode: true,
+      definition: { name: 'Test App', defaultPage: 'Test Page' },
+      vapidPublicKey: 'a',
+      vapidPrivateKey: 'b',
+      OrganizationId: 'testorganization',
+    });
+    const { Asset } = await getAppDB(appId);
+    const { id: seedAssetId } = await Asset.create({ name: 'tasks', seed: true });
+    const seed = getAppAssetLocation({ id: appId }, seedAssetId);
+    await uploadS3File(seed.bucket, seed.key, createFixtureStream('standing.png'));
+    const nodeUtils = await import('@appsemble/node-utils');
+    const getFile = vi.spyOn(nodeUtils, 'getS3File');
+    vi.spyOn(nodeUtils, 'getS3FileStats').mockRejectedValueOnce(new Error('S3 unavailable'));
+
+    await cleanupResourcesAndAssets();
+
+    // The command closes the app database, so open it again for the teardown to drop it.
+    await getAppDB(appId, undefined, undefined, true);
+    const streams = await Promise.all(getFile.mock.results.map(({ value }) => value));
+    expect(streams.every(({ destroyed }) => destroyed)).toBe(true);
+  });
 });

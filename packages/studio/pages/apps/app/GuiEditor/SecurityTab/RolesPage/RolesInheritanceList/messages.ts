@@ -9,4 +9,8 @@ export const messages = defineMessages({
     id: 'studio.eEYl8l',
     defaultMessage: 'No more roles available',
   },
+  remove: {
+    id: 'studio.G/yZLu',
+    defaultMessage: 'Remove',
+  },
 });

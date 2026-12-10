@@ -2,9 +2,11 @@ import { Button } from '@appsemble/react-components';
 import { type Schema } from 'jsonschema';
 import { type OpenAPIV3 } from 'openapi-types';
 import { type ReactNode, useCallback } from 'react';
+import { useIntl } from 'react-intl';
 import { type JsonObject } from 'type-fest';
 
 import styles from './index.module.css';
+import { messages } from './messages.js';
 import RecursiveProperties from '../../RecursiveProperties/index.js';
 
 interface ArrayPropertyProps {
@@ -20,6 +22,7 @@ export function ArrayProperty({
   schema,
   value = [],
 }: ArrayPropertyProps): ReactNode {
+  const { formatMessage } = useIntl();
   const items = (schema as OpenAPIV3.ArraySchemaObject).items as OpenAPIV3.SchemaObject;
   const onValueChange = useCallback(
     (currentProperty: string, newValue: JsonObject) => {
@@ -64,13 +67,24 @@ export function ArrayProperty({
             />
             <div className="is-pulled-right">
               {value.length && index !== value.length - 1 ? (
-                <Button className="mr-1" color="info" icon="arrows-alt-v" />
+                <Button
+                  aria-label={formatMessage(messages.move)}
+                  className="mr-1"
+                  color="info"
+                  icon="arrows-alt-v"
+                />
               ) : null}
               {schema.minItems == null || value.length > schema.minItems ? (
-                <Button color="danger" icon="minus" />
+                <Button aria-label={formatMessage(messages.remove)} color="danger" icon="minus" />
               ) : null}
               {schema.maxItems == null || value.length < schema.maxItems ? (
-                <Button className="ml-1" color="success" icon="plus" onClick={onItemAdded} />
+                <Button
+                  aria-label={formatMessage(messages.add)}
+                  className="ml-1"
+                  color="success"
+                  icon="plus"
+                  onClick={onItemAdded}
+                />
               ) : null}
             </div>
           </div>

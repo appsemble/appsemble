@@ -93,6 +93,7 @@ export function AppScreenshots(): ReactNode {
         {app.screenshotUrls.length !== 0 && (
           <div className="my-4 is-flex gap-1">
             <Button
+              aria-label={formatMessage(messages.previous)}
               className={`is-medium ${styles.scrollButton}`}
               icon="chevron-left"
               onClick={scrollLeft}
@@ -103,6 +104,7 @@ export function AppScreenshots(): ReactNode {
               ))}
             </div>
             <Button
+              aria-label={formatMessage(messages.next)}
               className={`is-medium ${styles.scrollButton}`}
               icon="chevron-right"
               onClick={scrollRight}

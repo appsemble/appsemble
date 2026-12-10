@@ -41,7 +41,10 @@ function filterLogEntries(
   let res = entries;
 
   if (fromAppsemble) {
-    res = entries.filter((e) => e.includes(deploymentName));
+    // Companion deployment names are DNS labels (lowercase letters, digits and dashes), so a name
+    // that merely starts or ends with this one (`api-foo-12` for `api-foo-1`) belongs to another
+    // deployment.
+    res = entries.filter((e) => e.split(/[^\w-]+/).includes(deploymentName));
   }
 
   return res;

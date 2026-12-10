@@ -5,4 +5,8 @@ export const messages = defineMessages({
     id: 'studio.3gEo0L',
     defaultMessage: 'Add new item',
   },
+  remove: {
+    id: 'studio.G/yZLu',
+    defaultMessage: 'Remove',
+  },
 });

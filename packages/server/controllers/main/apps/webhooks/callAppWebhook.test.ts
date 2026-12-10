@@ -4,7 +4,7 @@ import { PredefinedAppRole } from '@appsemble/lang-sdk';
 import { createFixtureStream, createFormData } from '@appsemble/node-utils';
 import { PredefinedOrganizationRole } from '@appsemble/types';
 import { request, setTestApp } from 'axios-test-instance';
-import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeAll, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 
 import {
   App,
@@ -26,6 +26,7 @@ import {
   createTestUser,
   unauthorize,
 } from '../../../../utils/test/authorization.js';
+import { receiveEmail } from '../../../../utils/test/receiveEmail.js';
 
 let organization: Organization;
 let user: User;
@@ -1050,5 +1051,98 @@ describe('callAppWebhook permissions', () => {
         id: expect.any(Number),
       }),
     );
+  });
+});
+
+describe('callAppWebhook email', () => {
+  it('should send an email action through the app’s own SMTP server', async () => {
+    vi.useRealTimers();
+    const serverSmtp = await receiveEmail();
+    const appSmtp = await receiveEmail();
+    setArgv({
+      ...argv,
+      smtpHost: '127.0.0.1',
+      smtpPort: serverSmtp.port,
+      smtpFrom: 'a@example.com',
+    });
+    const server = await createServer();
+    await setTestApp(server);
+    onTestFinished(() => server.context.mailer.transport.close());
+    await Organization.create({ id: 'testorganization' });
+    const emailApp = await App.create({
+      path: 'permits',
+      vapidPublicKey: 'a',
+      vapidPrivateKey: 'b',
+      OrganizationId: 'testorganization',
+      emailHost: '127.0.0.1',
+      emailPort: appSmtp.port,
+      emailSecure: false,
+      emailUser: 'permits@example.com',
+      emailPassword: encrypt('secret', aesSecret),
+      definition: {
+        name: 'Permits',
+        defaultPage: 'Test Page',
+        webhooks: {
+          notify: {
+            schema: { type: 'object' },
+            action: {
+              type: 'email',
+              to: 'resident@example.com',
+              subject: 'Your permit',
+              body: 'Your permit is ready.',
+            },
+          },
+        },
+      },
+    });
+
+    const response = await request.post(`/api/apps/${emailApp.id}/webhooks/notify`, {});
+
+    expect(response.status).toBe(200);
+    expect(appSmtp.mailFrom).toStrictEqual(['permits@example.com']);
+    expect(appSmtp.message).toContain('Subject: Your permit');
+    expect(serverSmtp.message).toBe('');
+  });
+
+  it('should name an email action after the app’s email name', async () => {
+    vi.useRealTimers();
+    const smtp = await receiveEmail();
+    setArgv({
+      ...argv,
+      smtpHost: '127.0.0.1',
+      smtpPort: smtp.port,
+      smtpFrom: 'noreply@example.com',
+    });
+    const server = await createServer();
+    await setTestApp(server);
+    onTestFinished(() => server.context.mailer.transport.close());
+    await Organization.create({ id: 'testorganization' });
+    const emailApp = await App.create({
+      path: 'permits',
+      vapidPublicKey: 'a',
+      vapidPrivateKey: 'b',
+      OrganizationId: 'testorganization',
+      emailName: 'Permit desk',
+      definition: {
+        name: 'Permits',
+        defaultPage: 'Test Page',
+        webhooks: {
+          notify: {
+            schema: { type: 'object' },
+            action: {
+              type: 'email',
+              to: 'resident@example.com',
+              subject: 'Your permit',
+              body: 'Your permit is ready.',
+            },
+          },
+        },
+      },
+    });
+
+    const response = await request.post(`/api/apps/${emailApp.id}/webhooks/notify`, {});
+
+    expect(response.status).toBe(200);
+    expect(smtp.message).toContain('From: Permit desk <noreply@example.com>');
   });
 });

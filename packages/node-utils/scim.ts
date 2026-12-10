@@ -29,7 +29,7 @@ export function scimAssert(
     ctx.body = {
       detail,
       schemas: ['urn:ietf:params:scim:api:messages:2.0:Error'],
-      status,
+      status: String(status),
     };
     ctx.throw();
   }

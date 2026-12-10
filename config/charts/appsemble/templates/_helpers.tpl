@@ -428,3 +428,62 @@ volumes:
   {{- . | trim | nindent 2 }}
 {{- end }}
 {{- end -}}
+
+{{/*
+The setting groups of one level of the app settings, from chart values in which a secret is a
+Kubernetes Secret reference `<name>Ref` in place of `<name>`. Each reference becomes `<name>File`,
+the path where appsemble.appSettings.volumeMounts mounts it. Takes a dict of the `groups` and the
+`directory` of their secret files.
+*/}}
+{{- define "appsemble.appSettings.file" -}}
+{{- $file := dict }}
+{{- range $group, $setting := .groups }}
+{{- $entry := omit (default dict $setting) "value" }}
+{{- with $setting.value }}
+{{- $value := dict }}
+{{- range $key, $property := . }}
+{{- if hasSuffix "Ref" $key }}
+{{- $_ := set $value (printf "%sFile" (trimSuffix "Ref" $key)) (printf "%s/%s/%s/value" $.directory $group (trimSuffix "Ref" $key)) }}
+{{- else }}
+{{- $_ := set $value $key $property }}
+{{- end }}
+{{- end }}
+{{- $_ := set $entry "value" $value }}
+{{- end }}
+{{- $_ := set $file $group $entry }}
+{{- end }}
+{{- toYaml $file }}
+{{- end -}}
+
+{{/*
+The volume mounts of the secret files of appsemble.appSettings.file.
+*/}}
+{{- define "appsemble.appSettings.volumeMounts" -}}
+{{- range $group, $setting := .groups }}
+{{- range $key, $property := $setting.value }}
+{{- if hasSuffix "Ref" $key }}
+- name: {{ printf "app-setting-%s" (printf "%s/%s/%s" $.directory $group $key | sha256sum | trunc 12) }}
+  mountPath: {{ printf "%s/%s/%s" $.directory $group (trimSuffix "Ref" $key) | quote }}
+  readOnly: true
+{{- end }}
+{{- end }}
+{{- end }}
+{{- end -}}
+
+{{/*
+The volumes of the secret files of appsemble.appSettings.file.
+*/}}
+{{- define "appsemble.appSettings.volumes" -}}
+{{- range $group, $setting := .groups }}
+{{- range $key, $property := $setting.value }}
+{{- if hasSuffix "Ref" $key }}
+- name: {{ printf "app-setting-%s" (printf "%s/%s/%s" $.directory $group $key | sha256sum | trunc 12) }}
+  secret:
+    secretName: {{ $property.name | quote }}
+    items:
+      - key: {{ $property.key | quote }}
+        path: value
+{{- end }}
+{{- end }}
+{{- end }}
+{{- end -}}

@@ -22,6 +22,7 @@ import {
   checkOrganizationRoleOrganizationPermissions,
   compareStrings,
   normalize,
+  uploadFile,
 } from '@appsemble/utils';
 import axios from 'axios';
 import { type ChangeEvent, type ReactNode, useCallback, useState } from 'react';
@@ -33,6 +34,8 @@ import styles from './index.module.css';
 import { messages } from './messages.js';
 import { AsyncDataView } from '../../../../components/AsyncDataView/index.js';
 import { useUser } from '../../../../components/UserProvider/index.js';
+import { uploadChunkSize } from '../../../../utils/settings.js';
+import { getUploadsUrl } from '../../../../utils/uploads.js';
 import { useApp } from '../index.js';
 
 interface FormValues {
@@ -104,7 +107,17 @@ export function AssetsPage(): ReactNode {
   const submitAsset = useCallback(
     async ({ file, name }: FormValues) => {
       const formData = new FormData();
-      formData.append('file', file);
+      formData.append(
+        'file',
+        file.size > uploadChunkSize
+          ? await uploadFile(file, {
+              chunkSize: uploadChunkSize,
+              endpoint: getUploadsUrl(app.id),
+              // The same name and type as a multipart part of the file.
+              metadata: { filename: file.name, filetype: file.type || 'application/octet-stream' },
+            })
+          : file,
+      );
       if (name) {
         formData.append('name', normalize(name));
       }
