@@ -1,5 +1,4 @@
 import {
-  deleteAppAssetObjects,
   getAppAssetLocation,
   getS3File,
   getS3FileStats,
@@ -13,6 +12,7 @@ import { type Argv } from 'yargs';
 import { databaseBuilder } from './builder/database.js';
 import { App, getAppDB, initDB, OrganizationSsoSession } from '../models/index.js';
 import { argv } from '../utils/argv.js';
+import { deleteEphemeralAssets } from '../utils/assets.js';
 import { reseedResourcesRecursively } from '../utils/resource.js';
 import { handleDBError } from '../utils/sqlUtils.js';
 import { deleteExpiredUploads } from '../utils/uploads.js';
@@ -47,25 +47,7 @@ export async function cleanupResourcesAndAssets(): Promise<void> {
     try {
       logger.info(`Cleaning up ephemeral assets from demo app ${demoApp.id}.`);
 
-      const demoAssetsToDestroy = await Asset.findAll({
-        attributes: ['id', 'name'],
-        where: { ephemeral: true },
-      });
-
-      try {
-        await deleteAppAssetObjects(
-          demoApp,
-          demoAssetsToDestroy.map((a) => a.id),
-        );
-      } catch (error) {
-        logger.error(error);
-      }
-
-      const demoAssetsDeletionResult = await Asset.destroy({
-        where: {
-          id: { [Op.in]: demoAssetsToDestroy.map((asset) => asset.id) },
-        },
-      });
+      const demoAssetsDeletionResult = await deleteEphemeralAssets(demoApp, appDB);
 
       logger.info(`Removed ${demoAssetsDeletionResult} ephemeral assets.`);
 
@@ -145,29 +127,11 @@ export async function cleanupResourcesAndAssets(): Promise<void> {
       continue;
     }
 
-    const { Asset, Resource, sequelize } = appDB;
+    const { Resource, sequelize } = appDB;
     try {
-      const assetsToDestroy = await Asset.findAll({
-        attributes: ['id', 'name'],
-        where: { ephemeral: true },
-      });
-
       logger.info(`Cleaning up ephemeral assets from regular app ${app.id}.`);
 
-      try {
-        await deleteAppAssetObjects(
-          app,
-          assetsToDestroy.map((a) => a.id),
-        );
-      } catch (error) {
-        logger.error(error);
-      }
-
-      const assetsDeletionResult = await Asset.destroy({
-        where: {
-          id: { [Op.in]: assetsToDestroy.map((asset) => asset.id) },
-        },
-      });
+      const assetsDeletionResult = await deleteEphemeralAssets(app, appDB);
 
       logger.info(`Removed ${assetsDeletionResult} assets.`);
 

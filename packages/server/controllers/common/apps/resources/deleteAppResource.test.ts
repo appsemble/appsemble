@@ -1,4 +1,5 @@
 import { PredefinedAppRole } from '@appsemble/lang-sdk';
+import { getAppAssetLocation, getS3FileBuffer, uploadS3File } from '@appsemble/node-utils';
 import { PredefinedOrganizationRole } from '@appsemble/types';
 import { request, setTestApp } from 'axios-test-instance';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -248,6 +249,67 @@ describe('deleteAppResource', () => {
       data: { foo: 'I am Foo.' },
       deleted: expect.any(Date),
     });
+  });
+
+  it('should soft-delete the assets of a resource and their derived copies, keeping their files', async () => {
+    vi.useRealTimers();
+    const { Asset, Resource } = await getAppDB(app.id);
+    const resource = await Resource.create({ type: 'testResource', data: { foo: 'I am Foo.' } });
+    const asset = await Asset.create({
+      mime: 'image/png',
+      ResourceId: resource.id,
+      ResourceType: resource.type,
+    });
+    const copy = await Asset.create({ mime: 'image/jpeg', SourceAssetId: asset.id });
+    const { bucket, key } = getAppAssetLocation(app, asset.id);
+    await uploadS3File(bucket, key, Buffer.from('asset'));
+
+    authorizeStudio();
+    const response = await request.delete(
+      `/api/apps/${app.id}/resources/testResource/${resource.id}`,
+    );
+
+    expect(response).toMatchInlineSnapshot('HTTP/1.1 204 No Content');
+    expect(await Asset.count()).toBe(0);
+    expect(await Asset.count({ where: { id: [asset.id, copy.id] }, paranoid: false })).toBe(2);
+    expect(await getS3FileBuffer(bucket, key)).toStrictEqual(Buffer.from('asset'));
+  });
+
+  it('should delete the asset files of deleted ephemeral resources in demo apps', async () => {
+    vi.useRealTimers();
+    await app.update({ demoMode: true });
+    const { Asset, Resource } = await getAppDB(app.id);
+    const resource = await Resource.create({
+      type: 'testResource',
+      data: { foo: 'I am Foo.' },
+      ephemeral: true,
+    });
+    const asset = await Asset.create({
+      mime: 'image/png',
+      ephemeral: true,
+      ResourceId: resource.id,
+      ResourceType: resource.type,
+    });
+    const copy = await Asset.create({
+      mime: 'image/jpeg',
+      ephemeral: true,
+      SourceAssetId: asset.id,
+    });
+    const locations = [asset, copy].map(({ id }) => getAppAssetLocation(app, id));
+    for (const { bucket, key } of locations) {
+      await uploadS3File(bucket, key, Buffer.from('asset'));
+    }
+
+    authorizeStudio();
+    const response = await request.delete(
+      `/api/apps/${app.id}/resources/testResource/${resource.id}`,
+    );
+
+    expect(response).toMatchInlineSnapshot('HTTP/1.1 204 No Content');
+    expect(await Asset.count({ paranoid: false })).toBe(0);
+    for (const { bucket, key } of locations) {
+      await expect(getS3FileBuffer(bucket, key)).rejects.toMatchObject({ name: 'NoSuchKey' });
+    }
   });
 
   it('should delete another group member’s resource', async () => {

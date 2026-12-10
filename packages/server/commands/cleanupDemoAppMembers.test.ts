@@ -35,6 +35,7 @@ describe('cleanupDemoAppMembers', () => {
     },
     Resource: {
       destroy: vi.fn(),
+      findAll: vi.fn(),
     },
     sequelize: {
       close: vi.fn(),
@@ -54,6 +55,7 @@ describe('cleanupDemoAppMembers', () => {
     appDB.AppMember.destroy.mockResolvedValue(2);
     appDB.GroupMember.destroy.mockResolvedValue(3);
     appDB.Resource.destroy.mockResolvedValue(4);
+    appDB.Resource.findAll.mockResolvedValue([]);
     appDB.sequelize.close.mockImplementation(() => Promise.resolve());
     appDB.sequelize.transaction.mockImplementation((callback) =>
       Promise.resolve(callback('transaction')),

@@ -131,6 +131,62 @@ describe('cleanupResourcesAndAssets', () => {
     );
   });
 
+  it('hard-deletes the ephemeral assets of a regular app with their derived copies and files', async () => {
+    await Organization.create({ id: 'testorganization', name: 'Test Organization' });
+    const app = await App.create({
+      definition: { name: 'Test App', defaultPage: 'Test Page' },
+      vapidPublicKey: 'a',
+      vapidPrivateKey: 'b',
+      OrganizationId: 'testorganization',
+    });
+    const { Asset } = await getAppDB(app.id);
+    const asset = await Asset.create({ mime: 'image/png', ephemeral: true });
+    const copy = await Asset.create({ mime: 'image/jpeg', SourceAssetId: asset.id });
+    const deleted = await Asset.create({ mime: 'image/png', ephemeral: true });
+    await Asset.destroy({ where: { id: deleted.id } });
+    const locations = [asset, copy, deleted].map(({ id }) => getAppAssetLocation(app, id));
+    for (const { bucket, key } of locations) {
+      await uploadS3File(bucket, key, Buffer.from('asset'));
+    }
+
+    await cleanupResourcesAndAssets();
+
+    // The command closes the app database, so open it again to read the result.
+    const { Asset: ReopenedAsset } = await getAppDB(app.id, undefined, undefined, true);
+    expect(await ReopenedAsset.count({ paranoid: false })).toBe(0);
+    for (const { bucket, key } of locations) {
+      await expect(getS3FileBuffer(bucket, key)).rejects.toMatchObject({ name: 'NoSuchKey' });
+    }
+  });
+
+  it('hard-deletes the soft-deleted ephemeral assets of a demo app with their copies and files', async () => {
+    await Organization.create({ id: 'testorganization', name: 'Test Organization' });
+    const app = await App.create({
+      demoMode: true,
+      definition: { name: 'Test App', defaultPage: 'Test Page' },
+      vapidPublicKey: 'a',
+      vapidPrivateKey: 'b',
+      OrganizationId: 'testorganization',
+    });
+    const { Asset } = await getAppDB(app.id);
+    const asset = await Asset.create({ mime: 'image/png', ephemeral: true });
+    const copy = await Asset.create({ mime: 'image/jpeg', SourceAssetId: asset.id });
+    await Asset.destroy({ where: { id: asset.id } });
+    const locations = [asset, copy].map(({ id }) => getAppAssetLocation(app, id));
+    for (const { bucket, key } of locations) {
+      await uploadS3File(bucket, key, Buffer.from('asset'));
+    }
+
+    await cleanupResourcesAndAssets();
+
+    // The command closes the app database, so open it again to read the result.
+    const { Asset: ReopenedAsset } = await getAppDB(app.id, undefined, undefined, true);
+    expect(await ReopenedAsset.count({ paranoid: false })).toBe(0);
+    for (const { bucket, key } of locations) {
+      await expect(getS3FileBuffer(bucket, key)).rejects.toMatchObject({ name: 'NoSuchKey' });
+    }
+  });
+
   it('reseeds the seed assets of a demo app as ephemeral copies', async () => {
     await Organization.create({ id: 'testorganization', name: 'Test Organization' });
     const { id: appId } = await App.create({
