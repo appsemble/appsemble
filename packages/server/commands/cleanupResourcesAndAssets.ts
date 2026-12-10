@@ -12,7 +12,7 @@ import { type Argv } from 'yargs';
 import { databaseBuilder } from './builder/database.js';
 import { App, getAppDB, initDB, OrganizationSsoSession } from '../models/index.js';
 import { argv } from '../utils/argv.js';
-import { deleteEphemeralAssets } from '../utils/assets.js';
+import { deleteEphemeralAssets, deleteResourceAssetObjects } from '../utils/assets.js';
 import { reseedResourcesRecursively } from '../utils/resource.js';
 import { handleDBError } from '../utils/sqlUtils.js';
 import { deleteExpiredUploads } from '../utils/uploads.js';
@@ -135,21 +135,29 @@ export async function cleanupResourcesAndAssets(): Promise<void> {
 
       logger.info(`Removed ${assetsDeletionResult} assets.`);
 
+      // Deleted resources are included, so a resource deleted earlier is not kept past its expiry.
       const resourcesToDestroy = await Resource.findAll({
-        attributes: ['id'],
+        attributes: ['id', 'type'],
         where: {
           [Op.or]: [{ expires: { [Op.lt]: date } }, { ephemeral: true }],
         },
+        paranoid: false,
       });
 
       logger.info(
         `Cleaning up ephemeral resources and resources with an expiry date earlier than ${date.toISOString()} from regular app ${app.id}.`,
       );
 
+      // The database cascades the delete to the history and assets of these resources, and to the
+      // image copies of their assets. Their stored files go first, so a failure leaves the
+      // resources for the next run to retry.
+      await deleteResourceAssetObjects(app.id, sequelize, resourcesToDestroy);
+
       const resourcesDeletionResult = await Resource.destroy({
         where: {
           id: { [Op.in]: resourcesToDestroy.map((resource) => resource.id) },
         },
+        force: true,
       });
 
       logger.info(`Removed ${resourcesDeletionResult} resources.`);
