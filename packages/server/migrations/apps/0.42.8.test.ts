@@ -111,6 +111,11 @@ describe('migration 0.42.8', () => {
     const orphan = await insertAsset(sequelize, `${randomUUID()}120x80`);
     const orphanCopy = await insertAsset(sequelize, `${orphan}64x64`);
     const upload = await insertAsset(sequelize, `${randomUUID()}-full`, { filename: 'a.jpg' });
+    const [[{ id: resourceId }]] = (await sequelize.query(
+      `INSERT INTO "Resource" (type, data, created, updated)
+        VALUES ('note', '{}', now(), now()) RETURNING id`,
+    )) as [[{ id: number }], unknown];
+    const resourceAsset = await insertAsset(sequelize, `${randomUUID()}-full`, { resourceId });
 
     await sequelize.transaction((transaction) => up(transaction, sequelize));
 
@@ -129,6 +134,7 @@ describe('migration 0.42.8', () => {
       [orphan]: expect.any(String),
       [orphanCopy]: expect.any(String),
       [upload]: null,
+      [resourceAsset]: null,
     });
   });
 });

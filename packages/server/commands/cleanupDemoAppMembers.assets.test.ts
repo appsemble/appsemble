@@ -29,18 +29,26 @@ describe('cleanupDemoAppMembers', () => {
     const memberResource = await Resource.create({ type: 'photo', data: {}, AuthorId: member.id });
     const demoAsset = await Asset.create({ ResourceId: demoResource.id, ResourceType: 'photo' });
     const copy = await Asset.create({ name: `${demoAsset.id}-full`, SourceAssetId: demoAsset.id });
+    const deletedResource = await Resource.create({ type: 'photo', data: {}, AuthorId: demo.id });
+    const deletedResourceAsset = await Asset.create({
+      ResourceId: deletedResource.id,
+      ResourceType: 'photo',
+    });
+    await deletedResource.destroy();
     const memberAsset = await Asset.create({
       ResourceId: memberResource.id,
       ResourceType: 'photo',
     });
-    for (const { id } of [demoAsset, copy, memberAsset]) {
+    for (const { id } of [demoAsset, copy, deletedResourceAsset, memberAsset]) {
       const { bucket, key } = getAppAssetLocation(app, id);
       await uploadS3File(bucket, key, Buffer.from('file'));
     }
 
     await cleanupDemoAppMembers();
+    // The command closes the app database, so open it again for the teardown to drop it.
+    await getAppDB(app.id, undefined, undefined, true);
 
-    for (const { id } of [demoAsset, copy]) {
+    for (const { id } of [demoAsset, copy, deletedResourceAsset]) {
       const { bucket, key } = getAppAssetLocation(app, id);
       await expect(getS3FileStats(bucket, key)).rejects.toMatchObject({ name: 'NotFound' });
     }
