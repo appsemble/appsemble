@@ -380,7 +380,10 @@ export async function processResourceBody(
     }
   }
 
-  const expiresDuration = definition.expires ? parseDuration(definition.expires) : undefined;
+  const { expires } = definition;
+  const expiresDuration = expires
+    ? parseDuration(typeof expires === 'string' ? expires : expires.after)
+    : undefined;
   const result = validator.validate(
     resource,
     Array.isArray(resource) ? { type: 'array', items: patchedSchema } : patchedSchema,
@@ -421,10 +424,17 @@ export async function processResourceBody(
             }
             return date;
           }
+          if (typeof expires === 'object') {
+            const item = Array.isArray(resource) ? resource[path[0] as number] : resource;
+            const from = item[expires.from];
+            if (typeof from === 'string') {
+              return addMilliseconds(new Date(from), expiresDuration!);
+            }
+          }
           if (knownExpires) {
             return knownExpires;
           }
-          if (expiresDuration) {
+          if (typeof expires === 'string' && expiresDuration) {
             return addMilliseconds(new Date(), expiresDuration);
           }
         }
