@@ -2086,6 +2086,48 @@ describe('queryAppResources', () => {
     expect(response).toMatchObject({ status: 200, data: [] });
   });
 
+  it('should not let $select change what a view returns', async () => {
+    const { definition } = app;
+    await app.update({
+      definition: {
+        ...definition,
+        security: {
+          ...definition.security,
+          guest: { permissions: ['$resource:testResourceB:query:public'] },
+        },
+        resources: {
+          ...definition.resources,
+          testResourceB: {
+            ...definition.resources!.testResourceB,
+            views: {
+              public: {
+                remap: {
+                  'object.from': {
+                    bar: {
+                      if: {
+                        condition: { prop: 'testResourceId' },
+                        then: null,
+                        else: { prop: 'bar' },
+                      },
+                    },
+                  },
+                },
+              },
+            },
+          },
+        },
+      },
+    });
+    const { Resource } = await getAppDB(app.id);
+    await Resource.create({ type: 'testResourceB', data: { bar: 'secret', testResourceId: 1 } });
+
+    const response = await request.get(`/api/apps/${app.id}/resources/testResourceB`, {
+      params: { view: 'public', $select: 'bar' },
+    });
+
+    expect(response).toMatchObject({ status: 200, data: [{ bar: null }] });
+  });
+
   it('should be able to fetch a public resource', async () => {
     const { Resource } = await getAppDB(app.id);
     await Resource.create({
