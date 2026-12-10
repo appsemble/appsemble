@@ -564,7 +564,7 @@ function validateResourceSchemas(definition: AppDefinition, report: Report): voi
       }
     }
 
-    if (typeof resource.expires === 'object') {
+    if (resource.expires && typeof resource.expires === 'object') {
       const { after, from } = resource.expires;
       if (!/\d/.test(after)) {
         report(after, 'must be a time string', [...resourcePrefix, 'expires', 'after']);

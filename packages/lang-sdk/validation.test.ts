@@ -1764,6 +1764,16 @@ describe('validateAppDefinition', () => {
     },
   );
 
+  it('should validate a resource whose expiry is left empty', async () => {
+    const app = createTestApp();
+    // An empty `expires:` in YAML is null.
+    app.resources!.person.expires = null as unknown as string;
+
+    const result = await validateAppDefinition(app, () => []);
+
+    expect(result.errors).toStrictEqual([]);
+  });
+
   it('should report resources that expire a blank time string after a date', async () => {
     const app = createTestApp();
     app.resources!.person.schema.properties = { birthday: { type: 'string', format: 'date' } };
