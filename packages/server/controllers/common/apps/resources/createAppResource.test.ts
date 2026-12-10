@@ -27,6 +27,7 @@ import {
   createTestUser,
 } from '../../../../utils/test/authorization.js';
 import { exampleApp } from '../../../../utils/test/exampleApp.js';
+import { refuseS3Deletions } from '../../../../utils/test/s3.js';
 
 let organization: Organization;
 let orgMember: OrganizationMember;
@@ -438,6 +439,33 @@ describe('createAppResource', () => {
         "statusCode": 409,
       }
     `);
+  });
+
+  it('should reject a duplicate resource with assets even if the store refuses to delete them', async () => {
+    vi.useRealTimers();
+    const definition = {
+      ...app.definition,
+      resources: {
+        ...app.definition.resources,
+        testAssets: { ...app.definition.resources!.testAssets, unique: ['string'] },
+      },
+    };
+    await app.update({ definition });
+    const { Resource, sequelize } = await getAppDB(app.id);
+    await syncResourceUniqueIndexes(sequelize, undefined, definition.resources);
+    await Resource.create({ type: 'testAssets', data: { string: 'duplicate' } });
+    refuseS3Deletions();
+
+    authorizeStudio();
+    const response = await request.post(
+      `/api/apps/${app.id}/resources/testAssets`,
+      createFormData({
+        resource: { file: '0', string: 'duplicate' },
+        assets: Buffer.from('Test resource a'),
+      }),
+    );
+
+    expect(response.status).toBe(409);
   });
 
   it('should check if an app has a specific resource definition', async () => {
