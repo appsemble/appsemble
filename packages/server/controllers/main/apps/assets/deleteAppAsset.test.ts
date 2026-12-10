@@ -18,6 +18,7 @@ import {
 import { setArgv } from '../../../../utils/argv.js';
 import { createServer } from '../../../../utils/createServer.js';
 import { authorizeStudio, createTestUser } from '../../../../utils/test/authorization.js';
+import { refuseS3Deletions } from '../../../../utils/test/s3.js';
 
 let organization: Organization;
 let user: User;
@@ -157,6 +158,19 @@ describe('deleteAppAsset', () => {
     const response = await request.delete(`/api/apps/${app.id}/assets/${asset.id}`);
 
     expect(response.status).toBe(404);
+    expect(await Asset.findByPk(asset.id)).not.toBeNull();
+  });
+
+  it('should keep an ephemeral asset if the store refuses to delete its file', async () => {
+    await app.update({ demoMode: true });
+    const { Asset } = await getAppDB(app.id);
+    const asset = await Asset.create({ mime: 'image/png', seed: false, ephemeral: true });
+    refuseS3Deletions();
+
+    authorizeStudio();
+    const response = await request.delete(`/api/apps/${app.id}/assets/${asset.id}`);
+
+    expect(response.status).toBe(500);
     expect(await Asset.findByPk(asset.id)).not.toBeNull();
   });
 

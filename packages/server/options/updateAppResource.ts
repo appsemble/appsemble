@@ -1,6 +1,7 @@
 import {
   deleteAppAssetObjects,
   getCompressedFileMeta,
+  logger,
   type UpdateAppResourceParams,
   uploadAssets,
 } from '@appsemble/node-utils';
@@ -127,7 +128,7 @@ export async function updateAppResource({
     });
   } catch (error) {
     if (uploadedAssetIds.length) {
-      await deleteAppAssetObjects(persistedApp, uploadedAssetIds);
+      await deleteAppAssetObjects(persistedApp, uploadedAssetIds).catch(logger.error);
     }
 
     if (isUniqueConstraintErrorLike(error)) {
