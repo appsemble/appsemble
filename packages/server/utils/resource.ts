@@ -447,15 +447,32 @@ export function parseQuery({
       rename,
       ['data'],
     );
-  const filters = [
+  const requestFilter =
     $filter &&
-      filterToSequelize($filter, (name) => {
-        assertViewReturns(name);
-        return renameOData(name);
-      }),
-    viewDefinition?.filter && filterToSequelize(viewDefinition.filter, renameOData),
-  ].filter(Boolean);
-  const query = filters.length > 1 ? { [Op.and]: filters } : filters[0];
+    filterToSequelize($filter, (name) => {
+      assertViewReturns(name);
+      return renameOData(name);
+    });
+  const viewFilter =
+    viewDefinition?.filter && filterToSequelize(viewDefinition.filter, renameOData);
+  const toSql = (where: WhereOptions): string =>
+    (
+      getDB().getQueryInterface().queryGenerator as {
+        whereItemsQuery: (where: WhereOptions) => string;
+      }
+    ).whereItemsQuery(where);
+  // PostgreSQL evaluates the conditions of a query in any order. A filter of the request that
+  // raises an error, such as a substring of negative length, would then tell resources outside
+  // the view apart, so a CASE runs it only for the resources of the view.
+  const query =
+    requestFilter && viewFilter
+      ? {
+          [Op.and]: [
+            viewFilter,
+            literal(`CASE WHEN ${toSql(viewFilter)} THEN ${toSql(requestFilter)} ELSE false END`),
+          ],
+        }
+      : requestFilter || viewFilter;
 
   // @ts-expect-error 2322 null is not assignable to type (strictNullChecks)
   return { order, query };

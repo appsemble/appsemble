@@ -2056,6 +2056,36 @@ describe('queryAppResources', () => {
     }
   });
 
+  it('should not tell resources outside the filter of a view apart by an error', async () => {
+    const { definition } = app;
+    await app.update({
+      definition: {
+        ...definition,
+        security: {
+          ...definition.security,
+          guest: { permissions: ['$resource:testResourceB:query:whole'] },
+        },
+        resources: {
+          ...definition.resources,
+          testResourceB: {
+            ...definition.resources!.testResourceB,
+            views: { whole: { filter: "bar eq 'a' or bar eq 'b'", remap: { root: null } } },
+          },
+        },
+      },
+    });
+    const { Resource } = await getAppDB(app.id);
+    await Resource.create({ type: 'testResourceB', data: { bar: 'a', testResourceId: 1 } });
+    await Resource.create({ type: 'testResourceB', data: { bar: 'c', testResourceId: 2 } });
+
+    // A substring of negative length raises an error for every resource it is evaluated on.
+    const response = await request.get(`/api/apps/${app.id}/resources/testResourceB`, {
+      params: { view: 'whole', $filter: "startswith(bar,'c') and substring(bar,1,-1) eq 'x'" },
+    });
+
+    expect(response).toMatchObject({ status: 200, data: [] });
+  });
+
   it('should be able to fetch a public resource', async () => {
     const { Resource } = await getAppDB(app.id);
     await Resource.create({
