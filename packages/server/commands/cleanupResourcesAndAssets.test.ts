@@ -2,10 +2,12 @@ import {
   createFixtureStream,
   getAppAssetLocation,
   getS3FileBuffer,
+  getS3FileStats,
   logger,
   readFixture,
   uploadS3File,
 } from '@appsemble/node-utils';
+import { S3Client } from '@aws-sdk/client-s3';
 import { describe, expect, it, vi } from 'vitest';
 
 import { cleanupResourcesAndAssets } from './cleanupResourcesAndAssets.js';
@@ -185,6 +187,85 @@ describe('cleanupResourcesAndAssets', () => {
     for (const { bucket, key } of locations) {
       await expect(getS3FileBuffer(bucket, key)).rejects.toMatchObject({ name: 'NoSuchKey' });
     }
+  });
+
+  it('permanently deletes an expired resource with its history and asset files', async () => {
+    await Organization.create({ id: 'testorganization', name: 'Test Organization' });
+    const app = await App.create({
+      definition: {
+        name: 'Test App',
+        defaultPage: 'Test Page',
+        resources: { photo: { schema: { type: 'object' }, history: true } },
+      },
+      vapidPublicKey: 'a',
+      vapidPrivateKey: 'b',
+      OrganizationId: 'testorganization',
+    });
+    const { Asset, Resource, ResourceVersion } = await getAppDB(app.id);
+    const expired = await Resource.create({
+      type: 'photo',
+      data: {},
+      expires: new Date(Date.now() - 60_000),
+    });
+    const current = await Resource.create({
+      type: 'photo',
+      data: {},
+      expires: new Date(Date.now() + 60_000),
+    });
+    await ResourceVersion.create({ ResourceId: expired.id, ResourceType: 'photo', data: {} });
+    const expiredAsset = await Asset.create({ ResourceId: expired.id, ResourceType: 'photo' });
+    const deletedAsset = await Asset.create({ ResourceId: expired.id, ResourceType: 'photo' });
+    const copy = await Asset.create({
+      name: `${expiredAsset.id}-full`,
+      SourceAssetId: expiredAsset.id,
+    });
+    const currentAsset = await Asset.create({ ResourceId: current.id, ResourceType: 'photo' });
+    for (const asset of [expiredAsset, deletedAsset, copy, currentAsset]) {
+      const { bucket, key } = getAppAssetLocation(app, asset.id);
+      await uploadS3File(bucket, key, Buffer.from('file'));
+    }
+    await deletedAsset.destroy();
+
+    await cleanupResourcesAndAssets();
+
+    // The command closes the app database, so open it again to read the result.
+    const reopened = await getAppDB(app.id, undefined, undefined, true);
+    const resources = await reopened.Resource.findAll({ attributes: ['id'], paranoid: false });
+    expect(resources.map(({ id }) => id)).toStrictEqual([current.id]);
+    expect(await reopened.ResourceVersion.count()).toBe(0);
+    const assets = await reopened.Asset.findAll({ attributes: ['id'], paranoid: false });
+    expect(assets.map(({ id }) => id)).toStrictEqual([currentAsset.id]);
+    for (const asset of [expiredAsset, deletedAsset, copy]) {
+      const { bucket, key } = getAppAssetLocation(app, asset.id);
+      await expect(getS3FileStats(bucket, key)).rejects.toMatchObject({ name: 'NotFound' });
+    }
+    const currentFile = getAppAssetLocation(app, currentAsset.id);
+    expect(await getS3FileStats(currentFile.bucket, currentFile.key)).toMatchObject({ size: 4 });
+  });
+
+  it('keeps an expired resource for the next run if its files cannot be deleted', async () => {
+    await Organization.create({ id: 'testorganization', name: 'Test Organization' });
+    const app = await App.create({
+      definition: { name: 'Test App', defaultPage: 'Test Page' },
+      vapidPublicKey: 'a',
+      vapidPrivateKey: 'b',
+      OrganizationId: 'testorganization',
+    });
+    const { Asset, Resource } = await getAppDB(app.id);
+    const expired = await Resource.create({
+      type: 'photo',
+      data: {},
+      expires: new Date(Date.now() - 60_000),
+    });
+    const asset = await Asset.create({ ResourceId: expired.id, ResourceType: 'photo' });
+    vi.spyOn(S3Client.prototype, 'send').mockRejectedValueOnce(new Error('S3 unavailable'));
+
+    await cleanupResourcesAndAssets();
+
+    // The command closes the app database, so open it again to read the result.
+    const reopened = await getAppDB(app.id, undefined, undefined, true);
+    expect(await reopened.Resource.findByPk(expired.id)).not.toBeNull();
+    expect(await reopened.Asset.findByPk(asset.id)).not.toBeNull();
   });
 
   it('reseeds the seed assets of a demo app as ephemeral copies', async () => {
