@@ -519,18 +519,13 @@ describe('createGetResourceById', () => {
           }),
         }),
         findOptions: expect.objectContaining({
-          where: {
-            and: [
-              {},
-              expect.objectContaining({
-                id: 1,
-                type: 'mockResourceType',
-                expires: expect.objectContaining({
-                  or: expect.arrayContaining([{ gt: expect.any(Date) }, null]),
-                }),
-              }),
-            ],
-          },
+          where: expect.objectContaining({
+            id: 1,
+            type: 'mockResourceType',
+            expires: expect.objectContaining({
+              or: expect.arrayContaining([{ gt: expect.any(Date) }, null]),
+            }),
+          }),
         }),
       }),
     );

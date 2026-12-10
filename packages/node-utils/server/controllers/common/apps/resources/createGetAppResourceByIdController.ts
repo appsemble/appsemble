@@ -32,21 +32,12 @@ export function createGetAppResourceByIdController(options: Options): Middleware
       ? getResourceDefinition(app.definition, resourceType, ctx, view)
       : undefined;
 
-    const findOptions: FindOptions = {
-      where: {
-        and: [
-          (resourceDefinition &&
-            parseQuery({ resourceDefinition, tableName: 'Resource', view }).where) ||
-            {},
-          {
-            id: resourceId,
-            type: resourceType,
-            GroupId: getGroupIdWhere(selectedGroupId),
-            expires: { or: [{ gt: new Date() }, null] },
-            ...(app.demoMode ? { seed: false, ephemeral: true } : {}),
-          },
-        ],
-      },
+    const where: FindOptions['where'] = {
+      id: resourceId,
+      type: resourceType,
+      GroupId: getGroupIdWhere(selectedGroupId),
+      expires: { or: [{ gt: new Date() }, null] },
+      ...(app.demoMode ? { seed: false, ephemeral: true } : {}),
     };
 
     const resource = await getAppResource({
@@ -54,7 +45,7 @@ export function createGetAppResourceByIdController(options: Options): Middleware
       id: resourceId,
       type: resourceType,
       context: ctx,
-      findOptions,
+      findOptions: { where },
     });
 
     assertKoaCondition(resource != null, ctx, 404, 'Resource not found');
@@ -75,6 +66,24 @@ export function createGetAppResourceByIdController(options: Options): Middleware
     });
 
     if (view) {
+      // The filter of the view applies after the permission check, so a caller without the
+      // permission cannot tell which resources match it.
+      const viewFilter = parseQuery({
+        resourceDefinition: resourceDefinition!,
+        tableName: 'Resource',
+        view,
+      }).where;
+      if (viewFilter) {
+        const resourceInView = await getAppResource({
+          app,
+          id: resourceId,
+          type: resourceType,
+          context: ctx,
+          findOptions: { where: { and: [viewFilter, where] } },
+        });
+        assertKoaCondition(resourceInView != null, ctx, 404, 'Resource not found');
+      }
+
       const context = await getRemapperContext(
         app,
         app.definition.defaultLanguage || defaultLocale,
