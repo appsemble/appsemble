@@ -1764,6 +1764,23 @@ describe('validateAppDefinition', () => {
     },
   );
 
+  it('should report resources that expire a blank time string after a date', async () => {
+    const app = createTestApp();
+    app.resources!.person.schema.properties = { birthday: { type: 'string', format: 'date' } };
+    app.resources!.person.expires = { after: ' ', from: 'birthday' };
+
+    const result = await validateAppDefinition(app, () => []);
+
+    expect(result.errors).toStrictEqual([
+      new ValidationError('must be a time string', ' ', undefined, [
+        'resources',
+        'person',
+        'expires',
+        'after',
+      ]),
+    ]);
+  });
+
   it.each([
     ['an unknown', { name: { type: 'string' } }],
     ['a non-date', { birthday: { type: 'string' } }],

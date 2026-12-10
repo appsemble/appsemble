@@ -565,7 +565,10 @@ function validateResourceSchemas(definition: AppDefinition, report: Report): voi
     }
 
     if (typeof resource.expires === 'object') {
-      const { from } = resource.expires;
+      const { after, from } = resource.expires;
+      if (!/\d/.test(after)) {
+        report(after, 'must be a time string', [...resourcePrefix, 'expires', 'after']);
+      }
       const { format, type } = (schema.properties?.[from] ?? {}) as Schema;
       if (type !== 'string' || (format !== 'date' && format !== 'date-time')) {
         report(from, 'must be a string property with format date or date-time', [
