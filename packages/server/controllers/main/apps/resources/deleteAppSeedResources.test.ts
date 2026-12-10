@@ -131,7 +131,22 @@ describe('deleteAppSeedResources', () => {
       ephemeral: true,
       SourceAssetId: asset.id,
     });
-    const locations = [asset, copy].map(({ id }) => getAppAssetLocation(app, id));
+    const deletedResource = await Resource.create({
+      type: 'testResource',
+      data: { foo: 'I am Foo.' },
+      ephemeral: true,
+    });
+    const deletedResourceAsset = await Asset.create({
+      mime: 'image/png',
+      ephemeral: true,
+      ResourceId: deletedResource.id,
+      ResourceType: deletedResource.type,
+    });
+    // The cleanup-resources-and-assets job soft-deletes ephemeral resources in bulk.
+    await Resource.destroy({ where: { id: deletedResource.id } });
+    const locations = [asset, copy, deletedResourceAsset].map(({ id }) =>
+      getAppAssetLocation(app, id),
+    );
     for (const { bucket, key } of locations) {
       await uploadS3File(bucket, key, Buffer.from('asset'));
     }
