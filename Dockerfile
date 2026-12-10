@@ -28,8 +28,8 @@ RUN mkdir /tmp/libheif \
   && cmake --install /tmp/libheif/build \
   && rm -rf /tmp/libheif /tmp/libheif.tar.gz
 
-ARG VIPS_VERSION=8.18.7
-ADD --checksum=sha256:5baaead3b0bb20ffdb9e9ff09aa9fda08620923df77b63b436654cb5e0b3bf94 \
+ARG VIPS_VERSION=8.18.8
+ADD --checksum=sha256:7871fc98498d90879d866b7de46cb52209dc859de7662dd6f596e7b0ff95014b \
   https://github.com/libvips/libvips/releases/download/v${VIPS_VERSION}/vips-${VIPS_VERSION}.tar.xz /tmp/vips.tar.xz
 RUN mkdir /tmp/vips \
   && tar -xf /tmp/vips.tar.xz -C /tmp/vips --strip-components=1 \
@@ -126,7 +126,7 @@ ENTRYPOINT ["appsemble-server"]
 CMD ["start"]
 HEALTHCHECK CMD ["appsemble-server", "health"]
 EXPOSE 9999
-ARG version=0.42.6
+ARG version=0.42.7
 ARG date
 ARG commit
 # Reported by `/version`.

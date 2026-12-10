@@ -395,7 +395,7 @@ pages:
   - name: Test
     blocks:
       - type: button-list
-        version: 0.42.6
+        version: 0.42.7
         actions:
           handle:
             type: request

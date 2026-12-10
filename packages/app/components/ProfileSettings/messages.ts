@@ -119,4 +119,8 @@ export const messages = defineMessages({
     id: 'app.jv0FOj',
     defaultMessage: 'This must be a valid email address',
   },
+  deleteEmail: {
+    id: 'app.Ma2eea',
+    defaultMessage: 'Remove email address',
+  },
 });

@@ -1,4 +1,5 @@
 import { createHash, randomBytes } from 'node:crypto';
+import { openAsBlob } from 'node:fs';
 import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -100,6 +101,44 @@ test.describe('Individual app', () => {
     await page.getByRole('link', { name: 'Details' }).click();
 
     await expect(page.getByText('Clone App')).toBeVisible();
+  });
+
+  test('should show which rating star has keyboard focus', async ({ page }) => {
+    await page.getByRole('button', { name: 'Rate this app' }).click();
+    await page.getByRole('textbox', { name: 'Review' }).click();
+    await page.keyboard.press('Shift+Tab');
+
+    // Browsers differ in which star of an unrated form takes the focus.
+    const star = page.locator('label', {
+      has: page.getByRole('radio').and(page.locator(':focus')),
+    });
+    await expect(star).toHaveCSS('outline-style', 'solid');
+  });
+
+  test('should rate an app with the arrow keys', async ({ page }) => {
+    await page.getByRole('button', { name: 'Rate this app' }).click();
+    await page.getByRole('button', { name: 'Close' }).focus();
+    await page.keyboard.press('Tab');
+    await page.keyboard.press('ArrowRight');
+
+    const rating = page.getByRole('radiogroup', { name: 'Rating' });
+    await expect(rating.getByRole('radio', { checked: true })).toHaveAccessibleName('Rate 2 stars');
+    await expect(rating.getByRole('radio', { checked: true })).toBeFocused();
+  });
+
+  test('should open a screenshot from a button named after it', async ({ page, request }) => {
+    const form = new FormData();
+    form.append('screenshots', await openAsBlob('mock-data/retail.png', { type: 'image/png' }));
+    await expect(
+      await request.post(`/api/apps/${appId}/screenshots`, { multipart: form }),
+    ).toBeOK();
+    await page.reload();
+
+    await page.getByRole('button', { name: 'Screenshot of test app' }).click();
+
+    await expect(
+      page.getByRole('dialog').getByRole('img', { name: 'Screenshot of test app' }),
+    ).toBeVisible();
   });
 
   test('should upload an asset larger than the proxy lets through', async ({

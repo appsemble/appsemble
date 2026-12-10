@@ -19,13 +19,15 @@ function Provider({ children }: { readonly children: ReactNode }): ReactNode {
 
 it('should render Font Awesome icons outside a provider', () => {
   const { container } = render(<Icon icon="home" />);
-  expect(container.innerHTML).toBe('<span class="icon"><i class="fas fa-home"></i></span>');
+  expect(container.innerHTML).toBe(
+    '<span class="icon"><i aria-hidden="true" class="fas fa-home"></i></span>',
+  );
 });
 
 it('should apply size, color, and class names to Font Awesome icons', () => {
   const { container } = render(<Icon className="foo" color="primary" icon="home" size="large" />);
   expect(container.innerHTML).toBe(
-    '<span class="icon is-large foo has-text-primary"><i class="fas fa-home fa-2x"></i></span>',
+    '<span class="icon is-large foo has-text-primary"><i aria-hidden="true" class="fas fa-home fa-2x"></i></span>',
   );
 });
 

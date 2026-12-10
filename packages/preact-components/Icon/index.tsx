@@ -47,6 +47,9 @@ interface IconProps extends Omit<ComponentPropsWithoutRef<'button'>, 'icon' | 's
  *
  * Inside a block, icons resolve against the app using the block utils. Elsewhere, they resolve
  * against the registry of the surrounding `IconProvider`.
+ *
+ * The icon is hidden from assistive technology, so a control that only shows an icon is named by
+ * its own `title` or `aria-label`.
  */
 export function Icon({
   className,
@@ -79,7 +82,10 @@ export function Icon({
       {...props}
     >
       {resolved.type === 'fontawesome' ? (
-        <i className={classNames(utils.fa(resolved.name), iconSize && `fa-${iconSize}`)} />
+        <i
+          aria-hidden
+          className={classNames(utils.fa(resolved.name), iconSize && `fa-${iconSize}`)}
+        />
       ) : null}
       {src ? (
         // The error handler only tracks loading failures, it doesn’t make the image interactive.

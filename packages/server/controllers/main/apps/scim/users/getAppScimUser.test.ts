@@ -2,7 +2,7 @@ import { request, setTestApp } from 'axios-test-instance';
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { setArgv } from '../../../../../index.js';
-import { App, getAppDB, Organization, User } from '../../../../../models/index.js';
+import { App, getAppDB, Organization } from '../../../../../models/index.js';
 import { argv } from '../../../../../utils/argv.js';
 import { createServer } from '../../../../../utils/createServer.js';
 import { encrypt } from '../../../../../utils/crypto.js';
@@ -11,8 +11,6 @@ import { authorizeScim } from '../../../../../utils/test/authorization.js';
 let app: App;
 
 describe('getAppScimUser', () => {
-  vi.useFakeTimers().setSystemTime(new Date('2000-01-01'));
-
   beforeAll(async () => {
     setArgv({ host: 'http://localhost', secret: 'test', aesSecret: 'test' });
     const server = await createServer();
@@ -21,6 +19,7 @@ describe('getAppScimUser', () => {
   });
 
   beforeEach(async () => {
+    vi.setSystemTime(new Date('2000-01-01'));
     const organization = await Organization.create({ id: 'testorganization' });
     const scimToken = 'test';
     app = await App.create({
@@ -44,11 +43,9 @@ describe('getAppScimUser', () => {
     authorizeScim(scimToken);
   });
 
-  it.todo('should return a SCIM user', async () => {
-    const user = await User.create({ timezone: 'Europe/Amsterdam' });
+  it('should return a SCIM user', async () => {
     const { AppMember } = await getAppDB(app.id);
     const member = await AppMember.create({
-      userId: user.id,
       email: 'user@example.com',
       role: 'User',
       timezone: 'Europe/Amsterdam',
@@ -82,20 +79,18 @@ describe('getAppScimUser', () => {
       }
     `,
     );
-
     expect(response.data.id).toBe(member.id);
   });
 
-  it.todo('should return a SCIM user with manager', async () => {
+  it('should return a SCIM user with manager', async () => {
     const { AppMember, Group, GroupMember } = await getAppDB(app.id);
-    const group = await Group.create({ name: 'krbs' });
-    const user = await User.create({ timezone: 'Europe/Amsterdam' });
+    const group = await Group.create({ name: '0b9f6c1e-3a4d-4f2b-8c5e-7d6a9b0c1e2f' });
     const member = await AppMember.create({
-      userId: user.id,
       email: 'user@example.com',
       role: 'User',
+      timezone: 'Europe/Amsterdam',
     });
-    await GroupMember.create({ GroupId: group.id, AppMemberId: member.id });
+    await GroupMember.create({ GroupId: group.id, AppMemberId: member.id, role: 'member' });
 
     const response = await request.get(`/api/apps/${app.id}/scim/Users/${member.id}`);
 
@@ -123,14 +118,13 @@ describe('getAppScimUser', () => {
         "timezone": "Europe/Amsterdam",
         "urn:ietf:params:scim:schemas:extension:enterprise:2.0:User": {
           "manager": {
-            "value": "krbs",
+            "value": "0b9f6c1e-3a4d-4f2b-8c5e-7d6a9b0c1e2f",
           },
         },
         "userName": "user@example.com",
       }
     `,
     );
-
     expect(response.data.id).toBe(member.id);
   });
 });

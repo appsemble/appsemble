@@ -21,4 +21,8 @@ export const messages = defineMessages({
     id: 'studio.SLy0Ae',
     defaultMessage: 'Include readme files in the export file.',
   },
+  options: {
+    id: 'studio.NDV5Mq',
+    defaultMessage: 'Options',
+  },
 });

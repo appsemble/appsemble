@@ -117,6 +117,9 @@ Sometimes players (represented by group members) can’t be present at a game. I
 to report themselves absent. Players can only report their own absence using the `resource.create`
 action. Let’s say James calls in sick. Now only Manny can see this.
 
+Deleting a group also deletes its resources, their history and its assets, including the stored
+files. This cannot be undone.
+
 ### Pages
 
 Page security rules should match that of the data they display. Otherwise, they show the user a
@@ -132,7 +135,7 @@ pages:
       - Manager
     blocks:
       - type: form
-        version: 0.42.6
+        version: 0.42.7
         actions:
           onSubmit:
             type: resource.create
@@ -155,7 +158,7 @@ pages:
       - GroupMember
     blocks:
       - type: action-button
-        version: 0.42.6
+        version: 0.42.7
         parameters:
           icon: plus
         roles:
@@ -170,7 +173,7 @@ pages:
       - Player
     blocks:
       - type: form
-        version: 0.42.6
+        version: 0.42.7
         actions:
           onSubmit:
             type: resource.create
@@ -193,7 +196,7 @@ pages:
       - Manager
     blocks:
       - type: action-button
-        version: 0.42.6
+        version: 0.42.7
         parameters:
           icon: plus
         roles:
@@ -206,7 +209,7 @@ pages:
   - name: About
     blocks:
       - type: html
-        version: 0.42.6
+        version: 0.42.7
         parameters:
           placeholders:
             summary: This is the groups app

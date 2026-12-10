@@ -24,6 +24,12 @@ interface IconProps extends ComponentPropsWithoutRef<'button'> {
   readonly solid?: boolean;
 }
 
+/**
+ * Display a Font Awesome icon or a custom icon from the app’s icon registry.
+ *
+ * The icon is hidden from assistive technology, so a control that only shows an icon is named by
+ * its own `title` or `aria-label`.
+ */
 export function Icon({
   color,
   className,
@@ -51,7 +57,10 @@ export function Icon({
       {...props}
     >
       {resolved.type === 'fontawesome' ? (
-        <i className={classNames(fa(resolved.name, solid), iconSize && `fa-${iconSize}`)} />
+        <i
+          aria-hidden
+          className={classNames(fa(resolved.name, solid), iconSize && `fa-${iconSize}`)}
+        />
       ) : null}
       {src ? (
         // The error handler only tracks loading failures, it doesn’t make the image interactive.

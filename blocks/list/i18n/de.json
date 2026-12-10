@@ -4,6 +4,8 @@
   "error": "Beim Abrufen der Daten ist ein Fehler aufgetreten.",
   "loading": "",
   "moreOptions": "",
+  "moveDown": "",
+  "moveUp": "",
   "noData": "Es liegen keine Daten vor.",
   "toggleList": ""
 }

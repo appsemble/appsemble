@@ -115,6 +115,7 @@ describe('resource.update.group', () => {
     });
     expect(request.method).toBe('put');
     expect(request.url).toBe(`${apiUrl}/api/apps/42/resources/pet/84/group`);
+    expect(request.params).toBeNull();
     expect(request.data).toBe('{"groupId":5}');
     expect(result).toBe(5);
   });
@@ -180,12 +181,7 @@ describe('resource.update.positions', () => {
     });
     expect(request.method).toBe('put');
     expect(request.url).toBe(`${apiUrl}/api/apps/42/resources/pet/84/positions`);
-    expect(request.params).toMatchObject({
-      id: 84,
-      nextResourcePosition: 45.66,
-      prevResourcePosition: 44.55,
-      type: 'fish',
-    });
+    expect(request.params).toBeNull();
     expect(request.data).toBe('{"prevResourcePosition":44.55,"nextResourcePosition":45.66}');
     expect(result).toStrictEqual({ id: 84, Position: (44.55 + 45.66) / 2 });
   });
@@ -286,6 +282,19 @@ describe('resource.query', () => {
     expect(request.data).toBeUndefined();
     expect(result).toStrictEqual({ type: 'dog' });
   });
+
+  it('keeps the action input out of the URL of an own query', async () => {
+    mock.onGet(/.*/).reply((req) => {
+      request = req;
+      return [200, [], {}];
+    });
+    const action = createTestAction({
+      appDefinition,
+      definition: { type: 'resource.query', resource: 'pet', own: true },
+    });
+    await action({ id: 1 });
+    expect(axios.getUri(request)).toBe(`${apiUrl}/api/apps/42/resources/pet?$own=true`);
+  });
 });
 
 describe('resource selectedGroupId', () => {
@@ -357,6 +366,62 @@ describe('resource selectedGroupId', () => {
     });
     await action();
     expect(request.params).toBeNull();
+  });
+
+  it.each([
+    ['resource.get', { id: 1, name: 'Tom' }, 'selectedGroupId=5&author=5'],
+    ['resource.history.get', { id: 1, name: 'Tom' }, 'selectedGroupId=5'],
+    ['resource.query', { name: 'Tom' }, 'selectedGroupId=5'],
+    ['resource.count', { name: 'Tom' }, 'selectedGroupId=5'],
+    ['resource.create', [{ name: 'Tom' }, { name: 'Jerry' }], 'selectedGroupId=5'],
+    ['resource.update', { id: 1, name: 'Tom' }, 'selectedGroupId=5'],
+    ['resource.update.group', { id: 1, groupId: 6 }, 'selectedGroupId=5'],
+    [
+      'resource.update.positions',
+      { id: 1, prevResourcePosition: 1, nextResourcePosition: 2 },
+      'selectedGroupId=5',
+    ],
+    ['resource.patch', { id: 1, name: 'Tom' }, 'selectedGroupId=5'],
+    ['resource.delete', { id: 1, name: 'Tom' }, 'selectedGroupId=5'],
+    ['resource.delete.bulk', [63, 64], 'selectedGroupId=5'],
+  ] as const)('keeps the input of %s out of the URL', async (type, input, query) => {
+    mock.onAny(/.*/).reply((req) => {
+      request = req;
+      return [200, {}, {}];
+    });
+    const action = createTestAction({
+      appDefinition,
+      definition: { type, resource: 'pet' },
+      getAppMemberSelectedGroup: () => selectedGroup,
+    });
+    await action(input);
+    expect(axios.getUri(request)).toBe(`${request.url}?${query}`);
+  });
+
+  it('finds and deletes all resources of the group the input names', async () => {
+    const requests: AxiosRequestConfig[] = [];
+    mock.onGet(/.*/).reply((req) => {
+      requests.push(req);
+      return [200, [{ id: 1 }], {}];
+    });
+    mock.onDelete(/.*/).reply((req) => {
+      requests.push(req);
+      return [204, null, {}];
+    });
+    const action = createTestAction({
+      appDefinition,
+      definition: {
+        type: 'resource.delete.all',
+        resource: 'pet',
+        selectedGroupId: { prop: 'groupId' },
+      },
+      getAppMemberSelectedGroup: () => selectedGroup,
+    });
+    await action({ groupId: 7 });
+    expect(requests.map((req) => [req.method, axios.getUri(req)])).toStrictEqual([
+      ['get', `${apiUrl}/api/apps/42/resources/pet?selectedGroupId=7`],
+      ['delete', `${apiUrl}/api/apps/42/resources/pet?selectedGroupId=7`],
+    ]);
   });
 });
 

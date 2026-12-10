@@ -1,5 +1,7 @@
 import { type ComponentPropsWithoutRef, forwardRef, useCallback, useRef } from 'react';
+import { useIntl } from 'react-intl';
 
+import { messages } from './messages.js';
 import { IconButton, InputField, TextAreaField, useCombinedRefs, useMessages } from '../index.js';
 
 interface FormOutputProps extends Omit<
@@ -32,6 +34,7 @@ export const FormOutput = forwardRef<HTMLInputElement, FormOutputProps>(
   ({ copyErrorMessage, copySuccessMessage, multiline, ...props }, forwardedRef) => {
     const ref = useRef<HTMLInputElement | HTMLTextAreaElement>();
     const push = useMessages();
+    const { formatMessage } = useIntl();
 
     // eslint-disable-next-line @typescript-eslint/ban-ts-comment
     // @ts-ignore 2345 argument of type is not assignable to parameter of type
@@ -55,7 +58,9 @@ export const FormOutput = forwardRef<HTMLInputElement, FormOutputProps>(
     if (multiline) {
       return (
         <TextAreaField
-          control={<IconButton icon="copy" onClick={onClick} />}
+          control={
+            <IconButton aria-label={formatMessage(messages.copy)} icon="copy" onClick={onClick} />
+          }
           readOnly
           ref={combinedRef}
           // Hide the (Optional) label.
@@ -67,7 +72,9 @@ export const FormOutput = forwardRef<HTMLInputElement, FormOutputProps>(
 
     return (
       <InputField
-        control={<IconButton icon="copy" onClick={onClick} />}
+        control={
+          <IconButton aria-label={formatMessage(messages.copy)} icon="copy" onClick={onClick} />
+        }
         readOnly
         ref={combinedRef}
         // Hide the (Optional) label.

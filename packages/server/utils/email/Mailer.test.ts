@@ -1152,6 +1152,14 @@ describe('Mailer', () => {
       expect(serverSmtp.message).toContain('From: Appsemble <noreply@appsemble.example>');
     });
 
+    it('should send from the user of the server when the server has no sender address', async () => {
+      setArgv({ ...argv, smtpUser: 'relay@appsemble.example', smtpFrom: undefined });
+
+      await sendAppEmail();
+
+      expect(serverSmtp.mailFrom).toStrictEqual(['relay@appsemble.example']);
+    });
+
     it('should send email of an app through the server when the server sender address is unparsable', async () => {
       setArgv({ ...argv, smtpFrom: 'Appsemble <noreply@appsemble.example' });
 

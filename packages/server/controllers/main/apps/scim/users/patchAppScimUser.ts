@@ -1,7 +1,7 @@
 import { scimAssert, throwKoaError } from '@appsemble/node-utils';
 import { type Context } from 'koa';
 
-import { App, getAppDB, transactional } from '../../../../../models/index.js';
+import { App, getAppDB } from '../../../../../models/index.js';
 import { getCaseInsensitive } from '../../../../../utils/object.js';
 import { convertAppMemberToScimUser } from '../../../../../utils/scim.js';
 
@@ -13,7 +13,7 @@ export async function patchAppScimUser(ctx: Context): Promise<void> {
   const app = await App.findByPk(appId);
   scimAssert(app != null, ctx, 404, 'App not found');
 
-  const { AppMember, Group, GroupMember } = await getAppDB(appId);
+  const { AppMember, Group, GroupMember, sequelize } = await getAppDB(appId);
   const member = await AppMember.findOne({
     where: { id: userId },
     include: [
@@ -37,6 +37,17 @@ export async function patchAppScimUser(ctx: Context): Promise<void> {
   // as nullable before it can be asserted that it's not null.
   const replace = (path: string, value: unknown): void => {
     const lower = path.toLowerCase();
+    if (lower === 'active') {
+      // Some SCIM clients send `active` as the string `True` or `False`.
+      scimAssert(
+        typeof value === 'boolean' || typeof value === 'string',
+        ctx,
+        400,
+        'Expected active to be a boolean',
+      );
+      member.scimActive = String(value).toLowerCase() === 'true';
+      return;
+    }
     scimAssert(typeof value === 'string', ctx, 400, 'Expected value to be a string');
 
     if (lower === 'externalid') {
@@ -49,8 +60,6 @@ export async function patchAppScimUser(ctx: Context): Promise<void> {
       member.timezone = value;
     } else if (lower === 'username') {
       member.email = value;
-    } else if (lower === 'active') {
-      member.scimActive = value.toLowerCase() === 'true';
     } else if (lower === 'urn:ietf:params:scim:schemas:extension:enterprise:2.0:user:manager') {
       if (!value || typeof value === 'string') {
         managerId = value;
@@ -81,17 +90,15 @@ export async function patchAppScimUser(ctx: Context): Promise<void> {
     );
 
     const value = getCaseInsensitive(operation, 'value');
-    if (typeof value === 'string') {
+    if (typeof value === 'string' || typeof value === 'boolean') {
       const path = getCaseInsensitive(operation, 'path');
       scimAssert(typeof path === 'string', ctx, 400, 'Expected path to be string');
 
       replace(path, value);
     } else if (typeof value === 'object' && value != null) {
       for (const [key, val] of Object.entries(value)) {
-        if (typeof val === 'string') {
+        if (typeof val === 'string' || typeof val === 'boolean') {
           replace(key, val);
-        } else if (typeof val === 'boolean') {
-          replace(key, String(val));
         }
       }
     } else {
@@ -99,13 +106,13 @@ export async function patchAppScimUser(ctx: Context): Promise<void> {
     }
   }
 
-  await transactional(async (transaction) => {
+  await sequelize.transaction(async (transaction) => {
     const promises: Promise<unknown>[] = [member.save({ transaction })];
     if (managerId != null && managerId !== '') {
       const appMembers = await AppMember.findAll();
       let group = await Group.findOne({
         where: { name: managerId },
-        include: [{ model: GroupMember, required: false }],
+        include: [{ model: GroupMember, as: 'Members', required: false }],
       });
 
       if (!group) {

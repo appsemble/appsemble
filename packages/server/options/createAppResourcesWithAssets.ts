@@ -93,6 +93,7 @@ export async function createAppResourcesWithAssets({
                 type: resourceType,
                 data,
                 AuthorId: appMember?.sub,
+                EditorId: appMember?.sub,
                 seed: $seed,
                 expires: $expires,
                 clonable: $clonable,

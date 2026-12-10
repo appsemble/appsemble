@@ -21,7 +21,7 @@ import { App, DeploymentAppSetting, getAppDB } from '../models/index.js';
  */
 export interface AppSettingSecrets {
   database: { password: string };
-  email: { password?: string };
+  email: { user?: string; password?: string };
   login: { clientSecret: string };
   sentry: Record<never, never>;
 }
@@ -157,12 +157,15 @@ export const appSettingGroups: {
               host: argv.smtpHost,
               port: argv.smtpPort || (argv.smtpSecure ? 465 : 587),
               secure: Boolean(argv.smtpSecure),
-              ...(argv.smtpUser ? { user: argv.smtpUser } : {}),
               ...(argv.smtpFrom
                 ? { from: (addrs.parseOneAddress(argv.smtpFrom) as ParsedMailbox | null)?.address }
                 : {}),
             },
-            secrets: argv.smtpPass ? { password: argv.smtpPass } : {},
+            // The user of the installation's SMTP server is a credential, like its password.
+            secrets: {
+              ...(argv.smtpUser ? { user: argv.smtpUser } : {}),
+              ...(argv.smtpPass ? { password: argv.smtpPass } : {}),
+            },
           }
         : null,
     attributes: ['emailHost', 'emailPassword', 'emailPort', 'emailSecure', 'emailUser'],

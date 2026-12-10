@@ -76,6 +76,11 @@ export interface FormComponentProps extends SharedFormComponentProps {
   readonly helpExtra?: ReactNode;
 
   /**
+   * The id of the label element, for controls that reference it using `aria-labelledby`.
+   */
+  readonly labelId?: string;
+
+  /**
    * Whether or not the input is required.
    */
   readonly required?: boolean;
@@ -147,6 +152,7 @@ export function FormComponent({
   icon,
   id,
   label,
+  labelId,
   required,
 }: FormComponentProps): ReactNode {
   const helpId = useId();
@@ -188,7 +194,7 @@ export function FormComponent({
   return (
     <div className={classNames('field', className)}>
       {label ? (
-        <label className="label" htmlFor={id}>
+        <label className="label" htmlFor={id} id={labelId}>
           {label}
           {required || (
             <span className="is-pulled-right has-text-weight-normal">

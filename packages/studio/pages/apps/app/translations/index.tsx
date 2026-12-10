@@ -284,6 +284,7 @@ export function TranslationsPage(): ReactNode {
       <div className="buttons is-justify-content-space-between">
         <span className="buttons m-0">
           <Button
+            aria-label={formatMessage(messages.deleteLanguage)}
             color="danger"
             disabled={
               submitting ||
@@ -295,6 +296,7 @@ export function TranslationsPage(): ReactNode {
             onClick={onDeleteLanguage}
           />
           <Button
+            aria-label={formatMessage(messages.addLanguageTitle)}
             color="success"
             disabled={submitting || app.locked !== 'unlocked'}
             icon="plus"

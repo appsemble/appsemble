@@ -4,6 +4,8 @@
   "error": "Une erreur s'est produite lors de la récupération des données.",
   "loading": "",
   "moreOptions": "",
+  "moveDown": "",
+  "moveUp": "",
   "noData": "Aucune donnée n'est disponible.",
   "toggleList": ""
 }

@@ -23,6 +23,11 @@ interface DropdownProps {
   readonly label: ReactNode;
 
   /**
+   * The accessible name of the menu toggle button, for a button that shows no label.
+   */
+  readonly ariaLabel?: string;
+
+  /**
    * The icon to display next to the label.
    */
   readonly icon?: IconName;
@@ -39,6 +44,7 @@ interface DropdownProps {
  * Render an aria compliant Bulma dropdown menu.
  */
 export function Dropdown({
+  ariaLabel,
   children,
   className,
   dropdownIcon = 'angle-down',
@@ -64,6 +70,7 @@ export function Dropdown({
       <div className="dropdown-trigger">
         <Button
           aria-haspopup
+          aria-label={ariaLabel}
           // This is important for Safari.
           className="py-0"
           icon={icon}

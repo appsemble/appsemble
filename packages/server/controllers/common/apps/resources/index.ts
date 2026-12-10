@@ -9,4 +9,3 @@ export { getAppResourceById } from './getAppResourceById.js';
 export { patchAppResource } from './patchAppResource.js';
 export { queryAppResources } from './queryAppResources.js';
 export { updateAppResource } from './updateAppResource.js';
-export { updateAppResources } from './updateAppResources.js';
