@@ -1,1 +1,1 @@
-Check the permission to reorder a resource before applying the filter of the request
+Check the permissions to reorder a resource, and to query its type for a filter, before filtering

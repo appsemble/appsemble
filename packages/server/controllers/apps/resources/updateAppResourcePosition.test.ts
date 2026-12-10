@@ -175,6 +175,30 @@ describe('updateResourcePosition', () => {
     expect(await put("bar eq 'other'")).toMatchObject({ status: 403 });
   });
 
+  it('should not let a caller who may only reorder their own resources filter others', async () => {
+    await app.update({
+      definition: {
+        ...app.definition,
+        security: {
+          default: { role: 'Writer', policy: 'everyone' },
+          roles: { Writer: { permissions: ['$resource:testResource:own:update'] } },
+        },
+      },
+    });
+    await appMember.update({ role: 'Writer' });
+    await resource.update({ AuthorId: appMember.id });
+    authorizeAppMember(app, appMember);
+    const put = (params: Record<string, string>): Promise<{ status: number }> =>
+      request.put(
+        `/api/apps/${app.id}/resources/testResource/${resource.id}/positions`,
+        { prevResourcePosition: 1, nextResourcePosition: 2 },
+        { params },
+      );
+
+    expect(await put({ $filter: "foo eq 'I am Foo.'" })).toMatchObject({ status: 403 });
+    expect(await put({})).toMatchObject({ status: 200 });
+  });
+
   it('should check if the position parameters are valid', async () => {
     authorizeAppMember(app, appMember);
     const response = await request.put(

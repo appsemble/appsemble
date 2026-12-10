@@ -42,6 +42,15 @@ export async function updateAppResourcePosition(ctx: Context): Promise<void> {
     // Reordering happens within a single group; authorize against that group.
     groupId,
   });
+  if ($filter) {
+    // The filter counts other resources of the type, so it needs the permission to query them.
+    await checkAppPermissions({
+      context: ctx,
+      appId,
+      requiredPermissions: [`$resource:${resourceType}:query`],
+      groupId,
+    });
+  }
 
   // Positions restart for every ordering group, so resources are only ordered against the
   // resources sharing their ordering group field values.
