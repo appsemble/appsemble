@@ -405,25 +405,8 @@ export async function processResourceBody(
         }
 
         if (propertyName === '$expires') {
-          if (value !== undefined) {
-            const date = parseISO(value);
-
-            if (Number.isNaN(date.getTime())) {
-              // @ts-expect-error 2345 argument of type is not assignable to parameter of type
-              // (strictNullChecks) - Severe
-              return addMilliseconds(new Date(), parseDuration(value));
-            }
-
-            if (
-              isPast(date) &&
-              !customErrors.some(
-                (error) => error.message === 'has already passed' && error.path === path,
-              )
-            ) {
-              customErrors.push(new ValidationError('has already passed', value, undefined, path));
-            }
-            return date;
-          }
+          // The date decides the expiry, also over an `$expires` in the body: clients send back the
+          // `$expires` they read, which would keep an expiry the date no longer gives.
           if (typeof expires === 'object') {
             const item = Array.isArray(resource) ? resource[path[0] as number] : resource;
             // A patch that leaves the date out keeps it, and with it the expiry.
@@ -445,6 +428,25 @@ export async function processResourceBody(
               return;
             }
             return addMilliseconds(date, expiresDuration!);
+          }
+          if (value !== undefined) {
+            const date = parseISO(value);
+
+            if (Number.isNaN(date.getTime())) {
+              // @ts-expect-error 2345 argument of type is not assignable to parameter of type
+              // (strictNullChecks) - Severe
+              return addMilliseconds(new Date(), parseDuration(value));
+            }
+
+            if (
+              isPast(date) &&
+              !customErrors.some(
+                (error) => error.message === 'has already passed' && error.path === path,
+              )
+            ) {
+              customErrors.push(new ValidationError('has already passed', value, undefined, path));
+            }
+            return date;
           }
           if (knownExpires) {
             return knownExpires;

@@ -88,7 +88,7 @@ Example: 30d
 
 The property must be a string with format \`date\` or \`date-time\`. A date counts from its start in
 UTC. A resource without a value for the property does not expire. The expiry is computed again
-whenever the property is written.
+whenever the property is written. An \`$expires\` in a request does not change it.
 `,
             },
           },

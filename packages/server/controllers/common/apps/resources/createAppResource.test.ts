@@ -560,12 +560,12 @@ describe('createAppResource', () => {
     );
     const explicit = await request.post<ResourceType>(`/api/apps/${app.id}/resources/booking`, {
       day: '1970-03-10',
-      $expires: '1970-01-01T00:05:00.000Z',
+      $expires: '2099-01-01T00:00:00.000Z',
     });
 
     expect(booking.data.$expires).toBe('1970-04-09T00:00:00.000Z');
     expect(appointment.data.$expires).toBe('1970-03-10T09:30:00.000Z');
-    expect(explicit.data.$expires).toBe('1970-01-01T00:05:00.000Z');
+    expect(explicit.data.$expires).toBe('1970-04-09T00:00:00.000Z');
   });
 
   it.each([[{ toString: 5 }], ['1970-00-10']])(

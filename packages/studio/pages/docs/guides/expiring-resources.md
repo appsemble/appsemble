@@ -72,4 +72,6 @@ resources:
 The property must be a string with format `date` or `date-time`. A date counts from its start in
 UTC, so a loan returned on 10 March expires at the start of 10 April. The property may be optional:
 a resource without a value does not expire until it gets one. The expiry is computed again whenever
-the property is written, and removing the value removes the expiry.
+the property is written, and removing the value removes the expiry. A resource whose date lies more
+than `after` in the past expires at once. `$expires` in a request does not change the expiry of
+these resources: to give existing resources an expiry, write their date property again.
