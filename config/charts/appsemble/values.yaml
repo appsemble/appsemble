@@ -101,7 +101,7 @@ hostAliases: []
 
 smtpSecret: smtp
 
-imapSecret: imap
+imapSecret: ''
 
 adminApiSecret: admin-api-secret
 
@@ -121,9 +121,9 @@ provision: null
 
 secretSecret: appsemble
 
-stripeApiSecretKey: stripe-api-secret-key
+stripeApiSecretKey: ''
 
-stripeWebhookSecret: stripe-webhook-secret
+stripeWebhookSecret: ''
 
 cronjob:
   # Deploy the app cron runner and generic maintenance CronJobs. Every install needs these,
