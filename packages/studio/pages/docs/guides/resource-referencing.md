@@ -181,4 +181,6 @@ property equal to `1` will also be deleted.
 
 Appsemble currently supports only the three cascading strategies listed above.
 
+The triggers also apply when the parent resource [expires](./expiring-resources.md).
+
 > Note: the id must be present in the root of a resource and the resource must be an object.

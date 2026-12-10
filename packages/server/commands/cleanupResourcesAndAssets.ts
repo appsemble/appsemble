@@ -10,10 +10,16 @@ import { literal, Op } from 'sequelize';
 import { type Argv } from 'yargs';
 
 import { databaseBuilder } from './builder/database.js';
-import { App, getAppDB, initDB, OrganizationSsoSession } from '../models/index.js';
+import {
+  App,
+  getAppDB,
+  initDB,
+  OrganizationSsoSession,
+  type Resource as ResourceInstance,
+} from '../models/index.js';
 import { argv } from '../utils/argv.js';
 import { deleteEphemeralAssets, deleteResourceAssetObjects } from '../utils/assets.js';
-import { reseedResourcesRecursively } from '../utils/resource.js';
+import { getReferenceTriggers, reseedResourcesRecursively } from '../utils/resource.js';
 import { handleDBError } from '../utils/sqlUtils.js';
 import { deleteExpiredUploads } from '../utils/uploads.js';
 
@@ -115,7 +121,10 @@ export async function cleanupResourcesAndAssets(): Promise<void> {
     }
   }
 
-  const apps = await App.findAll({ attributes: ['id', 's3Bucket'], where: { demoMode: false } });
+  const apps = await App.findAll({
+    attributes: ['id', 'definition', 's3Bucket'],
+    where: { demoMode: false },
+  });
   for (const app of apps) {
     let appDB: Awaited<ReturnType<typeof getAppDB>>;
 
@@ -148,14 +157,75 @@ export async function cleanupResourcesAndAssets(): Promise<void> {
         `Cleaning up ephemeral resources and resources with an expiry date earlier than ${date.toISOString()} from regular app ${app.id}.`,
       );
 
+      // The delete triggers of references apply as they do to any other delete. Resources deleted
+      // earlier with their parent are included, so they are not kept past its expiry either.
+      const references = await Promise.all(
+        [...new Set(resourcesToDestroy.map(({ type }) => type))].flatMap((type) =>
+          getReferenceTriggers(app.definition, type, 'delete').map(
+            async ({ childName, referencedProperty, triggers }) => ({
+              referencedProperty,
+              triggers,
+              children: await Resource.findAll({
+                attributes: ['id', 'type', 'data', 'deleted'],
+                where: {
+                  type: childName,
+                  [`data.${referencedProperty}`]: {
+                    [Op.in]: resourcesToDestroy
+                      .filter((resource) => resource.type === type)
+                      .map(({ id }) => id),
+                  },
+                },
+                paranoid: false,
+              }),
+            }),
+          ),
+        ),
+      );
+      const keptIds = new Set(
+        references
+          .filter(({ triggers }) => triggers.some((trigger) => !trigger.cascade))
+          .flatMap(({ children, referencedProperty }) =>
+            children
+              .filter((child) => !child.deleted)
+              .map((child) => Number(child.data[referencedProperty])),
+          ),
+      );
+      for (const id of keptIds) {
+        logger.warn(
+          `Keeping expired resource ${id} of app ${app.id}: resources that reference it prevent its deletion.`,
+        );
+      }
+
+      const resourcesToDelete = resourcesToDestroy.filter(({ id }) => !keptIds.has(id));
+      // A resource can reference several expired resources, so its references are cleared at once.
+      const childrenToUpdate = new Map<number, ResourceInstance>();
+      for (const { children, referencedProperty, triggers } of references) {
+        for (const child of children) {
+          if (keptIds.has(Number(child.data[referencedProperty]))) {
+            continue;
+          }
+          if (triggers.some((trigger) => trigger.cascade === 'delete')) {
+            resourcesToDelete.push(child);
+          } else if (!child.deleted && triggers.some((trigger) => trigger.cascade === 'update')) {
+            const updated = childrenToUpdate.get(child.id) ?? child;
+            updated.data = { ...updated.data, [referencedProperty]: null };
+            childrenToUpdate.set(child.id, updated);
+          }
+        }
+      }
+
       // The database cascades the delete to the history and assets of these resources, and to the
       // image copies of their assets. Their stored files go first, so a failure leaves the
       // resources for the next run to retry.
-      await deleteResourceAssetObjects(app.id, sequelize, resourcesToDestroy);
+      await deleteResourceAssetObjects(app.id, sequelize, resourcesToDelete);
+
+      for (const child of childrenToUpdate.values()) {
+        await child.save();
+      }
 
       const resourcesDeletionResult = await Resource.destroy({
         where: {
-          id: { [Op.in]: resourcesToDestroy.map((resource) => resource.id) },
+          id: { [Op.in]: resourcesToDelete.map((resource) => resource.id) },
         },
         force: true,
       });
