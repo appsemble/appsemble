@@ -155,6 +155,26 @@ describe('updateResourcePosition', () => {
     });
   });
 
+  it('should not tell a caller without permission which resources match a filter', async () => {
+    await appMember.update({ role: PredefinedAppRole.Member });
+    authorizeAppMember(app, appMember);
+    const { Resource } = await getAppDB(app.id);
+    await Resource.create({
+      type: 'testResource',
+      data: { foo: 'I am Foo.', bar: 'secret' },
+      Position: 5,
+    });
+    const put = (filter: string): Promise<{ status: number }> =>
+      request.put(
+        `/api/apps/${app.id}/resources/testResource/${resource.id}/positions`,
+        { prevResourcePosition: null, nextResourcePosition: null },
+        { params: { $filter: filter } },
+      );
+
+    expect(await put("bar eq 'secret'")).toMatchObject({ status: 403 });
+    expect(await put("bar eq 'other'")).toMatchObject({ status: 403 });
+  });
+
   it('should check if the position parameters are valid', async () => {
     authorizeAppMember(app, appMember);
     const response = await request.put(
