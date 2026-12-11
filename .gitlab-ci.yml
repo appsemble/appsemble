@@ -144,6 +144,7 @@ auto-merge-weblate:
       jq '[.[] | {iid, detailed_merge_status, merge_when_pipeline_succeeds}]' /tmp/merge-requests.json
 
       jq -r '.[]
+             | select(.source_project_id == .target_project_id)
              | select(.merge_when_pipeline_succeeds | not)
              | select(.detailed_merge_status != "conflict")
              | "\(.iid) \(.sha)"' /tmp/merge-requests.json > /tmp/mergeable.txt
