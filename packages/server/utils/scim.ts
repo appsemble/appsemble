@@ -156,6 +156,10 @@ export function getScimResourceType(appId: number): unknown {
 }
 
 export function convertAppMemberToScimUser(appId: number, member: AppMember): ScimUser {
+  // A manager is also the manager of the group named after them, so only the group the user is a
+  // member of names their manager.
+  const manager = member.GroupMembers?.find((groupMember) => groupMember.role === 'member')?.Group
+    ?.name;
   return {
     schemas: [
       'urn:ietf:params:scim:schemas:core:2.0:User',
@@ -173,11 +177,8 @@ export function convertAppMemberToScimUser(appId: number, member: AppMember): Sc
     timezone: member.timezone,
     locale: member.locale,
     // @ts-expect-error 2322 undefined is not assignable to type (strictNullChecks)
-    'urn:ietf:params:scim:schemas:extension:enterprise:2.0:User': member.GroupMembers?.length
-      ? {
-          // @ts-expect-error 2532 object is possibly undefined (strictNullChecks)
-          manager: { value: member.GroupMembers.at(-1).Group.name },
-        }
+    'urn:ietf:params:scim:schemas:extension:enterprise:2.0:User': manager
+      ? { manager: { value: manager } }
       : undefined,
     meta: {
       created: member.created.toISOString(),

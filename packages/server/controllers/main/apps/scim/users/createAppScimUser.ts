@@ -1,4 +1,5 @@
 import { assertKoaCondition, scimAssert } from '@appsemble/node-utils';
+import { uuid4Pattern } from '@appsemble/utils';
 import { type Context } from 'koa';
 
 import { App, type AppMember, getAppDB, type Group } from '../../../../../models/index.js';
@@ -64,7 +65,6 @@ export async function createAppScimUser(ctx: Context): Promise<void> {
   if (managerId) {
     group = await Group.findOne({ where: { name: managerId } });
   }
-  const managerGroup = await Group.findOne({ where: { name: externalId } });
   const defaultRole = (await App.findByPk(appId, { attributes: ['definition'] }))?.definition
     .security?.default?.role;
 
@@ -94,9 +94,9 @@ export async function createAppScimUser(ctx: Context): Promise<void> {
       if (managerId) {
         if (!group) {
           group = await Group.create({ name: managerId }, { transaction });
-          const groupManager = await AppMember.findOne({
-            where: { scimExternalId: group.name },
-          });
+          const groupManager = uuid4Pattern.test(managerId)
+            ? await AppMember.findByPk(managerId)
+            : null;
 
           if (groupManager) {
             await GroupMember.create(
@@ -119,17 +119,6 @@ export async function createAppScimUser(ctx: Context): Promise<void> {
         );
         groupMember.Group = group;
         member.GroupMembers = [groupMember];
-      }
-
-      if (managerGroup) {
-        await GroupMember.create(
-          {
-            GroupId: managerGroup.id,
-            AppMemberId: member.id,
-            role: 'manager',
-          },
-          { transaction },
-        );
       }
     });
     const user = convertAppMemberToScimUser(appId, member!);

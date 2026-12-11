@@ -1,3 +1,5 @@
+import { randomUUID } from 'node:crypto';
+
 import { request, setTestApp } from 'axios-test-instance';
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -173,6 +175,99 @@ describe('getAppScimUsers', () => {
       startIndex: 1,
       totalResults: 1,
     });
+  });
+
+  // RFC 7643 defines externalId as case exact.
+  it('should return a SCIM user based on querying their externalId', async () => {
+    const { AppMember } = await getAppDB(app.id);
+    const member = await AppMember.create({
+      email: 'spongebob@krustykrab.example',
+      role: 'User',
+      scimExternalId: 'Spgb',
+    });
+    await AppMember.create({ email: 'other@example.com', role: 'User', scimExternalId: 'spgb' });
+
+    const response = await request.get(`/api/apps/${app.id}/scim/Users`, {
+      params: { filter: 'externalId eq "Spgb"' },
+    });
+
+    expect(response.status).toBe(200);
+    expect(response.data).toMatchObject({
+      Resources: [{ id: member.id, externalId: 'Spgb' }],
+      totalResults: 1,
+    });
+  });
+
+  // Microsoft Entra ID checks the manager of a user this way before it updates the manager.
+  it('should return a SCIM user based on querying their id and manager', async () => {
+    const { AppMember, Group, GroupMember } = await getAppDB(app.id);
+    const manager = await AppMember.create({ email: 'krabs@krustykrab.example', role: 'User' });
+    const member = await AppMember.create({ email: 'spongebob@krustykrab.example', role: 'User' });
+    const group = await Group.create({ name: manager.id });
+    await GroupMember.create({ GroupId: group.id, AppMemberId: manager.id, role: 'manager' });
+    await GroupMember.create({ GroupId: group.id, AppMemberId: member.id, role: 'member' });
+
+    const response = await request.get(`/api/apps/${app.id}/scim/Users`, {
+      params: { filter: `id eq "${member.id}" and manager eq "${manager.id}"` },
+    });
+
+    expect(response.status).toBe(200);
+    expect(response.data).toMatchObject({ Resources: [{ id: member.id }], totalResults: 1 });
+  });
+
+  it('should return empty resources when the user has another manager', async () => {
+    const { AppMember } = await getAppDB(app.id);
+    const member = await AppMember.create({ email: 'spongebob@krustykrab.example', role: 'User' });
+
+    const response = await request.get(`/api/apps/${app.id}/scim/Users`, {
+      params: { filter: `id eq "${member.id}" and manager eq "${randomUUID()}"` },
+    });
+
+    expect(response.status).toBe(200);
+    expect(response.data).toMatchObject({ Resources: [], totalResults: 0 });
+  });
+
+  it('should return the users of a manager without the manager', async () => {
+    const { AppMember, Group, GroupMember } = await getAppDB(app.id);
+    const manager = await AppMember.create({ email: 'krabs@krustykrab.example', role: 'User' });
+    const member = await AppMember.create({ email: 'spongebob@krustykrab.example', role: 'User' });
+    const group = await Group.create({ name: manager.id });
+    await GroupMember.create({ GroupId: group.id, AppMemberId: manager.id, role: 'manager' });
+    await GroupMember.create({ GroupId: group.id, AppMemberId: member.id, role: 'member' });
+
+    const response = await request.get(`/api/apps/${app.id}/scim/Users`, {
+      params: { filter: `manager eq "${manager.id}"` },
+    });
+
+    expect(response.status).toBe(200);
+    expect(response.data).toMatchObject({ Resources: [{ id: member.id }], totalResults: 1 });
+  });
+
+  // App member IDs are UUIDs.
+  it('should return empty resources for an id that is not a UUID', async () => {
+    const response = await request.get(`/api/apps/${app.id}/scim/Users`, {
+      params: { filter: 'id eq "spgb"' },
+    });
+
+    expect(response.status).toBe(200);
+    expect(response.data).toMatchObject({ Resources: [], totalResults: 0 });
+  });
+
+  it('should count a user in several groups once', async () => {
+    const { AppMember, Group, GroupMember } = await getAppDB(app.id);
+    const manager = await AppMember.create({ email: 'krabs@krustykrab.example', role: 'User' });
+    const member = await AppMember.create({ email: 'patrick@krustykrab.example', role: 'User' });
+    const managerGroup = await Group.create({ name: manager.id });
+    const memberGroup = await Group.create({ name: member.id });
+    await GroupMember.create({ GroupId: managerGroup.id, AppMemberId: member.id, role: 'member' });
+    await GroupMember.create({ GroupId: memberGroup.id, AppMemberId: member.id, role: 'manager' });
+
+    const response = await request.get(`/api/apps/${app.id}/scim/Users`, {
+      params: { filter: 'userName eq "patrick@krustykrab.example"' },
+    });
+
+    expect(response.status).toBe(200);
+    expect(response.data).toMatchObject({ Resources: [{ id: member.id }], totalResults: 1 });
   });
 
   it('should return empty resources when user is not found', async () => {

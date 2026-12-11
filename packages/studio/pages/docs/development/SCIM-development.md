@@ -64,3 +64,6 @@ At the moment, Appsemble supports the following “customappsso Attributes”:
 | locale                                                             | `User`.locale                           |
 | timezone                                                           | `User`.timezone                         |
 | urn:ietf:params:scim:schemas:extension:enterprise:2.0:User:manager | `Group`.name = (Manager) `AppMember`.id |
+
+SCIM clients can filter users with the `eq` and `and` operators on `userName`, `externalId`, `id`
+and `manager`.

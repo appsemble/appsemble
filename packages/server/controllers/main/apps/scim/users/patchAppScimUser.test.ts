@@ -1,5 +1,7 @@
+import { randomUUID } from 'node:crypto';
+
 import { request, setTestApp } from 'axios-test-instance';
-import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
 import { setArgv } from '../../../../../index.js';
 import { App, getAppDB, Organization } from '../../../../../models/index.js';
@@ -11,8 +13,6 @@ import { authorizeScim } from '../../../../../utils/test/authorization.js';
 let app: App;
 
 describe('patchAppScimUser', () => {
-  vi.useFakeTimers().setSystemTime(new Date('2000-01-01'));
-
   beforeAll(async () => {
     setArgv({ host: 'http://localhost', secret: 'test', aesSecret: 'test' });
     const server = await createServer();
@@ -161,5 +161,101 @@ describe('patchAppScimUser', () => {
     expect(response.status).toBe(400);
     await member.reload();
     expect(member.email).toBe('user@example.com');
+  });
+
+  // RFC 7643 section 4.3 defines the manager as a complex attribute.
+  it('should set the manager from a complex value', async () => {
+    const { AppMember, Group, GroupMember } = await getAppDB(app.id);
+    const member = await AppMember.create({ email: 'user@example.com', role: 'User' });
+    const manager = await AppMember.create({ email: 'krabs@krustykrab.example', role: 'User' });
+
+    const response = await request.patch(`/api/apps/${app.id}/scim/Users/${member.id}`, {
+      schemas: ['urn:ietf:params:scim:api:messages:2.0:PatchOp'],
+      Operations: [
+        {
+          op: 'replace',
+          path: 'urn:ietf:params:scim:schemas:extension:enterprise:2.0:User:manager',
+          value: { value: manager.id },
+        },
+      ],
+    });
+
+    expect(response.status).toBe(200);
+    const groupMembers = await GroupMember.findAll({ include: [Group], order: [['role', 'ASC']] });
+    expect(groupMembers).toMatchObject([
+      { AppMemberId: manager.id, Group: { name: manager.id }, role: 'manager' },
+      { AppMemberId: member.id, Group: { name: manager.id }, role: 'member' },
+    ]);
+  });
+
+  it('should remove attributes', async () => {
+    const { AppMember, Group, GroupMember } = await getAppDB(app.id);
+    const member = await AppMember.create({
+      email: 'patrick@krustykrab.example',
+      role: 'User',
+      name: 'Patrick Star',
+      locale: 'nl_NL',
+      timezone: 'Etc/UTC',
+    });
+    const group = await Group.create({ name: randomUUID() });
+    await GroupMember.create({ GroupId: group.id, AppMemberId: member.id, role: 'member' });
+
+    const response = await request.patch(`/api/apps/${app.id}/scim/Users/${member.id}`, {
+      schemas: ['urn:ietf:params:scim:api:messages:2.0:PatchOp'],
+      Operations: [
+        { op: 'Remove', path: 'name.formatted' },
+        { op: 'Remove', path: 'locale' },
+        { op: 'Remove', path: 'timezone' },
+        {
+          op: 'Remove',
+          path: 'urn:ietf:params:scim:schemas:extension:enterprise:2.0:User:manager',
+        },
+      ],
+    });
+
+    expect(response.status).toBe(200);
+    await member.reload();
+    expect(member).toMatchObject({ name: null, locale: null, timezone: null });
+    expect(await GroupMember.count({ where: { AppMemberId: member.id } })).toBe(0);
+  });
+
+  it.each([
+    { description: 'a required attribute', operation: { op: 'remove', path: 'userName' } },
+    { description: 'without a path', operation: { op: 'remove' } },
+  ])('should reject removing $description', async ({ operation }) => {
+    const { AppMember } = await getAppDB(app.id);
+    const member = await AppMember.create({ email: 'user@example.com', role: 'User' });
+
+    const response = await request.patch(`/api/apps/${app.id}/scim/Users/${member.id}`, {
+      schemas: ['urn:ietf:params:scim:api:messages:2.0:PatchOp'],
+      Operations: [operation],
+    });
+
+    expect(response.status).toBe(400);
+    await member.reload();
+    expect(member.email).toBe('user@example.com');
+  });
+
+  it('should answer an unknown path with a SCIM error', async () => {
+    const { AppMember } = await getAppDB(app.id);
+    const member = await AppMember.create({ email: 'user@example.com', role: 'User' });
+
+    const response = await request.patch(`/api/apps/${app.id}/scim/Users/${member.id}`, {
+      schemas: ['urn:ietf:params:scim:api:messages:2.0:PatchOp'],
+      Operations: [{ op: 'replace', path: 'nickName', value: 'Pat' }],
+    });
+
+    expect(response).toMatchInlineSnapshot(`
+      HTTP/1.1 400 Bad Request
+      Content-Type: application/scim+json
+
+      {
+        "detail": "Unknown path: nickName",
+        "schemas": [
+          "urn:ietf:params:scim:api:messages:2.0:Error",
+        ],
+        "status": "400",
+      }
+    `);
   });
 });

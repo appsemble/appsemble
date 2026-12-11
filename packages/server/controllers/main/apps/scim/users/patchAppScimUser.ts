@@ -1,4 +1,5 @@
-import { scimAssert, throwKoaError } from '@appsemble/node-utils';
+import { scimAssert } from '@appsemble/node-utils';
+import { uuid4Pattern } from '@appsemble/utils';
 import { type Context } from 'koa';
 
 import { App, getAppDB } from '../../../../../models/index.js';
@@ -30,7 +31,8 @@ export async function patchAppScimUser(ctx: Context): Promise<void> {
   const operations = getCaseInsensitive(body, 'operations');
   scimAssert(Array.isArray(operations), ctx, 400, 'Expected operations to be array');
 
-  let managerId: string | undefined;
+  // `null` removes the manager.
+  let managerId: string | null | undefined;
 
   // Using a const arrow function instead of a regular function statement here prevents
   // the function being hoisted, and therefore `member` being captured in a closure
@@ -48,6 +50,15 @@ export async function patchAppScimUser(ctx: Context): Promise<void> {
       member.scimActive = String(value).toLowerCase() === 'true';
       return;
     }
+    if (lower === 'urn:ietf:params:scim:schemas:extension:enterprise:2.0:user:manager') {
+      // RFC 7643 section 4.3 defines the manager as a complex attribute, but some SCIM clients
+      // send its value only.
+      const id =
+        typeof value === 'object' && value != null ? getCaseInsensitive(value, 'value') : value;
+      scimAssert(typeof id === 'string', ctx, 400, 'Expected manager to be a string');
+      managerId = id;
+      return;
+    }
     scimAssert(typeof value === 'string', ctx, 400, 'Expected value to be a string');
 
     if (lower === 'externalid') {
@@ -60,14 +71,24 @@ export async function patchAppScimUser(ctx: Context): Promise<void> {
       member.timezone = value;
     } else if (lower === 'username') {
       member.email = value;
-    } else if (lower === 'urn:ietf:params:scim:schemas:extension:enterprise:2.0:user:manager') {
-      if (!value || typeof value === 'string') {
-        managerId = value;
-      } else if (typeof value === 'object') {
-        managerId = getCaseInsensitive(value, 'value') as string;
-      }
     } else {
-      throwKoaError(ctx, 400, `Unknown path: ${path}`);
+      scimAssert(false, ctx, 400, `Unknown path: ${path}`);
+    }
+  };
+
+  const remove = (path: string): void => {
+    const lower = path.toLowerCase();
+    if (lower === 'locale') {
+      member.set('locale', null);
+    } else if (lower === 'name.formatted') {
+      member.set('name', null);
+    } else if (lower === 'timezone') {
+      member.set('timezone', null);
+    } else if (lower === 'urn:ietf:params:scim:schemas:extension:enterprise:2.0:user:manager') {
+      managerId = null;
+    } else {
+      // Required and unknown attributes can't be removed.
+      scimAssert(false, ctx, 400, `Cannot remove ${path}`);
     }
   };
 
@@ -80,36 +101,53 @@ export async function patchAppScimUser(ctx: Context): Promise<void> {
     );
 
     let op = getCaseInsensitive(operation, 'op');
-    scimAssert(typeof op === 'string', ctx, 400, 'Only add and replace operations are supported');
-    op = op.toLowerCase();
     scimAssert(
-      op === 'add' || op === 'replace',
+      typeof op === 'string',
       ctx,
       400,
-      'Only add and replace operations are supported',
+      'Only add, remove, and replace operations are supported',
+    );
+    op = op.toLowerCase();
+    scimAssert(
+      op === 'add' || op === 'remove' || op === 'replace',
+      ctx,
+      400,
+      'Only add, remove, and replace operations are supported',
     );
 
     const value = getCaseInsensitive(operation, 'value');
-    if (typeof value === 'string' || typeof value === 'boolean') {
-      const path = getCaseInsensitive(operation, 'path');
+    const path = getCaseInsensitive(operation, 'path');
+    if (op === 'remove') {
       scimAssert(typeof path === 'string', ctx, 400, 'Expected path to be string');
-
-      replace(path, value);
-    } else if (typeof value === 'object' && value != null) {
+      remove(path);
+    } else if (path == null && typeof value === 'object' && value != null) {
       for (const [key, val] of Object.entries(value)) {
         if (typeof val === 'string' || typeof val === 'boolean') {
           replace(key, val);
         }
       }
     } else {
-      throwKoaError(ctx, 400, 'Expected value to be string or object');
+      scimAssert(typeof path === 'string', ctx, 400, 'Expected path to be string');
+      replace(path, value);
     }
   }
 
   await sequelize.transaction(async (transaction) => {
     const promises: Promise<unknown>[] = [member.save({ transaction })];
-    if (managerId != null && managerId !== '') {
-      const appMembers = await AppMember.findAll();
+    if (managerId !== undefined && managerId !== '') {
+      // A user has one manager, so they leave the group of their previous manager.
+      promises.push(
+        GroupMember.destroy({
+          where: {
+            id: member.GroupMembers.filter(({ Group: group }) => group?.name !== managerId).map(
+              ({ id }) => id,
+            ),
+          },
+          transaction,
+        }),
+      );
+    }
+    if (managerId) {
       let group = await Group.findOne({
         where: { name: managerId },
         include: [{ model: GroupMember, as: 'Members', required: false }],
@@ -134,8 +172,9 @@ export async function patchAppScimUser(ctx: Context): Promise<void> {
 
       // Check if manager has an AppMember account, but isn't assigned to the group yet
       if (
-        appMembers.some((m) => m.id === managerId) &&
-        !group.Members?.some((m) => m.AppMemberId === managerId)
+        !group.Members?.some((m) => m.AppMemberId === managerId) &&
+        uuid4Pattern.test(managerId) &&
+        (await AppMember.count({ where: { id: managerId } }))
       ) {
         promises.push(
           GroupMember.create(
@@ -153,6 +192,7 @@ export async function patchAppScimUser(ctx: Context): Promise<void> {
     }
     return Promise.all(promises);
   });
+  await member.reload();
 
   ctx.body = convertAppMemberToScimUser(appId, member);
 }
