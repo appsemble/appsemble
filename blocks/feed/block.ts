@@ -166,6 +166,11 @@ declare module '@appsemble/sdk' {
     closeImage: never;
 
     /**
+     * The accessible label of an image without alt text that opens an enlarged view.
+     */
+    enlargeImage: never;
+
+    /**
      * The accessible label for downloading the original image.
      */
     downloadImage: never;

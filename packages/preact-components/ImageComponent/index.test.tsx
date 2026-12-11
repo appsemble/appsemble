@@ -108,6 +108,7 @@ it('should request higher resolution Appsemble assets on high-DPR screens', asyn
       aspectRatio="9:16"
       closeButtonLabel="Close"
       downloadLabel="Download in HD"
+      enlargeLabel="Enlarge image"
       id="course"
       size={64}
       src="http://localhost/api/apps/1/assets/course-image"
@@ -129,6 +130,7 @@ it('should preserve Appsemble asset URLs when using automatic sizing', async () 
       alt="Auto-sized asset"
       closeButtonLabel="Close"
       downloadLabel="Download in HD"
+      enlargeLabel="Enlarge image"
       id="auto-sized"
       size="auto"
       src="http://localhost/api/apps/1/assets/course-image"
@@ -152,6 +154,7 @@ it('should open the preview and not propagate the click by default', async () =>
         alt="Preview image"
         closeButtonLabel="Close"
         downloadLabel="Download in HD"
+        enlargeLabel="Enlarge image"
         id="preview"
         size={48}
         src="https://example.com/x.png"
@@ -194,6 +197,7 @@ it('should download original Appsemble assets from previews', async () => {
       alt="Preview image"
       closeButtonLabel="Close"
       downloadLabel="Download in HD"
+      enlargeLabel="Enlarge image"
       id="preview"
       size={48}
       src="http://localhost/api/apps/1/assets/course-image"
@@ -223,6 +227,7 @@ it('should let the click propagate and not open the preview when openPreview is 
         alt="Passthrough image"
         closeButtonLabel="Close"
         downloadLabel="Download in HD"
+        enlargeLabel="Enlarge image"
         id="passthrough"
         openPreview={false}
         size={48}
@@ -249,6 +254,7 @@ it('should not modify external image URLs', async () => {
       alt="External image"
       closeButtonLabel="Close"
       downloadLabel="Download in HD"
+      enlargeLabel="Enlarge image"
       id="external"
       size={64}
       src="https://example.com/image.png"
@@ -268,6 +274,7 @@ it('should describe the previewed image and label the close button', async () =>
       alt="Preview image"
       closeButtonLabel="Close preview"
       downloadLabel="Download in HD"
+      enlargeLabel="Enlarge image"
       id="preview"
       size={48}
       src="https://example.com/x.png"
@@ -280,4 +287,38 @@ it('should describe the previewed image and label the close button', async () =>
 
   expect(screen.getAllByAltText('Preview image')).toHaveLength(2);
   expect(screen.getByRole('button', { name: 'Close preview' })).toBeDefined();
+});
+
+it('should name the preview button of an image without alt text after enlarging it', () => {
+  render(
+    <ImageComponent
+      alt=""
+      closeButtonLabel="Close"
+      downloadLabel="Download in HD"
+      enlargeLabel="Enlarge image"
+      id="unnamed"
+      size={48}
+      src="https://example.com/x.png"
+    />,
+  );
+
+  expect(screen.getByRole('button', { name: 'Enlarge image' })).toBeDefined();
+});
+
+it('should not offer to enlarge an image without alt text when openPreview is false', () => {
+  render(
+    <ImageComponent
+      alt=""
+      closeButtonLabel="Close"
+      downloadLabel="Download in HD"
+      enlargeLabel="Enlarge image"
+      id="unnamed"
+      openPreview={false}
+      size={48}
+      src="https://example.com/x.png"
+    />,
+  );
+
+  expect(screen.getByRole('button')).toBeDefined();
+  expect(screen.queryByRole('button', { name: 'Enlarge image' })).toBeNull();
 });

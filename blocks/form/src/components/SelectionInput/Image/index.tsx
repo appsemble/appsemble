@@ -88,6 +88,7 @@ export function Image({
       alt={alternate}
       closeButtonLabel={formatMessage('closeImage')}
       downloadLabel={formatMessage('downloadImage')}
+      enlargeLabel={formatMessage('enlargeImage')}
       id={id}
       rounded={rounded}
       size={size}

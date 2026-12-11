@@ -84,6 +84,11 @@ interface ImageComponentProps {
    * The accessible label of the button that downloads the image from the preview.
    */
   readonly downloadLabel: string;
+
+  /**
+   * The accessible label of the button that opens the preview of an image without alt text.
+   */
+  readonly enlargeLabel: string;
 }
 
 export function ImageComponent({
@@ -91,6 +96,7 @@ export function ImageComponent({
   aspectRatio = 'square',
   closeButtonLabel,
   downloadLabel,
+  enlargeLabel,
   id,
   openPreview = true,
   rounded,
@@ -166,7 +172,7 @@ export function ImageComponent({
               style={{ width: `${width}px`, height: `${height}px` }}
             >
               <img
-                alt={alt}
+                alt={alt || (openPreview ? enlargeLabel : '')}
                 className={`${styles.img} ${rounded && 'is-rounded'}`}
                 ref={imgRef as MutableRef<HTMLImageElement>}
                 src={

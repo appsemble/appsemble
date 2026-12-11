@@ -33,7 +33,11 @@ export function CardImage({ alt, className, src }: CardImageProps): VNode {
         type="button"
       >
         <span className={styles.figure}>
-          <img alt={alt} className={styles.image} src={src} />
+          <img
+            alt={alt || utils.formatMessage('enlargeImage')}
+            className={styles.image}
+            src={src}
+          />
         </span>
       </button>
       <Modal

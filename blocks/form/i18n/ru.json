@@ -4,6 +4,7 @@
   "closeVideo": "",
   "confirmLabel": "Подтвердить",
   "downloadImage": "",
+  "enlargeImage": "",
   "fieldErrorLabel": "Одно из требований в этой области является неверным.",
   "fixErrors": "Пожалуйста, исправьте следующие ошибки:",
   "formRequirementError": "Одно из полей этой формы заполнено некорректно.",

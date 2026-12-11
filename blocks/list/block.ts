@@ -253,6 +253,7 @@ export interface Image {
   /**
    * The alt text of the image.
    *
+   * It also names the button that enlarges the image.
    */
   alt?: Remapper;
 
@@ -491,6 +492,11 @@ declare module '@appsemble/sdk' {
      * The accessible label for closing an enlarged image.
      */
     closeImage: never;
+
+    /**
+     * The accessible label of an image without alt text that opens an enlarged view.
+     */
+    enlargeImage: never;
 
     /**
      * The accessible label for downloading the original image.

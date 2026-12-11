@@ -65,3 +65,15 @@ it.each([false, true])(
     expect(screen.queryByRole('img', { name: 'Allergens' })).toBeNull();
   },
 );
+
+it('should name the button of an image without a label after enlarging it', () => {
+  const field: FileField = { type: 'file', value: { prop: 'image' } };
+
+  render(
+    <Context.Provider value={block}>
+      <FileRenderer data={{ image: 'https://example.com/gluten.png' }} field={field} />
+    </Context.Provider>,
+  );
+
+  expect(screen.getByRole('button', { name: 'enlargeImage' })).toBeDefined();
+});

@@ -93,6 +93,7 @@ export function Image({
       aspectRatio={aspectRatio}
       closeButtonLabel={formatMessage('closeImage')}
       downloadLabel={formatMessage('downloadImage')}
+      enlargeLabel={formatMessage('enlargeImage')}
       id={index}
       openPreview={openPreview}
       rounded={rounded}

@@ -4,6 +4,7 @@
   "closeVideo": "",
   "confirmLabel": "Confirmer",
   "downloadImage": "",
+  "enlargeImage": "",
   "fieldErrorLabel": "L'une des exigences de ce champ n'est pas valide.",
   "fixErrors": "Veuillez corriger les erreurs suivantes :",
   "formRequirementError": "L'une des données saisies dans ce formulaire n'est pas valide.",
