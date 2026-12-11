@@ -9,8 +9,12 @@ import { convertAppMemberToScimUser } from '../../../../../utils/scim.js';
 export async function getAppScimUsers(ctx: Context): Promise<void> {
   const {
     pathParams: { appId },
-    queryParams: { count = 50, filter, startIndex = 1 },
+    queryParams,
   } = ctx;
+  const { filter } = queryParams;
+  // RFC 7644 section 3.4.2.4 reads a startIndex below 1 as 1 and a negative count as 0.
+  const count = Math.max(queryParams.count ?? 50, 0);
+  const startIndex = Math.max(queryParams.startIndex ?? 1, 1);
   const { AppMember, Group, GroupMember } = await getAppDB(appId);
   const include = [
     {

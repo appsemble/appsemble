@@ -270,6 +270,34 @@ describe('getAppScimUsers', () => {
     expect(response.data).toMatchObject({ Resources: [{ id: member.id }], totalResults: 1 });
   });
 
+  it('should read a startIndex below 1 as 1', async () => {
+    const { AppMember } = await getAppDB(app.id);
+    const member = await AppMember.create({ email: 'spongebob@krustykrab.example', role: 'User' });
+
+    const response = await request.get(`/api/apps/${app.id}/scim/Users`, {
+      params: { startIndex: 0 },
+    });
+
+    expect(response.status).toBe(200);
+    expect(response.data).toMatchObject({
+      Resources: [{ id: member.id }],
+      startIndex: 1,
+      totalResults: 1,
+    });
+  });
+
+  it('should read a negative count as 0', async () => {
+    const { AppMember } = await getAppDB(app.id);
+    await AppMember.create({ email: 'spongebob@krustykrab.example', role: 'User' });
+
+    const response = await request.get(`/api/apps/${app.id}/scim/Users`, {
+      params: { count: -1 },
+    });
+
+    expect(response.status).toBe(200);
+    expect(response.data).toMatchObject({ Resources: [], itemsPerPage: 0, totalResults: 1 });
+  });
+
   it('should return empty resources when user is not found', async () => {
     const { AppMember } = await getAppDB(app.id);
     await AppMember.create({
