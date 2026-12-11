@@ -602,7 +602,10 @@ The server serves three operational endpoints on every hostname, following the
 | `/version`      | The Appsemble version, commit SHA and build time           | A person verifying which build a hostname serves |
 
 Valkey is a soft dependency: the server keeps serving apps without it, so it is not part of
-readiness. `/api/health` is a deprecated alias of `/health/ready`.
+readiness. `/health/ready` also reports S3 as the check `s3`, which lists the bucket of the block
+assets, without letting it decide readiness: an S3 outage leaves the API up, and a rejected key
+shows as `DOWN` with the error code, such as `InvalidAccessKeyId`. `/api/health` is a deprecated
+alias of `/health/ready`.
 
 ## Valkey
 
@@ -737,7 +740,7 @@ and `uploads/`; a policy scoped to prefixes must include all three.
 | `s3:DeleteObject`             | Deleting app assets and block assets, and finished, cancelled or expired uploads                                                                                      |
 | `s3:AbortMultipartUpload`     | Cancelling a resumable upload; aborting the multipart upload of a file whose size is not known in advance when it fails                                               |
 | `s3:ListMultipartUploadParts` | Finding how far a resumable upload got when a chunk arrives or a client resumes                                                                                       |
-| `s3:ListBucket`               | Finding expired uploads under `uploads/` in the daily cleanup; in the default layout, checking whether a bucket exists                                                |
+| `s3:ListBucket`               | Finding expired uploads under `uploads/` in the daily cleanup; in the default layout, checking whether a bucket exists; reporting S3 in `/health/ready`               |
 
 Without `s3:DeleteObject`, the daily cleanups fail for every app that has files to delete, and keep
 its deleted and expired records.
