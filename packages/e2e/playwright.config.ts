@@ -69,7 +69,8 @@ export default defineConfig({
       name: 'static-safari',
       testDir: './tests/static-ui',
       outputDir: staticOutputDir,
-      use: { ...devices['Desktop Safari'] },
+      // In WebKit, `page.route()` misses the requests of a page that a service worker controls.
+      use: { ...devices['Desktop Safari'], serviceWorkers: 'block' },
       fullyParallel: true,
     },
     {
