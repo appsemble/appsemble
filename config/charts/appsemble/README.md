@@ -739,6 +739,9 @@ and `uploads/`; a policy scoped to prefixes must include all three.
 | `s3:ListMultipartUploadParts` | Finding how far a resumable upload got when a chunk arrives or a client resumes                                                                                       |
 | `s3:ListBucket`               | Finding expired uploads under `uploads/` in the daily cleanup; in the default layout, checking whether a bucket exists                                                |
 
+Without `s3:DeleteObject`, the daily cleanups fail for every app that has files to delete, and keep
+its deleted and expired records.
+
 The Studio, apps and CLI send every file larger than `uploadChunkSize` as a resumable upload under
 `uploads/`, so without these actions there no such file can be uploaded. In the default layout the
 server also needs `s3:CreateBucket`, and `s3:PutBucketPolicy` when `blockAssets.publicUrl` is set.

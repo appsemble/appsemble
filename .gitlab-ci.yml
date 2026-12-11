@@ -446,7 +446,7 @@ helm lint:
 
 # Lint shell scripts
 shellcheck:
-  image: koalaman/shellcheck-alpine
+  image: koalaman/shellcheck-alpine:v0.12.0
   stage: test
   needs: []
   script:

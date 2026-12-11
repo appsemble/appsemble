@@ -81,6 +81,7 @@ describe('deleteGroup', () => {
     const otherGroup = await Group.create({ name: 'B' });
     const resource = await Resource.create({ type: 'note', data: {}, GroupId: group.id });
     const groupAsset = await Asset.create({ GroupId: group.id });
+    const groupAssetCopy = await Asset.create({ SourceAssetId: groupAsset.id });
     const resourceAsset = await Asset.create({ ResourceId: resource.id, ResourceType: 'note' });
     const deletedResource = await Resource.create({ type: 'note', data: {}, GroupId: group.id });
     const deletedResourceAsset = await Asset.create({
@@ -89,7 +90,13 @@ describe('deleteGroup', () => {
     });
     await deletedResource.destroy();
     const otherAsset = await Asset.create({ GroupId: otherGroup.id });
-    for (const asset of [groupAsset, resourceAsset, deletedResourceAsset, otherAsset]) {
+    for (const asset of [
+      groupAsset,
+      groupAssetCopy,
+      resourceAsset,
+      deletedResourceAsset,
+      otherAsset,
+    ]) {
       const { bucket, key } = getAppAssetLocation(app, asset.id);
       await uploadS3File(bucket, key, Buffer.from('file'));
     }
@@ -98,7 +105,7 @@ describe('deleteGroup', () => {
     const response = await request.delete(`/api/apps/${app.id}/groups/${group.id}`);
 
     expect(response.status).toBe(204);
-    for (const asset of [groupAsset, resourceAsset, deletedResourceAsset]) {
+    for (const asset of [groupAsset, groupAssetCopy, resourceAsset, deletedResourceAsset]) {
       const { bucket, key } = getAppAssetLocation(app, asset.id);
       await expect(getS3FileStats(bucket, key)).rejects.toMatchObject({ name: 'NotFound' });
     }

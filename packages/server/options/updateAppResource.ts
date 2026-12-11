@@ -110,13 +110,6 @@ export async function updateAppResource({
         );
       } else if (deletedAssetIds.length) {
         await Asset.destroy({ where: { id: deletedAssetIds }, transaction });
-        transaction.afterCommit(async () => {
-          try {
-            await deleteAppAssetObjects(persistedApp, deletedAssetIds);
-          } catch (error) {
-            logger.error(error);
-          }
-        });
       }
 
       const reloaded = await newResource.reload({
@@ -135,7 +128,7 @@ export async function updateAppResource({
     });
   } catch (error) {
     if (uploadedAssetIds.length) {
-      await deleteAppAssetObjects(persistedApp, uploadedAssetIds);
+      await deleteAppAssetObjects(persistedApp, uploadedAssetIds).catch(logger.error);
     }
 
     if (isUniqueConstraintErrorLike(error)) {

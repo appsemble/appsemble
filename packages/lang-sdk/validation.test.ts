@@ -1751,6 +1751,71 @@ describe('validateAppDefinition', () => {
     ]);
   });
 
+  it.each(['date', 'date-time'])(
+    'should allow resources to expire after an optional %s property',
+    async (format) => {
+      const app = createTestApp();
+      app.resources!.person.schema.properties = { birthday: { type: 'string', format } };
+      app.resources!.person.expires = { after: '30d', from: 'birthday' };
+
+      const result = await validateAppDefinition(app, () => []);
+
+      expect(result.valid).toBe(true);
+    },
+  );
+
+  it('should validate a resource whose expiry is left empty', async () => {
+    const app = createTestApp();
+    // An empty `expires:` in YAML is null.
+    app.resources!.person.expires = null as unknown as string;
+
+    const result = await validateAppDefinition(app, () => []);
+
+    expect(result.errors).toStrictEqual([]);
+  });
+
+  it('should report resources that expire a blank time string after a date', async () => {
+    const app = createTestApp();
+    app.resources!.person.schema.properties = { birthday: { type: 'string', format: 'date' } };
+    app.resources!.person.expires = { after: ' ', from: 'birthday' };
+
+    const result = await validateAppDefinition(app, () => []);
+
+    expect(result.errors).toStrictEqual([
+      new ValidationError('must be a time string', ' ', undefined, [
+        'resources',
+        'person',
+        'expires',
+        'after',
+      ]),
+    ]);
+  });
+
+  it.each([
+    ['an unknown', { name: { type: 'string' } }],
+    ['a non-date', { birthday: { type: 'string' } }],
+    ['a non-string', { birthday: { type: 'integer', format: 'date' } }],
+  ] as const)(
+    'should report resources that expire after %s property',
+    async (description, properties) => {
+      const app = createTestApp();
+      app.resources!.person.schema.properties = properties;
+      app.resources!.person.expires = { after: '30d', from: 'birthday' };
+
+      const result = await validateAppDefinition(app, () => []);
+
+      expect(result.valid).toBe(false);
+      expect(result.errors).toStrictEqual([
+        new ValidationError(
+          'must be a string property with format date or date-time',
+          'birthday',
+          undefined,
+          ['resources', 'person', 'expires', 'from'],
+        ),
+      ]);
+    },
+  );
+
   it('should report reserved keywords in unique constraints', async () => {
     const app = createTestApp();
     app.resources!.person.schema.properties = {

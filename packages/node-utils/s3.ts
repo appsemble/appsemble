@@ -501,8 +501,9 @@ export async function setS3BucketPolicy(bucket: string, policy: string): Promise
 }
 
 async function deleteObjects(bucket: string, keys: string[]): Promise<void> {
+  const failures: string[] = [];
   for (let index = 0; index < keys.length; index += deleteBatchSize) {
-    await s3Client.send(
+    const { Errors } = await s3Client.send(
       new DeleteObjectsCommand({
         Bucket: bucket,
         Delete: {
@@ -510,6 +511,13 @@ async function deleteObjects(bucket: string, keys: string[]): Promise<void> {
           Quiet: true,
         },
       }),
+    );
+    // S3 reports objects it failed to delete in a successful response.
+    failures.push(...(Errors ?? []).map(({ Code, Key }) => `${Key} (${Code})`));
+  }
+  if (failures.length) {
+    throw new Error(
+      `Failed to delete ${failures.length} objects from S3 bucket "${bucket}": ${failures.join(', ')}`,
     );
   }
 }

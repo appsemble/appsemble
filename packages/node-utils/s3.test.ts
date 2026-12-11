@@ -493,6 +493,23 @@ describe('deleteS3Files', () => {
     await expect(deleteS3Files('app-1216', ['asset-id'])).rejects.toBe(error);
   });
 
+  it('surfaces objects S3 fails to delete to the caller', async () => {
+    vi.spyOn(logger, 'error').mockImplementation(() => logger);
+    send.mockResolvedValueOnce({ Errors: [{ Key: 'asset-id', Code: 'AccessDenied' }] });
+
+    await expect(deleteS3Files('app-1216', ['asset-id', 'other-id'])).rejects.toThrow(
+      'asset-id (AccessDenied)',
+    );
+  });
+
+  it('attempts every batch before surfacing objects S3 fails to delete', async () => {
+    const keys = Array.from({ length: 1001 }, (unused, index) => `asset-${index}`);
+    send.mockResolvedValueOnce({ Errors: [{ Key: 'asset-0', Code: 'AccessDenied' }] });
+
+    await expect(deleteS3Files('app-1216', keys)).rejects.toThrow('asset-0 (AccessDenied)');
+    expect(sentCommands()).toHaveLength(2);
+  });
+
   it('deletes in batches of at most 1000 keys', async () => {
     const keys = Array.from({ length: 1001 }, (unused, index) => `asset-${index}`);
 

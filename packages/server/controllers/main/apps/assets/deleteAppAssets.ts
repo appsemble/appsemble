@@ -4,6 +4,7 @@ import { type Context } from 'koa';
 import { type FindOptions, Op } from 'sequelize';
 
 import { App, getAppDB } from '../../../../models/index.js';
+import { getAssetIdsWithCopies } from '../../../../utils/assets.js';
 import { checkUserOrganizationPermissions } from '../../../../utils/authorization.js';
 
 export async function deleteAppAssets(ctx: Context): Promise<void> {
@@ -30,7 +31,7 @@ export async function deleteAppAssets(ctx: Context): Promise<void> {
 
   const handleEphemeral = app.demoMode ? { seed: false, ephemeral: true } : {};
   const query: FindOptions = {
-    attributes: ['id', 'name'],
+    attributes: ['id', 'name', 'ephemeral'],
     where: {
       ...(isSeed
         ? { [Op.or]: [{ seed: true, ephemeral: false }, handleEphemeral] }
@@ -38,15 +39,19 @@ export async function deleteAppAssets(ctx: Context): Promise<void> {
     },
   };
 
-  const { Asset } = await getAppDB(appId);
+  const { Asset, sequelize } = await getAppDB(appId);
   const assets = await Asset.findAll(query);
 
   assertKoaCondition(isSeed || assets.length !== 0, ctx, 404, 'No assets found');
 
-  await deleteAppAssetObjects(
-    app,
-    assets.map((asset) => asset.id),
+  // Ephemeral assets are hard-deleted, which cascades to their derived copies. Other assets are
+  // soft-deleted and keep their files until cleanup-soft-deleted-records removes them.
+  const hardDeletedAssetIds = await getAssetIdsWithCopies(
+    sequelize,
+    assets.filter((asset) => asset.ephemeral).map((asset) => asset.id),
   );
+  // Deleting the files first keeps the rows to retry from if it fails.
+  await deleteAppAssetObjects(app, hardDeletedAssetIds);
 
   for (const asset of assets) {
     await asset.destroy();

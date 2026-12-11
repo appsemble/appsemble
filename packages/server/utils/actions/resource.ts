@@ -12,13 +12,11 @@ import {
 } from '@appsemble/lang-sdk';
 import {
   addResourceEtag,
-  type AssetOwner,
   deleteAppAssetObjects,
   getCompressedFileMeta,
   getDereferencedAssetIds,
   getRemapperContext,
   getResourceDefinition,
-  logger,
   processResourceBody,
   type QueryParams,
   serializeServerResource,
@@ -36,16 +34,6 @@ import {
   processReferenceHooks,
   processReferenceTriggers,
 } from '../resource.js';
-
-export const resourceCleanup = {
-  async deleteDereferencedS3Assets(app: AssetOwner, deletedAssetIds: string[]): Promise<void> {
-    try {
-      await deleteAppAssetObjects(app, deletedAssetIds);
-    } catch (error) {
-      logger.error(error);
-    }
-  },
-};
 
 function resolveImplicitIfMatch(actionData: unknown): string | undefined {
   if (actionData && typeof actionData === 'object' && !Array.isArray(actionData)) {
@@ -292,7 +280,6 @@ export async function update({
     ...data
   } = updatedResource as Record<string, unknown>;
 
-  const shouldDeleteDereferencedAssets = !definition.history && deletedAssetIds.length > 0;
   let uploadedAssetIds: string[] = [];
 
   let updatedResourceModel: ResourceGlobal | undefined;
@@ -350,7 +337,7 @@ export async function update({
             { transaction },
           ),
         );
-      } else if (shouldDeleteDereferencedAssets) {
+      } else if (deletedAssetIds.length) {
         promises.push(Asset.destroy({ where: { id: deletedAssetIds }, transaction }));
       }
 
@@ -363,10 +350,6 @@ export async function update({
       await deleteAppAssetObjects(app, uploadedAssetIds);
     }
     throw error;
-  }
-
-  if (shouldDeleteDereferencedAssets) {
-    await resourceCleanup.deleteDereferencedS3Assets(app, deletedAssetIds);
   }
 
   processReferenceHooks(app, updatedResourceModel!, 'update', options, context);
@@ -447,7 +430,6 @@ export async function patch({
     ...data
   } = patchedResource as Record<string, unknown>;
 
-  let dereferencedAssetIds: string[] = [];
   let uploadedAssetIds: string[] = [];
 
   let patchedResourceModel: ResourceGlobal | undefined;
@@ -508,7 +490,7 @@ export async function patch({
         );
       } else {
         // Assets of properties the patch leaves out stay referenced.
-        dereferencedAssetIds = getDereferencedAssetIds(
+        const dereferencedAssetIds = getDereferencedAssetIds(
           appAssets.filter((asset) => deletedAssetIds.includes(asset.id)),
           patchedData,
         );
@@ -526,10 +508,6 @@ export async function patch({
       await deleteAppAssetObjects(app, uploadedAssetIds);
     }
     throw error;
-  }
-
-  if (dereferencedAssetIds.length) {
-    await resourceCleanup.deleteDereferencedS3Assets(app, dereferencedAssetIds);
   }
 
   return addResourceEtag(patchedResourceModel!.toJSON());

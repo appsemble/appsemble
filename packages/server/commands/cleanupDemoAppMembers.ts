@@ -1,10 +1,11 @@
-import { logger } from '@appsemble/node-utils';
+import { initS3Client, logger } from '@appsemble/node-utils';
 import { Op } from 'sequelize';
 import { type Argv } from 'yargs';
 
 import { databaseBuilder } from './builder/database.js';
 import { App, getAppDB, initDB } from '../models/index.js';
 import { argv } from '../utils/argv.js';
+import { deleteResourceAssetObjects } from '../utils/assets.js';
 import { handleDBError } from '../utils/sqlUtils.js';
 
 export const command = 'cleanup-demo-app-members';
@@ -43,6 +44,13 @@ export async function cleanupDemoAppMembers(): Promise<void> {
         });
         logger.info(`Removed ${groupMembersDestroyed} demo group members from app ${app.id}.`);
 
+        const resources = await Resource.findAll({
+          attributes: ['id', 'type'],
+          where: { AuthorId: { [Op.in]: appMemberIdsToDelete } },
+          paranoid: false,
+          transaction,
+        });
+        await deleteResourceAssetObjects(app.id, sequelize, resources, transaction);
         const resourcesDestroyed = await Resource.destroy({
           where: { AuthorId: { [Op.in]: appMemberIdsToDelete } },
           force: true,
@@ -78,6 +86,17 @@ export async function handler(): Promise<void> {
   } catch (error: unknown) {
     handleDBError(error as Error);
   }
+
+  initS3Client({
+    endPoint: argv.s3Host,
+    port: argv.s3Port,
+    useSSL: argv.s3Secure,
+    accessKey: argv.s3AccessKey,
+    secretKey: argv.s3SecretKey,
+    region: argv.s3Region,
+    pathStyle: argv.s3PathStyle,
+    bucket: argv.s3Bucket,
+  });
 
   await cleanupDemoAppMembers();
 
