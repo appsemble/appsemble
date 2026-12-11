@@ -1,7 +1,7 @@
 apiVersion: v2
 name: appsemble
-version: 0.42.7
-appVersion: 0.42.7
+version: 0.42.8
+appVersion: 0.42.8
 kubeVersion: '>=1.21.0'
 type: application
 description: The open source low-code app building platform
@@ -33,94 +33,130 @@ dependencies:
 annotations:
   artifacthub.io/changes: >
     - kind: added
-      description: "React-components: Add ariaLabel to Dropdown to name a toggle
-        button that shows no label."
+      description: "Lang-sdk: Add expires.after and expires.from to let a resource
+        expire a set time after one of its dates."
     - kind: added
-      description: "React-components: Add labelId to FormComponent to name a group of
-        controls after its label."
-    - kind: removed
-      description: "Server: Remove the bulk update of app resources, PUT
-        /api/apps/{appId}/resources/{type}."
+      description: "Lang-sdk: Add filter to resource views, which every resource
+        returned through the view matches."
+    - kind: added
+      description: "Server: Count the expiry of a resource from the date property
+        named in expires.from."
+    - kind: added
+      description: "Server: Report the S3 connection in /health/ready without letting
+        it decide readiness."
+    - kind: added
+      description: "Server: Turn off the other login methods of apps whose login
+        provider is locked."
+    - kind: changed
+      description: "App: Show every enabled login method on the login page of invite-only apps."
+    - kind: changed
+      description: "Server: Apply the app security policy only to users who become app
+        members through SAML or Appsemble OAuth2."
+    - kind: changed
+      description: "Server: Turn off IMAP and Stripe by default in the Helm chart:
+        name their Secrets to keep using them."
     - kind: fixed
-      description: "Block(list): Name the buttons that move an item up or down."
+      description: 'Block(detail-viewer): Give image buttons without alt text the name
+        "Enlarge image" for screen readers.'
     - kind: fixed
-      description: "App: Give the service worker error dialog a readable title."
+      description: "Block(detail-viewer): Name the image buttons after their image for
+        screen readers in Chromium."
     - kind: fixed
-      description: "App: Keep the input of resource actions out of the URL."
+      description: 'Block(feed): Give image buttons without alt text the name "Enlarge
+        image" for screen readers.'
     - kind: fixed
-      description: "App: Name the buttons that only show an icon for assistive technology."
+      description: "Block(feed): Name the image and avatar buttons for screen readers
+        in Chromium."
     - kind: fixed
-      description: "App: Translate the name of the menu button in the top navigation."
+      description: 'Block(form): Give image buttons without alt text the name "Enlarge
+        image" for screen readers.'
     - kind: fixed
-      description: "E2e: Fail the app and Studio login fixtures when the login fails."
+      description: "Block(form): Keep a selected file when its file type icon is clicked."
     - kind: fixed
-      description: "E2e: Support apps with a translated login route in the app login fixtures."
+      description: "Block(form): Name the preview button of a file after its image for
+        screen readers."
     - kind: fixed
-      description: "Preact-components: Hide icons from assistive technology so the
-        title names an icon-only button."
+      description: 'Block(list): Give image buttons without alt text the name "Enlarge
+        image" for screen readers.'
     - kind: fixed
-      description: "React-components: Hide icons from assistive technology so the
-        title names an icon-only button."
+      description: "Block(table): Name the image buttons after their image for screen
+        readers in Chromium."
     - kind: fixed
-      description: "Server: Allow app members with the invite permission to invite app
-        members from an app."
+      description: "App: Show a loader instead of crashing while app messages are not loaded."
     - kind: fixed
-      description: "Server: Create many resources at once without a position lookup
-        per resource."
+      description: "Preact-components: Name image buttons after their image for screen
+        readers in Chromium."
     - kind: fixed
-      description: "Server: Date older resource versions at the time they were
-        written, not the time they were replaced."
+      description: "Preact-components: Name the preview button of an image without alt
+        text with the new enlargeLabel of ImageComponent."
     - kind: fixed
-      description: "Server: Delete the stored files of the assets of a group and of
-        its resources when the group is deleted."
+      description: "Server: Accept the SCIM manager as a complex value in patches."
     - kind: fixed
-      description: "Server: Fix creating app members using SCIM."
+      description: "Server: Accept the files uploaded by a resource update in later
+        patches of a grouped resource."
     - kind: fixed
-      description: "Server: Fix patching app members using SCIM."
+      description: "Server: Answer a failed upload with its own error when the storage
+        cannot delete the uploaded files."
     - kind: fixed
-      description: "Server: Keep resources, their history and assets when deleting the
-        app member who wrote them."
+      description: "Server: Apply the app security policy to new members who log in
+        through the app's OAuth2 secrets."
     - kind: fixed
-      description: "Server: Keep the SMTP user of the server out of the email settings
-        of apps in Studio and the API."
+      description: "Server: Apply the delete triggers of references when a resource expires."
     - kind: fixed
-      description: "Server: Let SCIM clients delete app members."
+      description: "Server: Count each SCIM user once in the total number of results."
     - kind: fixed
-      description: "Server: Log and report object storage errors of chunked uploads."
+      description: "Server: Delete asset files in cleanup, including those of deleted
+        resources and image copies."
     - kind: fixed
-      description: "Server: Name the app member who created a resource as the author
-        of its first version."
+      description: "Server: Delete expired resources permanently, with their history
+        and asset files."
     - kind: fixed
-      description: "Server: Protect demo seed resources from bulk deletes."
+      description: "Server: Find SCIM users by an externalId with uppercase letters."
     - kind: fixed
-      description: "Server: Report bearer tokens and filtering in the SCIM service
-        provider configuration."
+      description: "Server: Find the manager of a new SCIM user by id."
     - kind: fixed
-      description: "Server: Stop crediting the previous editor of a resource with
-        updates made from Studio, the CLI or a server-side action."
+      description: "Server: Ignore the letter case of the email address which the
+        inherited login provider returns."
     - kind: fixed
-      description: "Studio: Describe the star rating of apps and reviews in words for
-        assistive technology."
+      description: "Server: Keep the files of a resource moved to another group when
+        its old group is deleted."
     - kind: fixed
-      description: "Studio: Name the app screenshot buttons for screen readers in Chromium."
+      description: "Server: Link a login to an app member only when it is unlinked and
+        has the email address of the member."
     - kind: fixed
-      description: "Studio: Name the buttons that only show an icon for assistive technology."
+      description: "Server: Move SCIM users out of the group of their previous manager."
     - kind: fixed
-      description: "Studio: Name the star buttons of the app rating form after the
-        rating they give."
+      description: "Server: Prevent deleting seed assets of demo apps through the
+        single asset endpoint."
     - kind: fixed
-      description: "Studio: Name the stars of the app rating form after its label and
-        announce the chosen rating."
+      description: "Server: Refuse the Appsemble login methods which the app settings turn off."
     - kind: fixed
-      description: "Studio: Show which star of the app rating form has keyboard focus."
+      description: "Server: Send SCIM errors as application/scim+json."
     - kind: fixed
-      description: "Studio: Warn that deleting a group also deletes its resources,
-        their history and its assets."
+      description: "Server: Stop reporting SCIM managers as their own manager."
     - kind: fixed
-      description: "Utils: Serve SCIM discovery endpoints at their standard paths."
+      description: "Server: Support SCIM user filters that combine comparisons with and."
+    - kind: fixed
+      description: "Server: Support remove operations in SCIM patches."
     - kind: security
-      description: "Server: Rate limit password sign-in, password reset requests and
-        SSO discovery."
+      description: "Node-utils: Ignore $select in queries through a resource view,
+        which could change what the view hides."
+    - kind: security
+      description: "Server: Apply the app security policy to new members who log in
+        through the app's OAuth2 secrets."
+    - kind: security
+      description: "Server: Check the permissions to reorder a resource, and to query
+        its type for a filter, before filtering."
+    - kind: security
+      description: "Server: Keep webhook request bodies out of the server log."
+    - kind: security
+      description: "Server: Link a login to an app member only when it is unlinked and
+        has the email address of the member."
+    - kind: security
+      description: "Server: Queries through a resource view only filter and sort on
+        the properties the view returns."
+    - kind: security
+      description: "Server: Refuse the Appsemble login methods which the app settings turn off."
   artifacthub.io/license: LGPL-3.0-only
   artifacthub.io/links: |
     - name: Appsemble Studio

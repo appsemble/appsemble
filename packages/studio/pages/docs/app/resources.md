@@ -241,7 +241,7 @@ return all entries from the `answers` resource:
 
 ```yaml validate block-snippet
 - type: data-loader
-  version: 0.42.7
+  version: 0.42.8
   actions:
     onLoad:
       type: resource.query

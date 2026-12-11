@@ -2,6 +2,77 @@
 
 All notable changes to this project will be documented in this file.
 
+## \[[0.42.8](https://gitlab.com/appsemble/appsemble/-/releases/0.42.8)] - 2026-12-11
+
+### Added
+
+- Lang-sdk: Add `expires.after` and `expires.from` to let a resource expire a set time after one of
+  its dates.
+- Lang-sdk: Add `filter` to resource views, which every resource returned through the view matches.
+- Server: Count the expiry of a resource from the date property named in `expires.from`.
+- Server: Report the S3 connection in `/health/ready` without letting it decide readiness.
+- Server: Turn off the other login methods of apps whose login provider is locked.
+
+### Changed
+
+- App: Show every enabled login method on the login page of invite-only apps.
+- Server: Apply the app security policy only to users who become app members through SAML or
+  Appsemble OAuth2.
+- Server: Turn off IMAP and Stripe by default in the Helm chart: name their Secrets to keep using
+  them.
+
+### Fixed
+
+- Block(`detail-viewer`): Give image buttons without alt text the name "Enlarge image" for screen
+  readers.
+- Block(`detail-viewer`): Name the image buttons after their image for screen readers in Chromium.
+- Block(`feed`): Give image buttons without alt text the name "Enlarge image" for screen readers.
+- Block(`feed`): Name the image and avatar buttons for screen readers in Chromium.
+- Block(`form`): Give image buttons without alt text the name "Enlarge image" for screen readers.
+- Block(`form`): Keep a selected file when its file type icon is clicked.
+- Block(`form`): Name the preview button of a file after its image for screen readers.
+- Block(`list`): Give image buttons without alt text the name "Enlarge image" for screen readers.
+- Block(`table`): Name the image buttons after their image for screen readers in Chromium.
+- App: Show a loader instead of crashing while app messages are not loaded.
+- Preact-components: Name image buttons after their image for screen readers in Chromium.
+- Preact-components: Name the preview button of an image without alt text with the new
+  `enlargeLabel` of `ImageComponent`.
+- Server: Accept the SCIM manager as a complex value in patches.
+- Server: Accept the files uploaded by a resource update in later patches of a grouped resource.
+- Server: Answer a failed upload with its own error when the storage cannot delete the uploaded
+  files.
+- Server: Apply the app security policy to new members who log in through the app's OAuth2 secrets.
+- Server: Apply the delete triggers of references when a resource expires.
+- Server: Count each SCIM user once in the total number of results.
+- Server: Delete asset files in cleanup, including those of deleted resources and image copies.
+- Server: Delete expired resources permanently, with their history and asset files.
+- Server: Find SCIM users by an externalId with uppercase letters.
+- Server: Find the manager of a new SCIM user by id.
+- Server: Ignore the letter case of the email address which the inherited login provider returns.
+- Server: Keep the files of a resource moved to another group when its old group is deleted.
+- Server: Link a login to an app member only when it is unlinked and has the email address of the
+  member.
+- Server: Move SCIM users out of the group of their previous manager.
+- Server: Prevent deleting seed assets of demo apps through the single asset endpoint.
+- Server: Refuse the Appsemble login methods which the app settings turn off.
+- Server: Send SCIM errors as application/scim+json.
+- Server: Stop reporting SCIM managers as their own manager.
+- Server: Support SCIM user filters that combine comparisons with `and`.
+- Server: Support remove operations in SCIM patches.
+
+### Security
+
+- Node-utils: Ignore `$select` in queries through a resource view, which could change what the view
+  hides.
+- Server: Apply the app security policy to new members who log in through the app's OAuth2 secrets.
+- Server: Check the permissions to reorder a resource, and to query its type for a filter, before
+  filtering.
+- Server: Keep webhook request bodies out of the server log.
+- Server: Link a login to an app member only when it is unlinked and has the email address of the
+  member.
+- Server: Queries through a resource view only filter and sort on the properties the view returns.
+- Server: Refuse the Appsemble login methods which the app settings turn off.
+
 ## \[[0.42.7](https://gitlab.com/appsemble/appsemble/-/releases/0.42.7)] - 2026-12-08
 
 ### Added
