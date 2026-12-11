@@ -37,9 +37,10 @@ export function mergeThemes(...themes: Partial<Theme>[]): Theme {
  * Create a Bulma URL for an Appsemble theme.
  *
  * @param theme The theme to create a URL for.
+ * @param bulmaVersion The version of the theme stylesheet sources, which busts caches when they change.
  * @returns The URL to the Bulma theme.
  */
-export function createThemeURL(theme: Theme): string {
+export function createThemeURL(theme: Theme, bulmaVersion: string): string {
   const { displayFont, font, variables, ...rest } = theme;
   const params = new URLSearchParams({
     ...rest,
@@ -56,5 +57,5 @@ export function createThemeURL(theme: Theme): string {
   }
   // Sort for cacheability.
   params.sort();
-  return `/bulma/0.9.4/bulma.min.css?${params}`;
+  return `/bulma/${bulmaVersion}/bulma.min.css?${params}`;
 }

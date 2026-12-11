@@ -15,11 +15,11 @@ const require = createRequire(import.meta.url);
 
 const bulmaPath = require.resolve('bulma/bulma.sass').replaceAll('\\', '/');
 const functionPath = require.resolve('bulma/sass/utilities/functions.sass').replaceAll('\\', '/');
-const checkRadioPath = require
-  .resolve('bulma-checkradio/src/sass/index.sass')
-  .replaceAll('\\', '/');
-const bulmaSliderPath = require.resolve('bulma-slider/src/sass/index.sass').replaceAll('\\', '/');
-const bulmaSwitchPath = require.resolve('bulma-switch/src/sass/index.sass').replaceAll('\\', '/');
+// Sass inlines a CSS file when it is imported without its extension.
+const formControlsPath = require
+  .resolve('@appsemble/utils/form-controls.css')
+  .replaceAll('\\', '/')
+  .replace(/\.css$/, '');
 
 interface QueryParamTheme extends Omit<Partial<ThemeType>, 'displayFont' | 'font' | 'variables'> {
   fontFamily?: string;
@@ -116,11 +116,10 @@ function processStyle(theme: QueryParamTheme): string {
     $splashColor-invert: findColorInvert($splashColor);
 
     @import "${bulmaPath}";
-    @import "${checkRadioPath}";
-    @import "${bulmaSliderPath}";
-    @import "${bulmaSwitchPath}";
+    @import "${formControlsPath}";
     // Syntax: https://sass-lang.com/documentation/breaking-changes/css-vars
-    :root {
+    :root,
+    :host {
       --primary-color: #{$primary};
       --link-color: #{$link};
       --success-color: #{$success};
@@ -214,7 +213,11 @@ export function createBulmaHandler({ createTheme, getTheme }: Options): Middlewa
 
     ctx.body = css;
     ctx.type = 'text/css';
-    ctx.set('Cache-Control', 'max-age=31536000,immutable');
+    // A URL of other stylesheet sources, as requested during a rolling deploy, must not keep this CSS.
+    ctx.set(
+      'Cache-Control',
+      ctx.path.startsWith(`/bulma/${bulmaVersion}/`) ? 'max-age=31536000,immutable' : 'no-store',
+    );
 
     if (!result) {
       // This is not awaited on purpose.

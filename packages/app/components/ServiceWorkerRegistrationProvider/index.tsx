@@ -15,6 +15,7 @@ import {
   apiUrl,
   appId,
   appUpdated,
+  bulmaVersion,
   e2e,
   languages,
   staticAssets,
@@ -125,7 +126,7 @@ export function ServiceWorkerRegistrationProvider({
         }
         const { active } = await navigator.serviceWorker.ready;
         const urls = [
-          ...getAppAssets(definition, blockManifests, appUpdated),
+          ...getAppAssets(definition, blockManifests, appUpdated, bulmaVersion),
           ...[
             ...document.querySelectorAll<HTMLLinkElement>(
               'link[rel="stylesheet"], link[rel="icon"], link[rel="apple-touch-icon"], link[rel="manifest"]',

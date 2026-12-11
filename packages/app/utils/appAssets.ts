@@ -10,12 +10,14 @@ import { getBlockFileURL } from './bootstrapper.js';
  * @param definition The app definition.
  * @param manifests The resolved block manifests.
  * @param updated The app revision used by its stylesheets.
+ * @param bulmaVersion The version of the theme stylesheets.
  * @returns The static asset URLs.
  */
 export function getAppAssets(
   definition: AppDefinition,
   manifests: BlockManifest[],
   updated: string,
+  bulmaVersion: string,
 ): string[] {
   const urls = new Set([`/shared.css?updated=${updated}`]);
   for (const manifest of manifests) {
@@ -37,6 +39,7 @@ export function getAppAssets(
           urls.add(
             createThemeURL(
               mergeThemes(definition.theme ?? {}, page.theme ?? {}, block.theme ?? {}),
+              bulmaVersion,
             ),
           );
         },
@@ -48,7 +51,10 @@ export function getAppAssets(
       if (path[0] !== 'pages') {
         for (const theme of pageThemes) {
           urls.add(
-            createThemeURL(mergeThemes(definition.theme ?? {}, theme ?? {}, block.theme ?? {})),
+            createThemeURL(
+              mergeThemes(definition.theme ?? {}, theme ?? {}, block.theme ?? {}),
+              bulmaVersion,
+            ),
           );
         }
       }

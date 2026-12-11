@@ -5,6 +5,7 @@ export const {
   appUpdated,
   assetIds,
   blockManifests,
+  bulmaVersion,
   definition,
   demoMode,
   displayAppMemberName,

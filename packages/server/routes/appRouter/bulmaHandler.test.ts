@@ -46,6 +46,36 @@ describe('bulmaHandler', () => {
     expect(await Theme.count()).toBe(1);
   });
 
+  it('should recompile css persisted for other stylesheet sources', async () => {
+    await request.get(bulmaUrl);
+    await vi.waitFor(async () => expect(await Theme.count()).toBe(1));
+    await Theme.update({ bulmaVersion: '0.9.4', css: '.stale{color:red}' }, { where: {} });
+
+    const response = await request.get(bulmaUrl);
+    expect(response.data).toContain('#123456');
+  });
+
+  it('should let browsers cache the css of the current stylesheet sources for a year', async () => {
+    const response = await request.get(bulmaUrl);
+    expect(response.headers['cache-control']).toBe('max-age=31536000,immutable');
+  });
+
+  it('should not let browsers keep css under the URL of other stylesheet sources', async () => {
+    const response = await request.get('/bulma/other-sources/bulma.min.css?primaryColor=%23123456');
+    expect(response.status).toBe(200);
+    expect(response.headers['cache-control']).toBe('no-store');
+  });
+
+  it('should expose theme colors to block shadow roots', async () => {
+    const response = await request.get(bulmaUrl);
+    expect(response.data).toMatch(/:host[^{]*{[^}]*--primary-color: #123456/);
+  });
+
+  it('should style the form controls in the theme colors', async () => {
+    const response = await request.get(bulmaUrl);
+    expect(response.data).toMatch(/\.is-checkradio[^{]*{[^}]*accent-color:var\(--control-color\)/);
+  });
+
   it('should compile and persist each theme separately', async () => {
     await request.get(bulmaUrl);
     await request.get(`/bulma/${bulmaVersion}/bulma.min.css?primaryColor=%23654321`);
@@ -89,7 +119,7 @@ describe('bulmaHandler', () => {
       ),
     }));
 
-    const response = await request.get(createThemeURL(mergeThemes(...themes)));
+    const response = await request.get(createThemeURL(mergeThemes(...themes), bulmaVersion));
 
     expect(response.status).toBe(200);
   });

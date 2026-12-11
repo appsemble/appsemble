@@ -79,6 +79,7 @@ declare global {
       appControllerCode: string;
       appControllerImplementations: ProjectImplementations;
       blockManifests: BlockManifest[];
+      bulmaVersion: string;
       staticAssets?: string[];
       pageManifests: ProjectImplementations;
       vapidPublicKey: string;

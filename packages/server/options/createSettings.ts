@@ -1,5 +1,6 @@
 import { type AppDefinition, type IconReference } from '@appsemble/lang-sdk';
 import {
+  bulmaVersion,
   type CreateSettingsParams,
   createSettings as createUtilsSettings,
   logger,
@@ -263,6 +264,7 @@ export async function createSettings({
         const fileUrls = blockFileUrls[`${blockManifest.name}@${blockManifest.version}`];
         return fileUrls ? { ...blockManifest, fileUrls } : blockManifest;
       }),
+      bulmaVersion,
       id: persistedApp.id,
       languages,
       logins: [

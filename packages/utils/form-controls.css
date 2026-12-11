@@ -1,0 +1,296 @@
+/*
+ * Styles for the `is-checkradio`, `switch` and `slider` classes rendered by the Checkbox,
+ * RadioButton and Slider components. Colors come from the theme custom properties.
+ */
+
+.is-checkradio,
+.slider,
+.switch + label {
+  --control-color: var(--primary-color);
+}
+
+.is-link:is(.is-checkradio, .slider),
+.switch.is-link + label {
+  --control-color: var(--link-color);
+}
+
+.is-info:is(.is-checkradio, .slider),
+.switch.is-info + label {
+  --control-color: var(--info-color);
+}
+
+.is-success:is(.is-checkradio, .slider),
+.switch.is-success + label {
+  --control-color: var(--success-color);
+}
+
+.is-warning:is(.is-checkradio, .slider),
+.switch.is-warning + label {
+  --control-color: var(--warning-color);
+}
+
+.is-danger:is(.is-checkradio, .slider),
+.switch.is-danger + label {
+  --control-color: var(--danger-color);
+}
+
+.is-dark:is(.is-checkradio, .slider),
+.switch.is-dark + label {
+  --control-color: hsl(0deg 0% 21%);
+}
+
+.is-white:is(.is-checkradio, .slider),
+.switch.is-white + label {
+  --control-color: hsl(0deg 0% 100%);
+}
+
+.is-checkradio,
+.switch[type='checkbox'] + label {
+  font-size: 1rem;
+}
+
+.is-small:is(.is-checkradio, .switch),
+.is-small:is(.is-checkradio, .switch) + label {
+  font-size: 0.75rem;
+}
+
+.is-medium:is(.is-checkradio, .switch),
+.is-medium:is(.is-checkradio, .switch) + label {
+  font-size: 1.25rem;
+}
+
+.is-large:is(.is-checkradio, .switch),
+.is-large:is(.is-checkradio, .switch) + label {
+  font-size: 1.5rem;
+}
+
+.is-checkradio:is([type='checkbox'], [type='radio']) {
+  accent-color: var(--control-color);
+  block-size: 1.25em;
+  cursor: pointer;
+  inline-size: 1.25em;
+  margin-block: 0;
+  margin-inline: 0 0.5em;
+  vertical-align: middle;
+}
+
+.is-checkradio:is([type='checkbox'], [type='radio']) + label {
+  cursor: pointer;
+  vertical-align: middle;
+}
+
+:has(> .is-checkradio.is-rtl) {
+  align-items: center;
+  display: inline-flex;
+  flex-direction: row-reverse;
+}
+
+.is-checkradio.is-rtl {
+  margin-inline: 0.5em 0;
+}
+
+.is-checkradio[disabled] {
+  cursor: not-allowed;
+}
+
+.switch[type='checkbox'] {
+  opacity: 0;
+  position: absolute;
+}
+
+.switch[type='checkbox'] + label {
+  --switch-start: 0%;
+
+  cursor: pointer;
+  display: inline-block;
+  min-block-size: 2.5em;
+  padding-block: 0.5em;
+  padding-inline-start: 3.5em;
+  position: relative;
+}
+
+:is(.is-checkradio, .switch)[disabled] + label {
+  cursor: not-allowed;
+  opacity: 0.5;
+}
+
+.switch[type='checkbox'].is-rtl + label {
+  --switch-start: calc(100% - 3em);
+
+  padding-inline: 0 3.5em;
+}
+
+.switch[type='checkbox'] + label::before,
+.switch[type='checkbox'] + label::after {
+  border-radius: 4px;
+  content: '';
+  position: absolute;
+}
+
+.switch[type='checkbox'] + label::before {
+  background: hsl(0deg 0% 71%);
+  block-size: 1.5em;
+  border: 0.1rem solid transparent;
+  inline-size: 3em;
+  inset-block-start: calc(50% - 0.75em);
+  inset-inline-start: var(--switch-start);
+}
+
+.switch[type='checkbox'] + label::after {
+  background: hsl(0deg 0% 100%);
+  block-size: 1em;
+  border: 0.5em solid transparent;
+  inline-size: 1em;
+  inset-block-start: calc(50% - 0.5em);
+  inset-inline-start: calc(var(--switch-start) + 0.25em);
+  transition: inset-inline-start 0.25s ease-out;
+}
+
+.switch[type='checkbox']:checked + label::before {
+  background: var(--control-color);
+}
+
+.switch[type='checkbox']:checked + label::after {
+  inset-inline-start: calc(var(--switch-start) + 1.75em);
+}
+
+.switch[type='checkbox']:focus-visible + label::before {
+  outline: auto;
+  outline-offset: 2px;
+}
+
+.switch[type='checkbox'].is-thin + label::before {
+  block-size: 0.375em;
+  inset-block-start: calc(50% - 0.1875em);
+}
+
+.switch[type='checkbox'].is-thin + label::after {
+  box-shadow: 0 0 3px hsl(0deg 0% 48%);
+}
+
+.switch[type='checkbox'].is-rounded + label::before {
+  border-radius: 9999px;
+}
+
+.switch[type='checkbox'].is-rounded + label::after {
+  border-radius: 50%;
+}
+
+.switch[type='checkbox'].is-outlined + label::before {
+  background: transparent;
+  border-color: hsl(0deg 0% 71%);
+}
+
+.switch[type='checkbox'].is-outlined + label::after {
+  background: hsl(0deg 0% 71%);
+}
+
+.switch[type='checkbox'].is-outlined:checked + label::before {
+  border-color: var(--control-color);
+}
+
+.switch[type='checkbox'].is-outlined:checked + label::after {
+  background: var(--control-color);
+}
+
+input[type='range'].slider {
+  --slider-track: hsl(0deg 0% 86%);
+
+  appearance: none;
+  background: transparent;
+  block-size: 1.25rem;
+  cursor: pointer;
+  margin-block: 0.625rem;
+}
+
+input[type='range'].slider::-webkit-slider-runnable-track {
+  background: linear-gradient(
+    to right,
+    var(--control-color) var(--slider-progress, 0%),
+    var(--slider-track) 0
+  );
+  block-size: 0.5rem;
+  border-radius: 9999px;
+}
+
+input[type='range'].slider:dir(rtl)::-webkit-slider-runnable-track {
+  background: linear-gradient(
+    to left,
+    var(--control-color) var(--slider-progress, 0%),
+    var(--slider-track) 0
+  );
+}
+
+input[type='range'].slider::-moz-range-track {
+  background: var(--slider-track);
+  block-size: 0.5rem;
+  border-radius: 9999px;
+}
+
+input[type='range'].slider::-moz-range-progress {
+  background: var(--control-color);
+  block-size: 0.5rem;
+  border-radius: 9999px;
+}
+
+input[type='range'].slider::-webkit-slider-thumb {
+  appearance: none;
+  background: var(--control-color);
+  block-size: 1.25rem;
+  border: 2px solid hsl(0deg 0% 100%);
+  border-radius: 50%;
+  box-shadow: 0 0 0 1px hsl(0deg 0% 71%);
+  box-sizing: border-box;
+  inline-size: 1.25rem;
+  margin-block-start: -0.375rem;
+}
+
+input[type='range'].slider::-moz-range-thumb {
+  background: var(--control-color);
+  block-size: 1.25rem;
+  border: 2px solid hsl(0deg 0% 100%);
+  border-radius: 50%;
+  box-shadow: 0 0 0 1px hsl(0deg 0% 71%);
+  box-sizing: border-box;
+  inline-size: 1.25rem;
+}
+
+input[type='range'].slider:disabled {
+  cursor: not-allowed;
+  opacity: 0.5;
+}
+
+@media (forced-colors: active) {
+  input[type='range'].slider {
+    --control-color: Highlight;
+    --slider-track: Canvas;
+
+    forced-color-adjust: none;
+  }
+
+  input[type='range'].slider:disabled {
+    --control-color: GrayText;
+  }
+
+  /* An unknown pseudo-element invalidates the whole rule, so each engine gets its own. */
+  input[type='range'].slider::-webkit-slider-runnable-track {
+    border: 1px solid CanvasText;
+  }
+
+  input[type='range'].slider::-moz-range-track {
+    border: 1px solid CanvasText;
+  }
+
+  input[type='range'].slider::-webkit-slider-thumb {
+    border-color: CanvasText;
+  }
+
+  input[type='range'].slider::-moz-range-thumb {
+    border-color: CanvasText;
+  }
+}
+
+input[type='range'].slider.is-fullwidth {
+  display: block;
+  inline-size: 100%;
+}

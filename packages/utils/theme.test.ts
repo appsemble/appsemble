@@ -1,4 +1,3 @@
-import bulmaPkg from 'bulma/package.json' with { type: 'json' };
 import { describe, expect, it } from 'vitest';
 
 import { createThemeURL, mergeThemes } from './theme.js';
@@ -92,24 +91,27 @@ describe('mergeThemes', () => {
 });
 
 describe('createThemeURL', () => {
-  it('should create the URL of a theme including correct query parameters and bulma version', () => {
-    const result = createThemeURL({
-      dangerColor: '#ff2800',
-      font: {
-        family: 'Open Sans',
-        source: 'google',
+  it('should create the URL of a theme including correct query parameters and stylesheet version', () => {
+    const result = createThemeURL(
+      {
+        dangerColor: '#ff2800',
+        font: {
+          family: 'Open Sans',
+          source: 'google',
+        },
+        infoColor: '#a7d0ff',
+        linkColor: '#0440ad',
+        primaryColor: '#123456',
+        splashColor: '#ffffff',
+        successColor: '#abcdef',
+        themeColor: '#ffffff',
+        tileLayer: 'https://example.com',
+        warningColor: '#fed719',
       },
-      infoColor: '#a7d0ff',
-      linkColor: '#0440ad',
-      primaryColor: '#123456',
-      splashColor: '#ffffff',
-      successColor: '#abcdef',
-      themeColor: '#ffffff',
-      tileLayer: 'https://example.com',
-      warningColor: '#fed719',
-    });
+      'stylesheet-version',
+    );
     expect(result).toBe(
-      `/bulma/${bulmaPkg.version}/bulma.min.css` +
+      '/bulma/stylesheet-version/bulma.min.css' +
         '?dangerColor=%23ff2800' +
         '&fontFamily=Open+Sans' +
         '&fontSource=google' +
@@ -125,24 +127,27 @@ describe('createThemeURL', () => {
   });
 
   it('should serialize variables as sorted JSON for cacheability', () => {
-    const result = createThemeURL({
-      dangerColor: '#ff2800',
-      font: {
-        family: 'Open Sans',
-        source: 'google',
+    const result = createThemeURL(
+      {
+        dangerColor: '#ff2800',
+        font: {
+          family: 'Open Sans',
+          source: 'google',
+        },
+        infoColor: '#a7d0ff',
+        linkColor: '#0440ad',
+        primaryColor: '#123456',
+        splashColor: '#ffffff',
+        successColor: '#abcdef',
+        themeColor: '#ffffff',
+        tileLayer: 'https://example.com',
+        variables: { surface: '#1a2138', night: '#0e1220' },
+        warningColor: '#fed719',
       },
-      infoColor: '#a7d0ff',
-      linkColor: '#0440ad',
-      primaryColor: '#123456',
-      splashColor: '#ffffff',
-      successColor: '#abcdef',
-      themeColor: '#ffffff',
-      tileLayer: 'https://example.com',
-      variables: { surface: '#1a2138', night: '#0e1220' },
-      warningColor: '#fed719',
-    });
+      'stylesheet-version',
+    );
     expect(result).toBe(
-      `/bulma/${bulmaPkg.version}/bulma.min.css` +
+      '/bulma/stylesheet-version/bulma.min.css' +
         '?dangerColor=%23ff2800' +
         '&fontFamily=Open+Sans' +
         '&fontSource=google' +
@@ -159,47 +164,53 @@ describe('createThemeURL', () => {
   });
 
   it('should omit empty variables from the URL', () => {
-    const result = createThemeURL({
-      dangerColor: '#ff2800',
-      font: {
-        family: 'Open Sans',
-        source: 'google',
+    const result = createThemeURL(
+      {
+        dangerColor: '#ff2800',
+        font: {
+          family: 'Open Sans',
+          source: 'google',
+        },
+        infoColor: '#a7d0ff',
+        linkColor: '#0440ad',
+        primaryColor: '#123456',
+        splashColor: '#ffffff',
+        successColor: '#abcdef',
+        themeColor: '#ffffff',
+        tileLayer: 'https://example.com',
+        variables: {},
+        warningColor: '#fed719',
       },
-      infoColor: '#a7d0ff',
-      linkColor: '#0440ad',
-      primaryColor: '#123456',
-      splashColor: '#ffffff',
-      successColor: '#abcdef',
-      themeColor: '#ffffff',
-      tileLayer: 'https://example.com',
-      variables: {},
-      warningColor: '#fed719',
-    });
+      'stylesheet-version',
+    );
     expect(result).not.toContain('variables');
   });
 
   it('should include the display font when it is set', () => {
-    const result = createThemeURL({
-      dangerColor: '#ff2800',
-      displayFont: {
-        family: 'Baloo 2',
-        source: 'google',
+    const result = createThemeURL(
+      {
+        dangerColor: '#ff2800',
+        displayFont: {
+          family: 'Baloo 2',
+          source: 'google',
+        },
+        font: {
+          family: 'Open Sans',
+          source: 'google',
+        },
+        infoColor: '#a7d0ff',
+        linkColor: '#0440ad',
+        primaryColor: '#123456',
+        splashColor: '#ffffff',
+        successColor: '#abcdef',
+        themeColor: '#ffffff',
+        tileLayer: 'https://example.com',
+        warningColor: '#fed719',
       },
-      font: {
-        family: 'Open Sans',
-        source: 'google',
-      },
-      infoColor: '#a7d0ff',
-      linkColor: '#0440ad',
-      primaryColor: '#123456',
-      splashColor: '#ffffff',
-      successColor: '#abcdef',
-      themeColor: '#ffffff',
-      tileLayer: 'https://example.com',
-      warningColor: '#fed719',
-    });
+      'stylesheet-version',
+    );
     expect(result).toBe(
-      `/bulma/${bulmaPkg.version}/bulma.min.css` +
+      '/bulma/stylesheet-version/bulma.min.css' +
         '?dangerColor=%23ff2800' +
         '&displayFontFamily=Baloo+2' +
         '&displayFontSource=google' +

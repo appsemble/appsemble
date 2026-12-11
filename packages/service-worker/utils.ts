@@ -116,10 +116,11 @@ export async function appStylesheetFirst(request: Request): Promise<Response> {
 /**
  * Serve a cached response only if it is marked immutable, and request a fresh one otherwise.
  *
- * App asset URLs carry either an asset id or an asset name in their last segment. An id addresses
- * one fixed set of bytes, while a name can be pointed at a different asset at any time. Only the
- * server can tell the two apart, and it records that verdict in `Cache-Control`, so read the
- * verdict back off the stored response instead of deriving it from the URL.
+ * Only the server knows whether a URL addresses one fixed set of bytes. An app asset id does, while
+ * an asset name can be pointed at a different asset at any time. A theme stylesheet URL does only
+ * when the server compiled the stylesheet sources the URL names. The server records that verdict in
+ * `Cache-Control`, so read the verdict back off the stored response instead of deriving it from the
+ * URL.
  *
  * A stored response that may be replaced is still served when the network fails or takes longer
  * than 3 seconds to respond, so a stalled connection does not hold up an asset that is available.

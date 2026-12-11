@@ -10,7 +10,7 @@
   - [Mobile only](#mobile-only)
   - [Custom variables](#custom-variables)
 - [Example](#example)
-- [Bulma Extensions](#bulma-extensions)
+- [Form controls](#form-controls)
 
 ## Introduction
 
@@ -155,12 +155,11 @@ If a theme variable is not overwritten, it will simply use the theme of its pare
 > Note: The above example does not represent a full app. It is merely a representation of how app
 > themes can be defined.
 
-## Bulma Extensions
+## Form controls
 
-On top of the base Bulma framework, extensions have been added that also benefit from all the
-variables Bulma uses. The list of extensions is as follows:
-
-- [`Checkradio`](https://wikiki.github.io/form/checkradio/)
+Checkboxes and radio buttons are the browser's native controls, colored with the theme's primary
+color by default. Sliders use the same color for their filled track and thumb, and switches for
+their checked state.
 
 [hex]: https://htmlcolorcodes.com/
 [google-fonts]: https://fonts.google.com

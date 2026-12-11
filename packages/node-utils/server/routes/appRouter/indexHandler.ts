@@ -53,6 +53,7 @@ function getSettingsCacheKey({
     app.id,
     getAppUpdated(app),
     getAppSnapshotId(app),
+    bulmaVersion,
     hash({ host, hostname }),
     hash(languages),
     hash(blocks),
@@ -201,7 +202,7 @@ export function createIndexHandler(options: Options): Middleware {
       host,
       locale: defaultLanguage,
       locales: languages.filter((lang) => lang !== defaultLanguage),
-      bulmaURL: createThemeURL(mergedTheme),
+      bulmaURL: createThemeURL(mergedTheme, bulmaVersion),
       fontURL,
       faURL,
       // A preload cannot send the password token, and the browser would hand its refusal to the app.
