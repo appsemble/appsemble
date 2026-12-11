@@ -58,7 +58,8 @@ export function createQueryAppResourcesController(options: Options): Middleware 
     const findOptions: FindOptions = {
       limit: $top,
       offset: $skip,
-      attributes: $select?.split(',').map((s) => s.trim()),
+      // A view remaps the selected properties, so a selection could change what the view hides.
+      attributes: view ? undefined : $select?.split(',').map((s) => s.trim()),
       where: {
         and: [
           where,

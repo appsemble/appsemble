@@ -341,9 +341,10 @@ export interface ReloadUserParams {
 
 export interface ParseQueryParams {
   tableName: string;
-  $filter: string;
-  $orderby: string;
+  $filter?: string;
+  $orderby?: string;
   resourceDefinition: ResourceDefinition;
+  view?: string;
 }
 
 export interface GetAppResourceParams extends GetAppSubEntityParams {
