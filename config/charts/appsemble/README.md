@@ -116,6 +116,12 @@ source:
   targetRevision: sha256:<digest> # <version>
 ```
 
+With `ingress.enabled`, the chart has a pre-delete hook: a Job that removes the ingresses, TLS
+Secrets and DNS records the server created for organizations and app domains. Argo CD runs it as a
+PreDelete hook and adds the finalizers `pre-delete-finalizer.argocd.argoproj.io` and
+`pre-delete-finalizer.argocd.argoproj.io/cleanup` to the Application. When another Application
+manages it (app of apps), list both in its manifest, or that Application stays OutOfSync.
+
 The release pipeline signs each chart with [Cosign](https://docs.sigstore.dev/cosign/) keyless.
 Verify a digest before pinning it:
 
