@@ -2,10 +2,9 @@ import { createServer as createHttpServer } from 'node:http';
 import { type AddressInfo } from 'node:net';
 
 import { getBlockAssetLocation, initS3Client, uploadS3File, version } from '@appsemble/node-utils';
-import { noop } from '@appsemble/utils';
 import { request, setTestApp } from 'axios-test-instance';
 import { ConnectionRefusedError } from 'sequelize';
-import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 
 import { getDB } from '../models/index.js';
 import { setArgv, updateArgv } from '../utils/argv.js';
@@ -157,8 +156,15 @@ describe('operationalRouter', () => {
       });
     });
 
-    it('should stay ready when S3 does not answer in time', async () => {
-      const s3 = createHttpServer(noop);
+    it('should answer before the readiness probe times out while S3 is unavailable', async () => {
+      // The S3 client waits up to 5 seconds before retrying a request that asks to retry later.
+      const s3 = createHttpServer((req, res) => {
+        res.writeHead(503, { 'Retry-After': '10' }).end();
+      });
+      onTestFinished(() => {
+        s3.closeAllConnections();
+        s3.close();
+      });
       await new Promise<void>((resolve) => {
         s3.listen(0, '127.0.0.1', resolve);
       });
@@ -168,16 +174,16 @@ describe('operationalRouter', () => {
         port: (s3.address() as AddressInfo).port,
       });
 
+      const start = performance.now();
       const response = await request.get('/health/ready');
-      s3.closeAllConnections();
-      s3.close();
 
+      expect(performance.now() - start).toBeLessThan(3000);
       expect(response.status).toBe(200);
       expect(response.data).toStrictEqual({
         status: 'UP',
         checks: [
           { name: 'database', status: 'UP', data: { detail: 'ok' } },
-          { name: 's3', status: 'DOWN', data: { detail: 'AbortError' } },
+          { name: 's3', status: 'DOWN', data: { detail: 'TimeoutError' } },
         ],
       });
     });

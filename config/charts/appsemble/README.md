@@ -740,7 +740,7 @@ and `uploads/`; a policy scoped to prefixes must include all three.
 | `s3:DeleteObject`             | Deleting app assets and block assets, and finished, cancelled or expired uploads                                                                                      |
 | `s3:AbortMultipartUpload`     | Cancelling a resumable upload; aborting the multipart upload of a file whose size is not known in advance when it fails                                               |
 | `s3:ListMultipartUploadParts` | Finding how far a resumable upload got when a chunk arrives or a client resumes                                                                                       |
-| `s3:ListBucket`               | Finding expired uploads under `uploads/` in the daily cleanup; in the default layout, checking whether a bucket exists                                                |
+| `s3:ListBucket`               | Finding expired uploads under `uploads/` in the daily cleanup; in the default layout, checking whether a bucket exists; reporting S3 in `/health/ready`               |
 
 Without `s3:DeleteObject`, the daily cleanups fail for every app that has files to delete, and keep
 its deleted and expired records.

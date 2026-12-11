@@ -1,3 +1,5 @@
+import { once } from 'node:events';
+
 import { checkS3Connection, logger } from '@appsemble/node-utils';
 
 import { argv } from './argv.js';
@@ -53,8 +55,13 @@ async function checkDatabase(): Promise<HealthCheck> {
 }
 
 async function checkS3(): Promise<HealthCheck> {
+  const deadline = AbortSignal.timeout(READY_QUERY_TIMEOUT);
   try {
-    await checkS3Connection(AbortSignal.timeout(READY_QUERY_TIMEOUT));
+    // The S3 client waits between retries without watching the signal, so the check races it.
+    await Promise.race([
+      checkS3Connection(deadline),
+      once(deadline, 'abort').then(() => deadline.throwIfAborted()),
+    ]);
     return { name: 's3', status: 'UP', data: { detail: 'ok' } };
   } catch (error: unknown) {
     logger.error(`S3 health check failed: ${error}`);
