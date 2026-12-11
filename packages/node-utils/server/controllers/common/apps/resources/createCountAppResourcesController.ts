@@ -1,5 +1,5 @@
 import { type CustomAppPermission } from '@appsemble/lang-sdk';
-import { type FindOptions, type Options } from '@appsemble/node-utils';
+import { assertKoaCondition, type FindOptions, type Options } from '@appsemble/node-utils';
 import { type Context, type Middleware } from 'koa';
 
 import { generateResourceQuery, getGroupIdWhere } from '../../../../utils/resources.js';
@@ -18,6 +18,8 @@ export function createCountAppResourcesController(options: Options): Middleware 
       context: ctx,
       query: { where: { id: appId }, attributes: ['demoMode', 'id'] },
     });
+
+    assertKoaCondition(app != null, ctx, 404, 'App not found');
 
     const permissions: CustomAppPermission[] = [
       $own ? `$resource:${resourceType}:own:query` : `$resource:${resourceType}:query`,

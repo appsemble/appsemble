@@ -182,6 +182,7 @@ export function IconTool({ disabled }: IconToolProps): ReactNode {
             </figure>
           </IconPicker>
           <Button
+            aria-label={formatMessage(messages.deleteIcon)}
             className={`${styles.deleteButton} mt-1`}
             color="danger"
             disabled={!app.hasIcon}
@@ -213,6 +214,7 @@ export function IconTool({ disabled }: IconToolProps): ReactNode {
             </figure>
           </IconPicker>
           <Button
+            aria-label={formatMessage(messages.deleteMaskableIcon)}
             className={`${styles.deleteButton} mt-1`}
             color="danger"
             disabled={!app.hasMaskableIcon}

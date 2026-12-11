@@ -73,7 +73,6 @@ export const appMemberRegister: ActionCreator<'app.member.register'> = ({
 export const appMemberInvite: ActionCreator<'app.member.invite'> = ({
   definition,
   getAppMemberInfo,
-  getAppMemberSelectedGroup,
   remap,
 }) => [
   async (data) => {
@@ -88,11 +87,7 @@ export const appMemberInvite: ActionCreator<'app.member.invite'> = ({
     const mappedRoles = remap(definition.roles, data);
     const roles = Array.isArray(mappedRoles) ? mappedRoles : mappedRoles ? [mappedRoles] : [];
 
-    const selectedGroupId = getAppMemberSelectedGroup()?.id;
-    const url = selectedGroupId
-      ? `${apiUrl}/api/apps/${appId}/invites?selectedGroupId=${selectedGroupId}`
-      : `${apiUrl}/api/apps/${appId}/invites`;
-    await axios.post(url, [{ email, roles }]);
+    await axios.post(`${apiUrl}/api/apps/${appId}/invites`, [{ email, roles }]);
 
     return data;
   },
@@ -208,7 +203,6 @@ export const appMemberCurrentPatch: ActionCreator<'app.member.current.patch'> = 
 export const appMemberRoleUpdate: ActionCreator<'app.member.role.update'> = ({
   definition,
   getAppMemberInfo,
-  getAppMemberSelectedGroup,
   refetchDemoAppMembers,
   remap,
 }) => [
@@ -227,10 +221,9 @@ export const appMemberRoleUpdate: ActionCreator<'app.member.role.update'> = ({
         ? remap(definition.role, data)
         : [];
     const roles = Array.isArray(mappedRoles) ? mappedRoles : mappedRoles ? [mappedRoles] : [];
-    const selectedGroupId = getAppMemberSelectedGroup?.()?.id;
 
     const { data: response } = await axios.put<AppMemberInfo>(
-      `${apiUrl}/api/apps/${appId}/app-members/${sub}/role${selectedGroupId ? `?selectedGroupId=${selectedGroupId}` : ''}`,
+      `${apiUrl}/api/apps/${appId}/app-members/${sub}/role`,
       { roles },
     );
 
@@ -243,7 +236,6 @@ export const appMemberRoleUpdate: ActionCreator<'app.member.role.update'> = ({
 export const appMemberPropertiesPatch: ActionCreator<'app.member.properties.patch'> = ({
   definition,
   getAppMemberInfo,
-  getAppMemberSelectedGroup,
   refetchDemoAppMembers,
   remap,
 }) => [
@@ -260,10 +252,9 @@ export const appMemberPropertiesPatch: ActionCreator<'app.member.properties.patc
 
     const formData = new FormData();
     assignAppMemberProperties(properties, formData);
-    const selectedGroupId = getAppMemberSelectedGroup()?.id;
 
     const { data: response } = await axios.patch<AppMemberInfo>(
-      `${apiUrl}/api/apps/${appId}/app-members/${sub}/properties${selectedGroupId ? `?selectedGroupId=${selectedGroupId}` : ''}`,
+      `${apiUrl}/api/apps/${appId}/app-members/${sub}/properties`,
       formData,
     );
 
@@ -276,7 +267,6 @@ export const appMemberPropertiesPatch: ActionCreator<'app.member.properties.patc
 export const appMemberDelete: ActionCreator<'app.member.delete'> = ({
   definition,
   getAppMemberInfo,
-  getAppMemberSelectedGroup,
   refetchDemoAppMembers,
   remap,
 }) => [
@@ -289,11 +279,8 @@ export const appMemberDelete: ActionCreator<'app.member.delete'> = ({
     }
 
     const sub = remap(definition.sub, data);
-    const selectedGroupId = getAppMemberSelectedGroup()?.id;
 
-    const { data: response } = await axios.delete(
-      `${apiUrl}/api/apps/${appId}/app-members/${sub}${selectedGroupId ? `?selectedGroupId=${selectedGroupId}` : ''}`,
-    );
+    const { data: response } = await axios.delete(`${apiUrl}/api/apps/${appId}/app-members/${sub}`);
 
     await refetchDemoAppMembers();
 

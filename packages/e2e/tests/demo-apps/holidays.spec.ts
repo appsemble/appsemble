@@ -39,7 +39,7 @@ test.describe('Holidays', () => {
   });
 
   test('should navigate to the American holidays page', async ({ page }) => {
-    const modal = page.getByRole('dialog', { name: 'ServiceWorkerError' });
+    const modal = page.getByRole('dialog', { name: 'Some features may be unavailable' });
     if (await modal.isVisible()) {
       await modal.getByRole('button').click();
     }

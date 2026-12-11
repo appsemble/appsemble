@@ -446,7 +446,7 @@ helm lint:
 
 # Lint shell scripts
 shellcheck:
-  image: koalaman/shellcheck-alpine
+  image: koalaman/shellcheck-alpine:v0.12.0
   stage: test
   needs: []
   script:
@@ -792,6 +792,8 @@ validate snippets:
     - if: $CI_COMMIT_TAG
   variables:
     FF_NETWORK_PER_BUILD: 'true'
+    # The e2e tests which apply app settings use the database and the AES key of the server.
+    AES_SECRET: secret
     DATABASE_HOST: database
     DATABASE_PORT: 5432
     DATABASE_NAME: appsemble
@@ -806,7 +808,7 @@ validate snippets:
     APPSEMBLE_SSL_CRT_E2E_SERVICE: $APPSEMBLE_SSL_CRT_E2E
     MAILPIT_URL: 'http://mailpit:8025'
   services:
-    - name: axllent/mailpit:v1.34.0
+    - name: axllent/mailpit:v1.34.1
       alias: mailpit
       variables:
         MP_SMTP_AUTH_ACCEPT_ANY: '1'
@@ -825,7 +827,7 @@ validate snippets:
       alias: valkey
       command: ['valkey-server', '--requirepass', 'password']
     - name: '$CI_REGISTRY_IMAGE:$CI_COMMIT_REF_SLUG'
-      alias: appsemble
+      alias: appsemble-server
       entrypoint: ['sh', '-c']
       command:
         - |
@@ -862,6 +864,33 @@ validate snippets:
         SMTP_USER: Appsemble
         SMTP_PASS: password
         SMTP_FROM: localdev@appsemble.com
+    # Some installations sit behind a proxy that refuses request bodies above 20 MB, so every test
+    # that reaches the server through this one proves that it sends large files in chunks.
+    - name: nginx:1.30.6-alpine
+      alias: appsemble
+      entrypoint: ['sh', '-c']
+      command:
+        - |
+          set -eu
+          printf '%s' "$APPSEMBLE_SSL_KEY_E2E_SERVICE" | base64 -d > /tmp/appsemble.key
+          printf '%s' "$APPSEMBLE_SSL_CRT_E2E_SERVICE" | base64 -d > /tmp/appsemble.crt
+          cat > /etc/nginx/conf.d/default.conf <<'NGINX'
+          server {
+            listen 9999 ssl;
+            ssl_certificate /tmp/appsemble.crt;
+            ssl_certificate_key /tmp/appsemble.key;
+            client_max_body_size 20m;
+            location / {
+              proxy_pass https://appsemble-server:9999;
+              proxy_http_version 1.1;
+              proxy_set_header Host $http_host;
+              proxy_read_timeout 300s;
+            }
+          }
+          NGINX
+          exec nginx -g 'daemon off;'
+      variables:
+        HEALTHCHECK_TCP_PORT: '9999'
 
 e2e node:
   extends: .appsemble service
@@ -1119,6 +1148,13 @@ e2e studio oidc:
     - printf '%s' "$APPSEMBLE_SSL_CRT_E2E" | base64 -d >> /tmp/keycloak.crt
     - export NODE_EXTRA_CA_CERTS=/tmp/keycloak.crt
 
+e2e inherited oidc:
+  extends: e2e studio oidc
+  variables:
+    KEYCLOAK_PROTOCOL: inherited-oidc
+    # The test applies the app settings with the database and the AES key of the server.
+    AES_SECRET: secret
+
 # Apps under SLA are supported through Appsemble core changes
 e2e SLA apps:
   allow_failure: false
@@ -1296,18 +1332,28 @@ publish docker:
     - docker push "appsemble/appsemble:latest"
     - docker push "appsemble/appsemble:$CI_COMMIT_TAG"
 
-# Publish the Helm chart to https://charts.appsemble.com
+# Publish the Helm chart to https://charts.appsemble.com, and as an OCI artifact to the GitLab
+# registry, from which Argo CD can pin it by digest. Cosign signs the OCI artifact keyless with the
+# job's identity, see https://docs.gitlab.com/ci/yaml/signing_examples/
 publish helm:
   image: dtzar/helm-kubectl:3
   needs:
     - helm package
   stage: publish
   variables:
+    COSIGN_YES: 'true'
     GIT_STRATEGY: none
+  id_tokens:
+    SIGSTORE_ID_TOKEN:
+      aud: sigstore
   rules:
     - if: $CI_COMMIT_TAG
   script:
-    - apk add git gnupg
+    - apk add cosign git gnupg
+    - helm registry login "$CI_REGISTRY" --username "$CI_REGISTRY_USER" --password "$CI_REGISTRY_PASSWORD"
+    - helm push "public/appsemble-$CI_COMMIT_TAG.tgz" "oci://$CI_REGISTRY_IMAGE/charts" 2>&1 | tee helm-push.log
+    - cosign login "$CI_REGISTRY" --username "$CI_REGISTRY_USER" --password "$CI_REGISTRY_PASSWORD"
+    - cosign sign "$CI_REGISTRY_IMAGE/charts/appsemble@$(awk '/^Digest:/ { print $2 }' helm-push.log)"
     - gpg --import "$GPG_PRIVATE_KEY"
     - git init
     - git remote add origin "https://appsemble-bot:$GITLAB_ACCESS_TOKEN@gitlab.com/appsemble/charts.git"
@@ -1319,13 +1365,6 @@ publish helm:
     - git add public
     - git commit --message "Add Appsemble Helm chart $CI_COMMIT_TAG"
     - git push origin main
-    - helm repo add appsemble https://charts.appsemble.com
-    - | # Wait until the chart has been published downstream
-      while ! helm show all 'appsemble/appsemble' --version "$CI_COMMIT_TAG" 2> /dev/null; do
-        sleep 3
-        echo retrying in 3 seconds…
-        helm repo update > /dev/null
-      done
 
 # Publish npm packages to npmjs.org using trusted publishing (OIDC).
 # See: https://docs.npmjs.com/generating-provenance-statements#publishing-packages-with-provenance-via-gitlab-cicd
@@ -1538,6 +1577,7 @@ update dependencies:
       --set "ingress.tls=true"
       --set "ingress.tlsSecretName=review-$CI_MERGE_REQUEST_IID-tls"
       --set "ingress.tlsWildcardSecretName=review-$CI_MERGE_REQUEST_IID-tls-wildcard"
+      --set "ingress.annotations.nginx\.ingress\.kubernetes\.io/proxy-body-size=20m"
       --set "migrateTo=next"
       --set "postgresql.host=review-$CI_MERGE_REQUEST_IID-postgresql-rw"
       --set "postgresql.auth.existingSecret=review-$CI_MERGE_REQUEST_IID-postgresql-app"
@@ -1567,6 +1607,8 @@ update dependencies:
       --set "valkey.resources.requests.memory=32Mi"
       --set "valkey.resources.limits.cpu=250m"
       --set "valkey.resources.limits.memory=128Mi"
+      --set "imapSecret=imap"
+      --set "stripeApiSecretKey=stripe-api-secret-key"
       --set "stripeWebhookSecret=stripe-webhook-secret-$CI_MERGE_REQUEST_IID"
       --set "pgbouncer.enabled=true"
       --set "backups.enabled=false"
@@ -1671,7 +1713,7 @@ staging:
         --set "ingress.tls=true" \
         --set "ingress.tlsSecretName=staging-tls" \
         --set "ingress.tlsWildcardSecretName=staging-tls-wildcard" \
-        --set "ingress.annotations.nginx\.ingress\.kubernetes\.io/proxy-body-size=1G" \
+        --set "ingress.annotations.nginx\.ingress\.kubernetes\.io/proxy-body-size=20m" \
         --set "ingress.annotations.nginx\.ingress\.kubernetes\.io/force-ssl-redirect=\"true\"" \
         --set "ingress.annotations.nginx\.ingress\.kubernetes\.io/ssl-redirect=\"true\"" \
         --set "ingress.annotations.nginx\.ingress\.kubernetes\.io/hsts=\"true\"" \
@@ -1679,6 +1721,9 @@ staging:
         --set "ingress.annotations.nginx\.ingress\.kubernetes\.io/hsts-max-age=\"31536000\"" \
         --set "migrateTo=next" \
         --set "oauthSecret=oauth2" \
+        --set "imapSecret=imap" \
+        --set "stripeApiSecretKey=stripe-api-secret-key" \
+        --set "stripeWebhookSecret=stripe-webhook-secret" \
         --set "skipCustomDomains=true" \
         --set 'resources.deployment.requests.memory=1536Mi' \
         --set 'seaweedfs.allInOne.data.size=40Gi' \
@@ -1743,6 +1788,7 @@ production:
   needs:
     - publish docker
     - publish helm
+    - helm package
   rules:
     # Deploy stable and test prerelease tags; hotfix prerelease tags skip production.
     - if: '$CI_COMMIT_TAG =~ /^\d+\.\d+\.\d+(-test\.\d+)?$/'
@@ -1754,26 +1800,6 @@ production:
   script:
     - kubectl config use-context "$CI_PROJECT_PATH:production"
     - kubectl config set-context --current --namespace default
-    - helm repo add appsemble https://charts.appsemble.com
-    # Prevent a finished job without chart actually serving.
-    - |
-      retries=0
-      found=0
-      while [ $retries -lt 100 ] && [ $found -ne 1 ]; do
-        helm repo update
-        if helm search repo appsemble/appsemble --version "$CI_COMMIT_TAG" --fail-on-no-result; then
-          echo "Chart found!"
-          found=1
-        else
-          echo "Chart version $CI_COMMIT_TAG not found, retrying in 5 seconds..."
-          sleep 5
-          retries=$((retries + 1))
-        fi
-      done
-      if [ $found -ne 1 ]; then
-        echo "Maximum number of attempts reached. Chart not found."
-        exit 1
-      fi
     - '[ -n "$BACKUPS_HOST" ] || { echo "Please set BACKUPS_HOST for production backup destination" >&2; exit 1; }'
     # Keep Mailpit in production.
     # Only remove this after verifying the mail demo app works without the production Mailpit SMTP sink.
@@ -1787,15 +1813,14 @@ production:
     # The CloudNativePG cluster lives outside the release (appsemble/infra).
     - kubectl wait --for=condition=Ready "cluster.postgresql.cnpg.io/$POSTGRESQL_CLUSTER" --timeout=1m
     - kubectl rollout restart deployment appsemble-mailpit || true
-    - helm upgrade appsemble appsemble/appsemble
+    - helm upgrade appsemble ./public/appsemble-*.tgz
       --debug
       --timeout 30m
-      --version "$CI_COMMIT_TAG"
       --set "gitlab.app=$CI_PROJECT_PATH_SLUG"
       --set "gitlab.env=$CI_ENVIRONMENT_SLUG"
       --set "postgresql.host=$POSTGRESQL_CLUSTER-rw"
       --set "postgresql.auth.existingSecret=$POSTGRESQL_SECRET"
-      --set "ingress.annotations.nginx\.ingress\.kubernetes\.io/proxy-body-size=1G"
+      --set "ingress.annotations.nginx\.ingress\.kubernetes\.io/proxy-body-size=20m"
       --set "ingress.annotations.nginx\.ingress\.kubernetes\.io/force-ssl-redirect=\"true\""
       --set "ingress.annotations.nginx\.ingress\.kubernetes\.io/ssl-redirect=\"true\""
       --set "ingress.annotations.nginx\.ingress\.kubernetes\.io/hsts=\"true\""
@@ -1813,6 +1838,9 @@ production:
       --set "ingress.tlsSecretName=appsemble-tls"
       --set "ingress.tlsWildcardSecretName=appsemble-tls-wildcard"
       --set "oauthSecret=oauth2"
+      --set "imapSecret=imap"
+      --set "stripeApiSecretKey=stripe-api-secret-key"
+      --set "stripeWebhookSecret=stripe-webhook-secret"
       --set 'postgresSSL=false'
       --set 'seaweedfs.allInOne.data.size=50Gi'
       --set "seaweedfs.allInOne.resources.requests.cpu=250m"

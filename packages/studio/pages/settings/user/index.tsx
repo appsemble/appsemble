@@ -335,6 +335,7 @@ export function UserPage(): ReactNode {
                 {!verified && <ResendEmailButton className="control is-outlined" email={email} />}
                 {email !== userInfo.email && (
                   <AsyncButton
+                    aria-label={formatMessage(messages.deleteEmail)}
                     className="control"
                     color="danger"
                     icon="trash-alt"

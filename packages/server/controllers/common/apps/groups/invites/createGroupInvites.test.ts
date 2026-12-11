@@ -208,10 +208,6 @@ describe('createGroupInvites', () => {
       app: expect.objectContaining({
         OrganizationId: app.OrganizationId,
         emailName: app.emailName,
-        emailPort: app.emailPort,
-        emailHost: app.emailHost,
-        emailPassword: app.emailPassword,
-        emailUser: app.emailUser,
       }),
     });
   });
@@ -280,10 +276,6 @@ describe('createGroupInvites', () => {
       app: expect.objectContaining({
         OrganizationId: app.OrganizationId,
         emailName: app.emailName,
-        emailPort: app.emailPort,
-        emailHost: app.emailHost,
-        emailPassword: app.emailPassword,
-        emailUser: app.emailUser,
       }),
     });
   });
@@ -359,10 +351,6 @@ describe('createGroupInvites', () => {
       app: expect.objectContaining({
         OrganizationId: app.OrganizationId,
         emailName: app.emailName,
-        emailPort: app.emailPort,
-        emailHost: app.emailHost,
-        emailPassword: app.emailPassword,
-        emailUser: app.emailUser,
       }),
     });
   });
@@ -439,10 +427,6 @@ describe('createGroupInvites', () => {
       app: expect.objectContaining({
         OrganizationId: app.OrganizationId,
         emailName: app.emailName,
-        emailPort: app.emailPort,
-        emailHost: app.emailHost,
-        emailPassword: app.emailPassword,
-        emailUser: app.emailUser,
       }),
     });
   });
@@ -554,5 +538,24 @@ describe('createGroupInvites', () => {
     );
 
     expect(server.context.mailer.sendTranslatedEmail).not.toHaveBeenCalled();
+  });
+
+  it('should not allow a manager of one group to invite members to another group', async () => {
+    const { Group, GroupInvite, GroupMember } = await getAppDB(app.id);
+    const groupA = await Group.create({ name: 'A' });
+    const groupB = await Group.create({ name: 'B' });
+    await GroupMember.create({
+      AppMemberId: appMember.id,
+      GroupId: groupA.id,
+      role: PredefinedAppRole.GroupMembersManager,
+    });
+
+    const response = await request.post(
+      `/api/apps/${app.id}/groups/${groupB.id}/invites?selectedGroupId=${groupA.id}`,
+      [{ email: 'newuser@example.com', role: 'Reader' }],
+    );
+
+    expect(response.status).toBe(403);
+    expect(await GroupInvite.count()).toBe(0);
   });
 });

@@ -1,11 +1,10 @@
 import {
   assertKoaCondition,
-  type AssetOwner,
   deleteAppAssetObjects,
   getCompressedFileMeta,
+  getDereferencedAssetIds,
   getResourceDefinition,
   getSingleGroupId,
-  logger,
   processResourceBody,
   setResourceEtagHeader,
   uploadAssets,
@@ -19,21 +18,6 @@ import { getAppResources, getCurrentAppMember } from '../../../../options/index.
 import { checkAppPermissions } from '../../../../utils/authorization.js';
 import { lockResourceWithIfMatch } from '../../../../utils/optimisticResourceLock.js';
 
-export async function deleteAppAssets(app: AssetOwner, assetIds: string[]): Promise<void> {
-  await deleteAppAssetObjects(app, assetIds);
-}
-
-export async function deleteAppAssetsWithLogging(
-  app: AssetOwner,
-  assetIds: string[],
-): Promise<void> {
-  try {
-    await deleteAppAssets(app, assetIds);
-  } catch (error) {
-    logger.error(error);
-  }
-}
-
 export async function patchAppResource(ctx: Context): Promise<void> {
   const {
     pathParams: { appId, resourceId, resourceType },
@@ -41,11 +25,12 @@ export async function patchAppResource(ctx: Context): Promise<void> {
     user: authSubject,
   } = ctx;
   const groupId = getSingleGroupId(selectedGroupId);
-  const { Asset, Resource, ResourceVersion, sequelize } = await getAppDB(appId);
   const app = await App.findByPk(appId, {
     attributes: ['definition', 'demoMode', 'id', 's3Bucket'],
   });
   assertKoaCondition(app != null, ctx, 404, 'App not found');
+
+  const { Asset, Resource, ResourceVersion, sequelize } = await getAppDB(appId);
 
   const lockWhere = {
     id: resourceId,
@@ -124,8 +109,9 @@ export async function patchAppResource(ctx: Context): Promise<void> {
       const oldData = lockedResource.data;
       const data = { ...oldData, ...patchData };
       const previousEditorId = lockedResource.EditorId;
+      const previousUpdated = lockedResource.updated;
       const patchedResource = await lockedResource.update(
-        { data, clonable, expires, EditorId: appMember?.sub },
+        { data, clonable, expires, EditorId: appMember?.sub ?? null },
         { transaction },
       );
       const promises: Promise<unknown>[] = [];
@@ -156,16 +142,21 @@ export async function patchAppResource(ctx: Context): Promise<void> {
               ResourceId: resourceId,
               ResourceType: resourceType,
               AppMemberId: previousEditorId,
+              created: previousUpdated,
               data: definition.history === true || definition.history.data ? oldData : undefined,
             },
             { transaction },
           ),
         );
-      } else if (deletedAssetIds.length) {
-        promises.push(Asset.destroy({ where: { id: deletedAssetIds }, transaction }));
-        transaction.afterCommit(async () => {
-          await deleteAppAssetsWithLogging(app, deletedAssetIds);
-        });
+      } else {
+        // Assets of properties the patch leaves out stay referenced.
+        const dereferencedAssetIds = getDereferencedAssetIds(
+          appAssets.filter((asset) => deletedAssetIds.includes(asset.id)),
+          data,
+        );
+        if (dereferencedAssetIds.length) {
+          promises.push(Asset.destroy({ where: { id: dereferencedAssetIds }, transaction }));
+        }
       }
 
       await Promise.all(promises);
@@ -183,7 +174,7 @@ export async function patchAppResource(ctx: Context): Promise<void> {
     });
   } catch (error) {
     if (uploadedAssetIds.length) {
-      await deleteAppAssets(app, uploadedAssetIds);
+      await deleteAppAssetObjects(app, uploadedAssetIds);
     }
     throw error;
   }

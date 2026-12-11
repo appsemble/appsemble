@@ -35,8 +35,16 @@ export const SecretField = forwardRef<HTMLInputElement, SecretFieldProps>((props
 
   return (
     <InputField
-      aria-label={visible ? formatMessage(messages.hideSecret) : formatMessage(messages.showSecret)}
-      control={<IconButton icon={visible ? 'eye-slash' : 'eye'} onClick={toggle} />}
+      aria-label={formatMessage(messages.modalTitle)}
+      control={
+        <IconButton
+          aria-label={
+            visible ? formatMessage(messages.hideSecret) : formatMessage(messages.showSecret)
+          }
+          icon={visible ? 'eye-slash' : 'eye'}
+          onClick={toggle}
+        />
+      }
       icon="unlock"
       onChange={() => null}
       ref={combinedRef}

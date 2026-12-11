@@ -370,6 +370,15 @@ describe('uploadS3File', () => {
     expect(Buffer.concat(parts).equals(content)).toBe(true);
   });
 
+  it('closes a stream that could not be uploaded', async () => {
+    const error = s3Error('AccessDenied');
+    send.mockRejectedValue(error);
+    const stream = Readable.from('payload');
+
+    await expect(uploadS3File('app-1216', 'asset-id', stream, 7)).rejects.toBe(error);
+    expect(stream.destroyed).toBe(true);
+  });
+
   it('fails if a stream upload loses its bucket after consuming the stream', async () => {
     const error = s3Error('NoSuchBucket');
     send.mockImplementation(async (command: Command) => {
@@ -482,6 +491,23 @@ describe('deleteS3Files', () => {
     send.mockRejectedValueOnce(error);
 
     await expect(deleteS3Files('app-1216', ['asset-id'])).rejects.toBe(error);
+  });
+
+  it('surfaces objects S3 fails to delete to the caller', async () => {
+    vi.spyOn(logger, 'error').mockImplementation(() => logger);
+    send.mockResolvedValueOnce({ Errors: [{ Key: 'asset-id', Code: 'AccessDenied' }] });
+
+    await expect(deleteS3Files('app-1216', ['asset-id', 'other-id'])).rejects.toThrow(
+      'asset-id (AccessDenied)',
+    );
+  });
+
+  it('attempts every batch before surfacing objects S3 fails to delete', async () => {
+    const keys = Array.from({ length: 1001 }, (unused, index) => `asset-${index}`);
+    send.mockResolvedValueOnce({ Errors: [{ Key: 'asset-0', Code: 'AccessDenied' }] });
+
+    await expect(deleteS3Files('app-1216', keys)).rejects.toThrow('asset-0 (AccessDenied)');
+    expect(sentCommands()).toHaveLength(2);
   });
 
   it('deletes in batches of at most 1000 keys', async () => {

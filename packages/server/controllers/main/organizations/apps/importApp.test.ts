@@ -1,11 +1,20 @@
 import { createHash } from 'node:crypto';
+import { once } from 'node:events';
+import { mkdtemp, readdir, rm } from 'node:fs/promises';
+import { type IncomingMessage, request as httpRequest } from 'node:http';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { Readable } from 'node:stream';
+import { buffer } from 'node:stream/consumers';
+import { crc32, createDeflateRaw } from 'node:zlib';
 
 import { type AppDefinition } from '@appsemble/lang-sdk';
 import { getAppAssetLocation, getS3FileBuffer, readFixture } from '@appsemble/node-utils';
 import { type App as AppType, PredefinedOrganizationRole } from '@appsemble/types';
+import { S3Client } from '@aws-sdk/client-s3';
 import { request, setTestApp } from 'axios-test-instance';
 import JSZip from 'jszip';
-import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { stringify } from 'yaml';
 
 import {
@@ -28,6 +37,54 @@ let organization: Organization;
 let user: User;
 
 const argv = { host: 'http://localhost', secret: 'test', aesSecret: 'testSecret' };
+
+/**
+ * Create a zip archive whose entries are deflated by zlib, which is much faster than JSZip for
+ * entries that unpack to gigabytes.
+ *
+ * @param entries The chunks of each entry by its path.
+ * @returns The zip archive.
+ */
+async function createZip(entries: Record<string, Buffer[]>): Promise<Buffer> {
+  const localEntries: Buffer[] = [];
+  const centralDirectory: Buffer[] = [];
+  let offset = 0;
+  for (const [path, chunks] of Object.entries(entries)) {
+    const name = Buffer.from(path);
+    const data = await buffer(Readable.from(chunks).pipe(createDeflateRaw({ level: 1 })));
+    let checksum = 0;
+    let size = 0;
+    for (const chunk of chunks) {
+      checksum = crc32(chunk, checksum);
+      size += chunk.length;
+    }
+    const localHeader = Buffer.alloc(30);
+    localHeader.writeUInt32LE(0x04_03_4b_50);
+    localHeader.writeUInt16LE(20, 4);
+    localHeader.writeUInt16LE(8, 8);
+    localHeader.writeUInt32LE(checksum, 14);
+    localHeader.writeUInt32LE(data.length, 18);
+    localHeader.writeUInt32LE(size, 22);
+    localHeader.writeUInt16LE(name.length, 26);
+    // A central directory header repeats the local header fields after its own version field.
+    const centralHeader = Buffer.alloc(46);
+    centralHeader.writeUInt32LE(0x02_01_4b_50);
+    centralHeader.writeUInt16LE(20, 4);
+    localHeader.copy(centralHeader, 6, 4);
+    centralHeader.writeUInt32LE(offset, 42);
+    localEntries.push(localHeader, name, data);
+    centralDirectory.push(centralHeader, name);
+    offset += localHeader.length + name.length + data.length;
+  }
+  const centralDirectorySize = Buffer.concat(centralDirectory).length;
+  const end = Buffer.alloc(22);
+  end.writeUInt32LE(0x06_05_4b_50);
+  end.writeUInt16LE(centralDirectory.length / 2, 8);
+  end.writeUInt16LE(centralDirectory.length / 2, 10);
+  end.writeUInt32LE(centralDirectorySize, 12);
+  end.writeUInt32LE(offset, 16);
+  return Buffer.concat([...localEntries, ...centralDirectory, end]);
+}
 
 describe('importApp', () => {
   beforeAll(async () => {
@@ -103,6 +160,51 @@ describe('importApp', () => {
         "error": "Forbidden",
         "message": "User does not have sufficient organization permissions.",
         "statusCode": 403,
+      }
+    `);
+  });
+
+  it('should refuse a user with insufficient permissions before receiving the zip', async () => {
+    vi.useRealTimers();
+    await OrganizationMember.update({ role: 'Member' }, { where: { UserId: user.id } });
+    const { access_token: accessToken } = authorizeStudio();
+    // The announced body is never sent, so only a response that does not wait for it arrives.
+    const upload = httpRequest(
+      new URL(`/api/organizations/${organization.id}/apps/import`, request.defaults.baseURL),
+      {
+        method: 'POST',
+        headers: {
+          authorization: `Bearer ${accessToken}`,
+          'content-length': 2 ** 20,
+          'content-type': 'application/zip',
+        },
+      },
+    );
+    upload.flushHeaders();
+    const [response] = (await once(upload, 'response')) as [IncomingMessage];
+    upload.destroy();
+
+    expect(response.statusCode).toBe(403);
+  });
+
+  it('should refuse a file that is not a zip', async () => {
+    vi.useRealTimers();
+    authorizeStudio();
+
+    const response = await request.post(
+      `/api/organizations/${organization.id}/apps/import`,
+      'not a zip',
+      { headers: { 'Content-Type': 'application/zip' } },
+    );
+
+    expect(response).toMatchInlineSnapshot(`
+      HTTP/1.1 400 Bad Request
+      Content-Type: application/json; charset=utf-8
+
+      {
+        "error": "Bad Request",
+        "message": "The imported file is not a valid zip file",
+        "statusCode": 400,
       }
     `);
   });
@@ -761,5 +863,133 @@ describe('importApp', () => {
       }
     `);
     expect(await App.count()).toBe(0);
+  });
+
+  describe('zip file contents', () => {
+    let temporaryDirectory: string;
+
+    beforeEach(async () => {
+      temporaryDirectory = await mkdtemp(join(tmpdir(), 'appsemble-import-'));
+      vi.stubEnv('TMPDIR', temporaryDirectory);
+    });
+
+    afterEach(async () => {
+      vi.unstubAllEnvs();
+      await rm(temporaryDirectory, { force: true, recursive: true });
+    });
+
+    async function importAppWithFiles(files: Record<string, Buffer>): Promise<number> {
+      const zip = new JSZip();
+      zip.file(
+        'app-definition.yaml',
+        stringify({
+          name: 'Test App',
+          defaultPage: 'Test Page',
+          pages: [{ name: 'Test Page', blocks: [{ type: 'test', version: '0.0.0' }] }],
+        }),
+      );
+      for (const [path, contents] of Object.entries(files)) {
+        zip.file(path, contents);
+      }
+      vi.useRealTimers();
+      authorizeStudio();
+
+      const { status } = await request.post(
+        `/api/organizations/${organization.id}/apps/import`,
+        zip.generateNodeStream(),
+        { headers: { 'Content-Type': 'application/zip' } },
+      );
+      return status;
+    }
+
+    it('should remove temporary asset files after uploading the assets', async () => {
+      expect(await importAppWithFiles({ 'assets/10x50.png': await readFixture('10x50.png') })).toBe(
+        201,
+      );
+      expect(await readdir(temporaryDirectory)).toStrictEqual([]);
+    });
+
+    it('should remove temporary asset files if uploading an asset fails', async () => {
+      vi.spyOn(S3Client.prototype, 'send').mockRejectedValueOnce(new Error('S3 unavailable'));
+
+      expect(await importAppWithFiles({ 'assets/10x50.png': await readFixture('10x50.png') })).toBe(
+        500,
+      );
+      expect(await readdir(temporaryDirectory)).toStrictEqual([]);
+    });
+
+    it('should remove temporary screenshot files if storing a screenshot fails', async () => {
+      // The English screenshot fails first, so the Dutch one is never read.
+      const status = await importAppWithFiles({
+        'screenshots/en/0.png': Buffer.from('not an image'),
+        'screenshots/nl/0.png': await readFixture('standing.png'),
+      });
+
+      expect(status).toBe(500);
+      expect(await readdir(temporaryDirectory)).toStrictEqual([]);
+    });
+
+    it('should keep screenshots with the same filename apart', async () => {
+      const first = await readFixture('standing.png');
+      const second = await readFixture('en-standing.png');
+
+      const status = await importAppWithFiles({
+        'screenshots/first/0.png': first,
+        'screenshots/second/0.png': second,
+      });
+
+      expect(status).toBe(201);
+      const screenshots = await AppScreenshot.findAll({ order: [['index', 'ASC']] });
+      expect(screenshots.map(({ screenshot }) => screenshot)).toStrictEqual([first, second]);
+    });
+
+    it('should remove uploaded assets if the import fails', async () => {
+      const upload = vi.spyOn(await import('@appsemble/node-utils'), 'uploadS3File');
+
+      const status = await importAppWithFiles({
+        'assets/10x50.png': await readFixture('10x50.png'),
+        'screenshots/0.png': Buffer.from('not an image'),
+      });
+
+      expect(status).toBe(500);
+      const [[bucket, key]] = upload.mock.calls;
+      await expect(getS3FileBuffer(bucket, key)).rejects.toThrow(
+        'The specified key does not exist.',
+      );
+    });
+  });
+
+  it.each([
+    ['entries together unpack to more than 256 MB', ['README.md', 'README.nl.md'], 128],
+    ['asset unpacks to more than 1 GB', ['assets/data.bin'], 1024],
+  ])('should refuse a zip whose %s', async (scenario, paths, megabytes) => {
+    const megabyte = Buffer.alloc(2 ** 20);
+    vi.useRealTimers();
+    const content = await createZip({
+      'app-definition.yaml': [
+        Buffer.from(
+          stringify({
+            name: 'Test App',
+            defaultPage: 'Test Page',
+            pages: [{ name: 'Test Page', blocks: [{ type: 'test', version: '0.0.0' }] }],
+          }),
+        ),
+      ],
+      ...Object.fromEntries(
+        paths.map((path) => [
+          path,
+          [...Array.from({ length: megabytes }, () => megabyte), Buffer.alloc(1)],
+        ]),
+      ),
+    });
+    authorizeStudio();
+
+    const response = await request.post(
+      `/api/organizations/${organization.id}/apps/import`,
+      content,
+      { headers: { 'Content-Type': 'application/zip' } },
+    );
+
+    expect([response.status, await App.count()]).toStrictEqual([413, 0]);
   });
 });

@@ -1,7 +1,7 @@
 import { type Context } from 'koa';
 import getRawBody from 'raw-body';
 import { EmailAuthorization } from '../../../models/index.js';
-import { throwKoaError } from '@appsemble/node-utils';
+import { maxBodySize, throwKoaError } from '@appsemble/node-utils';
 import { argv } from '../../../utils/argv.js';
 
 export async function undeliveredEmails(ctx: Context): Promise<void> {
@@ -11,7 +11,7 @@ export async function undeliveredEmails(ctx: Context): Promise<void> {
   if (secret !== argv.postalSecret) {
     throwKoaError(ctx, 401, 'unauthorized');
   }
-  const event = JSON.parse(await getRawBody(ctx.req, { encoding: 'utf8' }));
+  const event = JSON.parse(await getRawBody(ctx.req, { encoding: 'utf8', limit: maxBodySize }));
 
   if (event?.bounce || event?.status === 'MessageDeliveryFailed') {
     const receiver = event?.bounce?.to || event?.message?.to;

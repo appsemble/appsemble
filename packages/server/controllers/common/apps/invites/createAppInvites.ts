@@ -20,23 +20,10 @@ export async function createAppInvites(ctx: Context): Promise<void> {
   const {
     mailer,
     pathParams: { appId },
-    queryParams: { selectedGroupId },
     request: { body },
   } = ctx;
   const app = await App.findByPk(appId, {
-    attributes: [
-      'id',
-      'definition',
-      'path',
-      'OrganizationId',
-      'emailName',
-      'emailPort',
-      'emailUser',
-      'emailHost',
-      'emailPassword',
-      'emailSecure',
-      'domain',
-    ],
+    attributes: ['id', 'definition', 'path', 'OrganizationId', 'emailName', 'domain'],
   });
   assertKoaCondition(app != null, ctx, 404, 'App not found');
 
@@ -64,7 +51,6 @@ export async function createAppInvites(ctx: Context): Promise<void> {
     context: ctx,
     appId,
     requiredPermissions: [AppPermission.CreateAppInvites],
-    groupId: selectedGroupId,
   });
 
   const { AppInvite, AppMember } = await getAppDB(appId);

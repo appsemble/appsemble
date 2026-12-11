@@ -68,7 +68,8 @@ renamed from `data.txt` to `data.json` with the same content is still served as 
 other asset is replaced by the local file, even if it was uploaded in Appsemble Studio. A named
 `seed` asset without a local file is deleted, other assets stay. The command stops with an error
 before changing anything if two files normalize to the same asset name, or if a file name normalizes
-to an empty name.
+to an empty name. If sending a file fails, the command stops with an error and keeps the asset it
+replaces. If the server refuses a file it received, the command stops after it deleted that asset.
 
 Demo apps skip this comparison: all of their `seed` assets are deleted and every file in the assets
 directory is uploaded again. The asset API of a demo app only reaches its `ephemeral` copies, which
@@ -112,6 +113,19 @@ In template apps, which can be cloned into a new app, some assets should be tran
 app. We can mark those assets with the clonable property. This can be achieved by using the
 `--clonable` flag in the `appsemble asset publish` command or the `--assets-clonable` tag in the
 `appsemble app publish` and `appsemble app update` commands.
+
+## Large files
+
+`appsemble asset publish`, `appsemble app publish` and `appsemble app update` send a file larger
+than 8 MiB in resumable chunks, so a proxy in front of Appsemble that refuses large request bodies
+lets it through. Set the size of the chunks with `--chunk-size`, below the body limit of the proxy.
+
+Apps and the Studio use the chunk size the server is configured with. When apps create, update or
+patch resources, and on the assets and resources pages of the Studio, they send the largest files in
+chunks until the rest of the request fits in one chunk.
+
+A chunk that fails is sent again from where the server left off, for about two minutes, so an upload
+outlasts a restart of the server or a brief loss of the network.
 
 ## SDK
 

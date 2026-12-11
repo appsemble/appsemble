@@ -26,7 +26,7 @@ export { handler as reencryptSecrets } from './commands/reencryptSecrets.js';
 /**
  * These are exported, so @appsemble/cli can use them for integration testing.
  */
-export { setupTestDatabase, getRootDB, createTestDBWithUser } from './utils/test/testSchema.js';
+export { setupTestDatabase, getRootDB } from './utils/test/testSchema.js';
 export {
   authorizeClientCredentials,
   createTestAppMember,

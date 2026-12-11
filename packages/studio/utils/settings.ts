@@ -4,5 +4,6 @@ export const {
   logins,
   sentryDsn,
   sentryEnvironment,
+  uploadChunkSize,
 } = window.settings;
 delete window.settings;

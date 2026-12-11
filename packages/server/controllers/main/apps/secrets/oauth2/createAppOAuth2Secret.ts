@@ -5,6 +5,7 @@ import { type Context } from 'koa';
 
 import { App, getAppDB } from '../../../../../models/index.js';
 import { touchApp } from '../../../../../utils/app.js';
+import { resolveAppSetting } from '../../../../../utils/appSettings.js';
 import { checkUserOrganizationPermissions } from '../../../../../utils/authorization.js';
 import { checkAppLock } from '../../../../../utils/checkAppLock.js';
 import { getSsoIconError } from '../../../../../utils/icons.js';
@@ -12,6 +13,7 @@ import {
   normalizeLoginRoleMappings,
   validateLoginRoleMappings,
 } from '../../../../../utils/loginRoleMappings.js';
+import { isSecretIncomplete } from '../../../../../utils/secrets.js';
 
 export async function createAppOAuth2Secret(ctx: Context): Promise<void> {
   const {
@@ -30,6 +32,12 @@ export async function createAppOAuth2Secret(ctx: Context): Promise<void> {
     organizationId: app.OrganizationId,
     requiredPermissions: [OrganizationPermission.CreateAppSecrets],
   });
+  assertKoaCondition(
+    !(await resolveAppSetting('login', appId))?.locked,
+    ctx,
+    403,
+    'The login provider of this app is fixed by the system administrator',
+  );
 
   const iconError = getSsoIconError(body.icon, app.definition);
   assertKoaCondition(iconError == null, ctx, 400, iconError ?? 'Invalid icon');
@@ -54,5 +62,6 @@ export async function createAppOAuth2Secret(ctx: Context): Promise<void> {
   const { AppOAuth2Secret } = await getAppDB(appId);
   const { id } = await AppOAuth2Secret.create(normalizedBody);
   await touchApp(appId);
-  ctx.body = { ...normalizedBody, id };
+  const { clientSecret, ...configuration } = normalizedBody;
+  ctx.body = { ...configuration, id, incomplete: isSecretIncomplete(clientSecret) };
 }

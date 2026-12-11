@@ -1,9 +1,9 @@
 // Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
 
 exports[`Mailer > copyToSentFolder > should copy the email to the sent folder 1`] = `
-"From: test@example.com
-Replyto: test@example.com <test@example.com>
+"From: "test@example.com" <test@example.com>
 To: Me <test@example.com>
+Reply-To: "test@example.com" <test@example.com>
 Subject: Test
 
 

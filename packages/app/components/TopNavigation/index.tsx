@@ -25,6 +25,7 @@ import { DemoLogin } from '../DemoLogin/index.js';
 import { NavLink } from '../NavLink/index.js';
 import { useIsDesktop } from '../PageGridProvider/index.js';
 import { ProfileMenuItems, useProfileMenu } from '../ProfileMenu/index.js';
+import { messages as menuMessages } from '../SideMenu/messages.js';
 import { usePWAInstall } from '../../utils/usePWAInstall.js';
 
 /**
@@ -160,7 +161,7 @@ export function TopNavigation(): VNode {
       <NavbarBurger
         active={active}
         aria-expanded={active}
-        aria-label="menu"
+        aria-label={formatMessage(active ? menuMessages.close : menuMessages.open)}
         onClick={() => setActive((open) => !open)}
       />
       <div className={`navbar-menu ${styles.menu} ${active ? 'is-active' : ''}`}>

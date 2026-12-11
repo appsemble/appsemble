@@ -26,9 +26,13 @@ import { pathItems as appsAppIdAuthTotpVerifySetup } from './apps/appId/auth/tot
 import { pathItems as appsAppIdBroadcast } from './apps/appId/broadcast.js';
 import { pathItems as appsAppIdClonableAssets } from './apps/appId/clonable-assets.js';
 import { pathItems as appsAppIdClonableResources } from './apps/appId/clonable-resources.js';
+import { pathItems as appsAppIdDatabase } from './apps/appId/database.js';
 import { pathItems as appsAppIdDemoGroups } from './apps/appId/demo-groups.js';
 import { pathItems as appsAppIdDemoMembers } from './apps/appId/demo-members.js';
 import { pathItems as appsAppIdEmail } from './apps/appId/email.js';
+import { pathItems as appsAppIdLoginProvider } from './apps/appId/loginProvider.js';
+import { pathItems as appsAppIdLoginProviderLogin } from './apps/appId/loginProvider/login.js';
+import { pathItems as appsAppIdLoginProviderVerify } from './apps/appId/loginProvider/verify.js';
 import { pathItems as appsAppIdExport } from './apps/appId/export.js';
 import { pathItems as groupInvitesTokenRespond } from './apps/appId/group-invites/token/respond.js';
 import { pathItems as groupInvitesToken } from './apps/appId/group-invites/token.js';
@@ -76,6 +80,7 @@ import { pathItems as appsAppIdResources } from './apps/appId/resources.js';
 import { pathItems as appsAppIdSamlSecretIdAcs } from './apps/appId/saml/secretId/acs.js';
 import { pathItems as appsAppIdSamlSecretIdAuthn } from './apps/appId/saml/secretId/authn.js';
 import { pathItems as appsAppIdSamlAppSamlSecretIdMetadataXml } from './apps/appId/saml/secretId/metadata.js';
+import { pathItems as appsAppIdSentry } from './apps/appId/sentry.js';
 import { pathItems as appsAppIdScimResourceTypesResourceTypeId } from './apps/appId/scim/resource-types/resourceTypeId.js';
 import { pathItems as appsAppIdScimResourceTypes } from './apps/appId/scim/resource-types.js';
 import { pathItems as appsAppIdScimSchemasSchemaId } from './apps/appId/scim/schemas/schemaId.js';
@@ -87,6 +92,8 @@ import { pathItems as appsAppIdScreenshotsScreenshotId } from './apps/appId/scre
 import { pathItems as appsAppIdScreenshots } from './apps/appId/screenshots.js';
 import { pathItems as appsAppIdSecretsOAuth2SecretIdVerify } from './apps/appId/secrets/oauth2/secretId/verify.js';
 import { pathItems as appsAppIdSecretsOAuth2SecretId } from './apps/appId/secrets/oauth2/secretId.js';
+import { pathItems as appsAppIdSecretsOAuth2TestConnection } from './apps/appId/secrets/oauth2/testConnection.js';
+import { pathItems as appsAppIdSecretsOAuth2TestLogin } from './apps/appId/secrets/oauth2/testLogin.js';
 import { pathItems as appsAppIdSecretsOAuth2 } from './apps/appId/secrets/oauth2.js';
 import { pathItems as appsAppIdSecretsSamlSecretId } from './apps/appId/secrets/saml/secretId.js';
 import { pathItems as appsAppIdSecretsSaml } from './apps/appId/secrets/saml.js';
@@ -102,6 +109,8 @@ import { pathItems as appsAppIdStyleBlockOrganizationIdBLockId } from './apps/ap
 import { pathItems as appsAppIdStyleCore } from './apps/appId/style/core.js';
 import { pathItems as appsAppIdStyleShared } from './apps/appId/style/shared.js';
 import { pathItems as appsAppIdSubscriptions } from './apps/appId/subscriptions.js';
+import { pathItems as appsAppIdUploadsUploadId } from './apps/appId/uploads/uploadId.js';
+import { pathItems as appsAppIdUploads } from './apps/appId/uploads.js';
 import { pathItems as appsAppIdVariablesAppVariableId } from './apps/appId/variables/variableId.js';
 import { pathItems as appsAppIdVariables } from './apps/appId/variables.js';
 import { pathItems as appsAppIdWarnings } from './apps/appId/warnings.js';
@@ -210,9 +219,13 @@ export const paths = {
   '/api/apps/{appId}/assets/{assetId}': appsAppIdAssetsAssetId,
   '/api/apps/{appId}/assets': appsAppIdAssets,
   '/api/apps/{appId}/broadcast': appsAppIdBroadcast,
+  '/api/apps/{appId}/database': appsAppIdDatabase,
   '/api/apps/{appId}/demo-groups': appsAppIdDemoGroups,
   '/api/apps/{appId}/demo-members': appsAppIdDemoMembers,
   '/api/apps/{appId}/email': appsAppIdEmail,
+  '/api/apps/{appId}/login-provider/login': appsAppIdLoginProviderLogin,
+  '/api/apps/{appId}/login-provider/verify': appsAppIdLoginProviderVerify,
+  '/api/apps/{appId}/login-provider': appsAppIdLoginProvider,
   '/api/undelivered-emails': undeliveredEmails,
   '/api/apps/{appId}/payment': appsAppIdPayments,
   '/api/apps/{appId}/accept-payment': acceptAppPayment,
@@ -234,6 +247,7 @@ export const paths = {
   '/api/apps/{appId}/ratings': appsAppIdRatings,
   '/api/apps/{appId}/readmes/{readmeId}': appsAppIdReadmesReadmeId,
   '/api/apps/{appId}/reseed': appsAppIdReseed,
+  '/api/apps/{appId}/sentry': appsAppIdSentry,
   // XXX: Temporary workaround until this is fixed in Koas
   // See https://gitlab.com/remcohaszing/koas/-/issues/2
   '/api/apps/{appId}/resources/{resourceType}/\\$count': appsAppIdResourcesResourceType$Count,
@@ -254,18 +268,20 @@ export const paths = {
   '/api/apps/{appId}/saml/{appSamlSecretId}/acs': appsAppIdSamlSecretIdAcs,
   '/api/apps/{appId}/saml/{appSamlSecretId}/authn': appsAppIdSamlSecretIdAuthn,
   '/api/apps/{appId}/saml/{appSamlSecretId}/metadata.xml': appsAppIdSamlAppSamlSecretIdMetadataXml,
-  '/api/apps/{appId}/scim/resource-types/{resourceTypeId}':
-    appsAppIdScimResourceTypesResourceTypeId,
-  '/api/apps/{appId}/scim/resource-types': appsAppIdScimResourceTypes,
+  '/api/apps/{appId}/scim/ResourceTypes/{resourceTypeId}': appsAppIdScimResourceTypesResourceTypeId,
+  '/api/apps/{appId}/scim/ResourceTypes': appsAppIdScimResourceTypes,
   '/api/apps/{appId}/scim/schemas/{schemaId}': appsAppIdScimSchemasSchemaId,
   '/api/apps/{appId}/scim/schemas': appsAppIdScimSchemas,
-  '/api/apps/{appId}/scim/service-provider-config': appsAppIdScimServiceProviderConfig,
+  '/api/apps/{appId}/scim/ServiceProviderConfig': appsAppIdScimServiceProviderConfig,
   '/api/apps/{appId}/scim/users/{userId}': appsAppIdScimUsersUserId,
   '/api/apps/{appId}/scim/users': appsAppIdScimUsers,
   '/api/apps/{appId}/screenshots/{screenshotId}': appsAppIdScreenshotsScreenshotId,
   '/api/apps/{appId}/screenshots': appsAppIdScreenshots,
   '/api/apps/{appId}/secrets/oauth2/{appOAuth2SecretId}/verify':
     appsAppIdSecretsOAuth2SecretIdVerify,
+  // These precede the secret ID template, which would match them as well.
+  '/api/apps/{appId}/secrets/oauth2/test-connection': appsAppIdSecretsOAuth2TestConnection,
+  '/api/apps/{appId}/secrets/oauth2/test-login': appsAppIdSecretsOAuth2TestLogin,
   '/api/apps/{appId}/secrets/oauth2/{appOAuth2SecretId}': appsAppIdSecretsOAuth2SecretId,
   '/api/apps/{appId}/secrets/oauth2': appsAppIdSecretsOAuth2,
   '/api/apps/{appId}/secrets/saml/{appSamlSecretId}': appsAppIdSecretsSamlSecretId,
@@ -283,6 +299,8 @@ export const paths = {
   '/api/apps/{appId}/style/core': appsAppIdStyleCore,
   '/api/apps/{appId}/style/shared': appsAppIdStyleShared,
   '/api/apps/{appId}/subscriptions': appsAppIdSubscriptions,
+  '/api/apps/{appId}/uploads/{uploadId}': appsAppIdUploadsUploadId,
+  '/api/apps/{appId}/uploads': appsAppIdUploads,
   '/api/apps/{appId}/variables/{appVariableId}': appsAppIdVariablesAppVariableId,
   '/api/apps/{appId}/variables': appsAppIdVariables,
   '/api/apps/{appId}/warnings': appsAppIdWarnings,

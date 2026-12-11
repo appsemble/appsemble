@@ -20,7 +20,7 @@ import { editor, type IDisposable } from 'monaco-editor/esm/vs/editor/editor.api
 // Required for syntax highlighting in the Playground input and output editors
 import 'monaco-editor/esm/vs/language/json/monaco.contribution.js';
 import { type ChangeEvent, type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
-import { FormattedMessage } from 'react-intl';
+import { FormattedMessage, useIntl } from 'react-intl';
 import { useParams } from 'react-router-dom';
 import { parse, stringify, YAMLError } from 'yaml';
 
@@ -197,6 +197,7 @@ export function Playground({ customOption, defaultOption = 'None' }: PlaygroundP
   const { userInfo } = useUser();
 
   const minimized = useToggle(false);
+  const { formatMessage } = useIntl();
 
   const context: RemapperContext = useMemo(() => {
     const url = new URL(window.origin);
@@ -312,6 +313,7 @@ export function Playground({ customOption, defaultOption = 'None' }: PlaygroundP
             ))}
         </Select>
         <Button
+          aria-label={formatMessage(minimized.enabled ? messages.showEditor : messages.hideEditor)}
           className="px-3"
           icon={minimized.enabled ? 'chevron-left' : 'chevron-down'}
           iconPosition="right"

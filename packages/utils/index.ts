@@ -15,6 +15,7 @@ export * from './pem.js';
 export * from './langmap.js';
 export * from './i18n.js';
 export * from './serializeResource.js';
+export * from './uploadFile.js';
 export * from './convertToCsv.js';
 export * from './authorization.js';
 export * from './assets.js';

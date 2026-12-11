@@ -8,6 +8,7 @@ exports[`should render an icon 1`] = `
     class="icon"
   >
     <i
+      aria-hidden="true"
       class="fas fa-home"
     />
   </span>

@@ -23,6 +23,7 @@ import {
   createTestUser,
 } from '../../../../utils/test/authorization.js';
 import { exampleApp } from '../../../../utils/test/exampleApp.js';
+import { refuseS3Deletions } from '../../../../utils/test/s3.js';
 
 let organization: Organization;
 let user: User;
@@ -484,6 +485,22 @@ describe('updateAppResource', () => {
     `);
   });
 
+  it('should return 404 if the app does not exist', async () => {
+    authorizeStudio();
+    const response = await request.put('/api/apps/404/resources/testResource/1', { foo: 'bar' });
+
+    expect(response).toMatchInlineSnapshot(`
+      HTTP/1.1 404 Not Found
+      Content-Type: application/json; charset=utf-8
+
+      {
+        "error": "Not Found",
+        "message": "App not found",
+        "statusCode": 404,
+      }
+    `);
+  });
+
   it('should validate resources', async () => {
     const { Resource } = await getAppDB(app.id);
     const resource = await Resource.create({
@@ -653,6 +670,36 @@ describe('updateAppResource', () => {
         "statusCode": 409,
       }
     `);
+  });
+
+  it('should reject updates with assets that violate unique constraints even if the store refuses to delete the assets', async () => {
+    vi.useRealTimers();
+    const definition = {
+      ...app.definition,
+      resources: {
+        ...app.definition.resources,
+        testAssets: { ...app.definition.resources!.testAssets, unique: ['string'] },
+      },
+    };
+    await app.update({ definition });
+    const { Resource, sequelize } = await getAppDB(app.id);
+    await syncResourceUniqueIndexes(sequelize, undefined, definition.resources);
+    const [firstResource, secondResource] = await Promise.all([
+      Resource.create({ type: 'testAssets', data: { string: 'first' } }),
+      Resource.create({ type: 'testAssets', data: { string: 'second' } }),
+    ]);
+    refuseS3Deletions();
+
+    authorizeStudio();
+    const response = await request.put(
+      `/api/apps/${app.id}/resources/testAssets/${secondResource.id}`,
+      createFormData({
+        resource: { file: '0', string: firstResource.data.string },
+        assets: Buffer.from('Test resource a'),
+      }),
+    );
+
+    expect(response.status).toBe(409);
   });
 
   it('should set clonable if specified in the request', async () => {
@@ -835,6 +882,118 @@ describe('updateAppResource', () => {
         "id": 1,
       }
     `);
+  });
+
+  it('should count $expires from the date property it writes', async () => {
+    await app.update({
+      definition: {
+        ...app.definition,
+        resources: {
+          ...app.definition.resources,
+          booking: {
+            expires: { after: '30d', from: 'day' },
+            schema: {
+              type: 'object',
+              required: ['day'],
+              properties: { day: { type: 'string', format: 'date' }, note: { type: 'string' } },
+            },
+          },
+        },
+      },
+    });
+
+    authorizeStudio();
+    const {
+      data: { id },
+    } = await request.post<ResourceType>(`/api/apps/${app.id}/resources/booking`, {
+      day: '1970-03-10',
+    });
+
+    const response = await request.put<ResourceType>(
+      `/api/apps/${app.id}/resources/booking/${id}`,
+      { day: '1970-03-20' },
+    );
+
+    expect(response.data.$expires).toBe('1970-04-19T00:00:00.000Z');
+  });
+
+  it('should count $expires from the date property, not from the $expires it was read with', async () => {
+    await app.update({
+      definition: {
+        ...app.definition,
+        resources: {
+          ...app.definition.resources,
+          loan: {
+            expires: { after: '31d', from: 'returned' },
+            schema: {
+              type: 'object',
+              required: ['item'],
+              properties: {
+                item: { type: 'string' },
+                returned: { type: 'string', format: 'date' },
+              },
+            },
+          },
+        },
+      },
+    });
+
+    authorizeStudio();
+    const {
+      data: { $created, $updated, id, ...read },
+    } = await request.post<ResourceType>(`/api/apps/${app.id}/resources/loan`, {
+      item: 'Drill',
+      returned: '1970-03-10',
+    });
+
+    const moved = await request.put<ResourceType>(`/api/apps/${app.id}/resources/loan/${id}`, {
+      ...read,
+      returned: '1970-03-20',
+    });
+    const reopened = await request.put<ResourceType>(`/api/apps/${app.id}/resources/loan/${id}`, {
+      ...read,
+      returned: undefined,
+    });
+
+    expect(moved.data.$expires).toBe('1970-04-20T00:00:00.000Z');
+    expect(reopened.data.$expires).toBeUndefined();
+  });
+
+  it('should drop $expires when the date property is left out', async () => {
+    await app.update({
+      definition: {
+        ...app.definition,
+        resources: {
+          ...app.definition.resources,
+          loan: {
+            expires: { after: '31d', from: 'returned' },
+            schema: {
+              type: 'object',
+              required: ['item'],
+              properties: {
+                item: { type: 'string' },
+                returned: { type: 'string', format: 'date' },
+              },
+            },
+          },
+        },
+      },
+    });
+
+    authorizeStudio();
+    const {
+      data: { id },
+    } = await request.post<ResourceType>(`/api/apps/${app.id}/resources/loan`, {
+      item: 'Drill',
+      returned: '1970-03-10',
+    });
+
+    const response = await request.put<ResourceType>(`/api/apps/${app.id}/resources/loan/${id}`, {
+      item: 'Drill',
+    });
+
+    expect(response.status).toBe(200);
+    expect(response.data.$expires).toBeUndefined();
   });
 
   it('should not set $expires if the date has already passed', async () => {

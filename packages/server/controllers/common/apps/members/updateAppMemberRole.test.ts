@@ -278,4 +278,25 @@ describe('updateAppMemberRole', () => {
       roles: ['Admin', 'User'],
     });
   });
+
+  it('should not allow a members manager of only a group to change the role of an app member', async () => {
+    const { AppMember, Group, GroupMember } = await getAppDB(app.id);
+    const group = await Group.create({ name: 'A' });
+    await GroupMember.create({
+      AppMemberId: appMember.id,
+      GroupId: group.id,
+      role: PredefinedAppRole.MembersManager,
+    });
+    const appMember2 = await AppMember.create({ email: 'test2@example.com', role: 'User' });
+    authorizeAppMember(app, appMember);
+
+    const response = await request.put(
+      `/api/apps/${app.id}/app-members/${appMember2.id}/role?selectedGroupId=${group.id}`,
+      { roles: ['Admin'] },
+    );
+
+    expect(response.status).toBe(403);
+    await appMember2.reload();
+    expect(appMember2.roles).toStrictEqual(['User']);
+  });
 });

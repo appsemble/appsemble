@@ -39,6 +39,7 @@ window.settings = {
   showDemoLogin: false,
   supportedLanguages: ['en'],
   totp: 'disabled',
+  uploadChunkSize: 8 * 1024 * 1024,
 };
 
 // Jsdom implements no media queries. Evaluate `min-width` queries against `window.innerWidth`, so

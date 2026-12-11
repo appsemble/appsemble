@@ -22,15 +22,14 @@
   top: 0;
 }
 
-.starButton,
-.starButton:hover,
-.starButton:focus,
-.starButton:active {
-  background: none;
-  border: none;
+.star {
   cursor: pointer;
-  outline: none;
-  padding: 0;
+  display: inline-flex;
+
+  &:has(input:focus-visible) {
+    outline: 2px solid var(--link-color);
+    outline-offset: -2px;
+  }
 }
 
 .starIcon {

@@ -6,6 +6,7 @@ import {
   type NotificationDefinition,
   remap,
   type ResourceDefinition,
+  type ResourceReferenceActionTrigger,
 } from '@appsemble/lang-sdk';
 import {
   appWideGroupId,
@@ -271,6 +272,38 @@ export function processReferenceHooks(
   return trackBackgroundTask(runReferenceHooks(app, resource, action, options, context));
 }
 
+/**
+ * Get the references to a resource type that define triggers for an action on its resources.
+ *
+ * @param definition The app definition whose resources to search.
+ * @param type The referenced resource type.
+ * @param action The action on a resource of the referenced type.
+ * @returns For each referencing resource type, its name, its referencing property and the
+ *   triggers of the reference.
+ */
+export function getReferenceTriggers(
+  definition: AppDefinition,
+  type: string,
+  action: 'create' | 'delete' | 'update',
+): { childName: string; referencedProperty: string; triggers: ResourceReferenceActionTrigger[] }[] {
+  const resourceReferences = [];
+  for (const [resourceName, resourceDefinition] of Object.entries(definition.resources || {})) {
+    const [referencedProperty, referenceToParent] =
+      Object.entries(resourceDefinition.references ?? {}).find(
+        ([, reference]) => reference.resource === type && Boolean(reference[action]),
+      ) ?? [];
+
+    if (referenceToParent) {
+      resourceReferences.push({
+        childName: resourceName,
+        referencedProperty: referencedProperty!,
+        triggers: referenceToParent[action]!.triggers,
+      });
+    }
+  }
+  return resourceReferences;
+}
+
 export async function processReferenceTriggers(
   app: App,
   parent: Resource,
@@ -279,24 +312,7 @@ export async function processReferenceTriggers(
   transaction?: Transaction,
 ): Promise<void> {
   const { Resource } = await getAppDB(app.id);
-  const resourceReferences = [];
-  for (const [resourceName, resourceDefinition] of Object.entries(app.definition.resources || {})) {
-    const [referencedProperty, referenceToParent] =
-      Object.entries(resourceDefinition.references ?? {}).find(
-        ([, reference]) => reference.resource === parent.type && Boolean(reference[action]),
-      ) ?? [];
-
-    if (referenceToParent) {
-      // @ts-expect-error Messed up - Severe
-      const { triggers } = referenceToParent[action];
-
-      resourceReferences.push({
-        childName: resourceName,
-        referencedProperty,
-        triggers,
-      });
-    }
-  }
+  const resourceReferences = getReferenceTriggers(app.definition, parent.type, action);
 
   const childResources: Record<string, Resource[]> = {};
   const childPromises = resourceReferences.map(async ({ childName, referencedProperty }) => {
@@ -315,7 +331,6 @@ export async function processReferenceTriggers(
     if (childResources[childName].length > 0) {
       switch (action) {
         case 'delete':
-          // @ts-expect-error 7006 Parameter implicitly has an 'any' type
           if (triggers.some((trigger) => !trigger.cascade)) {
             return throwKoaError(
               context,
@@ -332,13 +347,11 @@ export async function processReferenceTriggers(
     for (const child of childResources[childName]) {
       triggerPromises.push(
         await Promise.all(
-          // @ts-expect-error 7006 Parameter implicitly has an 'any' type
           triggers.map(async (trigger) => {
             switch (trigger.cascade) {
               case 'update':
                 await child.update(
                   {
-                    // @ts-expect-error 2464 Computed property must be of type ...
                     data: { ...child.data, [referencedProperty]: null },
                   },
                   { transaction },

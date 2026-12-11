@@ -27,6 +27,7 @@
   "ignoreWords": [
     "domcontentloaded",
     "bjensen",
+    "oauthbearertoken",
     "canonicalize",
     "canonicalized",
     "mpepperidge",
@@ -111,6 +112,7 @@
     "appsamlsecrets",
     "publiccode",
     "Inloggen",
+    "opmerkingen",
     "manitest",
     "playsinline",
     "moveend",

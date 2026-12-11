@@ -1,19 +1,52 @@
 import { randomUUID } from 'node:crypto';
-import { createWriteStream } from 'node:fs';
+import { createWriteStream, type WriteStream } from 'node:fs';
+import { rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { parse } from 'node:querystring';
 import { finished } from 'node:stream/promises';
 
+import { noop } from '@appsemble/utils';
 import busboy from 'busboy';
 import { parse as parseCSV } from 'csv-parse';
-import { bufferParser, type Parser } from 'koas-body-parser';
+import { type Context } from 'koa';
+import { type Parser } from 'koas-body-parser';
 import { SchemaValidationError } from 'koas-core';
 import { type OpenAPIV3 } from 'openapi-types';
+import raw from 'raw-body';
 import { is } from 'type-is';
 
 import { logger } from './logger.js';
 import { TempFile } from './server/types.js';
+
+const tempFilePaths = new WeakMap<Context, string[]>();
+
+/**
+ * Remove the temporary files the multipart parser wrote for a request.
+ *
+ * @param ctx The Koa context of the request.
+ */
+export async function removeTempFiles(ctx: Context): Promise<void> {
+  await Promise.all((tempFilePaths.get(ctx) ?? []).map((path) => rm(path, { force: true })));
+}
+
+/**
+ * The largest request body the server reads into memory. Uploaded files stream to disk instead.
+ */
+export const maxBodySize = '10mb';
+
+export const bufferParser: Parser<Buffer> = (body, mediaTypeObject, options, ctx) =>
+  raw(body, { length: ctx.request.length, limit: maxBodySize });
+
+export const textParser: Parser<string> = (body, mediaTypeObject, options, ctx) =>
+  raw(body, {
+    encoding: ctx.request.charset || 'utf8',
+    length: ctx.request.length,
+    limit: maxBodySize,
+  });
+
+export const jsonParser: Parser<unknown> = async (body, mediaTypeObject, options, ctx) =>
+  JSON.parse(await textParser(body, mediaTypeObject, options, ctx));
 
 export const xWwwFormUrlencodedParser: Parser<unknown> = async (
   body,
@@ -25,25 +58,26 @@ export const xWwwFormUrlencodedParser: Parser<unknown> = async (
   return parse(String(buffer));
 };
 
-export const csvParser: Parser<unknown[]> = (body, mediaTypeObject, options, ctx) =>
-  new Promise((resolve, reject) => {
-    body.pipe(
-      parseCSV(
-        {
-          bom: true,
-          columns: true,
-          delimiter: ctx.queryParams?.delimiter?.replace(/\\t/g, '\t') ?? ',',
-        },
-        (error, records) => {
-          if (error) {
-            reject(error);
-          } else {
-            resolve(records);
-          }
-        },
-      ),
+export const csvParser: Parser<unknown[]> = async (body, mediaTypeObject, options, ctx) => {
+  const content = await textParser(body, mediaTypeObject, options, ctx);
+  return new Promise((resolve, reject) => {
+    parseCSV(
+      content,
+      {
+        bom: true,
+        columns: true,
+        delimiter: ctx.queryParams?.delimiter?.replace(/\\t/g, '\t') ?? ',',
+      },
+      (error, records) => {
+        if (error) {
+          reject(error);
+        } else {
+          resolve(records);
+        }
+      },
     );
   });
+};
 
 /**
  * Parse a raw string value based on a JSON schema.
@@ -76,14 +110,21 @@ function fromString(schema: OpenAPIV3.SchemaObject, content: string): any {
   }
 }
 
+/**
+ * Turn the ID of a finished resumable upload into a temporary file holding its content.
+ *
+ * @param ctx The request that refers to the upload.
+ * @param value The text sent in place of a file.
+ * @returns The temporary file, or `undefined` if the text is not the ID of an upload.
+ */
+export type UploadResolver = (ctx: Context, value: string) => Promise<TempFile> | undefined;
+
 // Taken from https://gitlab.com/remcohaszing/koas/-/blob/main/packages/koas-body-parser/src/parsers/formdata.ts
 // Files are passed as streams rather than buffers
-export const streamParser: Parser<Record<string, unknown>> = async (
-  body,
-  mediaTypeObject,
-  { resolveRef },
-  ctx,
-) => {
+const parseMultipart = async (
+  resolveUpload: UploadResolver | undefined,
+  ...[, mediaTypeObject, { resolveRef }, ctx]: Parameters<Parser<Record<string, unknown>>>
+): Promise<Record<string, unknown>> => {
   const bb = busboy({ headers: ctx.req.headers });
   const { encoding = {}, schema } = mediaTypeObject || {};
   const { properties = {} } = resolveRef(schema) || {};
@@ -91,46 +132,84 @@ export const streamParser: Parser<Record<string, unknown>> = async (
   const response: Record<string, any> = {};
   const tempFiles: Record<string, TempFile | TempFile[]> = {};
   const fileWrites: Promise<void>[] = [];
+  const fileWriteStreams: WriteStream[] = [];
+  const paths: string[] = [];
+  tempFilePaths.set(ctx, paths);
+
+  function addTempFile(fieldName: string, tempFile: Promise<TempFile>): void {
+    const propertySchema = resolveRef(properties[fieldName]);
+    let write: Promise<void>;
+    if (propertySchema && propertySchema.type === 'array') {
+      if (!Object.hasOwnProperty.call(response, fieldName)) {
+        response[fieldName] = [];
+      }
+      if (!Object.hasOwnProperty.call(tempFiles, fieldName)) {
+        tempFiles[fieldName] = [];
+      }
+      (response[fieldName] as string[]).push('');
+      const files = tempFiles[fieldName] as TempFile[];
+      // Keep the place of the part, because resource bodies refer to files by index.
+      const index = files.push(undefined as unknown as TempFile) - 1;
+      write = tempFile.then((file) => {
+        files[index] = file;
+      });
+    } else {
+      response[fieldName] = '';
+      write = tempFile.then((file) => {
+        tempFiles[fieldName] = file;
+      });
+    }
+    // The failure surfaces once the whole body is read. Until then it is not unhandled, which
+    // would stop the process.
+    write.catch(noop);
+    fileWrites.push(write);
+  }
 
   await new Promise<void>((resolve, reject) => {
     function onError(error: Error): void {
-      bb.removeAllListeners();
+      bb.removeAllListeners('file').removeAllListeners('close');
       logger.error(error);
-      reject(error);
+      // Closing the files first lets the caller remove all of them.
+      for (const fileWriteStream of fileWriteStreams) {
+        fileWriteStream.destroy();
+      }
+      Promise.allSettled(fileWrites).then(() => reject(error));
+    }
+
+    function onFormError(error: Error): void {
+      // Busboy only fails on a malformed form, which the client can fix.
+      onError(Object.assign(error, { status: 400 }));
     }
 
     bb.on('file', (fieldName, stream, { filename, mimeType: mime }) => {
-      const propertySchema = resolveRef(properties[fieldName]);
       const path = join(tmpdir(), `${Date.now()}-${randomUUID()}`);
+      paths.push(path);
 
       try {
         const fileWriteStream = createWriteStream(path);
-        fileWrites.push(finished(fileWriteStream));
+        fileWriteStreams.push(fileWriteStream);
+        addTempFile(
+          fieldName,
+          finished(fileWriteStream).then(() => new TempFile({ path, mime, filename })),
+        );
         stream.pipe(fileWriteStream);
 
-        stream.on('error', onError);
+        stream.on('error', onFormError);
         fileWriteStream.on('error', onError);
       } catch (error) {
         onError(error as Error);
       }
-
-      if (propertySchema && propertySchema.type === 'array') {
-        if (!Object.hasOwnProperty.call(response, fieldName)) {
-          response[fieldName] = [];
-        }
-        if (!Object.hasOwnProperty.call(tempFiles, fieldName)) {
-          tempFiles[fieldName] = [];
-        }
-        (response[fieldName] as string[]).push('');
-        (tempFiles[fieldName] as TempFile[]).push(new TempFile({ path, mime, filename }));
-      } else {
-        response[fieldName] = '';
-        tempFiles[fieldName] = new TempFile({ path, mime, filename });
-      }
     })
       .on('field', (fieldName, content) => {
         const propertySchema = resolveRef(properties[fieldName]);
-        if (propertySchema && propertySchema.type === 'array') {
+        const upload =
+          resolveRef(propertySchema?.type === 'array' ? propertySchema.items : propertySchema)
+            ?.format === 'binary'
+            ? resolveUpload?.(ctx, content)
+            : undefined;
+        if (upload) {
+          addTempFile(fieldName, upload);
+        } else if (propertySchema && propertySchema.type === 'array') {
           if (!Object.hasOwnProperty.call(response, fieldName)) {
             response[fieldName] = [];
           }
@@ -141,20 +220,17 @@ export const streamParser: Parser<Record<string, unknown>> = async (
           response[fieldName] = fromString(propertySchema, content);
         }
       })
-      .on('close', async () => {
+      .on('close', () => {
         bb.removeAllListeners();
-        try {
-          await Promise.all(fileWrites);
-          resolve();
-        } catch (error) {
-          reject(error);
-        }
+        Promise.all(fileWrites).then(() => resolve(), onError);
       })
-      .on('error', onError)
+      .on('error', onFormError)
       .on('partsLimit', onError)
       .on('filesLimit', onError)
       .on('fieldsLimit', onError);
 
+    // A request that is aborted never ends the form, so busboy would wait for it forever.
+    finished(ctx.req).catch(onError);
     ctx.req.pipe(bb);
   });
 
@@ -192,4 +268,16 @@ export const streamParser: Parser<Record<string, unknown>> = async (
   return Object.assign(response, tempFiles);
 };
 
-streamParser.skipValidation = true;
+/**
+ * @param resolveUpload Resolves a text part sent in place of a file part, which holds the ID of a
+ *   finished upload.
+ * @returns A parser for multipart bodies.
+ */
+export function createStreamParser(
+  resolveUpload?: UploadResolver,
+): Parser<Record<string, unknown>> {
+  const parser: Parser<Record<string, unknown>> = (...args) =>
+    parseMultipart(resolveUpload, ...args);
+  parser.skipValidation = true;
+  return parser;
+}

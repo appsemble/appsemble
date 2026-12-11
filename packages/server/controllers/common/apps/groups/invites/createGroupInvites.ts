@@ -31,11 +31,6 @@ export async function createGroupInvites(ctx: Context): Promise<void> {
       'domain',
       'skipGroupInvites',
       'emailName',
-      'emailPort',
-      'emailUser',
-      'emailHost',
-      'emailPassword',
-      'emailSecure',
     ],
   });
   assertKoaCondition(app != null, ctx, 404, 'App not found');
@@ -64,7 +59,7 @@ export async function createGroupInvites(ctx: Context): Promise<void> {
     context: ctx,
     appId: app.id,
     requiredPermissions: [AppPermission.CreateGroupInvites],
-    groupId: selectedGroupId,
+    groupId: selectedGroupId == null ? null : groupId,
   });
 
   const groupMembers = await GroupMember.findAll({

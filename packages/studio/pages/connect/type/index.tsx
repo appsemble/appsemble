@@ -1,6 +1,6 @@
 import { Content, Loader, Message, useLocationString, useQuery } from '@appsemble/react-components';
 import { type AppOAuth2Secret } from '@appsemble/types';
-import { startOAuth2Login, timezone } from '@appsemble/web-utils';
+import { startOAuth2Login, storageKey, timezone } from '@appsemble/web-utils';
 import axios from 'axios';
 import { type ReactNode, useEffect, useState } from 'react';
 import { FormattedMessage } from 'react-intl';
@@ -18,7 +18,24 @@ export function TypePage(): ReactNode {
   useEffect(() => {
     const clientId = qs.get('client_id');
     const [, appId] = clientId.split(':');
-    if (type === 'oauth2') {
+    if (type === 'oauth2' && id === 'inherited') {
+      axios
+        .post<{ authorizationUrl: string }>(`/api/apps/${appId}/login-provider/login`)
+        .then(({ data: { authorizationUrl } }) => {
+          sessionStorage.setItem(
+            storageKey,
+            JSON.stringify({
+              appRequest: String(qs),
+              id,
+              authorizationUrl,
+              state: new URL(authorizationUrl).searchParams.get('state'),
+              redirect: location,
+            }),
+          );
+          window.location.href = authorizationUrl;
+        })
+        .catch(() => setHasError(true));
+    } else if (type === 'oauth2') {
       axios
         .get<AppOAuth2Secret>(`/api/apps/${appId}/secrets/oauth2/${id}`)
         .then(({ data }) =>

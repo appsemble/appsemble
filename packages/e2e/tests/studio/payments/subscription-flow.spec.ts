@@ -54,7 +54,7 @@ test.describe('Payments', () => {
 
     await expect(page.getByText('Select type of')).toBeVisible();
     await expect(page.getByText('Total subscription price')).toBeVisible();
-    await page.getByRole('button', { name: 'Checkout ' }).click();
+    await page.getByRole('button', { name: 'Checkout', exact: true }).click();
 
     await page.getByLabel('Email').fill(email);
     await page.getByLabel('Street name').fill(streetName);
@@ -68,7 +68,7 @@ test.describe('Payments', () => {
     await expect(page.getByText('Total subscription price')).toBeVisible();
 
     if (!CI) {
-      await page.getByRole('button', { name: 'Summary ' }).click();
+      await page.getByRole('button', { name: 'Summary', exact: true }).click();
 
       await expect(page).toHaveTitle('Appsemble b.v.');
       await page.getByTestId('sepa_debit-accordion-item').click();

@@ -34,6 +34,7 @@ import {
   stripeMiddleware,
 } from '../middleware/index.js';
 import { appRouter, operationalRouter, studioRouter } from '../routes/index.js';
+import { resolveUpload } from './uploads.js';
 
 interface CreateServerOptions {
   /**
@@ -161,7 +162,7 @@ export async function createServer({
           security(authentication()),
           parameters(),
           appPasswordProtection(),
-          bodyParser(),
+          bodyParser({ resolveUpload }),
           serializer(),
           statusCode(),
           operations({ controllers }),

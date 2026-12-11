@@ -1,5 +1,6 @@
 import querystring from 'node:querystring';
 
+import { maxBodySize } from '@appsemble/node-utils';
 import { compare } from 'bcrypt';
 import { isPast } from 'date-fns';
 import { type Context } from 'koa';
@@ -32,7 +33,7 @@ export async function mainTokenHandler(ctx: Context): Promise<void> {
       throw new GrantError('invalid_request');
     }
     const { grant_type: grantType, ...query } = querystring.parse(
-      await raw(ctx.req, { encoding: 'utf8' }),
+      await raw(ctx.req, { encoding: 'utf8', limit: maxBodySize }),
     );
 
     switch (grantType) {

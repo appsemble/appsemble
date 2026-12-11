@@ -76,9 +76,9 @@ part of. The possible roles within a group are the same as the possible roles wi
 [predefined](../app/security.md#predefined-app-roles).
 
 When interacting with an app, app members can select which group they are currently operating from.
-This assumes their role within the group for everything they do in the app until they switch the
-selected group or select no group. If no group is selected, the role of the app member within the
-app is used instead.
+This assumes their role within the group until they switch the selected group or select no group. If
+no group is selected, the role of the app member within the app is used instead. Managing app
+members always uses the app role, see [group roles](../app/groups.md#roles).
 
 Grouping app members into groups is useful for
 [scoping access to resources and assets](../app/groups.md#resources-and-assets) within the app.

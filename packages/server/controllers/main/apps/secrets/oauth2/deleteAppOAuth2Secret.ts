@@ -4,6 +4,7 @@ import { type Context } from 'koa';
 
 import { App, getAppDB } from '../../../../../models/index.js';
 import { touchApp } from '../../../../../utils/app.js';
+import { deleteAppOAuth2Secrets } from '../../../../../utils/appLogin.js';
 import { checkUserOrganizationPermissions } from '../../../../../utils/authorization.js';
 
 export async function deleteAppOAuth2Secret(ctx: Context): Promise<void> {
@@ -23,6 +24,6 @@ export async function deleteAppOAuth2Secret(ctx: Context): Promise<void> {
     requiredPermissions: [OrganizationPermission.DeleteAppSecrets],
   });
 
-  await appOAuth2Secret.destroy();
+  await deleteAppOAuth2Secrets(appId, [appOAuth2Secret.id]);
   await touchApp(appId);
 }

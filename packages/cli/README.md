@@ -1,9 +1,9 @@
-# ![](https://gitlab.com/appsemble/appsemble/-/raw/0.42.0/config/assets/logo.svg) Appsemble CLI
+# ![](https://gitlab.com/appsemble/appsemble/-/raw/0.42.7/config/assets/logo.svg) Appsemble CLI
 
 > Manage apps and blocks from the command line.
 
 [![npm](https://img.shields.io/npm/v/@appsemble/cli)](https://www.npmjs.com/package/@appsemble/cli)
-[![GitLab CI](https://gitlab.com/appsemble/appsemble/badges/0.42.0/pipeline.svg)](https://gitlab.com/appsemble/appsemble/-/releases/0.42.0)
+[![GitLab CI](https://gitlab.com/appsemble/appsemble/badges/0.42.7/pipeline.svg)](https://gitlab.com/appsemble/appsemble/-/releases/0.42.7)
 [![Prettier](https://img.shields.io/badge/code_style-prettier-ff69b4.svg)](https://prettier.io)
 
 ## Table of Contents
@@ -205,6 +205,10 @@ an asset named `example-asset`:
 appsemble asset publish --app-id 1 path/to/example-asset.png
 ```
 
+`asset publish`, `app publish` and `app update` send a file larger than the chunk size, 8 MiB by
+default, in resumable chunks, so a proxy in front of the server that refuses large request bodies
+lets it through. Set the chunk size with `--chunk-size`, below the body limit of that proxy.
+
 ### Resources
 
 The Appsemble CLI can be used to create a resource from a JSON file or directory:
@@ -288,5 +292,5 @@ appsemble run-cronjobs --interval 30
 
 ## License
 
-[LGPL-3.0-only](https://gitlab.com/appsemble/appsemble/-/blob/0.42.0/LICENSE.md) ©
+[LGPL-3.0-only](https://gitlab.com/appsemble/appsemble/-/blob/0.42.7/LICENSE.md) ©
 [Appsemble](https://appsemble.com)

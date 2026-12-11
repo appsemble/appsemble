@@ -1,6 +1,5 @@
 import {
   assertKoaCondition,
-  deleteAppAssetObjects,
   getAppAssetLocation,
   getS3File,
   getS3FileStats,
@@ -13,6 +12,7 @@ import { Op } from 'sequelize';
 
 import { App, getAppDB } from '../../../models/index.js';
 import { parseAppMemberProperties } from '../../../utils/appMember.js';
+import { deleteEphemeralAssets } from '../../../utils/assets.js';
 import { checkUserOrganizationPermissions } from '../../../utils/authorization.js';
 import { reseedResourcesRecursively } from '../../../utils/resource.js';
 
@@ -43,23 +43,9 @@ export async function reseedDemoApp(ctx: Context): Promise<void> {
     ],
   });
 
-  const { AppMember, Asset, Resource } = await getAppDB(appId);
-  const demoAssetsToDelete = await Asset.findAll({
-    attributes: ['id', 'name'],
-    where: { ephemeral: true },
-  });
-
-  await deleteAppAssetObjects(
-    app,
-    demoAssetsToDelete.map((asset) => asset.id),
-  );
-
-  const demoAssetsDeletionResult = await Asset.destroy({
-    where: {
-      id: { [Op.in]: demoAssetsToDelete.map((asset) => asset.id) },
-    },
-    force: true,
-  });
+  const appDB = await getAppDB(appId);
+  const { AppMember, Asset, Resource } = appDB;
+  const demoAssetsDeletionResult = await deleteEphemeralAssets(app, appDB);
 
   logger.info(`Removed ${demoAssetsDeletionResult} ephemeral assets.`);
 
@@ -79,8 +65,8 @@ export async function reseedDemoApp(ctx: Context): Promise<void> {
     });
     const source = getAppAssetLocation(app, id);
     const target = getAppAssetLocation(app, created.id);
-    const stream = await getS3File(source.bucket, source.key);
     const stats = await getS3FileStats(source.bucket, source.key);
+    const stream = await getS3File(source.bucket, source.key);
     await uploadS3File(target.bucket, target.key, stream, stats.size);
   }
 
@@ -108,15 +94,17 @@ export async function reseedDemoApp(ctx: Context): Promise<void> {
   const demoMembersToReseed = await AppMember.findAll({ where: { seed: true } });
 
   logger.info('Reseeding ephemeral App members');
-  for (const member of demoMembersToReseed) {
-    const { id, properties, ...values } = member.dataValues;
-    await AppMember.create({
-      ...values,
-      properties: parseAppMemberProperties(properties ?? {}),
-      ephemeral: true,
-      seed: false,
-    });
-  }
+  await AppMember.bulkCreate(
+    demoMembersToReseed.map((member) => {
+      const { id, properties, ...values } = member.dataValues;
+      return {
+        ...values,
+        properties: parseAppMemberProperties(properties ?? {}),
+        ephemeral: true,
+        seed: false,
+      };
+    }),
+  );
   logger.info(`Reseeded ${demoMembersToReseed.length} demo members`);
 
   const date = new Date();

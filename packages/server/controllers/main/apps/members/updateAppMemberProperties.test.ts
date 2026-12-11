@@ -140,4 +140,75 @@ describe('patchAppMemberProperties', () => {
     await appMember.reload();
     expect(appMember.properties).toStrictEqual({ foo: 'test' });
   });
+
+  it('should reject properties that do not match the app definition', async () => {
+    authorizeStudio();
+
+    const app = await App.create({
+      OrganizationId: 'testorganization',
+      vapidPublicKey: '',
+      vapidPrivateKey: '',
+      definition: { members: { properties: { level: { schema: { type: 'integer' } } } } },
+    });
+    const { AppMember } = await getAppDB(app.id);
+    const appMember = await AppMember.create({
+      email: user.primaryEmail,
+      role: PredefinedAppRole.Member,
+      properties: { level: 1 },
+    });
+
+    const { status } = await request.put(
+      `/api/apps/${app.id}/app-members/${appMember.id}/properties`,
+      createFormData({ properties: { level: 'high' } }),
+    );
+
+    expect(status).toBe(400);
+    await appMember.reload();
+    expect(appMember.properties).toStrictEqual({ level: 1 });
+  });
+
+  it('should not allow a members manager of only a group to update the properties of an app member', async () => {
+    await OrganizationMember.update(
+      { role: PredefinedOrganizationRole.Member },
+      { where: { OrganizationId: organization.id, UserId: user.id } },
+    );
+    const app = await App.create({
+      OrganizationId: 'testorganization',
+      vapidPublicKey: '',
+      vapidPrivateKey: '',
+      definition: {
+        security: {
+          default: { role: 'User', policy: 'everyone' },
+          roles: { User: {} },
+        },
+      },
+    });
+    const { AppMember, Group, GroupMember } = await getAppDB(app.id);
+    const group = await Group.create({ name: 'A' });
+    const groupManager = await AppMember.create({
+      email: user.primaryEmail,
+      userId: user.id,
+      role: 'User',
+    });
+    await GroupMember.create({
+      AppMemberId: groupManager.id,
+      GroupId: group.id,
+      role: PredefinedAppRole.MembersManager,
+    });
+    const appMember = await AppMember.create({
+      email: 'member@example.com',
+      role: 'User',
+      properties: { test: 'Original' },
+    });
+    authorizeStudio();
+
+    const response = await request.put(
+      `/api/apps/${app.id}/app-members/${appMember.id}/properties?selectedGroupId=${group.id}`,
+      createFormData({ properties: { test: 'Changed' } }),
+    );
+
+    expect(response.status).toBe(403);
+    await appMember.reload();
+    expect(appMember.properties).toStrictEqual({ test: 'Original' });
+  });
 });

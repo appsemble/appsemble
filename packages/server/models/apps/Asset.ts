@@ -2,6 +2,7 @@ import { type DestroyOptions, Op } from 'sequelize';
 import {
   AfterDestroy,
   AllowNull,
+  BeforeBulkDestroy,
   Column,
   CreatedAt,
   DataType,
@@ -15,6 +16,7 @@ import {
   UpdatedAt,
 } from 'sequelize-typescript';
 
+import { getAssetIdsWithCopies } from '../../utils/assets.js';
 import { type AppMember, type AppModels, type Group, type Resource } from '../index.js';
 
 export class AssetGlobal extends Model {
@@ -47,6 +49,8 @@ export class AssetGlobal extends Model {
   declare ResourceId?: number;
 
   declare ResourceType?: string;
+
+  declare SourceAssetId?: string;
 
   declare Group?: Awaited<Group>;
 
@@ -144,11 +148,20 @@ export function createAssetModel(sequelize: Sequelize): typeof AssetGlobal {
     @Column(DataType.UUID)
     declare AppMemberId?: string;
 
+    @Index({ name: 'assetResourceIndex' })
     @Column(DataType.INTEGER)
     declare ResourceId?: number;
 
+    @Index({ name: 'assetResourceIndex' })
     @Column(DataType.STRING)
     declare ResourceType?: string;
+
+    /**
+     * The asset this image copy is derived from
+     */
+    @Index({ name: 'assetSourceAssetIdIndex' })
+    @Column(DataType.STRING)
+    declare SourceAssetId?: string;
 
     static associate(models: AppModels): void {
       Asset.belongsTo(models.Group, {
@@ -159,7 +172,7 @@ export function createAssetModel(sequelize: Sequelize): typeof AssetGlobal {
       Asset.belongsTo(models.AppMember, {
         foreignKey: 'AppMemberId',
         onUpdate: 'CASCADE',
-        onDelete: 'CASCADE',
+        onDelete: 'SET NULL',
       });
       Asset.belongsTo(models.Resource, {
         foreignKey: 'ResourceId',
@@ -167,14 +180,48 @@ export function createAssetModel(sequelize: Sequelize): typeof AssetGlobal {
         onDelete: 'CASCADE',
         constraints: false,
       });
+      Asset.belongsTo(models.Asset, {
+        as: 'SourceAsset',
+        foreignKey: 'SourceAssetId',
+        onUpdate: 'CASCADE',
+        onDelete: 'CASCADE',
+      });
+    }
+
+    @BeforeBulkDestroy
+    static async beforeBulkDestroyHook(options: DestroyOptions): Promise<void> {
+      if (options.force) {
+        return;
+      }
+      // Derived copies are soft-deleted with their source, so name lookups skip them too.
+      const assets = await Asset.findAll({
+        attributes: ['id'],
+        where: options.where,
+        transaction: options.transaction,
+      });
+      // eslint-disable-next-line no-param-reassign
+      options.where = {
+        id: await getAssetIdsWithCopies(
+          sequelize,
+          assets.map(({ id }) => id),
+          options.transaction,
+        ),
+      };
     }
 
     @AfterDestroy
-    static async afterDestroyHook(instance: Asset, { force }: DestroyOptions): Promise<void> {
-      if (force || !instance?.ephemeral) {
+    static async afterDestroyHook(
+      instance: Asset,
+      { force, transaction }: DestroyOptions,
+    ): Promise<void> {
+      if (force) {
         return;
       }
-      await instance.destroy({ force: true });
+      if (instance.ephemeral) {
+        await instance.destroy({ force: true, transaction });
+        return;
+      }
+      await Asset.destroy({ where: { SourceAssetId: instance.id }, transaction });
     }
   }
 

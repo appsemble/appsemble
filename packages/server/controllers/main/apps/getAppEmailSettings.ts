@@ -3,6 +3,7 @@ import { OrganizationPermission } from '@appsemble/types';
 import { type Context } from 'koa';
 
 import { App } from '../../../models/index.js';
+import { resolveAppSetting } from '../../../utils/appSettings.js';
 import { checkUserOrganizationPermissions } from '../../../utils/authorization.js';
 
 export async function getAppEmailSettings(ctx: Context): Promise<void> {
@@ -32,6 +33,7 @@ export async function getAppEmailSettings(ctx: Context): Promise<void> {
   });
 
   const { emailHost, emailName, emailPassword, emailPort, emailSecure, emailUser } = app;
+  const setting = await resolveAppSetting('email', app.id);
 
   ctx.body = {
     emailName,
@@ -40,5 +42,6 @@ export async function getAppEmailSettings(ctx: Context): Promise<void> {
     emailPort,
     emailSecure,
     emailPassword: Boolean(emailPassword?.length),
+    setting: setting && { source: setting.source, value: setting.value, locked: setting.locked },
   };
 }

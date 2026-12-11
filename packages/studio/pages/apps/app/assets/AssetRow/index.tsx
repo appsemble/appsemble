@@ -1,7 +1,7 @@
 import { Button, Checkbox, ModalCard, useToggle } from '@appsemble/react-components';
 import { type Asset } from '@appsemble/types';
 import { type ChangeEvent, type ReactNode } from 'react';
-import { FormattedMessage } from 'react-intl';
+import { FormattedMessage, useIntl } from 'react-intl';
 import { Link } from 'react-router-dom';
 
 import { messages } from './messages.js';
@@ -25,6 +25,7 @@ interface AssetRowProps {
  */
 export function AssetRow({ asset, isSelected, onSelect }: AssetRowProps): ReactNode {
   const { app } = useApp();
+  const { formatMessage } = useIntl();
   const preview = useToggle();
   const downloadUrl = `/api/apps/${app.id}/assets/${asset.id}/download`;
 
@@ -38,6 +39,7 @@ export function AssetRow({ asset, isSelected, onSelect }: AssetRowProps): ReactN
           value={isSelected}
         />
         <Button
+          aria-label={formatMessage(messages.download)}
           color="primary"
           icon="download"
           onClick={() => {

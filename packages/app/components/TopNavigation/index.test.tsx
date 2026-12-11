@@ -48,7 +48,11 @@ const appDefinition = {
   },
 } as unknown as AppDefinition;
 
-function renderNav(definition = appDefinition, isLoggedIn = true): void {
+function renderNav(
+  definition = appDefinition,
+  isLoggedIn = true,
+  messages: Record<string, string> = {},
+): void {
   vi.spyOn(appDefinitionProvider, 'useAppDefinition').mockReturnValue({
     definition,
     demoMode: false,
@@ -77,7 +81,7 @@ function renderNav(definition = appDefinition, isLoggedIn = true): void {
 
   window.history.replaceState(null, '', '/en/Home');
   render(
-    <IntlProvider locale="en" messages={{}}>
+    <IntlProvider locale="en" messages={messages}>
       <AppIconProvider>
         <Route path="/:lang/*?">
           <TopNavigation />
@@ -136,7 +140,7 @@ describe('TopNavigation', () => {
 
   it('should toggle the collapsed menu when the burger is clicked', () => {
     renderNav();
-    const burger = screen.getByRole('button', { name: 'menu' });
+    const burger = screen.getByRole('button', { name: 'Open menu' });
     expect(burger.getAttribute('aria-expanded')).toBe('false');
     expect(within(burger).queryByAltText('')).toBeNull();
     fireEvent.click(burger);
@@ -152,7 +156,7 @@ describe('TopNavigation', () => {
         close: { asset: 'close-icon', overrides: ['xmark'] },
       },
     });
-    const closed = screen.getByRole('button', { name: 'menu' });
+    const closed = screen.getByRole('button', { name: 'Open menu' });
     expect(closed.getAttribute('aria-expanded')).toBe('false');
     expect(within(closed).getByAltText('')).toHaveProperty(
       'src',
@@ -161,7 +165,7 @@ describe('TopNavigation', () => {
 
     fireEvent.click(closed);
 
-    const open = screen.getByRole('button', { name: 'menu' });
+    const open = screen.getByRole('button', { name: 'Close menu' });
     expect(open.getAttribute('aria-expanded')).toBe('true');
     expect(within(open).getByAltText('')).toHaveProperty(
       'src',
@@ -169,9 +173,20 @@ describe('TopNavigation', () => {
     );
   });
 
+  it('should name the burger with the translated messages', () => {
+    renderNav(appDefinition, true, {
+      'app.bdcMGy': 'Show navigation',
+      'app.dg8ZEb': 'Hide navigation',
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Show navigation' }));
+    expect(
+      screen.getByRole('button', { name: 'Hide navigation' }).getAttribute('aria-expanded'),
+    ).toBe('true');
+  });
+
   it('should close the collapsed menu after a navigation link is clicked', () => {
     renderNav();
-    const burger = screen.getByRole('button', { name: 'menu' });
+    const burger = screen.getByRole('button', { name: 'Open menu' });
     fireEvent.click(burger);
     expect(burger.getAttribute('aria-expanded')).toBe('true');
     fireEvent.click(screen.getByRole('link', { name: 'Home' }));
@@ -189,7 +204,7 @@ describe('TopNavigation profile menu', () => {
   it('should list the profile dropdown items in the menu below the desktop breakpoint', () => {
     setViewportWidth(375);
     renderNav(profileDefinition);
-    fireEvent.click(screen.getByRole('button', { name: 'menu' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Open menu' }));
 
     expect(screen.getByRole('button', { name: 'Edit Profile' })).not.toBeNull();
     expect(screen.getByRole('link', { name: 'Settings' }).getAttribute('href')).toBe(
@@ -227,7 +242,7 @@ describe('TopNavigation profile menu', () => {
   it('should close the menu after a profile item is chosen', () => {
     setViewportWidth(375);
     renderNav(profileDefinition);
-    const burger = screen.getByRole('button', { name: 'menu' });
+    const burger = screen.getByRole('button', { name: 'Open menu' });
     fireEvent.click(burger);
 
     fireEvent.click(screen.getByRole('link', { name: 'Settings' }));

@@ -77,6 +77,58 @@ export const messages = defineMessages({
     defaultMessage:
       'Whether SSL should be used for the custom SMTP server. Leave checked if you’re not sure.',
   },
+  emailConnectionApp: {
+    defaultMessage: 'This app sends email through its own SMTP server.',
+    id: 'studio.YM56WK',
+  },
+  emailConnectionOrganization: {
+    defaultMessage: 'This app sends email through the SMTP server of its organization.',
+    id: 'studio.EUoG+0',
+  },
+  emailConnectionServer: {
+    defaultMessage: 'This app sends email through the SMTP server of this Appsemble installation.',
+    id: 'studio.h3PKup',
+  },
+  emailConnectionLockedOrganization: {
+    defaultMessage:
+      'The system administrator requires this app to send email through the SMTP server of its organization.',
+    id: 'studio.7zJ3OL',
+  },
+  emailConnectionLockedServer: {
+    defaultMessage:
+      'The system administrator requires this app to send email through the SMTP server of this Appsemble installation.',
+    id: 'studio.qaJYTE',
+  },
+  emailConnectionNone: {
+    defaultMessage:
+      'This Appsemble installation has no SMTP server, so the app sends email only through an SMTP server of its own.',
+    id: 'studio.WsAvQ3',
+  },
+  emailOverride: {
+    defaultMessage:
+      'Fill in the settings below to send email through an SMTP server of the app instead.',
+    id: 'studio.2+40U4',
+  },
+  emailRevert: {
+    defaultMessage: 'Remove the SMTP server of this app',
+    id: 'studio.DP1FkI',
+  },
+  emailRevertSuccess: {
+    defaultMessage: 'Removed the SMTP server of this app',
+    id: 'studio.H+qNTg',
+  },
+  emailFrom: {
+    defaultMessage: 'Sender address',
+    id: 'studio.EJeIHR',
+  },
+  yes: {
+    defaultMessage: 'Yes',
+    id: 'studio.a5msuh',
+  },
+  no: {
+    defaultMessage: 'No',
+    id: 'studio.oUWADl',
+  },
   emailUpdateSuccess: {
     id: 'studio.ONK4Gi',
     defaultMessage: 'Successfully updated email settings',

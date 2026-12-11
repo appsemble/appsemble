@@ -4,6 +4,8 @@
   "error": "An error occurred when fetching the data.",
   "loading": "Loading",
   "moreOptions": "More options",
+  "moveDown": "Move down",
+  "moveUp": "Move up",
   "noData": "There is no data available.",
   "toggleList": "Show or hide items"
 }

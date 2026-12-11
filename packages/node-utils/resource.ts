@@ -41,7 +41,7 @@ export function stripResource({
 }
 
 /**
- * Works on a resource, which has been processed on the server by the streamParser
+ * Works on a resource, which has been processed on the server by the multipart parser
  *
  * @param data The resource to be serialized, optionally containing parsed TempFile instance assets
  * @returns An object containing the resource and an array of the assets referenced
@@ -307,6 +307,10 @@ export async function processResourceBody(
   );
 
   validator.customFormats.binary = (input) => {
+    // Whether null is allowed is up to the type of the property.
+    if (input == null) {
+      return true;
+    }
     if (knownAssetIds.includes(input)) {
       reusedAssets.add(input);
       return true;
@@ -359,7 +363,27 @@ export async function processResourceBody(
       ),
     },
   };
-  const expiresDuration = definition.expires ? parseDuration(definition.expires) : undefined;
+  if (isPatchRequest) {
+    // A patch with null clears an optional property. If its schema does not allow null, the value
+    // becomes undefined, which validation treats as absent and storing the merged data drops.
+    for (const item of [resource].flat()) {
+      for (const [name, propertySchema] of Object.entries(definition.schema.properties ?? {})) {
+        if (
+          Object.hasOwn(item, name) &&
+          item[name] == null &&
+          !definition.schema.required?.includes(name) &&
+          !validator.validate(null, propertySchema).valid
+        ) {
+          item[name] = undefined;
+        }
+      }
+    }
+  }
+
+  const { expires } = definition;
+  const expiresDuration = expires
+    ? parseDuration(typeof expires === 'string' ? expires : expires.after)
+    : undefined;
   const result = validator.validate(
     resource,
     Array.isArray(resource) ? { type: 'array', items: patchedSchema } : patchedSchema,
@@ -381,6 +405,30 @@ export async function processResourceBody(
         }
 
         if (propertyName === '$expires') {
+          // The date decides the expiry, also over an `$expires` in the body: clients send back the
+          // `$expires` they read, which would keep an expiry the date no longer gives.
+          if (typeof expires === 'object') {
+            const item = Array.isArray(resource) ? resource[path[0] as number] : resource;
+            // A patch that leaves the date out keeps it, and with it the expiry.
+            if (isPatchRequest && !Object.hasOwn(item, expires.from)) {
+              return knownExpires;
+            }
+            const from = item[expires.from];
+            if (typeof from !== 'string') {
+              return null;
+            }
+            const date = new Date(from);
+            if (Number.isNaN(date.getTime())) {
+              customErrors.push(
+                new ValidationError('is not a valid date', from, undefined, [
+                  ...path.slice(0, -1),
+                  expires.from,
+                ]),
+              );
+              return;
+            }
+            return addMilliseconds(date, expiresDuration!);
+          }
           if (value !== undefined) {
             const date = parseISO(value);
 
@@ -469,6 +517,34 @@ export async function processResourceBody(
   }
 
   return [resource, preparedAssets, knownAssetIds.filter((id) => !reusedAssets.has(id))];
+}
+
+/**
+ * Get the IDs of the assets which resource data no longer references by ID or name.
+ *
+ * A thumbnail asset counts as referenced as long as the ID of its source asset is.
+ *
+ * @param assets The assets to check.
+ * @param data The resource data which may reference the assets.
+ * @returns The IDs of the assets which the data does not reference.
+ */
+export function getDereferencedAssetIds(
+  assets: { id: string; name?: string }[],
+  data: unknown,
+): string[] {
+  const values = new Set<unknown>();
+  JSON.stringify(data, (key, value) => {
+    values.add(value);
+    return value;
+  });
+  return assets
+    .filter(
+      ({ id, name }) =>
+        !values.has(id) &&
+        !values.has(id.replace(/-thumbnail$/, '')) &&
+        !(name != null && values.has(name)),
+    )
+    .map(({ id }) => id);
 }
 
 /**

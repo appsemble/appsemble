@@ -1,11 +1,14 @@
+import { type ResourceDefinition } from '@appsemble/lang-sdk';
 import {
   createFixtureStream,
   getAppAssetLocation,
   getS3FileBuffer,
+  getS3FileStats,
   logger,
   readFixture,
   uploadS3File,
 } from '@appsemble/node-utils';
+import { S3Client } from '@aws-sdk/client-s3';
 import { describe, expect, it, vi } from 'vitest';
 
 import { cleanupResourcesAndAssets } from './cleanupResourcesAndAssets.js';
@@ -131,6 +134,339 @@ describe('cleanupResourcesAndAssets', () => {
     );
   });
 
+  it('hard-deletes the ephemeral assets of a regular app with their derived copies and files', async () => {
+    await Organization.create({ id: 'testorganization', name: 'Test Organization' });
+    const app = await App.create({
+      definition: { name: 'Test App', defaultPage: 'Test Page' },
+      vapidPublicKey: 'a',
+      vapidPrivateKey: 'b',
+      OrganizationId: 'testorganization',
+    });
+    const { Asset } = await getAppDB(app.id);
+    const asset = await Asset.create({ mime: 'image/png', ephemeral: true });
+    const copy = await Asset.create({ mime: 'image/jpeg', SourceAssetId: asset.id });
+    const deleted = await Asset.create({ mime: 'image/png', ephemeral: true });
+    await Asset.destroy({ where: { id: deleted.id } });
+    const locations = [asset, copy, deleted].map(({ id }) => getAppAssetLocation(app, id));
+    for (const { bucket, key } of locations) {
+      await uploadS3File(bucket, key, Buffer.from('asset'));
+    }
+
+    await cleanupResourcesAndAssets();
+
+    // The command closes the app database, so open it again to read the result.
+    const { Asset: ReopenedAsset } = await getAppDB(app.id, undefined, undefined, true);
+    expect(await ReopenedAsset.count({ paranoid: false })).toBe(0);
+    for (const { bucket, key } of locations) {
+      await expect(getS3FileBuffer(bucket, key)).rejects.toMatchObject({ name: 'NoSuchKey' });
+    }
+  });
+
+  it('hard-deletes the soft-deleted ephemeral assets of a demo app with their copies and files', async () => {
+    await Organization.create({ id: 'testorganization', name: 'Test Organization' });
+    const app = await App.create({
+      demoMode: true,
+      definition: { name: 'Test App', defaultPage: 'Test Page' },
+      vapidPublicKey: 'a',
+      vapidPrivateKey: 'b',
+      OrganizationId: 'testorganization',
+    });
+    const { Asset } = await getAppDB(app.id);
+    const asset = await Asset.create({ mime: 'image/png', ephemeral: true });
+    const copy = await Asset.create({ mime: 'image/jpeg', SourceAssetId: asset.id });
+    await Asset.destroy({ where: { id: asset.id } });
+    const locations = [asset, copy].map(({ id }) => getAppAssetLocation(app, id));
+    for (const { bucket, key } of locations) {
+      await uploadS3File(bucket, key, Buffer.from('asset'));
+    }
+
+    await cleanupResourcesAndAssets();
+
+    // The command closes the app database, so open it again to read the result.
+    const { Asset: ReopenedAsset } = await getAppDB(app.id, undefined, undefined, true);
+    expect(await ReopenedAsset.count({ paranoid: false })).toBe(0);
+    for (const { bucket, key } of locations) {
+      await expect(getS3FileBuffer(bucket, key)).rejects.toMatchObject({ name: 'NoSuchKey' });
+    }
+  });
+
+  it('permanently deletes an expired resource with its history and asset files', async () => {
+    await Organization.create({ id: 'testorganization', name: 'Test Organization' });
+    const app = await App.create({
+      definition: {
+        name: 'Test App',
+        defaultPage: 'Test Page',
+        resources: { photo: { schema: { type: 'object' }, history: true } },
+      },
+      vapidPublicKey: 'a',
+      vapidPrivateKey: 'b',
+      OrganizationId: 'testorganization',
+    });
+    const { Asset, Resource, ResourceVersion } = await getAppDB(app.id);
+    const expired = await Resource.create({
+      type: 'photo',
+      data: {},
+      expires: new Date(Date.now() - 60_000),
+    });
+    const current = await Resource.create({
+      type: 'photo',
+      data: {},
+      expires: new Date(Date.now() + 60_000),
+    });
+    await ResourceVersion.create({ ResourceId: expired.id, ResourceType: 'photo', data: {} });
+    const expiredAsset = await Asset.create({ ResourceId: expired.id, ResourceType: 'photo' });
+    const deletedAsset = await Asset.create({ ResourceId: expired.id, ResourceType: 'photo' });
+    const copy = await Asset.create({
+      name: `${expiredAsset.id}-full`,
+      SourceAssetId: expiredAsset.id,
+    });
+    const currentAsset = await Asset.create({ ResourceId: current.id, ResourceType: 'photo' });
+    for (const asset of [expiredAsset, deletedAsset, copy, currentAsset]) {
+      const { bucket, key } = getAppAssetLocation(app, asset.id);
+      await uploadS3File(bucket, key, Buffer.from('file'));
+    }
+    await deletedAsset.destroy();
+
+    await cleanupResourcesAndAssets();
+
+    // The command closes the app database, so open it again to read the result.
+    const reopened = await getAppDB(app.id, undefined, undefined, true);
+    const resources = await reopened.Resource.findAll({ attributes: ['id'], paranoid: false });
+    expect(resources.map(({ id }) => id)).toStrictEqual([current.id]);
+    expect(await reopened.ResourceVersion.count()).toBe(0);
+    const assets = await reopened.Asset.findAll({ attributes: ['id'], paranoid: false });
+    expect(assets.map(({ id }) => id)).toStrictEqual([currentAsset.id]);
+    for (const asset of [expiredAsset, deletedAsset, copy]) {
+      const { bucket, key } = getAppAssetLocation(app, asset.id);
+      await expect(getS3FileStats(bucket, key)).rejects.toMatchObject({ name: 'NotFound' });
+    }
+    const currentFile = getAppAssetLocation(app, currentAsset.id);
+    expect(await getS3FileStats(currentFile.bucket, currentFile.key)).toMatchObject({ size: 4 });
+  });
+
+  it('permanently deletes a resource that was deleted before it expired', async () => {
+    await Organization.create({ id: 'testorganization', name: 'Test Organization' });
+    const app = await App.create({
+      definition: { name: 'Test App', defaultPage: 'Test Page' },
+      vapidPublicKey: 'a',
+      vapidPrivateKey: 'b',
+      OrganizationId: 'testorganization',
+    });
+    const { Asset, Resource } = await getAppDB(app.id);
+    const deleted = await Resource.create({
+      type: 'photo',
+      data: {},
+      expires: new Date(Date.now() - 60_000),
+    });
+    const asset = await Asset.create({ ResourceId: deleted.id, ResourceType: 'photo' });
+    const { bucket, key } = getAppAssetLocation(app, asset.id);
+    await uploadS3File(bucket, key, Buffer.from('file'));
+    await deleted.destroy();
+
+    await cleanupResourcesAndAssets();
+
+    // The command closes the app database, so open it again to read the result.
+    const reopened = await getAppDB(app.id, undefined, undefined, true);
+    expect(await reopened.Resource.count({ paranoid: false })).toBe(0);
+    expect(await reopened.Asset.count({ paranoid: false })).toBe(0);
+    await expect(getS3FileStats(bucket, key)).rejects.toMatchObject({ name: 'NotFound' });
+  });
+
+  describe('references', () => {
+    const pet = (cascade?: 'delete' | 'update'): ResourceDefinition => ({
+      schema: { type: 'object', properties: { ownerId: { type: 'integer' } } },
+      references: {
+        ownerId: {
+          resource: 'owner',
+          delete: { triggers: [{ type: 'delete', ...(cascade ? { cascade } : {}) }] },
+        },
+      },
+    });
+
+    async function createApp(): Promise<App> {
+      await Organization.create({ id: 'testorganization', name: 'Test Organization' });
+      return App.create({
+        definition: {
+          name: 'Test App',
+          defaultPage: 'Test Page',
+          resources: {
+            owner: { schema: { type: 'object' } },
+            vet: { schema: { type: 'object' } },
+            housePet: pet(),
+            farmPet: {
+              schema: {
+                type: 'object',
+                properties: { ownerId: { type: 'integer' }, vetId: { type: 'integer' } },
+              },
+              references: {
+                ownerId: pet('update').references!.ownerId,
+                vetId: {
+                  resource: 'vet',
+                  delete: { triggers: [{ type: 'delete', cascade: 'update' }] },
+                },
+              },
+            },
+            wildPet: pet('delete'),
+          },
+        },
+        vapidPublicKey: 'a',
+        vapidPrivateKey: 'b',
+        OrganizationId: 'testorganization',
+      });
+    }
+
+    it('applies the delete triggers of references when a resource expires', async () => {
+      const app = await createApp();
+      const { Asset, Resource } = await getAppDB(app.id);
+      const expired = await Resource.create({
+        type: 'owner',
+        data: {},
+        expires: new Date(Date.now() - 60_000),
+      });
+      const current = await Resource.create({ type: 'owner', data: {} });
+      const wildPet = await Resource.create({ type: 'wildPet', data: { ownerId: expired.id } });
+      const deletedWildPet = await Resource.create({
+        type: 'wildPet',
+        data: { ownerId: expired.id },
+      });
+      await deletedWildPet.destroy();
+      const otherWildPet = await Resource.create({
+        type: 'wildPet',
+        data: { ownerId: current.id },
+      });
+      const farmPet = await Resource.create({ type: 'farmPet', data: { ownerId: expired.id } });
+      const otherFarmPet = await Resource.create({
+        type: 'farmPet',
+        data: { ownerId: current.id },
+      });
+      const files = [];
+      for (const { id } of [wildPet, deletedWildPet]) {
+        const asset = await Asset.create({ ResourceId: id, ResourceType: 'wildPet' });
+        const file = getAppAssetLocation(app, asset.id);
+        await uploadS3File(file.bucket, file.key, Buffer.from('file'));
+        files.push(file);
+      }
+
+      await cleanupResourcesAndAssets();
+
+      // The command closes the app database, so open it again to read the result.
+      const reopened = await getAppDB(app.id, undefined, undefined, true);
+      const resources = await reopened.Resource.findAll({
+        paranoid: false,
+        order: [['id', 'ASC']],
+      });
+      expect(resources.map(({ data, id }) => ({ id, data }))).toStrictEqual([
+        { id: current.id, data: {} },
+        { id: otherWildPet.id, data: { ownerId: current.id } },
+        { id: farmPet.id, data: { ownerId: null } },
+        { id: otherFarmPet.id, data: { ownerId: current.id } },
+      ]);
+      expect(await reopened.Asset.count({ paranoid: false })).toBe(0);
+      for (const { bucket, key } of files) {
+        await expect(getS3FileStats(bucket, key)).rejects.toMatchObject({ name: 'NotFound' });
+      }
+    });
+
+    it('clears every reference to resources that expire together', async () => {
+      const app = await createApp();
+      const { Resource } = await getAppDB(app.id);
+      const expires = new Date(Date.now() - 60_000);
+      const owner = await Resource.create({ type: 'owner', data: {}, expires });
+      const vet = await Resource.create({ type: 'vet', data: {}, expires });
+      const farmPet = await Resource.create({
+        type: 'farmPet',
+        data: { ownerId: owner.id, vetId: vet.id },
+      });
+
+      await cleanupResourcesAndAssets();
+
+      // The command closes the app database, so open it again to read the result.
+      const reopened = await getAppDB(app.id, undefined, undefined, true);
+      expect((await reopened.Resource.findByPk(farmPet.id))?.data).toStrictEqual({
+        ownerId: null,
+        vetId: null,
+      });
+    });
+
+    it('keeps the references for the next run if the files cannot be deleted', async () => {
+      const app = await createApp();
+      const { Asset, Resource } = await getAppDB(app.id);
+      const owner = await Resource.create({
+        type: 'owner',
+        data: {},
+        expires: new Date(Date.now() - 60_000),
+      });
+      await Asset.create({ ResourceId: owner.id, ResourceType: 'owner' });
+      const farmPet = await Resource.create({ type: 'farmPet', data: { ownerId: owner.id } });
+      vi.spyOn(S3Client.prototype, 'send').mockRejectedValueOnce(new Error('S3 unavailable'));
+
+      await cleanupResourcesAndAssets();
+
+      // The command closes the app database, so open it again to read the result.
+      const reopened = await getAppDB(app.id, undefined, undefined, true);
+      expect((await reopened.Resource.findByPk(farmPet.id))?.data).toStrictEqual({
+        ownerId: owner.id,
+      });
+    });
+
+    it('keeps an expired resource that a reference without cascade prevents deleting', async () => {
+      const app = await createApp();
+      const { Resource } = await getAppDB(app.id);
+      const expires = new Date(Date.now() - 60_000);
+      const referenced = await Resource.create({ type: 'owner', data: {}, expires });
+      await Resource.create({ type: 'housePet', data: { ownerId: referenced.id } });
+      // The cascades of other references do not apply to a resource that is kept.
+      const wildPet = await Resource.create({ type: 'wildPet', data: { ownerId: referenced.id } });
+      const farmPet = await Resource.create({ type: 'farmPet', data: { ownerId: referenced.id } });
+      const unreferenced = await Resource.create({ type: 'owner', data: {}, expires });
+      const deletedPet = await Resource.create({
+        type: 'housePet',
+        data: { ownerId: unreferenced.id },
+      });
+      await deletedPet.destroy();
+
+      await cleanupResourcesAndAssets();
+
+      // The command closes the app database, so open it again to read the result.
+      const reopened = await getAppDB(app.id, undefined, undefined, true);
+      const owners = await reopened.Resource.findAll({
+        where: { type: 'owner' },
+        paranoid: false,
+      });
+      expect(owners.map(({ id }) => id)).toStrictEqual([referenced.id]);
+      for (const { id } of [wildPet, farmPet]) {
+        expect((await reopened.Resource.findByPk(id))?.data).toStrictEqual({
+          ownerId: referenced.id,
+        });
+      }
+    });
+  });
+
+  it('keeps an expired resource for the next run if its files cannot be deleted', async () => {
+    await Organization.create({ id: 'testorganization', name: 'Test Organization' });
+    const app = await App.create({
+      definition: { name: 'Test App', defaultPage: 'Test Page' },
+      vapidPublicKey: 'a',
+      vapidPrivateKey: 'b',
+      OrganizationId: 'testorganization',
+    });
+    const { Asset, Resource } = await getAppDB(app.id);
+    const expired = await Resource.create({
+      type: 'photo',
+      data: {},
+      expires: new Date(Date.now() - 60_000),
+    });
+    const asset = await Asset.create({ ResourceId: expired.id, ResourceType: 'photo' });
+    vi.spyOn(S3Client.prototype, 'send').mockRejectedValueOnce(new Error('S3 unavailable'));
+
+    await cleanupResourcesAndAssets();
+
+    // The command closes the app database, so open it again to read the result.
+    const reopened = await getAppDB(app.id, undefined, undefined, true);
+    expect(await reopened.Resource.findByPk(expired.id)).not.toBeNull();
+    expect(await reopened.Asset.findByPk(asset.id)).not.toBeNull();
+  });
+
   it('reseeds the seed assets of a demo app as ephemeral copies', async () => {
     await Organization.create({ id: 'testorganization', name: 'Test Organization' });
     const { id: appId } = await App.create({
@@ -187,5 +523,30 @@ describe('cleanupResourcesAndAssets', () => {
     const survey = await ReopenedResource.findOne({ where: { type: 'survey', ephemeral: true } });
     const answer = await ReopenedResource.findOne({ where: { type: 'answer', ephemeral: true } });
     expect(answer?.data).toMatchObject({ surveyId: survey?.id });
+  });
+
+  it('does not leave a stream open if reading the asset stats fails', async () => {
+    await Organization.create({ id: 'testorganization', name: 'Test Organization' });
+    const { id: appId } = await App.create({
+      demoMode: true,
+      definition: { name: 'Test App', defaultPage: 'Test Page' },
+      vapidPublicKey: 'a',
+      vapidPrivateKey: 'b',
+      OrganizationId: 'testorganization',
+    });
+    const { Asset } = await getAppDB(appId);
+    const { id: seedAssetId } = await Asset.create({ name: 'tasks', seed: true });
+    const seed = getAppAssetLocation({ id: appId }, seedAssetId);
+    await uploadS3File(seed.bucket, seed.key, createFixtureStream('standing.png'));
+    const nodeUtils = await import('@appsemble/node-utils');
+    const getFile = vi.spyOn(nodeUtils, 'getS3File');
+    vi.spyOn(nodeUtils, 'getS3FileStats').mockRejectedValueOnce(new Error('S3 unavailable'));
+
+    await cleanupResourcesAndAssets();
+
+    // The command closes the app database, so open it again for the teardown to drop it.
+    await getAppDB(appId, undefined, undefined, true);
+    const streams = await Promise.all(getFile.mock.results.map(({ value }) => value));
+    expect(streams.every(({ destroyed }) => destroyed)).toBe(true);
   });
 });

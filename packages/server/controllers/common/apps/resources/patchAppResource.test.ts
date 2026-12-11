@@ -2,9 +2,13 @@ import { readFile } from 'node:fs/promises';
 
 import { PredefinedAppRole } from '@appsemble/lang-sdk';
 import * as nodeUtils from '@appsemble/node-utils';
-import { createFormData, getAppAssetLocation, getS3FileBuffer } from '@appsemble/node-utils';
+import {
+  createFormData,
+  getAppAssetLocation,
+  getS3FileBuffer,
+  uploadS3File,
+} from '@appsemble/node-utils';
 
-import { deleteAppAssetsWithLogging } from './patchAppResource.js';
 import { PredefinedOrganizationRole, type Resource as ResourceType } from '@appsemble/types';
 import { uuid4Pattern } from '@appsemble/utils';
 import { request, setTestApp } from 'axios-test-instance';
@@ -490,6 +494,22 @@ describe('patchAppResource', () => {
     `);
   });
 
+  it('should return 404 if the app does not exist', async () => {
+    authorizeStudio();
+    const response = await request.patch('/api/apps/404/resources/testResource/1', { foo: 'bar' });
+
+    expect(response).toMatchInlineSnapshot(`
+      HTTP/1.1 404 Not Found
+      Content-Type: application/json; charset=utf-8
+
+      {
+        "error": "Not Found",
+        "message": "App not found",
+        "statusCode": 404,
+      }
+    `);
+  });
+
   it('should validate resources', async () => {
     const { Resource } = await getAppDB(app.id);
     const resource = await Resource.create({
@@ -614,6 +634,81 @@ describe('patchAppResource', () => {
         "id": 1,
       }
     `);
+  });
+
+  it('should count $expires from the date property only if the patch writes it', async () => {
+    await app.update({
+      definition: {
+        ...app.definition,
+        resources: {
+          ...app.definition.resources,
+          booking: {
+            expires: { after: '30d', from: 'day' },
+            schema: {
+              type: 'object',
+              required: ['day'],
+              properties: { day: { type: 'string', format: 'date' }, note: { type: 'string' } },
+            },
+          },
+        },
+      },
+    });
+
+    authorizeStudio();
+    const {
+      data: { id },
+    } = await request.post<ResourceType>(`/api/apps/${app.id}/resources/booking`, {
+      day: '1970-03-10',
+    });
+
+    const kept = await request.patch<ResourceType>(`/api/apps/${app.id}/resources/booking/${id}`, {
+      note: 'Bring the key',
+    });
+    const moved = await request.patch<ResourceType>(`/api/apps/${app.id}/resources/booking/${id}`, {
+      day: '1970-03-20',
+    });
+
+    expect(kept.data.$expires).toBe('1970-04-09T00:00:00.000Z');
+    expect(moved.data.$expires).toBe('1970-04-19T00:00:00.000Z');
+  });
+
+  it('should count $expires from the date property a patch sets and drop it when cleared', async () => {
+    await app.update({
+      definition: {
+        ...app.definition,
+        resources: {
+          ...app.definition.resources,
+          loan: {
+            expires: { after: '31d', from: 'returned' },
+            schema: {
+              type: 'object',
+              required: ['item'],
+              properties: {
+                item: { type: 'string' },
+                returned: { type: 'string', format: 'date' },
+              },
+            },
+          },
+        },
+      },
+    });
+
+    authorizeStudio();
+    const {
+      data: { id },
+    } = await request.post<ResourceType>(`/api/apps/${app.id}/resources/loan`, { item: 'Drill' });
+
+    const returned = await request.patch<ResourceType>(`/api/apps/${app.id}/resources/loan/${id}`, {
+      returned: '1970-03-10',
+    });
+    const cleared = await request.patch<ResourceType>(`/api/apps/${app.id}/resources/loan/${id}`, {
+      returned: null,
+    });
+
+    expect(returned.data.$expires).toBe('1970-04-10T00:00:00.000Z');
+    expect(cleared.status).toBe(200);
+    expect(cleared.data.returned).toBeUndefined();
+    expect(cleared.data.$expires).toBeUndefined();
   });
 
   it('should not set $expires if the date has already passed', async () => {
@@ -910,16 +1005,114 @@ describe('patchAppResource', () => {
     );
   });
 
-  it('should log and ignore s3 deletion failures during cleanup', async () => {
-    const error = new Error('s3 failed');
-    vi.spyOn(nodeUtils, 'deleteAppAssetObjects').mockRejectedValue(error);
-    const loggerSpy = vi
-      .spyOn(nodeUtils.logger, 'error')
-      .mockImplementation(() => nodeUtils.logger);
+  it('should keep the asset of a file the patch leaves out', async () => {
+    vi.useRealTimers();
+    const { Asset, Resource } = await getAppDB(app.id);
+    const resource = await Resource.create({ type: 'testAssets', data: {} });
+    const asset = await Asset.create({ ResourceId: resource.id, data: Buffer.alloc(0) });
+    await resource.update({ data: { file: asset.id } });
+    authorizeStudio();
+    const response = await request.patch(
+      `/api/apps/${app.id}/resources/testAssets/${resource.id}`,
+      { string: 'updated' },
+    );
 
-    await deleteAppAssetsWithLogging({ id: app.id }, ['asset-id']);
+    expect(response).toMatchObject({ status: 200, data: { file: asset.id, string: 'updated' } });
+    expect(await Asset.findByPk(asset.id)).not.toBeNull();
+  });
 
-    expect(loggerSpy).toHaveBeenCalledWith(error);
+  it('should keep the thumbnail of a file the patch leaves out', async () => {
+    vi.useRealTimers();
+    const { Asset, Resource } = await getAppDB(app.id);
+    const resource = await Resource.create({ type: 'testAssets', data: {} });
+    const asset = await Asset.create({ ResourceId: resource.id, data: Buffer.alloc(0) });
+    const thumbnail = await Asset.create({
+      id: `${asset.id}-thumbnail`,
+      ResourceId: resource.id,
+      data: Buffer.alloc(0),
+    });
+    await resource.update({ data: { file: asset.id } });
+    authorizeStudio();
+    const response = await request.patch(
+      `/api/apps/${app.id}/resources/testAssets/${resource.id}`,
+      { string: 'updated' },
+    );
+
+    expect(response.status).toBe(200);
+    expect(await Asset.findByPk(thumbnail.id)).not.toBeNull();
+  });
+
+  it('should reject null for a required property', async () => {
+    const { Resource } = await getAppDB(app.id);
+    const resource = await Resource.create({ type: 'testResource', data: { foo: 'I am Foo.' } });
+    authorizeStudio();
+    const response = await request.patch(
+      `/api/apps/${app.id}/resources/testResource/${resource.id}`,
+      { foo: null },
+    );
+
+    expect(response.status).toBe(400);
+    await resource.reload();
+    expect(resource.data).toStrictEqual({ foo: 'I am Foo.' });
+  });
+
+  it('should accept null for an empty file property that does not allow null', async () => {
+    const { Resource } = await getAppDB(app.id);
+    const resource = await Resource.create({ type: 'testAssets', data: {} });
+    authorizeStudio();
+    const response = await request.patch(
+      `/api/apps/${app.id}/resources/testAssets/${resource.id}`,
+      { file: null, string: 'updated' },
+    );
+
+    expect(response.status).toBe(200);
+    expect(response.data).toMatchObject({ string: 'updated' });
+    expect(response.data).not.toHaveProperty('file');
+  });
+
+  it('should remove a file set to null from a property that does not allow null', async () => {
+    vi.useRealTimers();
+    const { Asset, Resource } = await getAppDB(app.id);
+    const resource = await Resource.create({ type: 'testAssets', data: {} });
+    const asset = await Asset.create({ ResourceId: resource.id, data: Buffer.alloc(0) });
+    const thumbnail = await Asset.create({
+      id: `${asset.id}-thumbnail`,
+      ResourceId: resource.id,
+      data: Buffer.alloc(0),
+    });
+    await resource.update({ data: { file: asset.id } });
+    authorizeStudio();
+    const response = await request.patch(
+      `/api/apps/${app.id}/resources/testAssets/${resource.id}`,
+      { file: null },
+    );
+
+    expect(response.status).toBe(200);
+    expect(response.data).not.toHaveProperty('file');
+    expect(await Asset.findByPk(asset.id)).toBeNull();
+    expect(await Asset.findByPk(thumbnail.id)).toBeNull();
+  });
+
+  it.each([
+    ['an unnamed', undefined],
+    ['a named', 'test-asset'],
+  ])('should clear %s asset set to null and delete it', async (description, name) => {
+    vi.useRealTimers();
+    const { Asset, Resource } = await getAppDB(app.id);
+    const resource = await Resource.create({ type: 'testAssets', data: {} });
+    const asset = await Asset.create({ name, ResourceId: resource.id, data: Buffer.alloc(0) });
+    const { bucket, key } = getAppAssetLocation(app, asset.id);
+    await uploadS3File(bucket, key, Buffer.from('asset'));
+    await resource.update({ data: { nullableFile: asset.id } });
+    authorizeStudio();
+    const response = await request.patch(
+      `/api/apps/${app.id}/resources/testAssets/${resource.id}`,
+      { nullableFile: null },
+    );
+
+    expect(response).toMatchObject({ status: 200, data: { nullableFile: null } });
+    expect(await Asset.findByPk(asset.id)).toBeNull();
+    expect(await getS3FileBuffer(bucket, key)).toStrictEqual(Buffer.from('asset'));
   });
 
   it('should delete uploaded s3 files if patching the resource fails after upload', async () => {
