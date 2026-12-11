@@ -602,7 +602,10 @@ The server serves three operational endpoints on every hostname, following the
 | `/version`      | The Appsemble version, commit SHA and build time           | A person verifying which build a hostname serves |
 
 Valkey is a soft dependency: the server keeps serving apps without it, so it is not part of
-readiness. `/api/health` is a deprecated alias of `/health/ready`.
+readiness. `/health/ready` also reports S3 as the check `s3`, which lists the bucket of the block
+assets, without letting it decide readiness: an S3 outage leaves the API up, and a rejected key
+shows as `DOWN` with the error code, such as `InvalidAccessKeyId`. `/api/health` is a deprecated
+alias of `/health/ready`.
 
 ## Valkey
 

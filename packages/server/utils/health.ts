@@ -1,16 +1,17 @@
-import { logger } from '@appsemble/node-utils';
+import { checkS3Connection, logger } from '@appsemble/node-utils';
 
+import { argv } from './argv.js';
 import { getDB } from '../models/index.js';
 
 /**
- * How long a database check result is reused. Every probe and monitor pointed at a replica shares
- * it, so each replica queries the database at most once per interval.
+ * How long check results are reused. Every probe and monitor pointed at a replica shares them, so
+ * each replica queries its dependencies at most once per interval.
  */
 const READY_CACHE_TTL = 10_000;
 
 /**
- * How long the database check may take before it counts as down. Shorter than the readiness probe
- * timeout, so a hanging database reports `DOWN` instead of timing out the probe.
+ * How long a check may take before it counts as down. Shorter than the readiness probe timeout, so
+ * a hanging dependency reports `DOWN` instead of timing out the probe.
  */
 const READY_QUERY_TIMEOUT = 2000;
 
@@ -29,8 +30,8 @@ export interface HealthResponse {
 }
 
 let draining = false;
-let cache: { checkedAt: number; check: HealthCheck } | undefined;
-let pending: Promise<HealthCheck> | undefined;
+let cache: { checkedAt: number; checks: HealthCheck[] } | undefined;
+let pending: Promise<HealthCheck[]> | undefined;
 
 /**
  * Mark this process as shutting down, so `/health/ready` reports `DOWN` and no new traffic is
@@ -51,25 +52,38 @@ async function checkDatabase(): Promise<HealthCheck> {
   }
 }
 
-function getDatabaseCheck(): Promise<HealthCheck> {
+async function checkS3(): Promise<HealthCheck> {
+  try {
+    await checkS3Connection(AbortSignal.timeout(READY_QUERY_TIMEOUT));
+    return { name: 's3', status: 'UP', data: { detail: 'ok' } };
+  } catch (error: unknown) {
+    logger.error(`S3 health check failed: ${error}`);
+    return { name: 's3', status: 'DOWN', data: { detail: (error as Error).name } };
+  }
+}
+
+function getChecks(): Promise<HealthCheck[]> {
   if (cache && Date.now() - cache.checkedAt < READY_CACHE_TTL) {
-    return Promise.resolve(cache.check);
+    return Promise.resolve(cache.checks);
   }
   // Single-flight: concurrent probes wait for the query in progress rather than each opening
   // their own, which matters most when the database is already struggling.
-  pending ??= checkDatabase().then((check) => {
-    cache = { checkedAt: Date.now(), check };
-    pending = undefined;
-    return check;
-  });
+  pending ??= Promise.all(argv.s3Host ? [checkDatabase(), checkS3()] : [checkDatabase()]).then(
+    (checks) => {
+      cache = { checkedAt: Date.now(), checks };
+      pending = undefined;
+      return checks;
+    },
+  );
   return pending;
 }
 
 /**
  * Report whether this instance should receive traffic.
  *
- * Only hard dependencies take part. Valkey is a soft dependency: the app serving cache and the
- * rate limiter skip it when it is unavailable.
+ * Only the database decides the status. Valkey is a soft dependency: the app serving cache and the
+ * rate limiter skip it when it is unavailable. S3 is reported when configured, without deciding
+ * the status, so an object store outage leaves the API up.
  *
  * @returns The readiness of this instance.
  */
@@ -77,6 +91,6 @@ export async function getReadiness(): Promise<HealthResponse> {
   if (draining) {
     return { status: 'DOWN', checks: [{ name: 'draining', status: 'DOWN' }] };
   }
-  const check = await getDatabaseCheck();
-  return { status: check.status, checks: [check] };
+  const checks = await getChecks();
+  return { status: checks[0].status, checks };
 }

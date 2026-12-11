@@ -203,6 +203,20 @@ export function isS3ErrorCode(error: unknown, code: string): boolean {
   return error instanceof S3ServiceException && error.name === code;
 }
 
+/**
+ * Check that the object store answers and accepts the credentials by listing at most one block
+ * asset. Unlike the response to a `HEAD` request, a rejected list request carries the error code,
+ * such as `InvalidAccessKeyId`.
+ *
+ * @param abortSignal The signal that aborts the request.
+ */
+export async function checkS3Connection(abortSignal: AbortSignal): Promise<void> {
+  const { bucket, key } = getBlockAssetLocation('');
+  await s3Client.send(new ListObjectsV2Command({ Bucket: bucket, Prefix: key, MaxKeys: 1 }), {
+    abortSignal,
+  });
+}
+
 export async function ensureBucket(name: string): Promise<void> {
   // An app's own bucket is provisioned by its owner and never created by the server.
   if (s3Bucket || !isLayoutBucket(name)) {
