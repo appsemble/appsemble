@@ -1,5 +1,6 @@
 import { assertKoaCondition, getSingleGroupId } from '@appsemble/node-utils';
 import { type Context } from 'koa';
+import { Op } from 'sequelize';
 
 import { App, getAppDB } from '../../../models/index.js';
 import { checkAppPermissions } from '../../../utils/authorization.js';
@@ -27,6 +28,7 @@ export async function updateAppResourceGroup(ctx: Context): Promise<void> {
     // resources via `IS NULL` rather than being omitted from the filter.
     GroupId: fromGroupId,
     type: resourceType,
+    expires: { [Op.or]: [{ [Op.gt]: new Date() }, null] },
     ...(app.demoMode ? { seed: false, ephemeral: true } : {}),
   };
   const resource = await Resource.findOne({ where });

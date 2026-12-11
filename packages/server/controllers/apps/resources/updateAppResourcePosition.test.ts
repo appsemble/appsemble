@@ -581,6 +581,45 @@ describe('updateResourcePosition', () => {
     expect(ephemeralResources.data.map(({ foo }) => foo)).toStrictEqual(['first', 'moved', 'last']);
   });
 
+  it('should not reposition a seed resource of a demo app', async () => {
+    await app.update({ demoMode: true });
+    const { Resource } = await getAppDB(app.id);
+    await Resource.bulkCreate([
+      { type: 'testResource', data: { foo: 'first' }, Position: 10, ephemeral: true },
+      { type: 'testResource', data: { foo: 'second' }, Position: 20, ephemeral: true },
+    ]);
+    const seedResource = await Resource.create({
+      type: 'testResource',
+      data: { foo: 'seed' },
+      Position: 30,
+      seed: true,
+    });
+
+    authorizeAppMember(app, appMember);
+    const response = await request.put(
+      `/api/apps/${app.id}/resources/testResource/${seedResource.id}/positions`,
+      { prevResourcePosition: 10, nextResourcePosition: 20 },
+    );
+
+    expect(response).toMatchObject({ status: 404, data: { message: 'Resource not found' } });
+    await seedResource.reload();
+    expect(Number(seedResource.Position)).toBe(30);
+  });
+
+  it('should not reposition an expired resource', async () => {
+    await resource.update({ expires: new Date(Date.now() - 1000) });
+
+    authorizeAppMember(app, appMember);
+    const response = await request.put(
+      `/api/apps/${app.id}/resources/testResource/${resource.id}/positions`,
+      { prevResourcePosition: 1, nextResourcePosition: 2 },
+    );
+
+    expect(response).toMatchObject({ status: 404, data: { message: 'Resource not found' } });
+    await resource.reload();
+    expect(Number(resource.Position)).toBe(4);
+  });
+
   it('should update the position of the resource', async () => {
     authorizeAppMember(app, appMember);
     const response = await request.put(

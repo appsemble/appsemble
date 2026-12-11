@@ -187,6 +187,26 @@ describe('updateAppResourceGroup', () => {
     expect(updatedResource?.GroupId).toBe(targetGroupId);
   });
 
+  it('should not move an expired resource', async () => {
+    const { Resource } = await getAppDB(app.id);
+    const expiredResource = await Resource.create({
+      type: 'testResource',
+      data: { foo: 'bar' },
+      GroupId: sourceGroupId,
+      expires: new Date(Date.now() - 1000),
+    });
+
+    authorizeAppMember(app, appMember);
+    const response = await request.put(
+      `/api/apps/${app.id}/resources/testResource/${expiredResource.id}/group?selectedGroupId=${sourceGroupId}`,
+      { groupId: targetGroupId },
+    );
+
+    expect(response).toMatchObject({ status: 404, data: { message: 'Resource not found' } });
+    await expiredResource.reload();
+    expect(expiredResource.GroupId).toBe(sourceGroupId);
+  });
+
   it('should not move a seed resource of a demo app', async () => {
     await app.update({ demoMode: true });
     const { Resource } = await getAppDB(app.id);
