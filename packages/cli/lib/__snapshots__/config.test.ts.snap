@@ -943,6 +943,9 @@ Compatible data that is received will be displayed.",
     "downloadImage": {
       "description": "The accessible label for downloading the original image.",
     },
+    "enlargeImage": {
+      "description": "The accessible label of an image without alt text that opens an enlarged view.",
+    },
     "loading": {
       "description": "The accessible label of the loader shown while data loads.",
     },
@@ -1517,6 +1520,9 @@ Compatible data that is received will be displayed.",
     },
     "emptyLabel": {
       "description": "The label that’s displayed when there are no feed items available.",
+    },
+    "enlargeImage": {
+      "description": "The accessible label of an image without alt text that opens an enlarged view.",
     },
     "loading": {
       "description": "The accessible label of the loader shown while data loads.",
@@ -2674,6 +2680,9 @@ The event payload is ignored. This also works when the submit button is hidden."
       "description": undefined,
     },
     "downloadImage": {
+      "description": undefined,
+    },
+    "enlargeImage": {
       "description": undefined,
     },
     "fieldErrorLabel": {
@@ -4301,7 +4310,9 @@ Replaces the optional label if the field is optional. Won’t display if the fie
             "type": "string",
           },
           "alt": {
-            "description": "The alt text of the image.",
+            "description": "The alt text of the image.
+
+It also names the button that enlarges the image.",
             "format": "remapper",
           },
           "file": {
@@ -6204,6 +6215,9 @@ Commonly used with a filter.",
     "downloadImage": {
       "description": "The accessible label for downloading the original image.",
     },
+    "enlargeImage": {
+      "description": "The accessible label of an image without alt text that opens an enlarged view.",
+    },
     "error": {
       "description": "The text that is shown when something went wrong with fetching the data.",
     },
@@ -7425,7 +7439,9 @@ Cannot be set in combination with button or dropdown.",
         "additionalProperties": false,
         "properties": {
           "alt": {
-            "description": "The alt text of the image.",
+            "description": "The alt text of the image.
+
+It also names the button that enlarges the image.",
             "format": "remapper",
           },
           "aspectRatio": {
