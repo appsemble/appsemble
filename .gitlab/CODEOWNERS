@@ -1,3 +1,9 @@
-# CODEOWNERS for directing Sentry alerts and reviews
+# Merge requests to main need an approval from a core developer, unless they change only
+# translation files, so Weblate merge requests merge on their own.
+[Core developers]
+* @gautamprikshit1 @gautamprikshit1-bot @keesvdb @keesvdb-bot @ngruychev @ngruychev-bot @SamPhilipsen @SamPhilipsen-bot @appsemble-bot
+!**/i18n/*.json
 
-* @vasilvelikov @prikshitgautam
+# CODEOWNERS for directing Sentry alerts and reviews
+^[Sentry]
+* @prikshitgautam @ngruychev
