@@ -77,6 +77,7 @@ export async function getAppScimUsers(ctx: Context): Promise<void> {
         distinct: true,
         limit: count,
         offset: startIndex - 1,
+        order: [['id', 'ASC']],
         where: whereClause,
         include,
       })
