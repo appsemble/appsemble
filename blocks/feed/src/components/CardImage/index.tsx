@@ -11,7 +11,7 @@ interface CardImageProps {
   readonly alt: string;
 
   /**
-   * The class name that is applied to the figure.
+   * The class name that is applied to the button.
    */
   readonly className?: string;
 
@@ -32,9 +32,13 @@ export function CardImage({ alt, className, src }: CardImageProps): VNode {
         onClick={modal.enable}
         type="button"
       >
-        <figure className={styles.figure}>
-          <img alt={alt} className={styles.image} src={src} />
-        </figure>
+        <span className={styles.figure}>
+          <img
+            alt={alt || utils.formatMessage('enlargeImage')}
+            className={styles.image}
+            src={src}
+          />
+        </span>
       </button>
       <Modal
         closeButtonLabel={utils.formatMessage('closeImage')}

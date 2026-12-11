@@ -4,6 +4,7 @@
   "closeVideo": "",
   "confirmLabel": "Bekræft",
   "downloadImage": "",
+  "enlargeImage": "",
   "fieldErrorLabel": "Et af kravene i dette felt er ugyldigt.",
   "fixErrors": "Ret venligst følgende fejl:",
   "formRequirementError": "Et af kravene i denne formular er ugyldigt.",

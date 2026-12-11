@@ -392,6 +392,7 @@ export interface Image {
   /**
    * The alt text of the image.
    *
+   * It also names the button that enlarges the image.
    */
   alt?: Remapper;
 
@@ -1711,6 +1712,7 @@ declare module '@appsemble/sdk' {
     closeImage: never;
     closeVideo: never;
     downloadImage: never;
+    enlargeImage: never;
     loading: never;
     markdownBold: never;
     markdownItalic: never;

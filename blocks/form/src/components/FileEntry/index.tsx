@@ -306,6 +306,10 @@ export function FileEntry({
 
   const previewAvailable = ['image', 'video'].includes(fileType ?? '');
 
+  // Only the file input needs the label: around the buttons of a file it names the preview button
+  // after the remove button.
+  const FileLabel = url ? 'div' : 'label';
+
   const displayFileEntryPlaceholder = (
     fileIconName: FileIconName,
     label?: VNode,
@@ -363,7 +367,7 @@ export function FileEntry({
           ) : null}
         </Modal>
       ) : null}
-      <label className="file-label">
+      <FileLabel className="file-label">
         {!value || !url ? (
           <input
             {...aria}
@@ -385,13 +389,13 @@ export function FileEntry({
             (fileType === 'video' && firstFrameSrc) || fileType === 'image' ? (
               <>
                 <button className={styles.button} onClick={modal.enable} type="button">
-                  <figure className={classNames('image is-relative', styles.thumbnail)}>
+                  <span className={classNames('image is-relative', styles.thumbnail)}>
                     <img
                       alt={(utils.remap(field.label, value) as string) ?? field.name}
                       className={`${styles.image} ${styles.rounded}`}
                       src={fileType === 'video' ? firstFrameSrc : url}
                     />
-                  </figure>
+                  </span>
                 </button>
                 {displayFileEntryButtons()}
               </>
@@ -415,7 +419,7 @@ export function FileEntry({
             true,
           )
         )}
-      </label>
+      </FileLabel>
       {url && fileType === 'video' ? (
         <div className={styles.input}>
           <video

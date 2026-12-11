@@ -79,3 +79,11 @@ it('should download original feed images from previews', async () => {
     expect(revokeObjectURL).toHaveBeenCalledWith('blob:http://localhost/feed-image');
   });
 });
+
+it('should name the button of a feed image without alt text after enlarging it', () => {
+  render(<CardImage alt="" src="http://localhost/api/apps/1/assets/feed-image" />, {
+    wrapper: Provider,
+  });
+
+  expect(screen.getByRole('button', { name: 'enlargeImage' })).toBeDefined();
+});

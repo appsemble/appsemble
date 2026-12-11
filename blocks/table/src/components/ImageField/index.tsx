@@ -53,7 +53,7 @@ export function ImageField({ field, index, item, repeatedIndex }: ImageFieldProp
             onClick={modal.enable}
             type="button"
           >
-            <figure className={`mr-3 ${styles.root}`}>
+            <span className={`is-block mr-3 ${styles.root}`}>
               <img
                 alt={
                   alt
@@ -64,7 +64,7 @@ export function ImageField({ field, index, item, repeatedIndex }: ImageFieldProp
                 src={src}
                 width={width}
               />
-            </figure>
+            </span>
           </button>
           <Modal
             closeButtonLabel={formatMessage('closeImage')}

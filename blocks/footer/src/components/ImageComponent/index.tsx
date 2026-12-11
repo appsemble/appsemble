@@ -25,9 +25,9 @@ export function ImageComponent({ field }: { field: Image }): VNode {
         onClick={modal.enable}
         type="button"
       >
-        <figure className="image mx-1">
+        <span className="image mx-1">
           <img alt="" className={styles.img} src={src} />
-        </figure>
+        </span>
       </button>
       <Modal
         closeButtonLabel={formatMessage('closeImage')}

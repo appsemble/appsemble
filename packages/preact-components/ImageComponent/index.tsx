@@ -84,6 +84,11 @@ interface ImageComponentProps {
    * The accessible label of the button that downloads the image from the preview.
    */
   readonly downloadLabel: string;
+
+  /**
+   * The accessible label of the button that opens the preview of an image without alt text.
+   */
+  readonly enlargeLabel: string;
 }
 
 export function ImageComponent({
@@ -91,6 +96,7 @@ export function ImageComponent({
   aspectRatio = 'square',
   closeButtonLabel,
   downloadLabel,
+  enlargeLabel,
   id,
   openPreview = true,
   rounded,
@@ -160,13 +166,13 @@ export function ImageComponent({
       {src ? (
         <>
           <button className={`${styles.button} ${styles.root}`} onClick={handleClick} type="button">
-            <figure
+            <span
               className={`image mr-2 ${styles.root}`}
               // eslint-disable-next-line react/forbid-dom-props
               style={{ width: `${width}px`, height: `${height}px` }}
             >
               <img
-                alt={alt}
+                alt={alt || (openPreview ? enlargeLabel : '')}
                 className={`${styles.img} ${rounded && 'is-rounded'}`}
                 ref={imgRef as MutableRef<HTMLImageElement>}
                 src={
@@ -179,7 +185,7 @@ export function ImageComponent({
                     : undefined
                 }
               />
-            </figure>
+            </span>
           </button>
           <Modal
             closeButtonLabel={closeButtonLabel}

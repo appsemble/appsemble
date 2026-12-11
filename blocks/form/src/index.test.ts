@@ -1223,6 +1223,31 @@ it('should label the markdown editor and file inputs by their field label', asyn
   expect(screen.getByLabelText(/^Photo.*Upload photo$/)).toHaveProperty('type', 'file');
 });
 
+it('should open a selected image from a button named after the field', async () => {
+  vi.stubGlobal(
+    'URL',
+    class extends URL {
+      static createObjectURL(): string {
+        return 'blob:photo';
+      }
+
+      static revokeObjectURL(): void {
+        return undefined;
+      }
+    },
+  );
+  const container = await mountForm({ fields: [{ label: 'Photo', name: 'photo', type: 'file' }] });
+  const screen = within(container);
+
+  await userEvent.upload(
+    screen.getByLabelText(/^Photo/),
+    new File(['image'], 'photo.png', { type: 'image/png' }),
+  );
+  await userEvent.click(await screen.findByRole('button', { name: 'Photo' }));
+
+  expect(within(screen.getByRole('dialog')).getByRole('img', { name: 'Photo' })).toBeDefined();
+});
+
 it('should label the progress bar while the form data loads', async () => {
   const container = await mountForm(
     { fields: [{ label: 'Name', name: 'name', type: 'string' }], skipInitialLoad: false },
