@@ -145,6 +145,38 @@ describe('bulmaHandler', () => {
     expect(response.status).toBe(400);
   });
 
+  it.each([
+    'primaryColor',
+    'linkColor',
+    'successColor',
+    'infoColor',
+    'warningColor',
+    'dangerColor',
+    'themeColor',
+    'splashColor',
+  ])('should reject a %s that is not a hex color', async (name) => {
+    const color = encodeURIComponent('red;.injected{color:red}');
+    const response = await request.get(`/bulma/${bulmaVersion}/bulma.min.css?${name}=${color}`);
+    expect(response.status).toBe(400);
+  });
+
+  it.each(['fontSource', 'displayFontSource'])('should reject an unknown %s', async (name) => {
+    const response = await request.get(`/bulma/${bulmaVersion}/bulma.min.css?${name}=local`);
+    expect(response.status).toBe(400);
+  });
+
+  it.each([
+    ['fontFamily', '--font-family'],
+    ['displayFontFamily', '--font-family-display'],
+  ])('should compile the %s as literal text', async (name, property) => {
+    const family = 'x";.injected{color:red}$y:"#{1+1}';
+    const response = await request.get(
+      `/bulma/${bulmaVersion}/bulma.min.css?${name}=${encodeURIComponent(family)}`,
+    );
+    expect(response.status).toBe(200);
+    expect(response.data).toContain(`${property}: '${family}', sans-serif`);
+  });
+
   it('should expose the body font as both font custom properties by default', async () => {
     const response = await request.get(bulmaUrl);
     expect(response.status).toBe(200);

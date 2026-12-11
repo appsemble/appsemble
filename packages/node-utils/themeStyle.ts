@@ -18,6 +18,19 @@ function createGoogleFontsImport(family: string): string {
 }
 
 /**
+ * Quote a value as a Sass string that keeps it as literal text.
+ *
+ * Double quotes, backslashes, control characters and `#` (which starts interpolation) are written as
+ * CSS escapes.
+ *
+ * @param value The text to quote.
+ * @returns The Sass string literal.
+ */
+function createSassString(value: string): string {
+  return `"${value.replaceAll(/["#\\\p{Cc}]/gu, (char) => `\\${char.codePointAt(0)!.toString(16)} `)}"`;
+}
+
+/**
  * Create the Sass that sets the values of a theme for `@appsemble/utils/theme.scss`.
  *
  * @param theme The theme whose values to set.
@@ -40,8 +53,8 @@ export function processStyle(theme: QueryParamTheme): string {
   return `
     @charset "utf-8";
     ${googleFontsImports}
-    $font-family: '${fontFamily}';
-    $display-font-family: '${displayFontFamily}';
+    $font-family: ${createSassString(fontFamily)};
+    $display-font-family: ${createSassString(displayFontFamily)};
     $primary: ${theme.primaryColor || baseTheme.primaryColor};
     $link: ${theme.linkColor || baseTheme.linkColor};
     $info: ${theme.infoColor || baseTheme.infoColor};

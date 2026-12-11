@@ -4,6 +4,7 @@ import { pathToFileURL } from 'node:url';
 
 import {
   baseTheme,
+  hexColor,
   normalized,
   themeVariableValue,
   type Theme as ThemeType,
@@ -103,6 +104,28 @@ export function createBulmaHandler({ createTheme, getTheme }: Options): Middlewa
         getQueryParameter(query.displayFontSource) ||
         (getQueryParameter(query.displayFontFamily) ? baseTheme.font.source : ''),
     };
+
+    const colors = [
+      theme.primaryColor,
+      theme.linkColor,
+      theme.successColor,
+      theme.infoColor,
+      theme.warningColor,
+      theme.dangerColor,
+      theme.themeColor,
+      theme.splashColor,
+    ];
+    if (!colors.every((color) => hexColor.test(color!))) {
+      ctx.throw(400, 'Invalid theme colors');
+      return;
+    }
+    if (
+      !['google', 'custom'].includes(theme.fontSource) ||
+      !['google', 'custom', ''].includes(theme.displayFontSource)
+    ) {
+      ctx.throw(400, 'Invalid font source');
+      return;
+    }
 
     const result = await getTheme({ theme });
 
