@@ -58,6 +58,12 @@ const packagesDir = new URL('../', import.meta.url);
 const rootDir = new URL('../', packagesDir);
 
 /**
+ * Build output the service workers leave out of their precache: HTML pages, source maps and license
+ * files.
+ */
+const notPrecached = /\.(html|map|txt)$/;
+
+/**
  * This webpack configuration is used by the Appsemble core parts.
  *
  * @param env The name of the environment to build.
@@ -285,7 +291,7 @@ export function createAppConfig(argv: CliConfigOptions): Configuration {
         (entries) => ({
           manifest: entries
             .map((entry) => (entry.url === '/index.html' ? { ...entry, url: '/' } : entry))
-            .filter(({ url }) => !/\.(html|txt)$/.test(url)),
+            .filter(({ url }) => !notPrecached.test(url)),
         }),
       ],
     }),
@@ -306,7 +312,7 @@ export function createStudioConfig(argv: CliConfigOptions): Configuration {
       new GenerateSW({
         // Some of our JavaScript assets are still too big to fit within the default cache limit.
         maximumFileSizeToCacheInBytes: 3 * 2 ** 20,
-        exclude: ['index.html'],
+        exclude: [notPrecached],
         runtimeCaching: [
           {
             urlPattern: /^\/index.html|\/$/,
