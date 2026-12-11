@@ -13,6 +13,7 @@ import {
   type AppSamlAuthorization,
   getAppDB,
 } from '../../../../models/index.js';
+import { resolveInheritedAppSetting } from '../../../../utils/appSettings.js';
 import { argv } from '../../../../utils/argv.js';
 import { handleUniqueAppMemberEmailIndex, mayJoinApp } from '../../../../utils/auth.js';
 import {
@@ -48,6 +49,12 @@ export async function assertAppSamlConsumerService(ctx: Context): Promise<void> 
   });
 
   assertKoaCondition(app != null, ctx, 404, 'App not found');
+  assertKoaCondition(
+    !(await resolveInheritedAppSetting('login', app.id))?.locked,
+    ctx,
+    403,
+    'SAML login is disabled for this app',
+  );
 
   const {
     AppMember,

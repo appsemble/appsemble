@@ -21,4 +21,9 @@ export const messages = defineMessages({
     id: 'studio.v9WChN',
     defaultMessage: 'Add new secret',
   },
+  locked: {
+    defaultMessage:
+      'The system administrator fixed the login provider of this app, so the app does not use SAML secrets.',
+    id: 'studio.NH8wVN',
+  },
 });

@@ -8,6 +8,7 @@ import {
   User,
   UserAppAccount,
 } from '../../../../../../../models/index.js';
+import { resolveInheritedAppSetting } from '../../../../../../../utils/appSettings.js';
 import { handleUniqueAppMemberEmailIndex, mayJoinApp } from '../../../../../../../utils/auth.js';
 import { createAppOAuth2AuthorizationCode } from '../../../../../../../utils/oauth2.js';
 
@@ -33,7 +34,7 @@ export async function agreeCurrentUserOAuth2AppConsent(ctx: Context): Promise<vo
   });
   assertKoaCondition(app != null, ctx, 404, 'App not found');
   assertKoaCondition(
-    app.showAppsembleOAuth2Login,
+    app.showAppsembleOAuth2Login && !(await resolveInheritedAppSetting('login', app.id))?.locked,
     ctx,
     403,
     'Appsemble OAuth2 login is disabled for this app',

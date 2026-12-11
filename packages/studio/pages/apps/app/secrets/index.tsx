@@ -23,6 +23,7 @@ import { Link } from 'react-router-dom';
 import { DatabaseServer } from './DatabaseServer/index.js';
 import { messages } from './messages.js';
 import { OAuth2Secrets } from './OAuth2Secrets/index.js';
+import { type AppLoginProviderSettings } from './OAuth2Secrets/InheritedLoginProvider/index.js';
 import { SamlSecrets } from './SamlSecrets/index.js';
 import { ScimSecrets } from './ScimSecrets/index.js';
 import { ServiceSecrets } from './ServiceSecrets/index.js';
@@ -66,6 +67,10 @@ export function SecretsPage(): ReactNode {
       stripeApiSecretKey: boolean;
     }
   >(`/api/apps/${app.id}/payment`);
+  const { data: loginProvider } = useData<AppLoginProviderSettings>(
+    `/api/apps/${app.id}/login-provider`,
+  );
+  const loginLocked = Boolean(loginProvider?.setting?.locked);
   const [enablePayments, setEnablePayments] = useState<boolean>(
     paymentSettingsResult?.data?.enablePayments || false,
   );
@@ -155,29 +160,34 @@ export function SecretsPage(): ReactNode {
         <Title size={4}>
           <FormattedMessage {...messages.appsembleLogin} />
         </Title>
+        {loginLocked ? (
+          <Message>
+            <FormattedMessage {...messages.loginMethodsLocked} />
+          </Message>
+        ) : null}
         <AsyncCheckbox
           className="is-block mb-2"
-          disabled={app.locked !== 'unlocked'}
+          disabled={app.locked !== 'unlocked' || loginLocked}
           label={<FormattedMessage {...messages.displayAppsembleOAuth2Login} />}
           name="enableAppsembleOAuth2Login"
           onChange={onClickOAuth2Checkbox}
-          value={app.showAppsembleOAuth2Login}
+          value={!loginLocked && app.showAppsembleOAuth2Login}
         />
         <AsyncCheckbox
           className="is-block mb-2"
-          disabled={app.locked !== 'unlocked'}
+          disabled={app.locked !== 'unlocked' || loginLocked}
           label={<FormattedMessage {...messages.displayAppsembleLogin} />}
           name="enableAppsembleLogin"
           onChange={onClickLoginCheckbox}
-          value={app.showAppsembleLogin}
+          value={!loginLocked && app.showAppsembleLogin}
         />
         <AsyncCheckbox
           className="is-block mb-2"
-          disabled={app.locked !== 'unlocked'}
+          disabled={app.locked !== 'unlocked' || loginLocked}
           label={<FormattedMessage {...messages.displaySelfRegistration} />}
           name="enableSelfRegistration"
           onChange={onClickSelfRegistrationCheckbox}
-          value={app.enableSelfRegistration}
+          value={!loginLocked && app.enableSelfRegistration}
         />
       </div>
       <Collapsible collapsed={false} title={<FormattedMessage {...messages.emailSettings} />}>
@@ -392,7 +402,7 @@ export function SecretsPage(): ReactNode {
       <DatabaseServer />
       <ServiceSecrets onClickServiceCheckbox={onClickServiceCheckbox} />
       <OAuth2Secrets />
-      <SamlSecrets />
+      <SamlSecrets loginLocked={loginLocked} />
       {app.definition.webhooks && Object.keys(app.definition.webhooks).length > 0 ? (
         <WebhookSecrets />
       ) : null}

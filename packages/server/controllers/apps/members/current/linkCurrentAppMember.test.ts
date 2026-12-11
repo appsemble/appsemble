@@ -83,11 +83,19 @@ describe('linkCurrentAppMember', () => {
     });
 
     it('should not link the login of another member', async () => {
-      const secretId = await createAuthorization('john-sub', 'john@example.com', john);
+      const secretId = await createAuthorization('john-sub', 'jane@example.com', john);
+
+      const response = await link('john-sub', `oauth2:${secretId}`, 'jane@example.com');
+
+      expect([response.status, await getMemberOf('john-sub')]).toStrictEqual([404, john.id]);
+    });
+
+    it('should not link a pending login with the email address of another user', async () => {
+      const secretId = await createAuthorization('john-sub', 'john@example.com');
 
       const response = await link('john-sub', `oauth2:${secretId}`, 'john@example.com');
 
-      expect([response.status, await getMemberOf('john-sub')]).toStrictEqual([404, john.id]);
+      expect([response.status, await getMemberOf('john-sub')]).toStrictEqual([404, null]);
     });
   });
 
@@ -132,11 +140,19 @@ describe('linkCurrentAppMember', () => {
     });
 
     it('should not link the login of another member', async () => {
-      const secretId = await createAuthorization('john-id', 'john@example.com', john);
+      const secretId = await createAuthorization('john-id', 'jane@example.com', john);
+
+      const response = await link('john-id', `saml:${secretId}`, 'jane@example.com');
+
+      expect([response.status, await getMemberOf('john-id')]).toStrictEqual([404, john.id]);
+    });
+
+    it('should not link a pending login with the email address of another user', async () => {
+      const secretId = await createAuthorization('john-id', 'john@example.com');
 
       const response = await link('john-id', `saml:${secretId}`, 'john@example.com');
 
-      expect([response.status, await getMemberOf('john-id')]).toStrictEqual([404, john.id]);
+      expect([response.status, await getMemberOf('john-id')]).toStrictEqual([404, null]);
     });
   });
 
@@ -158,6 +174,23 @@ describe('linkCurrentAppMember', () => {
       const user = await createTestUser('john@example.com');
 
       const response = await link(user.id, 'user:', 'john@example.com');
+
+      expect([response.status, await getUserOf(jane)]).toStrictEqual([404, null]);
+    });
+
+    it('should not link an account which lacks the email address of the member', async () => {
+      const user = await createTestUser('john@example.com');
+
+      const response = await link(user.id, 'user:', 'jane@example.com');
+
+      expect([response.status, await getUserOf(jane)]).toStrictEqual([404, null]);
+    });
+
+    it('should not link an account which another member uses', async () => {
+      const user = await createTestUser('jane@example.com');
+      await john.update({ userId: user.id });
+
+      const response = await link(user.id, 'user:', 'jane@example.com');
 
       expect([response.status, await getUserOf(jane)]).toStrictEqual([404, null]);
     });

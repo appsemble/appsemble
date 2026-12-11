@@ -1,5 +1,6 @@
 import { createHash, generateKeyPairSync } from 'node:crypto';
 
+import { basicAuth, createFormData } from '@appsemble/node-utils';
 import { PredefinedOrganizationRole, type TokenResponse } from '@appsemble/types';
 import axios, { type AxiosResponse } from 'axios';
 import MockAdapter from 'axios-mock-adapter';
@@ -170,12 +171,30 @@ function otherProvider(): { authorizationUrl: string; tokenUrl: string } {
   return { authorizationUrl: `${other}/authorize`, tokenUrl: `${other}/token` };
 }
 
-async function getLogins(): Promise<unknown[]> {
+async function getSettings(): Promise<Record<string, unknown>> {
   const { data } = await request.get<{ data: { settings: string } }>('/', {
     headers: { host: 'parking.amsterdam.localhost' },
   });
   const json = data.data.settings.slice('<script>window.settings='.length, -'</script>'.length);
-  return (JSON.parse(json) as { logins: unknown[] }).logins;
+  return JSON.parse(json);
+}
+
+async function getLogins(): Promise<unknown[]> {
+  return (await getSettings()).logins as unknown[];
+}
+
+async function loginWithPassword(): Promise<AxiosResponse<any>> {
+  const appMember = await createTestAppMember(app.id);
+  return request.post(
+    `/apps/${app.id}/auth/oauth2/token`,
+    new URLSearchParams({
+      client_id: `app:${app.id}`,
+      grant_type: 'password',
+      password: 'testpassword',
+      scope: 'openid',
+      username: appMember.email,
+    }),
+  );
 }
 
 /**
@@ -579,6 +598,15 @@ describe('inherited login provider', () => {
     expect([untrusted.status, await getMemberId(await login())]).toStrictEqual([409, jane.id]);
   });
 
+  it('should log in a member by an email address which the provider writes in capitals', async () => {
+    const jane = await createTestAppMember(app.id, 'jane@example.com');
+    await jane.update({ emailVerified: true });
+    await setProvider({ trustEmail: true });
+    account.email = 'Jane@Example.com';
+
+    expect(await getMemberId(await login())).toBe(jane.id);
+  });
+
   it('should not log in a demo member by email address through a provider trusted with it', async () => {
     const { AppMember } = await getAppDB(app.id);
     const demo = await AppMember.create({
@@ -696,6 +724,84 @@ describe('inherited login provider', () => {
     const response = await login();
 
     expect([response.status, response.data.data]).toStrictEqual([403, { error: 'access_denied' }]);
+  });
+
+  it('should offer only a locked provider on the login page', async () => {
+    await app.update({ showAppsembleLogin: true });
+    const { AppSamlSecret } = await getAppDB(app.id);
+    await AppSamlSecret.create({
+      entityId: 'https://saml.amsterdam.example/metadata.xml',
+      ssoUrl: 'https://saml.amsterdam.example/login',
+      idpCertificate: '',
+      icon: 'user',
+      name: 'Amsterdam SAML',
+      spCertificate: '',
+      spPrivateKey: '',
+      spPublicKey: '',
+    });
+    await setProvider({ locked: true });
+
+    expect(await getSettings()).toMatchObject({
+      logins: [{ icon: 'building', id: 'inherited', name: 'Amsterdam account', type: 'oauth2' }],
+      showAppsembleLogin: false,
+      showAppsembleOAuth2Login: false,
+    });
+  });
+
+  it('should refuse the password login of an app under a lock', async () => {
+    await app.update({ showAppsembleLogin: true });
+    await setProvider({ locked: true });
+
+    const password = await loginWithPassword();
+    const registration = await request.post(
+      `/api/apps/${app.id}/auth/email/register`,
+      createFormData({
+        email: 'new@amsterdam.example',
+        password: 'password',
+        timezone: 'Europe/Amsterdam',
+      }),
+    );
+
+    expect([password.status, registration.status]).toStrictEqual([403, 403]);
+  });
+
+  it('should keep the password login of an app whose provider is not locked', async () => {
+    await app.update({ showAppsembleLogin: true });
+
+    expect((await loginWithPassword()).status).toBe(200);
+  });
+
+  it('should refuse Appsemble accounts on an app under a lock', async () => {
+    const { AppMember, OAuth2AuthorizationCode } = await getAppDB(app.id);
+    await AppMember.create({
+      userId: user.id,
+      email: user.primaryEmail,
+      consent: new Date(),
+      role: 'Resident',
+    });
+    await setProvider({ locked: true });
+    authorizeStudio(user);
+    const consent = { redirectUri, scope: 'openid' };
+
+    const verifyResponse = await request.post(
+      `/api/users/current/auth/oauth2/apps/${app.id}/consent/verify`,
+      consent,
+    );
+    const agreeResponse = await request.post(
+      `/api/users/current/auth/oauth2/apps/${app.id}/consent/agree`,
+      consent,
+    );
+    unauthorize();
+    const accountResponse = await request.post(
+      `/api/apps/${app.id}/auth/email/login`,
+      {},
+      { headers: { authorization: basicAuth('test@example.com', 'testpassword') } },
+    );
+
+    expect([verifyResponse.status, agreeResponse.status, accountResponse.status]).toStrictEqual([
+      403, 403, 403,
+    ]);
+    expect(await OAuth2AuthorizationCode.count()).toBe(0);
   });
 
   it('should keep a member of an own OAuth2 secret at the first login under a lock', async () => {

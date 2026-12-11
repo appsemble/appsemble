@@ -6,7 +6,13 @@ import { SignedXml } from 'xml-crypto';
 import { toXml } from 'xast-util-to-xml';
 import { x as h } from 'xastscript';
 
-import { App, type AppSamlSecret, getAppDB, Organization } from '../../../../models/index.js';
+import {
+  App,
+  type AppSamlSecret,
+  DeploymentAppSetting,
+  getAppDB,
+  Organization,
+} from '../../../../models/index.js';
 import { type CreateSamlResponseOptions } from '../../../../types/index.js';
 import { setArgv } from '../../../../utils/argv.js';
 import { createServer } from '../../../../utils/createServer.js';
@@ -517,6 +523,45 @@ describe('assertAppSamlConsumerService', () => {
 
     expect(response.status).toBe(401);
     const { AppMember } = await getAppDB(app.id);
+    expect(await AppMember.count()).toBe(0);
+  });
+
+  it('should refuse a SAML login on an app with a locked login provider', async () => {
+    const { AppMember, SamlLoginRequest } = await getAppDB(app.id);
+    const loginId = 'id47748888-5253-48bf-8cf5-b65f793b7643';
+    await secret.update({ emailAttribute: 'email', entityId: '' });
+    vi.spyOn(SignedXml.prototype, 'checkSignature').mockReturnValue(true);
+    await SamlLoginRequest.create({
+      id: loginId,
+      AppSamlSecretId: secret.id,
+      redirectUri: 'http://test-app.testorganization.localhost',
+      scope: 'resources:manage',
+      state: 'locked-state',
+      timezone: 'Europe/Amsterdam',
+    });
+    await DeploymentAppSetting.create({
+      OrganizationId: 'testorganization',
+      group: 'login',
+      value: {
+        issuer: 'https://login.example.com/realms/apps',
+        clientId: 'apps',
+        name: 'Example account',
+      },
+      locked: true,
+    });
+
+    const response = await request.post(
+      `/api/apps/${app.id}/saml/${secret.id}/acs`,
+      new URLSearchParams({
+        SAMLResponse: createSamlResponse({
+          attributes: [{ name: 'email', values: ['saml@example.com'] }],
+          subject: { nameId: 'saml-user', loginId },
+        }),
+        RelayState: 'http://localhost',
+      }),
+    );
+
+    expect(response.status).toBe(403);
     expect(await AppMember.count()).toBe(0);
   });
 

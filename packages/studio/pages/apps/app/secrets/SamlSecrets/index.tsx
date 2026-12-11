@@ -1,4 +1,4 @@
-import { Button, useData, useToggle } from '@appsemble/react-components';
+import { Button, Message, useData, useToggle } from '@appsemble/react-components';
 import { type AppSamlSecret } from '@appsemble/types';
 import axios from 'axios';
 import { type ReactNode, useCallback } from 'react';
@@ -21,10 +21,17 @@ const initialSecret: AppSamlSecret = {
   nameAttribute: '',
 };
 
+interface SamlSecretsProps {
+  /**
+   * Whether the system administrator locked the login provider of the app.
+   */
+  readonly loginLocked: boolean;
+}
+
 /**
  * Render a CRUD interface for managing Saml secrets.
  */
-export function SamlSecrets(): ReactNode {
+export function SamlSecrets({ loginLocked }: SamlSecretsProps): ReactNode {
   const { app } = useApp();
   const modal = useToggle();
 
@@ -58,7 +65,11 @@ export function SamlSecrets(): ReactNode {
     <div>
       <HeaderControl
         control={
-          <Button disabled={app.locked !== 'unlocked'} icon="plus" onClick={modal.enable}>
+          <Button
+            disabled={app.locked !== 'unlocked' || loginLocked}
+            icon="plus"
+            onClick={modal.enable}
+          >
             <FormattedMessage {...messages.addNew} />
           </Button>
         }
@@ -66,6 +77,11 @@ export function SamlSecrets(): ReactNode {
       >
         <FormattedMessage {...messages.title} />
       </HeaderControl>
+      {loginLocked ? (
+        <Message className="mb-4">
+          <FormattedMessage {...messages.locked} />
+        </Message>
+      ) : null}
       <AsyncDataView
         emptyMessage={<FormattedMessage {...messages.noSecrets} />}
         errorMessage={<FormattedMessage {...messages.error} />}

@@ -21,6 +21,11 @@ export const messages = defineMessages({
     id: 'studio.mK9mKF',
     defaultMessage: 'Enable self registration',
   },
+  loginMethodsLocked: {
+    defaultMessage:
+      'The system administrator fixed the login provider of this app, which turns these login methods off.',
+    id: 'studio.hIW9rW',
+  },
   emailSettings: {
     id: 'studio.ONdhzp',
     defaultMessage: 'Email settings',

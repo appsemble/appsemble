@@ -87,7 +87,6 @@ export async function linkCurrentAppMember(ctx: Context): Promise<void> {
                 model: EmailAuthorization,
                 where: { email, verified: true },
                 required: true,
-                limit: 1,
               },
               attributes: ['id'],
             })

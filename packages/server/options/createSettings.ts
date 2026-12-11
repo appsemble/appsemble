@@ -214,7 +214,9 @@ export async function createSettings({
       : login
         ? [{ icon: login.value.icon as IconReference, id: 'inherited', name: login.value.name }]
         : [];
-  const appSamlSecrets = await AppSamlSecret.findAll({ attributes: ['icon', 'id', 'name'] });
+  const appSamlSecrets = login?.locked
+    ? []
+    : await AppSamlSecret.findAll({ attributes: ['icon', 'id', 'name'] });
 
   // The assets the app shell addresses by name are also offered by id, which addresses fixed bytes
   // the browser may cache for good. Names resolve to the asset the asset endpoint serves for them,
@@ -284,10 +286,10 @@ export async function createSettings({
       ),
       snapshotId: latestSnapshot?.id,
       demoMode: persistedApp.demoMode,
-      showAppsembleLogin: persistedApp.showAppsembleLogin ?? false,
+      showAppsembleLogin: !login?.locked && (persistedApp.showAppsembleLogin ?? false),
       displayAppMemberName: persistedApp.displayAppMemberName ?? false,
       displayInstallationPrompt: persistedApp.displayInstallationPrompt ?? false,
-      showAppsembleOAuth2Login: persistedApp.showAppsembleOAuth2Login ?? true,
+      showAppsembleOAuth2Login: !login?.locked && (persistedApp.showAppsembleOAuth2Login ?? true),
       enableSelfRegistration: persistedApp.enableSelfRegistration ?? true,
       showDemoLogin: persistedApp.demoMode ?? false,
       totp: persistedApp.totp ?? 'disabled',

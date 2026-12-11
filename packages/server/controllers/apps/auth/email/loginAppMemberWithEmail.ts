@@ -4,6 +4,7 @@ import { type Context } from 'koa';
 
 import { App, getAppDB } from '../../../../models/index.js';
 import { createAppMemberRefreshSession } from '../../../../utils/appMemberRefreshSession.js';
+import { resolveInheritedAppSetting } from '../../../../utils/appSettings.js';
 import { createJWTResponse } from '../../../../utils/createJWTResponse.js';
 import { requireTotp, throwTotpRequired } from '../../../../utils/totp.js';
 
@@ -23,7 +24,7 @@ export async function loginAppMemberWithEmail(ctx: Context): Promise<void> {
   // Never fall back to a permissive TOTP setting for an app which doesn’t exist.
   assertKoaCondition(app != null, ctx, 404, 'App not found');
   assertKoaCondition(
-    app.showAppsembleOAuth2Login,
+    app.showAppsembleOAuth2Login && !(await resolveInheritedAppSetting('login', appId))?.locked,
     ctx,
     403,
     'Appsemble OAuth2 login is disabled for this app',

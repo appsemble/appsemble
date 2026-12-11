@@ -34,6 +34,24 @@ export function builder(yargs: Argv): Argv {
     });
 }
 
+/**
+ * Check that a locked login provider trusts verified email addresses.
+ *
+ * A locked login provider turns off the other login methods of its apps. A member whose account
+ * comes from another login method can then no longer link it, so the provider has to find members
+ * by their verified email address.
+ *
+ * @param groups The setting groups of one level.
+ * @param level The level in error messages, such as `organization example`.
+ */
+function assertLockedLoginTrustsEmail(groups: ParsedAppSettings, level: string): void {
+  if (groups.login?.locked && !groups.login.value?.trustEmail) {
+    throw new Error(
+      `The login app setting of ${level} is locked, so it needs trustEmail: true. A lock turns off the other login methods through which app members link their accounts.`,
+    );
+  }
+}
+
 function toRows(
   OrganizationId: string | null,
   groups: ParsedAppSettings,
@@ -69,6 +87,7 @@ export async function handler({ config }: { config: string }): Promise<void> {
     throw new Error('The app settings must be a mapping of `server`, `organizations` and `apps`.');
   }
   const server = await parseAppSettings(configuration.server ?? {}, 'the server');
+  assertLockedLoginTrustsEmail(server, 'the server');
   for (const [group, { locked, value }] of Object.entries(server)) {
     const { server: fromServerConfiguration } = appSettingGroups[group as InheritedAppSettingGroup];
     if (fromServerConfiguration && value) {
@@ -83,6 +102,7 @@ export async function handler({ config }: { config: string }): Promise<void> {
   const organizations = await Promise.all(
     Object.entries(configuration.organizations ?? {}).map(async ([organizationId, groups]) => {
       const parsed = await parseAppSettings(groups ?? {}, `organization ${organizationId}`);
+      assertLockedLoginTrustsEmail(parsed, `organization ${organizationId}`);
       for (const [group, { value }] of Object.entries(parsed)) {
         if (!value) {
           throw new Error(`The ${group} app setting for ${organizationId} has no value.`);
