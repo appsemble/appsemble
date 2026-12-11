@@ -73,16 +73,18 @@ export function createGetAppResourceByIdController(options: Options): Middleware
         tableName: 'Resource',
         view,
       }).where;
-      if (viewFilter) {
-        const resourceInView = await getAppResource({
-          app,
-          id: resourceId,
-          type: resourceType,
-          context: ctx,
-          findOptions: { where: { and: [viewFilter, where] } },
-        });
-        assertKoaCondition(resourceInView != null, ctx, 404, 'Resource not found');
-      }
+      const resourceInView = viewFilter
+        ? await getAppResource({
+            app,
+            id: resourceId,
+            type: resourceType,
+            context: ctx,
+            findOptions: {
+              where: { and: [viewFilter, where, { GroupId: resource.$group?.id ?? null }] },
+            },
+          })
+        : resource;
+      assertKoaCondition(resourceInView != null, ctx, 404, 'Resource not found');
 
       const context = await getRemapperContext(
         app,
@@ -95,7 +97,7 @@ export function createGetAppResourceByIdController(options: Options): Middleware
       // that does not uniquely identify the raw resource representation, so a
       // shared ETag across views would violate RFC 7232's representation-
       // identity requirement and confuse conditional GETs/caches.
-      ctx.body = remap(resourceDefinition!.views?.[view].remap ?? null, resource, context);
+      ctx.body = remap(resourceDefinition!.views?.[view].remap ?? null, resourceInView, context);
       return;
     }
 
