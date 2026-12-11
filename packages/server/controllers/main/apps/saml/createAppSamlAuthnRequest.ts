@@ -9,7 +9,6 @@ import forge from 'node-forge';
 
 import { App, getAppDB } from '../../../../models/index.js';
 import { argv } from '../../../../utils/argv.js';
-import { checkAppSecurityPolicy } from '../../../../utils/auth.js';
 import { NS } from '../../../../utils/saml.js';
 
 const deflate = promisify(deflateRaw);
@@ -31,14 +30,6 @@ export async function createAppSamlAuthnRequest(ctx: Context): Promise<void> {
   const appSamlSecret = await AppSamlSecret.findByPk(appSamlSecretId, {
     attributes: ['ssoUrl', 'spPrivateKey'],
   });
-
-  assertKoaCondition(
-    await checkAppSecurityPolicy(app, authSubject?.id, ctx),
-    ctx,
-    401,
-    'User is not allowed to login due to the app’s security policy',
-    { isAllowed: false },
-  );
 
   const appMember = authSubject
     ? await AppMember.findOne({

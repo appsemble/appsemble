@@ -63,7 +63,6 @@ export function AppMessagesProvider({ children }: IntlMessagesProviderProps): VN
   const [messages, setMessages] = useState<AppMessages['messages']>();
   const [messagesLanguage, setMessagesLanguage] = useState<string>();
   const [messagesError, setMessagesError] = useState(false);
-  const [messagesLoading, setMessagesLoading] = useState(true);
 
   useEffect(() => {
     const defaultLanguage = definition.defaultLanguage || defaultLocale;
@@ -112,11 +111,6 @@ export function AppMessagesProvider({ children }: IntlMessagesProviderProps): VN
       .catch(() => {
         if (active) {
           setMessagesError(true);
-        }
-      })
-      .finally(() => {
-        if (active) {
-          setMessagesLoading(false);
         }
       });
     return () => {
@@ -167,16 +161,16 @@ export function AppMessagesProvider({ children }: IntlMessagesProviderProps): VN
 
   const intlMessages = useMemo(() => ({ ...messages?.core, ...messages?.app }), [messages]);
 
-  if (messagesLoading) {
-    return <Loader />;
-  }
-
   if (messagesError) {
     return (
       <Content>
         <Message color="danger">There was a problem loading the app.</Message>
       </Content>
     );
+  }
+
+  if (!messages) {
+    return <Loader />;
   }
 
   return (

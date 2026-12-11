@@ -218,10 +218,15 @@ export async function appsTokenHandler(ctx: Context): Promise<void> {
           username,
         } = checkTokenRequestParameters(query, ['client_id', 'username', 'password', 'scope']);
         const appId = Number(clientId.replace('app:', ''));
-        const app = await App.findByPk(appId, { attributes: ['demoMode', 'id', 'totp'] });
+        const app = await App.findByPk(appId, {
+          attributes: ['demoMode', 'id', 'showAppsembleLogin', 'totp'],
+        });
         // Never fall back to a permissive TOTP setting for an app which doesn’t exist.
         if (!app) {
           throw new GrantError('invalid_client');
+        }
+        if (!app.showAppsembleLogin) {
+          throw new GrantError('unauthorized_client', 403);
         }
         const { AppMember } = await getAppDB(appId);
         const appMember = await AppMember.findOne({
