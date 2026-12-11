@@ -1,4 +1,6 @@
 import { createRequire } from 'node:module';
+import { dirname } from 'node:path';
+import { pathToFileURL } from 'node:url';
 
 import {
   baseTheme,
@@ -8,32 +10,16 @@ import {
 } from '@appsemble/lang-sdk';
 import { bulmaVersion, logger, type Options } from '@appsemble/node-utils';
 import { type Context, type Middleware } from 'koa';
-import { renderSync } from 'sass';
+import { compileString } from 'sass';
 import stripBom from 'strip-bom';
+
+import { createVariablesCss, processStyle } from '../../../themeStyle.js';
 
 const require = createRequire(import.meta.url);
 
-const bulmaPath = require.resolve('bulma/bulma.sass').replaceAll('\\', '/');
-const functionPath = require.resolve('bulma/sass/utilities/functions.sass').replaceAll('\\', '/');
-// Sass inlines a CSS file when it is imported without its extension.
-const formControlsPath = require
-  .resolve('@appsemble/utils/form-controls.css')
-  .replaceAll('\\', '/')
-  .replace(/\.css$/, '');
-
-interface QueryParamTheme extends Omit<Partial<ThemeType>, 'displayFont' | 'font' | 'variables'> {
-  fontFamily?: string;
-  fontSource?: string;
-  displayFontFamily?: string;
-  displayFontSource?: string;
-}
-
-function createGoogleFontsImport(family: string): string {
-  const url = new URL('https://fonts.googleapis.com/css');
-  url.searchParams.set('display', 'swap');
-  url.searchParams.set('family', family);
-  return `@import url(${url});`;
-}
+// The theme stylesheet imports Bulma from here.
+const bulmaLoadPath = dirname(dirname(require.resolve('bulma/bulma.sass')));
+const themeURL = pathToFileURL(require.resolve('@appsemble/utils/theme.scss'));
 
 function getQueryParameter<T>(value: T | T[]): T {
   return Array.isArray(value) ? value[0] : value;
@@ -76,69 +62,6 @@ function parseVariables(raw: string | undefined): string | null {
     return null;
   }
   return JSON.stringify(parsed, Object.keys(parsed).sort());
-}
-
-/**
- * Process SASS styles based on given parameters.
- *
- * @param theme The theme object to turn into a SASS file.
- * @returns SASS string containing the base Appsemble style augmented by user parameters.
- */
-function processStyle(theme: QueryParamTheme): string {
-  const fontSource = theme.fontSource || baseTheme.font.source;
-  const fontFamily = theme.fontFamily || baseTheme.font.family;
-  const displayFontFamily = theme.displayFontFamily || fontFamily;
-  const displayFontSource = theme.displayFontSource || baseTheme.font.source;
-  const googleFontFamilies = new Set<string>();
-  if (fontSource === 'google') {
-    googleFontFamilies.add(fontFamily);
-  }
-  if (theme.displayFontFamily && displayFontSource === 'google') {
-    googleFontFamilies.add(theme.displayFontFamily);
-  }
-  const googleFontsImports = [...googleFontFamilies].map(createGoogleFontsImport).join('\n    ');
-
-  return `
-    @charset "utf-8";
-    ${googleFontsImports}
-    $family-sans-serif: '${fontFamily}', sans-serif !default;
-    $primary: ${theme.primaryColor || baseTheme.primaryColor};
-    $link: ${theme.linkColor || baseTheme.linkColor};
-    $info: ${theme.infoColor || baseTheme.infoColor};
-    $success: ${theme.successColor || baseTheme.successColor};
-    $warning: ${theme.warningColor || baseTheme.warningColor};
-    $danger: ${theme.dangerColor || baseTheme.dangerColor};
-    $themeColor: ${theme.themeColor || baseTheme.themeColor};
-    $splashColor: ${theme.splashColor || baseTheme.splashColor};
-
-    @import "${functionPath}";
-    $themeColor-invert: findColorInvert($themeColor);
-    $splashColor-invert: findColorInvert($splashColor);
-
-    @import "${bulmaPath}";
-    @import "${formControlsPath}";
-    // Syntax: https://sass-lang.com/documentation/breaking-changes/css-vars
-    :root,
-    :host {
-      --primary-color: #{$primary};
-      --link-color: #{$link};
-      --success-color: #{$success};
-      --info-color: #{$info};
-      --warning-color: #{$warning};
-      --danger-color: #{$danger};
-      --theme-color: #{$themeColor};
-      --splash-color: #{$splashColor};
-      --primary-color-invert: #{$primary-invert};
-      --link-color-invert: #{$link-invert};
-      --success-color-invert: #{$success-invert};
-      --info-color-invert: #{$info-invert};
-      --warning-color-invert: #{$warning-invert};
-      --danger-color-invert: #{$danger-invert};
-      --theme-color-invert: #{$themeColor-invert};
-      --splash-color-invert: #{$splashColor-invert};
-      --font-family: '${fontFamily}', sans-serif;
-      --font-family-display: '${displayFontFamily}', sans-serif;
-    }`;
 }
 
 export function createBulmaHandler({ createTheme, getTheme }: Options): Middleware {
@@ -187,28 +110,22 @@ export function createBulmaHandler({ createTheme, getTheme }: Options): Middlewa
 
     if (!css) {
       css = stripBom(
-        String(
-          renderSync({
-            data: processStyle(theme),
-            outputStyle: 'compressed',
-            logger: {
-              debug(message) {
-                logger.silly(message);
-              },
-              warn(message, { deprecation }) {
-                if (!deprecation) {
-                  logger.verbose(message);
-                }
-              },
+        compileString(`${processStyle(theme)}@import "${themeURL}";`, {
+          loadPaths: [bulmaLoadPath],
+          style: 'compressed',
+          logger: {
+            debug(message) {
+              logger.silly(message);
             },
-          }).css,
-        ),
+            warn(message, { deprecation }) {
+              if (!deprecation) {
+                logger.verbose(message);
+              }
+            },
+          },
+        }).css,
       );
-      const variableEntries = Object.entries(JSON.parse(variables) as Record<string, string>);
-      if (variableEntries.length) {
-        // Emitted after the SASS compile, so values are never parsed as SASS.
-        css += `:root{${variableEntries.map(([name, value]) => `--${name}:${value}`).join(';')}}`;
-      }
+      css += createVariablesCss(JSON.parse(variables));
     }
 
     ctx.body = css;

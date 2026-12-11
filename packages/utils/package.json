@@ -26,12 +26,14 @@
       "ts-source": "./index.ts",
       "default": "./index.js"
     },
-    "./form-controls.css": "./form-controls.css"
+    "./form-controls.css": "./form-controls.css",
+    "./theme.scss": "./theme.scss"
   },
   "files": [
     "**/*.d.ts",
     "**/*.js",
     "form-controls.css",
+    "theme.scss",
     "!**/*.test.js",
     "!**/*.test.d.ts",
     "!*.config.js"

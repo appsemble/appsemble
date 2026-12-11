@@ -148,8 +148,8 @@ describe('bulmaHandler', () => {
   it('should expose the body font as both font custom properties by default', async () => {
     const response = await request.get(bulmaUrl);
     expect(response.status).toBe(200);
-    expect(response.data).toContain("--font-family: 'Open Sans', sans-serif");
-    expect(response.data).toContain("--font-family-display: 'Open Sans', sans-serif");
+    expect(response.data).toContain('--font-family: "Open Sans", sans-serif');
+    expect(response.data).toContain('--font-family-display: "Open Sans", sans-serif');
   });
 
   it('should import and expose a google display font', async () => {
@@ -160,8 +160,8 @@ describe('bulmaHandler', () => {
     expect(response.data).toContain(
       '@import"https://fonts.googleapis.com/css?display=swap&family=Baloo+2"',
     );
-    expect(response.data).toContain("--font-family: 'Open Sans', sans-serif");
-    expect(response.data).toContain("--font-family-display: 'Baloo 2', sans-serif");
+    expect(response.data).toContain('--font-family: "Open Sans", sans-serif');
+    expect(response.data).toContain('--font-family-display: "Baloo 2", sans-serif');
 
     const theme = await vi.waitFor(async () => {
       const persisted = await Theme.findOne();
@@ -210,6 +210,6 @@ describe('bulmaHandler', () => {
     );
     expect(response.status).toBe(200);
     expect(response.data).not.toContain('family=Comic+Sans');
-    expect(response.data).toContain("--font-family-display: 'Comic Sans', sans-serif");
+    expect(response.data).toContain('--font-family-display: "Comic Sans", sans-serif');
   });
 });
