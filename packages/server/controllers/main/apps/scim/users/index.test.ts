@@ -140,4 +140,39 @@ describe('scim users', () => {
     });
     expect(groupMembers).toMatchObject([{ Group: { name: newManager.id }, role: 'member' }]);
   });
+
+  it('should keep a user in the group of their manager when the manager is set again', async () => {
+    const { AppMember, Group, GroupMember } = await getAppDB(app.id);
+    const member = await AppMember.create({ email: 'user1@example.com', role: 'User' });
+    const manager = await AppMember.create({ email: 'user2@example.com', role: 'User' });
+    await setManager(member.id, manager.id);
+
+    await setManager(member.id, manager.id);
+
+    const groupMembers = await GroupMember.findAll({
+      where: { AppMemberId: member.id },
+      include: [Group],
+    });
+    expect(groupMembers).toMatchObject([{ Group: { name: manager.id }, role: 'member' }]);
+  });
+
+  it('should keep the team of a manager whose manager changes', async () => {
+    const { AppMember, Group, GroupMember } = await getAppDB(app.id);
+    const member = await AppMember.create({ email: 'user1@example.com', role: 'User' });
+    const report = await AppMember.create({ email: 'user2@example.com', role: 'User' });
+    const manager = await AppMember.create({ email: 'user3@example.com', role: 'User' });
+    await setManager(report.id, member.id);
+
+    await setManager(member.id, manager.id);
+
+    const groupMembers = await GroupMember.findAll({
+      where: { AppMemberId: member.id },
+      include: [Group],
+      order: [['role', 'ASC']],
+    });
+    expect(groupMembers).toMatchObject([
+      { Group: { name: member.id }, role: 'manager' },
+      { Group: { name: manager.id }, role: 'member' },
+    ]);
+  });
 });

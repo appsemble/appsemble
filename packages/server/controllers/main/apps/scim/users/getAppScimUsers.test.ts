@@ -227,6 +227,32 @@ describe('getAppScimUsers', () => {
     expect(response.data).toMatchObject({ Resources: [], totalResults: 0 });
   });
 
+  it('should return the users of a manager without the manager', async () => {
+    const { AppMember, Group, GroupMember } = await getAppDB(app.id);
+    const manager = await AppMember.create({ email: 'krabs@krustykrab.example', role: 'User' });
+    const member = await AppMember.create({ email: 'spongebob@krustykrab.example', role: 'User' });
+    const group = await Group.create({ name: manager.id });
+    await GroupMember.create({ GroupId: group.id, AppMemberId: manager.id, role: 'manager' });
+    await GroupMember.create({ GroupId: group.id, AppMemberId: member.id, role: 'member' });
+
+    const response = await request.get(`/api/apps/${app.id}/scim/Users`, {
+      params: { filter: `manager eq "${manager.id}"` },
+    });
+
+    expect(response.status).toBe(200);
+    expect(response.data).toMatchObject({ Resources: [{ id: member.id }], totalResults: 1 });
+  });
+
+  // App member IDs are UUIDs.
+  it('should return empty resources for an id that is not a UUID', async () => {
+    const response = await request.get(`/api/apps/${app.id}/scim/Users`, {
+      params: { filter: 'id eq "spgb"' },
+    });
+
+    expect(response.status).toBe(200);
+    expect(response.data).toMatchObject({ Resources: [], totalResults: 0 });
+  });
+
   it('should count a user in several groups once', async () => {
     const { AppMember, Group, GroupMember } = await getAppDB(app.id);
     const manager = await AppMember.create({ email: 'krabs@krustykrab.example', role: 'User' });
