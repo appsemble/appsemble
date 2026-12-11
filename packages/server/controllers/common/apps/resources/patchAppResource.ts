@@ -1,12 +1,10 @@
 import {
   assertKoaCondition,
-  type AssetOwner,
   deleteAppAssetObjects,
   getCompressedFileMeta,
   getDereferencedAssetIds,
   getResourceDefinition,
   getSingleGroupId,
-  logger,
   processResourceBody,
   setResourceEtagHeader,
   uploadAssets,
@@ -19,21 +17,6 @@ import { App, getAppDB } from '../../../../models/index.js';
 import { getAppResources, getCurrentAppMember } from '../../../../options/index.js';
 import { checkAppPermissions } from '../../../../utils/authorization.js';
 import { lockResourceWithIfMatch } from '../../../../utils/optimisticResourceLock.js';
-
-export async function deleteAppAssets(app: AssetOwner, assetIds: string[]): Promise<void> {
-  await deleteAppAssetObjects(app, assetIds);
-}
-
-export async function deleteAppAssetsWithLogging(
-  app: AssetOwner,
-  assetIds: string[],
-): Promise<void> {
-  try {
-    await deleteAppAssets(app, assetIds);
-  } catch (error) {
-    logger.error(error);
-  }
-}
 
 export async function patchAppResource(ctx: Context): Promise<void> {
   const {
@@ -173,9 +156,6 @@ export async function patchAppResource(ctx: Context): Promise<void> {
         );
         if (dereferencedAssetIds.length) {
           promises.push(Asset.destroy({ where: { id: dereferencedAssetIds }, transaction }));
-          transaction.afterCommit(async () => {
-            await deleteAppAssetsWithLogging(app, dereferencedAssetIds);
-          });
         }
       }
 
@@ -194,7 +174,7 @@ export async function patchAppResource(ctx: Context): Promise<void> {
     });
   } catch (error) {
     if (uploadedAssetIds.length) {
-      await deleteAppAssets(app, uploadedAssetIds);
+      await deleteAppAssetObjects(app, uploadedAssetIds);
     }
     throw error;
   }

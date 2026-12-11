@@ -859,6 +859,29 @@ describe('reseedDemoApp', () => {
     ]);
   });
 
+  it('should hard-delete soft-deleted ephemeral assets with their files', async () => {
+    vi.useRealTimers();
+    authorizeStudio();
+    const { id: appId } = await App.create({
+      demoMode: true,
+      definition: { name: 'Test App', defaultPage: 'Test Page' },
+      vapidPublicKey: 'a',
+      vapidPrivateKey: 'b',
+      OrganizationId: organization.id,
+    });
+    const { Asset } = await getAppDB(appId);
+    const asset = await Asset.create({ ephemeral: true });
+    await Asset.destroy({ where: { id: asset.id } });
+    const { bucket, key } = getAppAssetLocation({ id: appId }, asset.id);
+    await uploadS3File(bucket, key, createFixtureStream('standing.png'));
+
+    const response = await request.post(`/api/apps/${appId}/reseed`);
+
+    expect(response.status).toBe(200);
+    expect(await Asset.count({ paranoid: false })).toBe(0);
+    await expect(getS3FileBuffer(bucket, key)).rejects.toThrow('The specified key does not exist.');
+  });
+
   it('should not leave a stream open if reading the asset stats fails', async () => {
     vi.useRealTimers();
     authorizeStudio();

@@ -44,6 +44,17 @@ const referenceAction: OpenAPIV3.NonArraySchemaObject = {
   },
 };
 
+const duration: OpenAPIV3.NonArraySchemaObject = {
+  type: 'string',
+  description: `A time string representing how long after its creation a resource expires.
+
+Example: 1d 8h 30m
+`,
+  pattern:
+    /^(\d+(y|yr|years))?\s*(\d+months)?\s*(\d+(w|wk|weeks))?\s*(\d+(d|days))?\s*(\d+(h|hr|hours))?\s*(\d+(m|min|minutes))?\s*(\d+(s|sec|seconds))?$/
+      .source,
+};
+
 export const ResourceDefinition: OpenAPIV3.NonArraySchemaObject = {
   type: 'object',
   additionalProperties: false,
@@ -51,14 +62,38 @@ export const ResourceDefinition: OpenAPIV3.NonArraySchemaObject = {
   required: ['schema'],
   properties: {
     expires: {
-      type: 'string',
-      description: `A time string representing when a resource should expire.
+      description: `When a resource expires.
 
-Example: 1d 8h 30m
+A time string, such as \`1d 8h 30m\`, counts from the moment the resource is created. An object
+with \`after\` and \`from\` counts from a date property of the resource instead.
 `,
-      pattern:
-        /^(\d+(y|yr|years))?\s*(\d+months)?\s*(\d+(w|wk|weeks))?\s*(\d+(d|days))?\s*(\d+(h|hr|hours))?\s*(\d+(m|min|minutes))?\s*(\d+(s|sec|seconds))?$/
-          .source,
+      oneOf: [
+        duration,
+        {
+          type: 'object',
+          additionalProperties: false,
+          required: ['after', 'from'],
+          properties: {
+            after: {
+              ...duration,
+              description: `A time string representing how long after the date in \`from\` a resource
+expires.
+
+Example: 30d
+`,
+            },
+            from: {
+              type: 'string',
+              description: `The name of the property to count the expiry from.
+
+The property must be a string with format \`date\` or \`date-time\`. A date counts from its start in
+UTC. A resource without a value for the property does not expire. The expiry is computed again
+whenever the property is written. An \`$expires\` in a request does not change it.
+`,
+            },
+          },
+        },
+      ],
     },
     clonable: {
       type: 'boolean',

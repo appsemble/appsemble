@@ -14,7 +14,7 @@ import {
 } from '@appsemble/node-utils';
 import { type Context } from 'koa';
 import { extension } from 'mime-types';
-import { Op, UniqueConstraintError } from 'sequelize';
+import { ForeignKeyConstraintError, Op, UniqueConstraintError } from 'sequelize';
 import sharp from 'sharp';
 
 import { App, getAppDB } from '../../../../models/index.js';
@@ -229,6 +229,7 @@ export async function getAppAssetById(ctx: Context): Promise<void> {
       const newAsset = await Asset.create({
         name: derivedAssetName,
         mime: derivedMime,
+        SourceAssetId: sourceAsset.id,
         sha256: createHash('sha256').update(derivedImage).digest('hex'),
         ...(app.demoMode ? { seed: false, ephemeral: true } : {}),
       });
@@ -236,9 +237,10 @@ export async function getAppAssetById(ctx: Context): Promise<void> {
       const derived = getAppAssetLocation(app, newAsset.id);
       await uploadS3File(derived.bucket, derived.key, derivedImage);
     } catch (error) {
-      // A concurrent request already cached this derived asset. The name is deterministic, so a
-      // unique-constraint clash just means the other request won the race; serve our in-memory copy.
-      if (!(error instanceof UniqueConstraintError)) {
+      // A concurrent request already cached this derived asset, or the source asset was
+      // hard-deleted meanwhile. The name is deterministic, so a unique-constraint clash just means
+      // the other request won the race; either way, serve our in-memory copy.
+      if (!(error instanceof UniqueConstraintError || error instanceof ForeignKeyConstraintError)) {
         throw error;
       }
     }

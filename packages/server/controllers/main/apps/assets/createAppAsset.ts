@@ -5,6 +5,7 @@ import {
   deleteAppAssetObjects,
   getCompressedFileMeta,
   hashFile,
+  logger,
   throwKoaError,
   uploadAssets,
   validateUploadedFile,
@@ -116,7 +117,7 @@ export async function createAppAsset(ctx: Context): Promise<void> {
     await deleteAppAssetObjects(
       app,
       assetsToUpload.map(({ id }) => id),
-    );
+    ).catch(logger.error);
     if (error instanceof UniqueConstraintError) {
       throwKoaError(ctx, 409, `An asset named ${name} already exists`);
     }
