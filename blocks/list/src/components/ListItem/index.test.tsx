@@ -120,6 +120,7 @@ it('should trigger onClick when the image is clicked and openPreview is false', 
       item: {
         content: {
           image: {
+            alt: 'Tux',
             file: 'https://example.com/x.png',
             openPreview: false,
           },
@@ -135,13 +136,11 @@ it('should trigger onClick when the image is clicked and openPreview is false', 
   await withVisibleImages(async () => {
     render(
       <Context.Provider value={props}>
-        <ListItem dataTestId="list-item-open-preview" index={0} item={{ id: 1 }} />
+        <ListItem index={0} item={{ id: 1 }} />
       </Context.Provider>,
     );
 
-    const listItem = screen.getByTestId('list-item-open-preview');
-    const image = listItem.getElementsByTagName('figure')[0].getElementsByTagName('button')[0];
-    await userEvent.click(image);
+    await userEvent.click(screen.getByRole('img', { name: 'Tux' }));
   });
 
   expect(onClickMock.mock.calls).toHaveLength(1);

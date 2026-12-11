@@ -306,8 +306,9 @@ export function FileEntry({
 
   const previewAvailable = ['image', 'video'].includes(fileType ?? '');
 
-  // Only the file input needs the label: around the buttons of a file it names the preview button
-  // after the remove button.
+  // Only the file input needs the label and the pointer cursor of `file-label`, so a selected file
+  // gets the layout of `file-label` from helper classes. Around the buttons of a file the label
+  // would name the preview button after the remove button.
   const FileLabel = url ? 'div' : 'label';
 
   const displayFileEntryPlaceholder = (
@@ -367,7 +368,7 @@ export function FileEntry({
           ) : null}
         </Modal>
       ) : null}
-      <FileLabel className="file-label">
+      <FileLabel className={url ? 'is-flex is-relative is-clipped' : 'file-label'}>
         {!value || !url ? (
           <input
             {...aria}
