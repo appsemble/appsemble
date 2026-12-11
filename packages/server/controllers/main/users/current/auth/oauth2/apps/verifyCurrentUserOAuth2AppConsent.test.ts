@@ -284,7 +284,7 @@ describe('verifyCurrentUserOAuth2AppConsent', () => {
     const { AppMember } = await getAppDB(app.id);
     await AppMember.create({
       userId: user.id,
-      email: user.primaryEmail,
+      email: 'member@app.example',
       consent: new Date(),
       role: 'User',
     });
