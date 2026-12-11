@@ -19,7 +19,7 @@ export function createGetAppResourceByIdController(options: Options): Middleware
       user: authSubject,
     } = ctx;
 
-    const { checkAppPermissions, getApp, getAppResource } = options;
+    const { checkAppPermissions, getApp, getAppResource, parseQuery } = options;
 
     const app = await getApp({
       context: ctx,
@@ -28,14 +28,16 @@ export function createGetAppResourceByIdController(options: Options): Middleware
 
     assertKoaCondition(app != null, ctx, 404, 'App not found');
 
-    const findOptions: FindOptions = {
-      where: {
-        id: resourceId,
-        type: resourceType,
-        GroupId: getGroupIdWhere(selectedGroupId),
-        expires: { or: [{ gt: new Date() }, null] },
-        ...(app.demoMode ? { seed: false, ephemeral: true } : {}),
-      },
+    const resourceDefinition = view
+      ? getResourceDefinition(app.definition, resourceType, ctx, view)
+      : undefined;
+
+    const where: FindOptions['where'] = {
+      id: resourceId,
+      type: resourceType,
+      GroupId: getGroupIdWhere(selectedGroupId),
+      expires: { or: [{ gt: new Date() }, null] },
+      ...(app.demoMode ? { seed: false, ephemeral: true } : {}),
     };
 
     const resource = await getAppResource({
@@ -43,7 +45,7 @@ export function createGetAppResourceByIdController(options: Options): Middleware
       id: resourceId,
       type: resourceType,
       context: ctx,
-      findOptions,
+      findOptions: { where },
     });
 
     assertKoaCondition(resource != null, ctx, 404, 'Resource not found');
@@ -64,6 +66,24 @@ export function createGetAppResourceByIdController(options: Options): Middleware
     });
 
     if (view) {
+      // The filter of the view applies after the permission check, so a caller without the
+      // permission cannot tell which resources match it.
+      const viewFilter = parseQuery({
+        resourceDefinition: resourceDefinition!,
+        tableName: 'Resource',
+        view,
+      }).where;
+      if (viewFilter) {
+        const resourceInView = await getAppResource({
+          app,
+          id: resourceId,
+          type: resourceType,
+          context: ctx,
+          findOptions: { where: { and: [viewFilter, where] } },
+        });
+        assertKoaCondition(resourceInView != null, ctx, 404, 'Resource not found');
+      }
+
       const context = await getRemapperContext(
         app,
         app.definition.defaultLanguage || defaultLocale,
@@ -71,13 +91,11 @@ export function createGetAppResourceByIdController(options: Options): Middleware
         ctx,
       );
 
-      const resourceDefinition = getResourceDefinition(app.definition, resourceType, ctx, view);
-
       // No ETag for view responses: the response body is a remapped projection
       // that does not uniquely identify the raw resource representation, so a
       // shared ETag across views would violate RFC 7232's representation-
       // identity requirement and confuse conditional GETs/caches.
-      ctx.body = remap(resourceDefinition.views?.[view].remap ?? null, resource, context);
+      ctx.body = remap(resourceDefinition!.views?.[view].remap ?? null, resource, context);
       return;
     }
 

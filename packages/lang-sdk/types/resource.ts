@@ -182,6 +182,11 @@ export interface ResourceView {
    * The remappers used to transform the output.
    */
   remap: Remapper;
+
+  /**
+   * An OData filter that every resource returned through the view matches.
+   */
+  filter?: string;
 }
 
 export interface NotificationDefinition {

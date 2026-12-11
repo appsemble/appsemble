@@ -270,6 +270,56 @@ describe('resource', () => {
       ]);
     });
 
+    it('should only return resources that match the filter of the view', async () => {
+      const action: ActionDefinition = {
+        type: 'resource.query',
+        resource: 'person',
+        view: 'fullName',
+      };
+      const app = await exampleApp('testorg', action);
+      const { definition } = app;
+      await app.update({
+        definition: {
+          ...definition,
+          resources: {
+            ...definition.resources,
+            person: {
+              ...definition.resources!.person,
+              views: {
+                fullName: {
+                  ...definition.resources!.person.views!.fullName,
+                  filter: "lastName ne 'Star'",
+                },
+              },
+            },
+          },
+        },
+      });
+
+      const { Resource } = await getAppDB(app.id);
+      await Resource.create({
+        type: 'person',
+        data: { firstName: 'Spongebob', lastName: 'Squarepants' },
+      });
+      await Resource.create({
+        type: 'person',
+        data: { firstName: 'Patrick', lastName: 'Star' },
+      });
+
+      // @ts-expect-error 2345 argument of type is not assignable to parameter of type
+      // (strictNullChecks) - Severe
+      const result = await handleAction(query, {
+        app,
+        action,
+        mailer,
+        data: {},
+        options,
+        context: {} as any,
+      });
+
+      expect(result).toStrictEqual([{ fullName: 'Spongebob Squarepants' }]);
+    });
+
     it('should support $top and $skip from the query remapper', async () => {
       const action: ActionDefinition = {
         type: 'resource.query',
@@ -377,6 +427,49 @@ describe('resource', () => {
       expect(result).toStrictEqual({
         fullName: 'Spongebob Squarepants',
       });
+    });
+
+    it('should only return resources that match the filter of the view', async () => {
+      const action: ActionDefinition = {
+        type: 'resource.get',
+        resource: 'person',
+        view: 'fullName',
+      };
+      const app = await exampleApp('testorg', action);
+      const { definition } = app;
+      await app.update({
+        definition: {
+          ...definition,
+          resources: {
+            ...definition.resources,
+            person: {
+              ...definition.resources!.person,
+              views: {
+                fullName: {
+                  ...definition.resources!.person.views!.fullName,
+                  filter: "lastName ne 'Star'",
+                },
+              },
+            },
+          },
+        },
+      });
+
+      const { Resource } = await getAppDB(app.id);
+      await Resource.create({
+        type: 'person',
+        data: { firstName: 'Spongebob', lastName: 'Squarepants' },
+      });
+      await Resource.create({
+        type: 'person',
+        data: { firstName: 'Patrick', lastName: 'Star' },
+      });
+
+      await expect(
+        // @ts-expect-error 2345 argument of type is not assignable to parameter of type
+        // (strictNullChecks) - Severe
+        handleAction(get, { app, action, mailer, data: { id: 2 }, options, context: {} as any }),
+      ).rejects.toThrow('Resource not found');
     });
 
     it('should not be able to get a resource when missing an id', async () => {
