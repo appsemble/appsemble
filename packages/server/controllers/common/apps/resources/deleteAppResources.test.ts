@@ -1,4 +1,5 @@
 import { PredefinedAppRole } from '@appsemble/lang-sdk';
+import { getAppAssetLocation, getS3FileBuffer, uploadS3File } from '@appsemble/node-utils';
 import { PredefinedOrganizationRole } from '@appsemble/types';
 import { request, setTestApp } from 'axios-test-instance';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -218,6 +219,34 @@ describe('deleteAppResources', () => {
         deleted: expect.any(Date),
       },
     ]);
+  });
+
+  it('should delete the asset files of deleted ephemeral resources in demo apps', async () => {
+    vi.useRealTimers();
+    await app.update({ demoMode: true });
+    const { Asset, Resource } = await getAppDB(app.id);
+    const resource = await Resource.create({
+      type: 'testResource',
+      data: { foo: 'I am Foo.' },
+      ephemeral: true,
+    });
+    const asset = await Asset.create({
+      mime: 'image/png',
+      ephemeral: true,
+      ResourceId: resource.id,
+      ResourceType: resource.type,
+    });
+    const { bucket, key } = getAppAssetLocation(app, asset.id);
+    await uploadS3File(bucket, key, Buffer.from('asset'));
+
+    authorizeStudio();
+    const response = await request.delete(`/api/apps/${app.id}/resources/testResource`, {
+      data: [resource.id],
+    });
+
+    expect(response).toMatchInlineSnapshot('HTTP/1.1 204 No Content');
+    expect(await Asset.count({ paranoid: false })).toBe(0);
+    await expect(getS3FileBuffer(bucket, key)).rejects.toMatchObject({ name: 'NoSuchKey' });
   });
 
   it('should delete large number of resources', async () => {

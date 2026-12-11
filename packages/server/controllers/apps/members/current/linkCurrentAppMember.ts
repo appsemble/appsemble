@@ -30,15 +30,17 @@ export async function linkCurrentAppMember(ctx: Context): Promise<void> {
     );
   }
 
+  const member = await AppMember.findByPk(AppMemberId, { attributes: ['email'] });
+  // Only a pending login with the member's own email address can be linked.
+  const ownEmail = member?.email === email;
+
   const [type, secretId] = secret.split(':');
   switch (type) {
     case 'oauth2': {
       if (secretId === 'inherited') {
         const provider = await resolveInheritedAppSetting('login', appId);
-        const member = await AppMember.findByPk(AppMemberId, { attributes: ['email'] });
-        // Only a pending identity with the member's own email address can be linked.
         const identity =
-          provider && member?.email === email
+          provider && ownEmail
             ? await AppOAuth2Identity.findOne({
                 where: {
                   issuer: provider.value.issuer,
@@ -54,35 +56,42 @@ export async function linkCurrentAppMember(ctx: Context): Promise<void> {
         await identity.update({ AppMemberId });
         break;
       }
-      const authorization = await AppOAuth2Authorization.findOne({
-        where: { sub: externalId, AppOAuth2SecretId: secretId, email },
-        attributes: ['sub', 'AppOAuth2SecretId', 'emailVerified'],
-      });
+      const authorization = ownEmail
+        ? await AppOAuth2Authorization.findOne({
+            where: { sub: externalId, AppOAuth2SecretId: secretId, email, AppMemberId: null },
+            attributes: ['sub', 'AppOAuth2SecretId', 'emailVerified'],
+          })
+        : null;
       assertNotNull(authorization, 'OAuth2 authorization');
       assert(authorization.emailVerified);
-      authorization.update({ AppMemberId });
+      await authorization.update({ AppMemberId });
       break;
     }
     case 'saml': {
-      const authorization = await AppSamlAuthorization.findOne({
-        where: { nameId: externalId, AppSamlSecretId: secretId, email },
-        attributes: ['nameId', 'AppSamlSecretId', 'emailVerified'],
-      });
+      const authorization = ownEmail
+        ? await AppSamlAuthorization.findOne({
+            where: { nameId: externalId, AppSamlSecretId: secretId, email, AppMemberId: null },
+            attributes: ['nameId', 'AppSamlSecretId', 'emailVerified'],
+          })
+        : null;
       assertNotNull(authorization, 'SAML authorization');
       assert(authorization.emailVerified);
-      authorization.update({ AppMemberId });
+      await authorization.update({ AppMemberId });
       break;
     }
     case 'user': {
-      const user = await User.findByPk(externalId, {
-        include: {
-          model: EmailAuthorization,
-          where: { email, verified: true },
-          required: true,
-          limit: 1,
-        },
-        attributes: ['id'],
-      });
+      const user =
+        ownEmail && !(await AppMember.count({ where: { userId: externalId } }))
+          ? await User.findByPk(externalId, {
+              include: {
+                model: EmailAuthorization,
+                where: { email, verified: true },
+                required: true,
+                limit: 1,
+              },
+              attributes: ['id'],
+            })
+          : null;
       assertNotNull(user, 'User');
       assert(user.EmailAuthorizations[0].verified);
       await AppMember.update({ userId: externalId }, { where: { id: AppMemberId } });

@@ -30,6 +30,7 @@ import {
 import { setArgv } from '../../../../utils/argv.js';
 import { createServer } from '../../../../utils/createServer.js';
 import { authorizeStudio, createTestUser } from '../../../../utils/test/authorization.js';
+import { refuseS3Deletions } from '../../../../utils/test/s3.js';
 
 let organization: Organization;
 let user: User;
@@ -143,6 +144,20 @@ describe('createAppAsset', () => {
         "statusCode": 409,
       }
     `);
+  });
+
+  it('should not allow using conflicting names even if the store refuses to delete the upload', async () => {
+    const { Asset } = await getAppDB(app.id);
+    await Asset.create({ data: Buffer.alloc(0), name: 'conflict' });
+    refuseS3Deletions();
+
+    authorizeStudio();
+    const response = await request.post(
+      `/api/apps/${app.id}/assets`,
+      createFormData({ file: Buffer.alloc(0), name: 'conflict' }),
+    );
+
+    expect(response.status).toBe(409);
   });
 
   it('should not allow if user has insufficient permissions', async () => {

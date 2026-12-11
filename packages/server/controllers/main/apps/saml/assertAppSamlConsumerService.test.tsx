@@ -1,4 +1,5 @@
 import { readFixture } from '@appsemble/node-utils';
+import { type AxiosResponse } from 'axios';
 import { request, setTestApp } from 'axios-test-instance';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { SignedXml } from 'xml-crypto';
@@ -454,6 +455,69 @@ describe('assertAppSamlConsumerService', () => {
 
     await member?.reload();
     expect(member?.roles).toStrictEqual([]);
+  });
+
+  /**
+   * Post a SAML response for `saml-user` to an invite-only app.
+   *
+   * @returns The response of the assertion consumer service.
+   */
+  async function loginToInviteOnlyApp(): Promise<AxiosResponse> {
+    const { SamlLoginRequest } = await getAppDB(app.id);
+    const loginId = 'id57748888-5253-48bf-8cf5-b65f793b7643';
+    await app.update({
+      definition: {
+        security: { default: { role: 'Test', policy: 'invite' }, roles: { Test: {} } },
+      },
+    });
+    await secret.update({ emailAttribute: 'email', entityId: '' });
+    vi.spyOn(SignedXml.prototype, 'checkSignature').mockReturnValue(true);
+    await SamlLoginRequest.create({
+      id: loginId,
+      AppSamlSecretId: secret.id,
+      redirectUri: 'http://test-app.testorganization.localhost',
+      scope: 'resources:manage',
+      state: 'invite-state',
+      timezone: 'Europe/Amsterdam',
+    });
+    return request.post(
+      `/api/apps/${app.id}/saml/${secret.id}/acs`,
+      new URLSearchParams({
+        SAMLResponse: createSamlResponse({
+          attributes: [{ name: 'email', values: ['saml@example.com'] }],
+          subject: { nameId: 'saml-user', loginId },
+        }),
+        RelayState: 'http://localhost',
+      }),
+    );
+  }
+
+  it('should log in a member of an invite-only app who logged in through SAML before', async () => {
+    const { AppMember, AppSamlAuthorization, OAuth2AuthorizationCode } = await getAppDB(app.id);
+    const member = await AppMember.create({ email: 'saml@example.com', role: 'Test' });
+    await AppSamlAuthorization.create({
+      nameId: 'saml-user',
+      email: 'saml@example.com',
+      emailVerified: false,
+      AppSamlSecretId: secret.id,
+      AppMemberId: member.id,
+    });
+
+    const response = await loginToInviteOnlyApp();
+
+    expect(response.status).toBe(302);
+    const code = new URL(response.headers.location).searchParams.get('code');
+    expect(await OAuth2AuthorizationCode.findOne({ where: { code } })).toMatchObject({
+      AppMemberId: member.id,
+    });
+  });
+
+  it('should refuse a new user of an invite-only app', async () => {
+    const response = await loginToInviteOnlyApp();
+
+    expect(response.status).toBe(401);
+    const { AppMember } = await getAppDB(app.id);
+    expect(await AppMember.count()).toBe(0);
   });
 
   it('should redirect mapped SAML login if no external group matches', async () => {

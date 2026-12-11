@@ -876,6 +876,25 @@ describe('getAppAssetById', () => {
     expect(cachedAssetsAfter[0].id).toBe(cachedAssets[0].id);
   });
 
+  it('should delete derived images with their source asset', async () => {
+    const { Asset } = await getAppDB(app.id);
+    const asset = await Asset.create({ mime: 'image/png' });
+    const image = await sharp({
+      create: { width: 100, height: 100, channels: 3, background: { r: 255, g: 0, b: 0 } },
+    })
+      .png()
+      .toBuffer();
+    const { bucket, key } = getAppAssetLocation({ id: app.id }, asset.id);
+    await uploadS3File(bucket, key, image);
+
+    await request.get(`/api/apps/${app.id}/assets/${asset.id}?width=10&height=10`);
+    expect(await Asset.count()).toBe(2);
+
+    await asset.destroy({ force: true });
+
+    expect(await Asset.count({ paranoid: false })).toBe(0);
+  });
+
   it('should regenerate resized assets when cached image is missing from s3', async () => {
     const { Asset } = await getAppDB(app.id);
     const asset = await Asset.create({

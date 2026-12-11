@@ -1,7 +1,7 @@
 apiVersion: v2
 name: appsemble
-version: 0.42.6
-appVersion: 0.42.6
+version: 0.42.7
+appVersion: 0.42.7
 kubeVersion: '>=1.21.0'
 type: application
 description: The open source low-code app building platform
@@ -33,107 +33,94 @@ dependencies:
 annotations:
   artifacthub.io/changes: >
     - kind: added
-      description: "App: Send large files to the resource API in resumable chunks."
+      description: "React-components: Add ariaLabel to Dropdown to name a toggle
+        button that shows no label."
     - kind: added
-      description: "Cli: Send assets larger than --chunk-size in resumable chunks."
-    - kind: added
-      description: "Server: Accept files in resumable chunks at /api/apps/{appId}/uploads."
-    - kind: added
-      description: "Server: Add the uploadChunkSize and uploadMaxSize Helm chart values."
-    - kind: added
-      description: "Server: Add the command configure-app-settings for the settings
-        which apps inherit."
-    - kind: added
-      description: "Server: Create the databases of new apps on the database server of
-        their organization or app."
-    - kind: added
-      description: "Server: Let apps inherit an OpenID Connect login provider from the
-        server or organization app settings."
-    - kind: added
-      description: "Server: Let the Helm chart lock the SMTP connection of apps at the
-        server or organization level."
-    - kind: added
-      description: "Server: Let the Helm chart lock the database server of new apps at
-        the server or organization level."
-    - kind: added
-      description: "Server: Let the Helm chart set and lock the Sentry DSN of apps at
-        the server and organization level."
-    - kind: added
-      description: "Server: Report errors of apps without a Sentry DSN to their
-        organization's, set in the Helm chart."
-    - kind: added
-      description: "Server: Send email of apps without their own SMTP server through
-        their organization's, set in the Helm chart."
-    - kind: added
-      description: "Studio: Show the SMTP server an app inherits and let app
-        developers return to it."
-    - kind: added
-      description: "Studio: Show the Sentry DSN an app inherits and let app developers
-        return to it."
-    - kind: added
-      description: "Studio: Show the database server of an app and where it comes from."
-    - kind: added
-      description: "Studio: Show the login provider an app inherits and edit the app's
-        role mappings for it."
-    - kind: added
-      description: "Studio: Upload large assets and resource files in resumable chunks."
-    - kind: changed
-      description: "Node-utils: Let the createSettings option return the Sentry DSN of
-        the settings, which getCsp receives."
-    - kind: changed
-      description: "Server: Stop reporting errors of apps without a Sentry DSN to the
-        Sentry DSN of the server itself."
+      description: "React-components: Add labelId to FormComponent to name a group of
+        controls after its label."
     - kind: removed
-      description: "Cli: Remove the --db-name, --db-host, --db-port, --db-user and
-        --db-password options of apps."
-    - kind: removed
-      description: "Server: Remove the database fields of apps from creating and
-        updating an app."
-    - kind: removed
-      description: "Utils: Remove unused seed query parameter from the app assets query."
+      description: "Server: Remove the bulk update of app resources, PUT
+        /api/apps/{appId}/resources/{type}."
     - kind: fixed
-      description: "App: Show a load error instead of crashing when the app messages
-        response is empty."
+      description: "Block(list): Name the buttons that move an item up or down."
     - kind: fixed
-      description: "Cli: Fail app publish and app update on a failed seed asset
-        upload, keeping the asset it replaces."
+      description: "App: Give the service worker error dialog a readable title."
     - kind: fixed
-      description: "Cli: Fail asset publish and other writes that a proxy answers with
-        a redirect."
+      description: "App: Keep the input of resource actions out of the URL."
     - kind: fixed
-      description: "Cli: Fix the app import command."
+      description: "App: Name the buttons that only show an icon for assistive technology."
     - kind: fixed
-      description: "Cli: Renew the access token before it expires, so commands that
-        take longer than an hour keep working."
+      description: "App: Translate the name of the menu button in the top navigation."
     - kind: fixed
-      description: "Node-utils: Update the image of existing companion containers when
-        their app definition changes."
+      description: "E2e: Fail the app and Studio login fixtures when the login fails."
     - kind: fixed
-      description: "Server: Fix app imports mixing up screenshots and leaving files behind."
+      description: "E2e: Support apps with a translated login route in the app login fixtures."
     - kind: fixed
-      description: "Server: Keep a sender name with a colon, quotes or parentheses
-        intact in emails."
+      description: "Preact-components: Hide icons from assistive technology so the
+        title names an icon-only button."
     - kind: fixed
-      description: "Server: Keep resource positions and ETags on app publish unless
-        their ordering changes."
+      description: "React-components: Hide icons from assistive technology so the
+        title names an icon-only button."
     - kind: fixed
-      description: "Server: Limit request body sizes and remove temporary upload files."
+      description: "Server: Allow app members with the invite permission to invite app
+        members from an app."
     - kind: fixed
-      description: "Server: Return 404 instead of 500 for resource and member requests
-        to a missing app."
+      description: "Server: Create many resources at once without a position lookup
+        per resource."
     - kind: fixed
-      description: "Studio: Store an empty app email name as empty, not as the text null."
+      description: "Server: Date older resource versions at the time they were
+        written, not the time they were replaced."
+    - kind: fixed
+      description: "Server: Delete the stored files of the assets of a group and of
+        its resources when the group is deleted."
+    - kind: fixed
+      description: "Server: Fix creating app members using SCIM."
+    - kind: fixed
+      description: "Server: Fix patching app members using SCIM."
+    - kind: fixed
+      description: "Server: Keep resources, their history and assets when deleting the
+        app member who wrote them."
+    - kind: fixed
+      description: "Server: Keep the SMTP user of the server out of the email settings
+        of apps in Studio and the API."
+    - kind: fixed
+      description: "Server: Let SCIM clients delete app members."
+    - kind: fixed
+      description: "Server: Log and report object storage errors of chunked uploads."
+    - kind: fixed
+      description: "Server: Name the app member who created a resource as the author
+        of its first version."
+    - kind: fixed
+      description: "Server: Protect demo seed resources from bulk deletes."
+    - kind: fixed
+      description: "Server: Report bearer tokens and filtering in the SCIM service
+        provider configuration."
+    - kind: fixed
+      description: "Server: Stop crediting the previous editor of a resource with
+        updates made from Studio, the CLI or a server-side action."
+    - kind: fixed
+      description: "Studio: Describe the star rating of apps and reviews in words for
+        assistive technology."
+    - kind: fixed
+      description: "Studio: Name the app screenshot buttons for screen readers in Chromium."
+    - kind: fixed
+      description: "Studio: Name the buttons that only show an icon for assistive technology."
+    - kind: fixed
+      description: "Studio: Name the star buttons of the app rating form after the
+        rating they give."
+    - kind: fixed
+      description: "Studio: Name the stars of the app rating form after its label and
+        announce the chosen rating."
+    - kind: fixed
+      description: "Studio: Show which star of the app rating form has keyboard focus."
+    - kind: fixed
+      description: "Studio: Warn that deleting a group also deletes its resources,
+        their history and its assets."
+    - kind: fixed
+      description: "Utils: Serve SCIM discovery endpoints at their standard paths."
     - kind: security
-      description: "Node-utils: Return only the Appsemble log lines of the requested
-        companion container."
-    - kind: security
-      description: "Server: Limit group managers to managing the members of their own group."
-    - kind: security
-      description: "Server: Require permission to delete app members to delete the
-        seed members of a demo app."
-    - kind: security
-      description: "Server: Require permission to update an app to read its companion
-        container logs."
+      description: "Server: Rate limit password sign-in, password reset requests and
+        SSO discovery."
   artifacthub.io/license: LGPL-3.0-only
   artifacthub.io/links: |
     - name: Appsemble Studio

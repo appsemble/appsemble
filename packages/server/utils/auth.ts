@@ -90,6 +90,34 @@ export async function checkAppSecurityPolicy(
   return false;
 }
 
+/**
+ * Check whether a login which matches no app member may continue.
+ *
+ * The security policy of the app decides who may become an app member. A user whose email address
+ * belongs to an app member continues too, to link that account.
+ *
+ * @param app The app, loaded with its `definition`, `id` and `OrganizationId`.
+ * @param email The email address of the user, if the login has one.
+ * @param authSubjectId The ID of the Appsemble user who is logged in, if any.
+ * @param ctx The Koa context.
+ * @returns Whether the login may create or link an app member.
+ */
+export async function mayJoinApp(
+  app: App,
+  email: string | undefined,
+  authSubjectId?: string,
+  ctx?: Context,
+): Promise<boolean> {
+  if (await checkAppSecurityPolicy(app, authSubjectId, ctx)) {
+    return true;
+  }
+  if (!email) {
+    return false;
+  }
+  const { AppMember } = await getAppDB(app.id);
+  return (await AppMember.count({ where: { email, ephemeral: false } })) > 0;
+}
+
 export async function handleUniqueAppMemberEmailIndex(
   ctx: Context,
   error: unknown,

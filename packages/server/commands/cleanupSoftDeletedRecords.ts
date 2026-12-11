@@ -1,10 +1,11 @@
-import { logger } from '@appsemble/node-utils';
-import { Op, type Sequelize } from 'sequelize';
+import { deleteAppAssetObjects, initS3Client, logger } from '@appsemble/node-utils';
+import { Op, QueryTypes, type Sequelize } from 'sequelize';
 import { type Argv } from 'yargs';
 
 import { databaseBuilder } from './builder/database.js';
 import { App, getAppDB, initDB, Organization, transactional, User } from '../models/index.js';
 import { argv } from '../utils/argv.js';
+import { getAssetIdsWithCopies } from '../utils/assets.js';
 import { handleDBError } from '../utils/sqlUtils.js';
 
 export const command = 'cleanup-soft-deleted-records';
@@ -30,7 +31,7 @@ export async function cleanupSoftDeletedRecords(): Promise<void> {
     force: true,
   };
 
-  const apps = await App.findAll({ attributes: ['id'] });
+  const apps = await App.findAll({ attributes: ['id', 's3Bucket'] });
   for (const app of apps) {
     let appDB;
     try {
@@ -44,6 +45,23 @@ export async function cleanupSoftDeletedRecords(): Promise<void> {
     const { Asset, Resource, sequelize } = appDB;
     try {
       await sequelize.transaction(async (appTransaction) => {
+        // Hard-deleting a resource cascades to its assets, and an asset to its derived copies.
+        const deletedAssets = await sequelize.query<{ id: string }>(
+          `SELECT id FROM "Asset" WHERE deleted < :deletedAt
+            OR ("ResourceId", "ResourceType") IN
+              (SELECT id, type FROM "Resource" WHERE deleted < :deletedAt)`,
+          {
+            replacements: { deletedAt: new Date(deletedAt) },
+            type: QueryTypes.SELECT,
+            transaction: appTransaction,
+          },
+        );
+        const deletedAssetIds = await getAssetIdsWithCopies(
+          sequelize,
+          deletedAssets.map(({ id }) => id),
+          appTransaction,
+        );
+
         logger.info(`Deleting resources soft deleted before ${deletedAtParsed} for app ${app.id}`);
         const deletedResources = await Resource.destroy({
           ...deleteQuery,
@@ -52,11 +70,15 @@ export async function cleanupSoftDeletedRecords(): Promise<void> {
         logger.info(`Successfully deleted ${deletedResources} resources from app ${app.id}.`);
 
         logger.info(`Deleting assets soft deleted before ${deletedAtParsed} for app ${app.id}`);
-        const deletedAssets = await Asset.destroy({
+        const deletedAssetCount = await Asset.destroy({
           ...deleteQuery,
           transaction: appTransaction,
         });
-        logger.info(`Successfully deleted ${deletedAssets} assets from app ${app.id}.`);
+        logger.info(`Successfully deleted ${deletedAssetCount} assets from app ${app.id}.`);
+
+        // Deleting the files last rolls the records back if it fails, so the next run retries.
+        logger.info(`Deleting ${deletedAssetIds.length} asset files from app ${app.id}`);
+        await deleteAppAssetObjects(app, deletedAssetIds);
       });
     } catch (error) {
       logger.error(`Failed to cleanup soft deleted records for app ${app.id}.`);
@@ -126,6 +148,17 @@ export async function handler(): Promise<void> {
   } catch (error: unknown) {
     handleDBError(error as Error);
   }
+
+  initS3Client({
+    endPoint: argv.s3Host,
+    port: argv.s3Port,
+    useSSL: argv.s3Secure,
+    accessKey: argv.s3AccessKey,
+    secretKey: argv.s3SecretKey,
+    region: argv.s3Region,
+    pathStyle: argv.s3PathStyle,
+    bucket: argv.s3Bucket,
+  });
 
   try {
     await cleanupSoftDeletedRecords();

@@ -34,7 +34,7 @@ kubectl create secret generic valkey \
   --from-literal "password=$(openssl rand -base64 30)"
 ```
 
-Next, an SMTP and IMAP secret are needed for sending emails.
+Next, an SMTP secret is needed for sending emails.
 
 ```sh
 kubectl create secret generic smtp \
@@ -46,6 +46,14 @@ kubectl create secret generic smtp \
   --from-literal 'from=my-smtp-from'
 ```
 
+You can leave its values empty by writing e.g. `--from-literal 'host='`, but you won’t be able to
+send any mail, and Appsemble will output mails in the logs instead.
+
+**Optional**
+
+To copy sent mail to the sent folder of an IMAP mailbox, create an IMAP secret and set
+`imapSecret=imap`.
+
 ```sh
 kubectl create secret generic imap \
   --from-literal 'imap-host=my-imap-host' \
@@ -55,11 +63,6 @@ kubectl create secret generic imap \
   --from-literal 'imap-pass=my-imap-pass' \
   --from-literal 'imap-copy-to-sent-folder=my-imap-copy-to-sent-folder'
 ```
-
-You can leave those empty by writing e.g. `--from-literal 'smtp-host='`, but you won’t be able to
-send any mail, and Appsemble will output mails in the logs instead.
-
-**Optional**
 
 Appsemble supports login with various OAuth2 providers. If desired, create an OAuth2 secret
 containing the client ids and client secrets for each provider.
@@ -736,6 +739,9 @@ and `uploads/`; a policy scoped to prefixes must include all three.
 | `s3:ListMultipartUploadParts` | Finding how far a resumable upload got when a chunk arrives or a client resumes                                                                                       |
 | `s3:ListBucket`               | Finding expired uploads under `uploads/` in the daily cleanup; in the default layout, checking whether a bucket exists                                                |
 
+Without `s3:DeleteObject`, the daily cleanups fail for every app that has files to delete, and keep
+its deleted and expired records.
+
 The Studio, apps and CLI send every file larger than `uploadChunkSize` as a resumable upload under
 `uploads/`, so without these actions there no such file can be uploaded. In the default layout the
 server also needs `s3:CreateBucket`, and `s3:PutBucketPolicy` when `blockAssets.publicUrl` is set.
@@ -925,6 +931,7 @@ upgrade; it needs network access to `remote`, and the install or upgrade fails w
 | `affinity`                                  | `{}`                           |                                                                                                                                           |
 | `hostAliases`                               | `[]`                           | Extra hosts file entries for the pods that send email, such as an SMTP relay reached under its certificate name.                          |
 | `smtpSecret`                                | `smtp`                         | The secret to use for configuring SMTP. The secret should contain the following values: `host`, `port`, `secure`, `user`, `pass`, `from`. |
+| `imapSecret`                                | `''`                           | The secret to use for configuring IMAP, see [New installation](#new-installation). IMAP is off when empty.                                |
 | `oauthSecret`                               | `nil`                          | The secret which holds client ids and client secrets for OAuth2 providers.                                                                |
 | `organizationSso`                           | `{}`                           | Deployment-managed organization SSO settings and Kubernetes client-secret references.                                                     |
 | `organizationSsoIssuers`                    | `[]`                           | OpenID Connect issuers which organization Owners may configure for single sign-on in Studio.                                              |
@@ -935,6 +942,8 @@ upgrade; it needs network access to `remote`, and the install or upgrade fails w
 | `sentry.secret`                             | `nil`                          | The secret from which to read the [Sentry] DSN.                                                                                           |
 | `sentry.environment`                        | `nil`                          | The environment to send with Sentry error reports.                                                                                        |
 | `secretSecret`                              | `appsemble`                    | The Kubernetes secret which holds the `SECRET` environment variable.                                                                      |
+| `stripeApiSecretKey`                        | `''`                           | The secret which holds the Stripe API key under the key `stripe-api-secret-key`. Stripe is off when empty.                                |
+| `stripeWebhookSecret`                       | `''`                           | The secret which holds the Stripe webhook signing secret under the key `stripe-webhook-secret`.                                           |
 | `cronjob.jobsHistoryLimit`                  | 3                              | How long to keep logs for cronjobs in days.                                                                                               |
 | `cronjob.ttlSecondsAfterFinished`           | 86400                          | Seconds after a CronJob's Job finishes before Kubernetes automatically deletes it.                                                        |
 | `cronjob.enabled`                           | true                           | Deploy the app cron runner and generic maintenance CronJobs (independent of ingress/route).                                               |

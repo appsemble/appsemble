@@ -114,6 +114,7 @@ describe('createAppSubscription', () => {
 
   it('should subscribe to apps using the returned app access token', async () => {
     const app = await defaultApp(organization.id);
+    await app.update({ showAppsembleLogin: true });
     const appMember = await createTestAppMember(app.id);
 
     const tokenResponse = await request.post(

@@ -159,7 +159,7 @@ describe('getAppEmailSettings', () => {
     expect(JSON.stringify(response.data)).not.toContain('organization-password');
   });
 
-  it('should show the server connection without its password', async () => {
+  it('should show the server connection without its credentials', async () => {
     const app = await App.create({
       definition: { name: 'Test App', defaultPage: 'Test Page' },
       path: 'test-app',
@@ -180,7 +180,7 @@ describe('getAppEmailSettings', () => {
     expect(response.data.setting).toStrictEqual({
       source: 'server',
       locked: false,
-      value: { host: 'smtp.appsemble.app', port: 587, secure: false, user: 'appsemble' },
+      value: { host: 'smtp.appsemble.app', port: 587, secure: false },
     });
     expect(JSON.stringify(response.data)).not.toContain('server-password');
   });

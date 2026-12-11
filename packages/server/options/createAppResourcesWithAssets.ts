@@ -5,6 +5,7 @@ import {
   deleteAppAssetObjects,
   getCompressedFileMeta,
   getResourceDefinition,
+  logger,
   uploadAssets,
 } from '@appsemble/node-utils';
 import { type Resource as ResourceInterface } from '@appsemble/types';
@@ -154,7 +155,7 @@ export async function createAppResourcesWithAssets({
       await deleteAppAssetObjects(
         persistedApp,
         preparedAssets.map((asset) => asset.id),
-      );
+      ).catch(logger.error);
     }
 
     if (isUniqueConstraintErrorLike(error)) {
