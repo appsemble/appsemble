@@ -11,6 +11,8 @@ export const key = '0.42.8';
  * - Soft-delete the derived copies of soft-deleted assets, with the same timestamp.
  * - Add index `assetSourceAssetIdIndex`.
  * - Add index `assetResourceIndex`.
+ * - Move the assets of resources to the group of their resource, so deleting the group a resource
+ * was moved out of keeps its assets.
  *
  * @param transaction Sequelize transaction
  * @param db The Sequelize Database.
@@ -81,6 +83,16 @@ export async function up(transaction: Transaction, db: Sequelize): Promise<void>
     name: 'assetResourceIndex',
     transaction,
   });
+
+  logger.info('Moving the assets of resources to the group of their resource');
+  await db.query(
+    `UPDATE "Asset" SET "GroupId" = "Resource"."GroupId"
+      FROM "Resource"
+      WHERE "Asset"."ResourceId" = "Resource".id
+        AND "Asset"."ResourceType" = "Resource".type
+        AND "Asset"."GroupId" IS DISTINCT FROM "Resource"."GroupId"`,
+    { transaction },
+  );
 }
 
 /**

@@ -37,24 +37,12 @@ async function setAppMemberOnDelete(
  * - Keep resources, resource versions and assets when deleting the app member who created, edited
  * or uploaded them: `Resource.AuthorId`, `Resource.EditorId`, `ResourceVersion.AppMemberId` and
  * `Asset.AppMemberId` become `ON DELETE SET NULL`.
- * - Move the assets of resources to the group of their resource, so deleting the group a resource
- * was moved out of keeps its assets.
  *
  * @param transaction Sequelize transaction
  * @param db The Sequelize Database.
  */
 export async function up(transaction: Transaction, db: Sequelize): Promise<void> {
   await setAppMemberOnDelete(db, transaction, 'SET NULL');
-
-  logger.info('Moving the assets of resources to the group of their resource');
-  await db.query(
-    `UPDATE "Asset" SET "GroupId" = "Resource"."GroupId"
-      FROM "Resource"
-      WHERE "Asset"."ResourceId" = "Resource".id
-        AND "Asset"."ResourceType" = "Resource".type
-        AND "Asset"."GroupId" IS DISTINCT FROM "Resource"."GroupId"`,
-    { transaction },
-  );
 }
 
 /**
