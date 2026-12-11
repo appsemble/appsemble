@@ -4,9 +4,9 @@ import { QueryTypes, type Sequelize } from 'sequelize';
 import { describe, expect, it } from 'vitest';
 
 import { down, up } from './0.42.8.js';
-import { App, getAppDB, Organization } from '../../models/index.js';
+import { App, type AppDB, getAppDB, Organization } from '../../models/index.js';
 
-async function getMigratedAppDB(): Promise<Sequelize> {
+async function getMigratedAppDB(): Promise<AppDB> {
   await Organization.create({ id: 'testorganization', name: 'Test Organization' });
   const app = await App.create({
     OrganizationId: 'testorganization',
@@ -15,8 +15,7 @@ async function getMigratedAppDB(): Promise<Sequelize> {
     vapidPublicKey: 'a',
     vapidPrivateKey: 'b',
   });
-  const { sequelize } = await getAppDB(app.id);
-  return sequelize;
+  return getAppDB(app.id);
 }
 
 async function insertAsset(
@@ -54,7 +53,7 @@ async function getSourceAssetIds(sequelize: Sequelize): Promise<Record<string, s
 
 describe('migration 0.42.8', () => {
   it('links existing derived copies to their source asset, leaving uploads with such names alone', async () => {
-    const sequelize = await getMigratedAppDB();
+    const { sequelize } = await getMigratedAppDB();
     await sequelize.transaction((transaction) => down(transaction, sequelize));
 
     const source = await insertAsset(sequelize, 'photo');
@@ -96,7 +95,7 @@ describe('migration 0.42.8', () => {
   });
 
   it('soft-deletes the derived copies of deleted or missing source assets', async () => {
-    const sequelize = await getMigratedAppDB();
+    const { sequelize } = await getMigratedAppDB();
     await sequelize.transaction((transaction) => down(transaction, sequelize));
 
     const live = await insertAsset(sequelize, 'live');
@@ -135,6 +134,40 @@ describe('migration 0.42.8', () => {
       [orphanCopy]: expect.any(String),
       [upload]: null,
       [resourceAsset]: null,
+    });
+  });
+
+  it('moves the assets of resources to the group of their resource', async () => {
+    const { Asset, Group, Resource, sequelize } = await getMigratedAppDB();
+    const oldGroup = await Group.create({ name: 'Old' });
+    const newGroup = await Group.create({ name: 'New' });
+
+    async function createResourceAsset(from: number | null, to: number | null): Promise<string> {
+      const resource = await Resource.create({ type: 'note', data: {}, GroupId: to });
+      const asset = await Asset.create({
+        ResourceId: resource.id,
+        ResourceType: 'note',
+        GroupId: from,
+      });
+      return asset.id;
+    }
+
+    const movedBetweenGroups = await createResourceAsset(oldGroup.id, newGroup.id);
+    const movedOutOfGroup = await createResourceAsset(oldGroup.id, null);
+    const movedIntoGroup = await createResourceAsset(null, newGroup.id);
+    const notMoved = await createResourceAsset(oldGroup.id, oldGroup.id);
+    const groupAsset = await Asset.create({ GroupId: oldGroup.id });
+    await sequelize.transaction((transaction) => down(transaction, sequelize));
+
+    await sequelize.transaction((transaction) => up(transaction, sequelize));
+
+    const assets = await Asset.findAll({ attributes: ['id', 'GroupId'], raw: true });
+    expect(Object.fromEntries(assets.map(({ GroupId, id }) => [id, GroupId]))).toStrictEqual({
+      [movedBetweenGroups]: newGroup.id,
+      [movedOutOfGroup]: null,
+      [movedIntoGroup]: newGroup.id,
+      [notMoved]: oldGroup.id,
+      [groupAsset.id]: oldGroup.id,
     });
   });
 });

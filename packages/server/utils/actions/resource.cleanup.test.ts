@@ -148,4 +148,41 @@ describe('resource cleanup', () => {
     expect(result).toMatchObject({ id: resource.id, file: 'old-asset' });
     expect(await Asset.findByPk('old-asset')).not.toBeNull();
   });
+
+  it.each([
+    ['resource.update', resourceActions.update],
+    ['resource.patch', resourceActions.patch],
+  ] as const)(
+    'should upload the files of %s into the group of the resource',
+    async (type, handler) => {
+      vi.useRealTimers();
+      const action: ActionDefinition = { type, resource: 'testAssets' };
+      const app = await exampleApp('testorg', action);
+      const { Asset, Group, Resource } = await getAppDB(app.id);
+      const group = await Group.create({ name: 'Test Group' });
+      const resource = await Resource.create({
+        type: 'testAssets',
+        data: {},
+        GroupId: group.id,
+      });
+
+      await withTempFile(Buffer.from('new asset'), async (path) => {
+        await handleAction(handler as any, {
+          app,
+          action,
+          mailer,
+          data: {
+            id: resource.id,
+            file: new TempFile({ filename: 'new.bin', mime: 'application/octet-stream', path }),
+          },
+          options,
+          context: {} as any,
+        });
+      });
+
+      expect(await Asset.findAll({ attributes: ['GroupId'], raw: true })).toStrictEqual([
+        { GroupId: group.id },
+      ]);
+    },
+  );
 });

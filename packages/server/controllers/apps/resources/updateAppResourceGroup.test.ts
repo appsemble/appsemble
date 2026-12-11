@@ -1,4 +1,5 @@
 import { PredefinedAppRole } from '@appsemble/lang-sdk';
+import { getAppAssetLocation, uploadS3File } from '@appsemble/node-utils';
 import { PredefinedOrganizationRole } from '@appsemble/types';
 import { request, setTestApp } from 'axios-test-instance';
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -15,6 +16,7 @@ import { setArgv } from '../../../utils/argv.js';
 import { createServer } from '../../../utils/createServer.js';
 import {
   authorizeAppMember,
+  authorizeStudio,
   createTestAppMember,
   createTestUser,
 } from '../../../utils/test/authorization.js';
@@ -183,6 +185,88 @@ describe('updateAppResourceGroup', () => {
 
     const updatedResource = await Resource.findByPk(groupResource.id);
     expect(updatedResource?.GroupId).toBe(targetGroupId);
+  });
+
+  it('should keep the files of a moved resource when its old group is deleted', async () => {
+    const { Asset, Resource } = await getAppDB(app.id);
+    const groupResource = await Resource.create({
+      type: 'testResource',
+      data: { foo: 'bar' },
+      GroupId: sourceGroupId,
+    });
+    const asset = await Asset.create({
+      mime: 'text/plain',
+      filename: 'test.txt',
+      GroupId: sourceGroupId,
+      ResourceId: groupResource.id,
+      ResourceType: 'testResource',
+    });
+    const { bucket, key } = getAppAssetLocation(app, asset.id);
+    await uploadS3File(bucket, key, Buffer.from('file'));
+
+    authorizeAppMember(app, appMember);
+    const moveResponse = await request.put(
+      `/api/apps/${app.id}/resources/testResource/${groupResource.id}/group?selectedGroupId=${sourceGroupId}`,
+      { groupId: targetGroupId },
+    );
+    authorizeStudio(user);
+    const deleteResponse = await request.delete(`/api/apps/${app.id}/groups/${sourceGroupId}`);
+    const assetResponse = await request.get(`/api/apps/${app.id}/assets/${asset.id}`);
+
+    expect(moveResponse.status).toBe(200);
+    expect(deleteResponse.status).toBe(204);
+    expect(assetResponse).toMatchObject({ status: 200, data: 'file' });
+  });
+
+  it('should not move the assets of a resource that a concurrent request moved', async () => {
+    const { Asset, Resource, sequelize } = await getAppDB(app.id);
+    const groupResource = await Resource.create({
+      type: 'testResource',
+      data: { foo: 'bar' },
+      GroupId: sourceGroupId,
+    });
+    const asset = await Asset.create({
+      GroupId: sourceGroupId,
+      ResourceId: groupResource.id,
+      ResourceType: 'testResource',
+    });
+
+    authorizeAppMember(app, appMember);
+    const { keep } = await sequelize.transaction(async (transaction) => {
+      // Another request moves the resource and its assets to the target group.
+      await Resource.update(
+        { GroupId: targetGroupId },
+        { where: { id: groupResource.id }, transaction },
+      );
+      await Asset.update({ GroupId: targetGroupId }, { where: { id: asset.id }, transaction });
+      let done = false;
+      const pending = request
+        .put(
+          `/api/apps/${app.id}/resources/testResource/${groupResource.id}/group?selectedGroupId=${sourceGroupId}`,
+          { groupId: sourceGroupId },
+        )
+        .finally(() => {
+          done = true;
+        });
+      // Commit the other move once this request waits for it.
+      const [[{ pid }]] = (await sequelize.query('SELECT pg_backend_pid() AS pid', {
+        transaction,
+      })) as unknown as [{ pid: number }[]];
+      let waiting = 0;
+      while (!done && !waiting) {
+        const [[row]] = (await sequelize.query(
+          'SELECT count(*)::int AS waiting FROM pg_stat_activity WHERE :pid = ANY(pg_blocking_pids(pid))',
+          { replacements: { pid } },
+        )) as unknown as [{ waiting: number }[]];
+        ({ waiting } = row);
+      }
+      expect(waiting).toBe(1);
+      return { keep: pending };
+    });
+
+    expect((await keep).status).toBe(404);
+    await asset.reload();
+    expect(asset.GroupId).toBe(targetGroupId);
   });
 
   it('should allow own:delete permission when the app member is the author of the resource', async () => {
