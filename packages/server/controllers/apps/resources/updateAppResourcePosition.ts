@@ -31,6 +31,27 @@ export async function updateAppResourcePosition(ctx: Context): Promise<void> {
 
   assertKoaCondition(oldResource != null, ctx, 404, 'Resource not found');
 
+  await checkAppPermissions({
+    context: ctx,
+    appId,
+    requiredPermissions: [
+      oldResource.toJSON().$author?.id === authSubject?.id
+        ? `$resource:${resourceType}:own:update`
+        : `$resource:${resourceType}:update`,
+    ],
+    // Reordering happens within a single group; authorize against that group.
+    groupId,
+  });
+  if ($filter) {
+    // The filter counts other resources of the type, so it needs the permission to query them.
+    await checkAppPermissions({
+      context: ctx,
+      appId,
+      requiredPermissions: [`$resource:${resourceType}:query`],
+      groupId,
+    });
+  }
+
   // Positions restart for every ordering group, so resources are only ordered against the
   // resources sharing their ordering group field values.
   const orderingGroup = Object.fromEntries(
@@ -113,17 +134,6 @@ export async function updateAppResourcePosition(ctx: Context): Promise<void> {
     );
   }
 
-  await checkAppPermissions({
-    context: ctx,
-    appId,
-    requiredPermissions: [
-      oldResource.toJSON().$author?.id === authSubject?.id
-        ? `$resource:${resourceType}:own:update`
-        : `$resource:${resourceType}:update`,
-    ],
-    // Reordering happens within a single group; authorize against that group.
-    groupId,
-  });
   // If the previous Position is not defined i.e. to insert at the top, use 0 as the default.
   // e.g. If the Position of the first element is 1, the position for the updated first element
   // becomes (0 + 1)/2 = 0.5, similarly, for moving an element to the last of the list, we multiply
