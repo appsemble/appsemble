@@ -5,8 +5,8 @@
   "error": "Došlo je do pogreške pri dohvaćanju podataka.",
   "loading": "Učitavanje",
   "moreOptions": "Više opcija",
-  "moveDown": "",
-  "moveUp": "",
+  "moveDown": "Pomakni prema dolje",
+  "moveUp": "Pomakni prema gore",
   "noData": "Nema podataka.",
   "toggleList": "Prikaži ili sakrij stavke"
 }
