@@ -72,23 +72,23 @@ would pick out resources by what the view leaves out.
 
 A view can also have a `filter`, an
 [OData filter](filtering-queries.md#filtering-resources-from-the-appsemble-api) that every resource
-returned through the view matches. It may use any property. This view returns whole reservations,
-but only those a manager has confirmed:
+returned through the view matches. It may use any property. This view returns whole reviews, but
+only those a moderator has approved:
 
 ```yaml validate resources-snippet
 resources:
-  reservation:
+  review:
     schema:
       type: object
       additionalProperties: false
       properties:
-        table:
+        text:
           type: string
-        confirmed:
+        approved:
           type: boolean
     views:
-      confirmed:
-        filter: confirmed eq true
+      approved:
+        filter: approved eq true
         remap:
           root: null
 ```
