@@ -2688,6 +2688,9 @@ The event payload is ignored. This also works when the submit button is hidden."
     "fieldErrorLabel": {
       "description": undefined,
     },
+    "fileType": {
+      "description": undefined,
+    },
     "fixErrors": {
       "description": undefined,
     },
