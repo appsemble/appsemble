@@ -13,6 +13,11 @@ export function mapKeysRecursively(obj: any): any {
     return obj;
   }
 
+  // Dates are values to compare against, not clauses to map.
+  if (obj instanceof Date) {
+    return obj;
+  }
+
   // eslint-disable-next-line eqeqeq
   if (obj.attribute && obj.comparator && (obj.logic || obj.logic === null)) {
     return obj;

@@ -43,6 +43,14 @@ it('should preserve sequelize query helper instances', () => {
   expect(result[Op.and as unknown as string][0]).toBe(condition);
 });
 
+it('should keep dates', () => {
+  const date = new Date(0);
+
+  expect(mapKeysRecursively({ expires: { gt: date } })).toStrictEqual({
+    expires: { [Op.gt]: date },
+  });
+});
+
 it('should handle array inputs', () => {
   const input = [
     true,
