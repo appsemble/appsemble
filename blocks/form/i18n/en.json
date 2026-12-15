@@ -6,6 +6,7 @@
   "downloadImage": "Download in HD",
   "enlargeImage": "Enlarge image",
   "fieldErrorLabel": "One of the requirements of this field is invalid.",
+  "fileType": "{type, select, pdf {PDF file} wordprocessing {Word file} spreadsheet {Excel file} presentation {PowerPoint file} archive {ZIP file} other {File}}",
   "fixErrors": "Please fix the following errors:",
   "formRequirementError": "One of the requirements of this form is invalid.",
   "hidePassword": "Hide password",

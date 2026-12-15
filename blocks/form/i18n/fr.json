@@ -6,6 +6,7 @@
   "downloadImage": "",
   "enlargeImage": "",
   "fieldErrorLabel": "L'une des exigences de ce champ n'est pas valide.",
+  "fileType": "",
   "fixErrors": "Veuillez corriger les erreurs suivantes :",
   "formRequirementError": "L'une des données saisies dans ce formulaire n'est pas valide.",
   "hidePassword": "Masquer le mot de passe",

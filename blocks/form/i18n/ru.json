@@ -6,6 +6,7 @@
   "downloadImage": "",
   "enlargeImage": "",
   "fieldErrorLabel": "Одно из требований в этой области является неверным.",
+  "fileType": "",
   "fixErrors": "Пожалуйста, исправьте следующие ошибки:",
   "formRequirementError": "Одно из полей этой формы заполнено некорректно.",
   "hidePassword": "Скрыть пароль",

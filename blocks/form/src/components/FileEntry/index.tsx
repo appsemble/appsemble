@@ -405,7 +405,12 @@ export function FileEntry({
             )
           ) : (
             <>
-              {displayFileEntryPlaceholder(getMimeTypeIcon(fileType))}
+              {displayFileEntryPlaceholder(
+                getMimeTypeIcon(fileType),
+                <span className="is-sr-only">
+                  {utils.formatMessage('fileType', { type: fileType })}
+                </span>,
+              )}
               {displayFileEntryButtons()}
             </>
           )

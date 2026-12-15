@@ -48,11 +48,34 @@ export function ContentComponent({
     </div>
   );
 
+  const itemControl = (children: VNode): VNode =>
+    actions.onClick.type === 'noop' ? (
+      children
+    ) : actions.onClick.type === 'link' ? (
+      <a className={`${styles.item} has-text-left is-block`} href={itemHref}>
+        {children}
+      </a>
+    ) : (
+      <button
+        className={`${styles.item} has-text-left is-block`}
+        onClick={onItemClick}
+        type="button"
+      >
+        {children}
+      </button>
+    );
+
+  const imageField = content && 'image' in content ? content.image : undefined;
+  const image = imageField ? (
+    <Image field={imageField} index={index} isVisible={isVisible} item={item} />
+  ) : null;
+
   return (
     <div>
-      {content && 'image' in content ? (
+      {image ? (
         <figure className={`image ${styles.image}`}>
-          <Image field={content.image} index={index} isVisible={isVisible} item={item} />
+          {/* An image with a preview is a button of its own, so it stays out of the item's link or button */}
+          {imageField?.openPreview === false ? itemControl(image) : image}
         </figure>
       ) : null}
       {content && 'fields' in content
@@ -71,21 +94,7 @@ export function ContentComponent({
             return (
               // There is nothing that is guaranteed to be unique in these items.
               <div className={`${styles.fieldWrapper} is-flex`} key={0}>
-                {actions.onClick.type === 'noop' ? (
-                  contentHTML(field, label, value)
-                ) : actions.onClick.type === 'link' ? (
-                  <a className={`${styles.item} has-text-left is-block`} href={itemHref}>
-                    {contentHTML(field, label, value)}
-                  </a>
-                ) : (
-                  <button
-                    className={`${styles.item} has-text-left is-block`}
-                    onClick={onItemClick}
-                    type="button"
-                  >
-                    {contentHTML(field, label, value)}
-                  </button>
-                )}
+                {itemControl(contentHTML(field, label, value))}
               </div>
             );
           })

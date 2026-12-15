@@ -1692,6 +1692,7 @@ declare module '@appsemble/sdk' {
     submitError: never;
     optionalLabel: never;
     fieldErrorLabel: never;
+    fileType: { type: string | null };
     formRequirementError: never;
     hidePassword: never;
     invalidLabel: never;

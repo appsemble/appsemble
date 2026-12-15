@@ -146,6 +146,43 @@ it('should trigger onClick when the image is clicked and openPreview is false', 
   expect(onClickMock.mock.calls).toHaveLength(1);
 });
 
+it('should run the click action from the keyboard for an item that only shows an image without a preview', async () => {
+  const onClickMock = vi.fn();
+  const onClick = Object.assign(
+    // eslint-disable-next-line func-names,prefer-arrow-callback
+    function <R>(data?: any, context?: Record<string, any>): Promise<R> {
+      return onClickMock(data, context) as Promise<R>;
+    },
+    { type: 'link' as const, href: () => 'href' },
+  );
+
+  await withVisibleImages(async () => {
+    render(
+      <Context.Provider
+        value={{
+          ...defaultBootstrapParams,
+          parameters: {
+            item: {
+              content: {
+                image: { alt: 'Tux', file: 'https://example.com/x.png', openPreview: false },
+              },
+            },
+          },
+          actions: { onClick, onDrop: { type: 'noop' } as Action },
+        }}
+      >
+        <ListItem index={0} item={{ id: 4 }} />
+      </Context.Provider>,
+    );
+
+    await userEvent.tab();
+    expect(document.activeElement).toBe(screen.getByRole('link', { name: 'Tux' }));
+    await userEvent.keyboard('{Enter}');
+  });
+
+  expect(onClickMock).toHaveBeenCalledExactlyOnceWith({ id: 4 }, { index: 0 });
+});
+
 it('should trigger the click action only when its button is activated from the keyboard', async () => {
   const onClickMock = vi.fn();
   const onClick = Object.assign(

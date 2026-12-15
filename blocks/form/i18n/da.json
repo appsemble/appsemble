@@ -6,6 +6,7 @@
   "downloadImage": "",
   "enlargeImage": "",
   "fieldErrorLabel": "Et af kravene i dette felt er ugyldigt.",
+  "fileType": "",
   "fixErrors": "Ret venligst følgende fejl:",
   "formRequirementError": "Et af kravene i denne formular er ugyldigt.",
   "hidePassword": "Skjul adgangskode",
