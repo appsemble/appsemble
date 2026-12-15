@@ -236,8 +236,7 @@ it('should let the click propagate and not open the preview when openPreview is 
     </div>,
   );
 
-  const button = screen.getByAltText('Passthrough image').closest('button') as HTMLButtonElement;
-  await userEvent.click(button);
+  await userEvent.click(screen.getByRole('img', { name: 'Passthrough image' }));
 
   expect(parentClick.mock.calls).toHaveLength(1);
   expect(document.querySelector('.modal')).toBeNull();
@@ -319,6 +318,6 @@ it('should not offer to enlarge an image without alt text when openPreview is fa
     />,
   );
 
-  expect(screen.getByRole('button')).toBeDefined();
-  expect(screen.queryByRole('button', { name: 'Enlarge image' })).toBeNull();
+  expect(screen.getByAltText('')).toBeDefined();
+  expect(screen.queryByRole('button')).toBeNull();
 });

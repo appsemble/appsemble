@@ -120,6 +120,7 @@ it('should trigger onClick when the image is clicked and openPreview is false', 
       item: {
         content: {
           image: {
+            alt: 'Tux',
             file: 'https://example.com/x.png',
             openPreview: false,
           },
@@ -135,16 +136,51 @@ it('should trigger onClick when the image is clicked and openPreview is false', 
   await withVisibleImages(async () => {
     render(
       <Context.Provider value={props}>
-        <ListItem dataTestId="list-item-open-preview" index={0} item={{ id: 1 }} />
+        <ListItem index={0} item={{ id: 1 }} />
       </Context.Provider>,
     );
 
-    const listItem = screen.getByTestId('list-item-open-preview');
-    const image = listItem.getElementsByTagName('figure')[0].getElementsByTagName('button')[0];
-    await userEvent.click(image);
+    await userEvent.click(screen.getByRole('img', { name: 'Tux' }));
   });
 
   expect(onClickMock.mock.calls).toHaveLength(1);
+});
+
+it('should run the click action from the keyboard for an item that only shows an image without a preview', async () => {
+  const onClickMock = vi.fn();
+  const onClick = Object.assign(
+    // eslint-disable-next-line func-names,prefer-arrow-callback
+    function <R>(data?: any, context?: Record<string, any>): Promise<R> {
+      return onClickMock(data, context) as Promise<R>;
+    },
+    { type: 'link' as const, href: () => 'href' },
+  );
+
+  await withVisibleImages(async () => {
+    render(
+      <Context.Provider
+        value={{
+          ...defaultBootstrapParams,
+          parameters: {
+            item: {
+              content: {
+                image: { alt: 'Tux', file: 'https://example.com/x.png', openPreview: false },
+              },
+            },
+          },
+          actions: { onClick, onDrop: { type: 'noop' } as Action },
+        }}
+      >
+        <ListItem index={0} item={{ id: 4 }} />
+      </Context.Provider>,
+    );
+
+    await userEvent.tab();
+    expect(document.activeElement).toBe(screen.getByRole('link', { name: 'Tux' }));
+    await userEvent.keyboard('{Enter}');
+  });
+
+  expect(onClickMock).toHaveBeenCalledExactlyOnceWith({ id: 4 }, { index: 0 });
 });
 
 it('should trigger the click action only when its button is activated from the keyboard', async () => {

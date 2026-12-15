@@ -6,6 +6,7 @@
   "downloadImage": "",
   "enlargeImage": "",
   "fieldErrorLabel": "Eine der Anforderungen in diesem Bereich ist ungültig.",
+  "fileType": "",
   "fixErrors": "Bitte beheben Sie die folgenden Fehler:",
   "formRequirementError": "Eine der Angaben in diesem Formular ist ungültig.",
   "hidePassword": "Passwort verbergen",

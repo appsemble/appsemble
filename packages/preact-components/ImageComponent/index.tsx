@@ -152,41 +152,50 @@ export function ImageComponent({
 
   const handleClick = useCallback(
     (e: MouseEvent) => {
-      if (!openPreview) {
-        return;
-      }
       e.stopPropagation();
       modal.enable();
     },
-    [modal, openPreview],
+    [modal],
+  );
+
+  const image = (
+    <span
+      className={`image mr-2 ${styles.root}`}
+      // eslint-disable-next-line react/forbid-dom-props
+      style={{ width: `${width}px`, height: `${height}px` }}
+    >
+      <img
+        alt={alt || (openPreview ? enlargeLabel : '')}
+        className={`${styles.img} ${rounded && 'is-rounded'}`}
+        ref={imgRef as MutableRef<HTMLImageElement>}
+        src={
+          isVisible
+            ? isAppAsset
+              ? size === 'auto'
+                ? src
+                : `${src}${src.includes('?') ? '&' : '?'}width=${Math.ceil(width! * getDevicePixelRatio())}&height=${Math.ceil(height! * getDevicePixelRatio())}`
+              : src
+            : undefined
+        }
+      />
+    </span>
   );
 
   return (
     <Fragment key={id}>
       {src ? (
         <>
-          <button className={`${styles.button} ${styles.root}`} onClick={handleClick} type="button">
-            <span
-              className={`image mr-2 ${styles.root}`}
-              // eslint-disable-next-line react/forbid-dom-props
-              style={{ width: `${width}px`, height: `${height}px` }}
+          {openPreview ? (
+            <button
+              className={`${styles.button} ${styles.root}`}
+              onClick={handleClick}
+              type="button"
             >
-              <img
-                alt={alt || (openPreview ? enlargeLabel : '')}
-                className={`${styles.img} ${rounded && 'is-rounded'}`}
-                ref={imgRef as MutableRef<HTMLImageElement>}
-                src={
-                  isVisible
-                    ? isAppAsset
-                      ? size === 'auto'
-                        ? src
-                        : `${src}${src.includes('?') ? '&' : '?'}width=${Math.ceil(width! * getDevicePixelRatio())}&height=${Math.ceil(height! * getDevicePixelRatio())}`
-                      : src
-                    : undefined
-                }
-              />
-            </span>
-          </button>
+              {image}
+            </button>
+          ) : (
+            image
+          )}
           <Modal
             closeButtonLabel={closeButtonLabel}
             isActive={modal.enabled}

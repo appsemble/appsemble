@@ -32,6 +32,23 @@ test.describe('Image buttons', () => {
                 events:
                   listen:
                     data: items
+          - name: Gallery
+            blocks:
+              - type: data-loader
+                version: ${pkg.version}
+                actions: { onLoad: { type: static, value: [{ name: Tux, image: tux }] } }
+                events: { emit: { data: items } }
+              - type: list
+                version: ${pkg.version}
+                parameters:
+                  item:
+                    content:
+                      image: { file: { prop: image }, alt: { prop: name }, openPreview: false }
+                actions:
+                  onClick: { type: link, to: Table }
+                events:
+                  listen:
+                    data: items
           - name: Table
             blocks:
               - type: data-loader
@@ -82,6 +99,19 @@ test.describe('Image buttons', () => {
                 actions:
                   onSubmit:
                     type: noop
+          - name: File
+            blocks:
+              - type: form
+                version: ${pkg.version}
+                parameters:
+                  fields:
+                    - type: file
+                      name: notes
+                      label: Notes
+                      defaultValue: notes
+                actions:
+                  onSubmit:
+                    type: noop
       `,
     );
     appId = app.id!;
@@ -90,6 +120,11 @@ test.describe('Image buttons', () => {
     asset.append('file', await openAsBlob('mock-data/tux.png', { type: 'image/png' }));
     asset.append('name', 'tux');
     await expect(await request.post(`/api/apps/${appId}/assets`, { multipart: asset })).toBeOK();
+
+    const notes = new FormData();
+    notes.append('file', new Blob(['%PDF-1.4'], { type: 'application/pdf' }));
+    notes.append('name', 'notes');
+    await expect(await request.post(`/api/apps/${appId}/assets`, { multipart: notes })).toBeOK();
   });
 
   test.afterAll(async ({ deleteApp, deleteOrganization }) => {
@@ -106,6 +141,17 @@ test.describe('Image buttons', () => {
     await page.getByRole('button', { name: 'Tux', exact: true }).click();
 
     await expect(page.getByRole('dialog').getByRole('img', { name: 'Tux' })).toBeVisible();
+  });
+
+  test('should open a list item that only shows an image without a preview from the keyboard', async ({
+    getLiveAppURL,
+    page,
+  }) => {
+    await page.goto(`${await getLiveAppURL(appId)}/en/gallery`);
+
+    await page.getByRole('link', { name: 'Tux', exact: true }).press('Enter');
+
+    await expect(page).toHaveURL(/\/en\/table$/);
   });
 
   test('should enlarge a table image from a button named after it', async ({
@@ -156,5 +202,26 @@ test.describe('Image buttons', () => {
     await page.goto(`${await getLiveAppURL(appId)}/en/feed`);
 
     await expect(page.getByRole('button', { name: 'Avatar', exact: true })).toBeVisible();
+  });
+
+  test('should name the type of a selected file for screen readers', async ({
+    getLiveAppURL,
+    page,
+  }) => {
+    await page.goto(`${await getLiveAppURL(appId)}/en/file`);
+
+    await expect(page.getByText('PDF file', { exact: true })).toBeVisible();
+  });
+
+  test('should show no pointer over the icon of a selected file', async ({
+    getLiveAppURL,
+    page,
+  }) => {
+    await page.goto(`${await getLiveAppURL(appId)}/en/file`);
+
+    // The remove button sits on the file type icon, in the box of the selected file.
+    const file = page.getByRole('button', { name: 'Remove file' }).locator('..');
+
+    await expect(file).toHaveCSS('cursor', 'auto');
   });
 });
