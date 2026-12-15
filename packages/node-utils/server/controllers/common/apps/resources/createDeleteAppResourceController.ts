@@ -4,6 +4,7 @@ import { type Context, type Middleware } from 'koa';
 import {
   appWideGroupId,
   getGroupIdWhere,
+  getReachableResourceWhere,
   getResourceIdWhere,
 } from '../../../../utils/resources.js';
 
@@ -29,8 +30,7 @@ export function createDeleteAppResourceController(options: Options): Middleware 
         ...getResourceIdWhere(resourceId),
         type: resourceType,
         GroupId: getGroupIdWhere(selectedGroupId),
-        expires: { or: [{ gt: new Date() }, { eq: null }] },
-        ...(app.demoMode ? { seed: false, ephemeral: true } : {}),
+        ...getReachableResourceWhere(app.demoMode),
       },
     };
 

@@ -1,6 +1,7 @@
 import {
   assertKoaCondition,
   type FindOptions,
+  getReachableResourceWhere,
   getResourceDefinition,
   getResourceIdWhere,
   getSingleGroupId,
@@ -42,8 +43,7 @@ export function createUpdateAppResourceController(options: Options): Middleware 
         ...getResourceIdWhere(resourceId),
         type: resourceType,
         GroupId: groupId,
-        expires: { or: [{ gt: new Date() }, null] },
-        ...(app.demoMode ? { seed: false, ephemeral: true } : {}),
+        ...getReachableResourceWhere(app.demoMode),
       },
     };
 

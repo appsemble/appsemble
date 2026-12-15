@@ -68,6 +68,20 @@ export function getResourceIdWhere(id: unknown): WhereOptions {
   return typeof id === 'string' && uuidPattern.test(id) ? { uuid: id } : { id, uuid: null };
 }
 
+/**
+ * Build the resource filter for the resources an app member can reach: those that have not
+ * expired and, in demo apps, the ephemeral resources that are not seed resources.
+ *
+ * @param demoMode Whether the app is a demo app.
+ * @returns Resource where clause attributes to combine with the other filters of a lookup.
+ */
+export function getReachableResourceWhere(demoMode: boolean): WhereOptions {
+  return {
+    expires: { or: [{ gt: new Date() }, null] },
+    ...(demoMode ? { seed: false, ephemeral: true } : {}),
+  };
+}
+
 export function generateResourceQuery(
   ctx: Context,
   { parseQuery }: Options,

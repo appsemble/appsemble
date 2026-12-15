@@ -1,5 +1,6 @@
 import {
   assertKoaCondition,
+  getReachableResourceWhere,
   getResourceDefinition,
   getResourceIdWhere,
   getSingleGroupId,
@@ -11,6 +12,7 @@ import { App, getAppDB } from '../../../models/index.js';
 import { checkAppPermissions } from '../../../utils/authorization.js';
 import { parseQuery } from '../../../utils/resource.js';
 import { throwResourcePositionConflictKoaError } from '../../../utils/resourceUniqueIndexes.js';
+import { mapKeysRecursively } from '../../../utils/sequelize.js';
 
 export async function updateAppResourcePosition(ctx: Context): Promise<void> {
   const {
@@ -33,8 +35,7 @@ export async function updateAppResourcePosition(ctx: Context): Promise<void> {
       ...getResourceIdWhere(resourceId),
       type: resourceType,
       GroupId: groupId,
-      expires: { [Op.or]: [{ [Op.gt]: new Date() }, null] },
-      ...(app.demoMode ? { seed: false, ephemeral: true } : {}),
+      ...mapKeysRecursively(getReachableResourceWhere(app.demoMode)),
     },
     include: [{ association: 'Author', attributes: ['id', 'name'], required: false }],
     attributes: ['Position', 'id', 'type', 'created', 'updated', 'data'],

@@ -12,6 +12,7 @@ import { type Context, type Middleware } from 'koa';
 import {
   appWideGroupId,
   getGroupIdWhere,
+  getReachableResourceWhere,
   getResourceIdWhere,
 } from '../../../../utils/resources.js';
 
@@ -40,8 +41,7 @@ export function createGetAppResourceByIdController(options: Options): Middleware
       ...getResourceIdWhere(resourceId),
       type: resourceType,
       GroupId: getGroupIdWhere(selectedGroupId),
-      expires: { or: [{ gt: new Date() }, null] },
-      ...(app.demoMode ? { seed: false, ephemeral: true } : {}),
+      ...getReachableResourceWhere(app.demoMode),
     };
 
     const resource = await getAppResource({

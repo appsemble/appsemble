@@ -8,7 +8,11 @@ import {
 } from '@appsemble/node-utils';
 import { type Context, type Middleware } from 'koa';
 
-import { generateResourceQuery, getGroupIdWhere } from '../../../../utils/resources.js';
+import {
+  generateResourceQuery,
+  getGroupIdWhere,
+  getReachableResourceWhere,
+} from '../../../../utils/resources.js';
 
 export function createQueryAppResourcesController(options: Options): Middleware {
   return async (ctx: Context) => {
@@ -66,8 +70,7 @@ export function createQueryAppResourcesController(options: Options): Middleware 
           {
             type: resourceType,
             GroupId: getGroupIdWhere(allowedGroups.length ? allowedGroups : selectedGroupId),
-            expires: { or: [{ gt: new Date() }, null] },
-            ...(app.demoMode && !isSameOrigin ? { seed: false, ephemeral: true } : {}),
+            ...getReachableResourceWhere(app.demoMode && !isSameOrigin),
             ...($own ? { AuthorId: authSubject?.id } : {}),
           },
         ],

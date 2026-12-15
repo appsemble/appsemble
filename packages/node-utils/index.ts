@@ -54,6 +54,7 @@ export * from './server/utils/ssrf.js';
 export { requestActionTimeout } from './server/utils/actions.js';
 export {
   appWideGroupId,
+  getReachableResourceWhere,
   getResourceIdWhere,
   getSingleGroupId,
   parseResourceId,
