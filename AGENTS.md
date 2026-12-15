@@ -26,6 +26,9 @@ and matters for block hot-reload.
 
 ## Run it
 
+- `npm ci` can hang in the `gitleaks-secret-scanner` postinstall (seen with restricted egress), and
+  killing it rolls back `node_modules`. Install with `npm ci --ignore-scripts`, then
+  `npm rebuild bcrypt esbuild @parcel/watcher unrs-resolver @sentry/node-cpu-profiler`.
 - `docker compose up -d` — backing services (Postgres :5432, test DB :54321, Valkey :6379, SeaweedFS
   :8333), credentials `admin`/`password`.
 - `npm start` — dev server at `http://localhost:9999`; `npm run appsemble -- <cmd>` for the CLI
