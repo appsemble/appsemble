@@ -40,16 +40,32 @@ export const pathItems: OpenAPIV3.PathItemObject = {
     security: [{ scim: [] }],
     operationId: 'getAppScimUsers',
     parameters: [
+      {
+        name: 'filter',
+        in: 'query',
+        description: 'A SCIM filter, such as `userName eq "user@example.com"`.',
+        schema: { type: 'string' },
+      },
       { name: 'count', in: 'query', schema: { type: 'number' } },
       { name: 'startIndex', in: 'query', schema: { type: 'number' } },
     ],
     responses: {
       200: {
-        description: 'SCIM user',
+        description: 'A page of the SCIM users that match the filter',
         content: {
           'application/scim+json': {
             schema: {
-              $ref: '#/components/schemas/ScimUser',
+              type: 'object',
+              additionalProperties: false,
+              description: 'A SCIM list response',
+              required: ['schemas', 'totalResults', 'startIndex', 'itemsPerPage', 'Resources'],
+              properties: {
+                schemas: { type: 'array', items: { type: 'string' } },
+                totalResults: { type: 'integer' },
+                startIndex: { type: 'integer' },
+                itemsPerPage: { type: 'integer' },
+                Resources: { type: 'array', items: { $ref: '#/components/schemas/ScimUser' } },
+              },
             },
           },
         },

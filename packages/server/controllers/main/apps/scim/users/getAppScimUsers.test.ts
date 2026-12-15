@@ -270,6 +270,59 @@ describe('getAppScimUsers', () => {
     expect(response.data).toMatchObject({ Resources: [{ id: member.id }], totalResults: 1 });
   });
 
+  it('should read a startIndex below 1 as 1', async () => {
+    const { AppMember } = await getAppDB(app.id);
+    const member = await AppMember.create({ email: 'spongebob@krustykrab.example', role: 'User' });
+
+    const response = await request.get(`/api/apps/${app.id}/scim/Users`, {
+      params: { startIndex: 0 },
+    });
+
+    expect(response.status).toBe(200);
+    expect(response.data).toMatchObject({
+      Resources: [{ id: member.id }],
+      startIndex: 1,
+      totalResults: 1,
+    });
+  });
+
+  it('should read a negative count as 0', async () => {
+    const { AppMember } = await getAppDB(app.id);
+    await AppMember.create({ email: 'spongebob@krustykrab.example', role: 'User' });
+
+    const response = await request.get(`/api/apps/${app.id}/scim/Users`, {
+      params: { count: -1 },
+    });
+
+    expect(response.status).toBe(200);
+    expect(response.data).toMatchObject({ Resources: [], itemsPerPage: 0, totalResults: 1 });
+  });
+
+  it('should list each user once when a user changes between pages', async () => {
+    const { AppMember } = await getAppDB(app.id);
+    const members = await AppMember.bulkCreate(
+      ['krabs', 'patrick', 'spongebob'].map((name) => ({
+        email: `${name}@krustykrab.example`,
+        role: 'User',
+      })),
+    );
+
+    const firstPage = await request.get(`/api/apps/${app.id}/scim/Users`, {
+      params: { count: 2 },
+    });
+    // Postgres returns unordered rows in storage order, which an update changes.
+    await AppMember.update(
+      { name: 'Eugene Krabs' },
+      { where: { id: firstPage.data.Resources[0].id } },
+    );
+    const secondPage = await request.get(`/api/apps/${app.id}/scim/Users`, {
+      params: { count: 2, startIndex: 3 },
+    });
+
+    const ids = [...firstPage.data.Resources, ...secondPage.data.Resources].map(({ id }) => id);
+    expect(ids.toSorted()).toStrictEqual(members.map(({ id }) => id).toSorted());
+  });
+
   it('should return empty resources when user is not found', async () => {
     const { AppMember } = await getAppDB(app.id);
     await AppMember.create({
