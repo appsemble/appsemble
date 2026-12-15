@@ -147,6 +147,67 @@ describe('getAppResourceSubscription', () => {
     `);
   });
 
+  it('should 404 if the resource is of another type', async () => {
+    const appMember = await createTestAppMember(app.id);
+    const { Resource } = await getAppDB(app.id);
+    const resource = await Resource.create({ type: 'testResourceB', data: { foo: 'bar' } });
+
+    authorizeAppMember(app, appMember);
+    const response = await request.get(
+      `/api/apps/${app.id}/resources/testResource/${resource.id}/subscriptions`,
+      { params: { endpoint: 'https://example.com' } },
+    );
+
+    expect(response).toMatchObject({ status: 404, data: { message: 'Resource not found.' } });
+  });
+
+  it('should 404 if the resource has expired', async () => {
+    const appMember = await createTestAppMember(app.id);
+    const { Resource } = await getAppDB(app.id);
+    const resource = await Resource.create({
+      type: 'testResource',
+      data: { foo: 'bar' },
+      expires: new Date(Date.now() - 1000),
+    });
+
+    authorizeAppMember(app, appMember);
+    const response = await request.get(
+      `/api/apps/${app.id}/resources/testResource/${resource.id}/subscriptions`,
+      { params: { endpoint: 'https://example.com' } },
+    );
+
+    expect(response).toMatchObject({ status: 404, data: { message: 'Resource not found.' } });
+  });
+
+  it('should only find ephemeral resources in demo apps', async () => {
+    await app.update({ demoMode: true });
+    const appMember = await createTestAppMember(app.id);
+    const { Resource } = await getAppDB(app.id);
+    const seedResource = await Resource.create({
+      type: 'testResource',
+      data: { foo: 'bar' },
+      seed: true,
+    });
+    const ephemeralResource = await Resource.create({
+      type: 'testResource',
+      data: { foo: 'bar' },
+      ephemeral: true,
+    });
+
+    authorizeAppMember(app, appMember);
+    const seedResponse = await request.get(
+      `/api/apps/${app.id}/resources/testResource/${seedResource.id}/subscriptions`,
+      { params: { endpoint: 'https://example.com' } },
+    );
+    const ephemeralResponse = await request.get(
+      `/api/apps/${app.id}/resources/testResource/${ephemeralResource.id}/subscriptions`,
+      { params: { endpoint: 'https://example.com' } },
+    );
+
+    expect(seedResponse).toMatchObject({ status: 404, data: { message: 'Resource not found.' } });
+    expect(ephemeralResponse).toMatchObject({ status: 200, data: { id: ephemeralResource.id } });
+  });
+
   it('should return 200 if user is not subscribed', async () => {
     const appMember = await createTestAppMember(app.id);
 

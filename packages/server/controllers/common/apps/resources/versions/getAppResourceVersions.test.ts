@@ -134,6 +134,44 @@ describe('getAppResourceVersions', () => {
     `);
   });
 
+  it('should not return the history of an expired resource', async () => {
+    const { Resource } = await getAppDB(1);
+    const resource = await Resource.create({
+      type: 'yesHistory',
+      data: { version: 1 },
+      expires: new Date(Date.now() - 1000),
+    });
+
+    const response = await request.get(`/api/apps/1/resources/yesHistory/${resource.id}/versions`);
+
+    expect(response).toMatchObject({ status: 404, data: { message: 'Resource not found' } });
+  });
+
+  it('should only return the history of ephemeral resources in demo apps', async () => {
+    await (await App.findByPk(1))!.update({ demoMode: true });
+    const { Resource } = await getAppDB(1);
+    const seedResource = await Resource.create({
+      type: 'yesHistory',
+      data: { version: 1 },
+      seed: true,
+    });
+    const ephemeralResource = await Resource.create({
+      type: 'yesHistory',
+      data: { version: 1 },
+      ephemeral: true,
+    });
+
+    const seedResponse = await request.get(
+      `/api/apps/1/resources/yesHistory/${seedResource.id}/versions`,
+    );
+    const ephemeralResponse = await request.get(
+      `/api/apps/1/resources/yesHistory/${ephemeralResource.id}/versions`,
+    );
+
+    expect(seedResponse).toMatchObject({ status: 404, data: { message: 'Resource not found' } });
+    expect(ephemeralResponse).toMatchObject({ status: 200, data: [{ data: { version: 1 } }] });
+  });
+
   it('should return the resource history if history is set to true', async () => {
     vi.useFakeTimers();
     vi.setSystemTime(new Date('2000-01-01T00:00:00Z'));

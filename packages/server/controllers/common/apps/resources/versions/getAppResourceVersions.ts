@@ -1,6 +1,7 @@
 import {
   appWideGroupId,
   assertKoaCondition,
+  getReachableResourceWhere,
   getResourceDefinition,
   getResourceIdWhere,
 } from '@appsemble/node-utils';
@@ -9,13 +10,16 @@ import { type Context } from 'koa';
 import { App, getAppDB } from '../../../../../models/index.js';
 import { checkAppPermissions } from '../../../../../options/checkAppPermissions.js';
 import { getGroupIdWhere } from '../../../../../utils/resource.js';
+import { mapKeysRecursively } from '../../../../../utils/sequelize.js';
 
 export async function getAppResourceVersions(ctx: Context): Promise<void> {
   const {
     pathParams: { appId, resourceId, resourceType },
     queryParams: { selectedGroupId },
   } = ctx;
-  const app = await App.findByPk(appId, { attributes: ['id', 'OrganizationId', 'definition'] });
+  const app = await App.findByPk(appId, {
+    attributes: ['id', 'OrganizationId', 'definition', 'demoMode'],
+  });
   assertKoaCondition(app != null, ctx, 404, 'App not found');
 
   const { AppMember, Resource, ResourceVersion } = await getAppDB(appId);
@@ -24,6 +28,7 @@ export async function getAppResourceVersions(ctx: Context): Promise<void> {
       ...getResourceIdWhere(resourceId),
       type: resourceType,
       GroupId: getGroupIdWhere(selectedGroupId),
+      ...mapKeysRecursively(getReachableResourceWhere(app.demoMode)),
     },
     include: [
       { association: 'Editor' },

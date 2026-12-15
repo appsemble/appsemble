@@ -1,11 +1,13 @@
 import {
   assertKoaCondition,
+  getReachableResourceWhere,
   getResourceDefinition,
   getResourceIdWhere,
 } from '@appsemble/node-utils';
 import { type Context } from 'koa';
 
 import { App, getAppDB } from '../../../../../models/index.js';
+import { mapKeysRecursively } from '../../../../../utils/sequelize.js';
 
 export async function getAppResourceSubscription(ctx: Context): Promise<void> {
   const {
@@ -13,12 +15,16 @@ export async function getAppResourceSubscription(ctx: Context): Promise<void> {
     query: { endpoint },
   } = ctx;
   const { AppSubscription, Resource, ResourceSubscription } = await getAppDB(appId);
-  const app = await App.findByPk(appId, { attributes: ['definition'] });
+  const app = await App.findByPk(appId, { attributes: ['definition', 'demoMode'] });
   assertKoaCondition(app != null, ctx, 404, 'App not found');
 
   const appResource = await Resource.findOne({
     attributes: ['id'],
-    where: { ...getResourceIdWhere(resourceId), type: resourceType },
+    where: {
+      ...getResourceIdWhere(resourceId),
+      type: resourceType,
+      ...mapKeysRecursively(getReachableResourceWhere(app.demoMode)),
+    },
   });
 
   const appSubscriptions = await AppSubscription.findAll({
