@@ -187,6 +187,68 @@ describe('updateAppResourceGroup', () => {
     expect(updatedResource?.GroupId).toBe(targetGroupId);
   });
 
+  it('should not move an expired resource', async () => {
+    const { Resource } = await getAppDB(app.id);
+    const expiredResource = await Resource.create({
+      type: 'testResource',
+      data: { foo: 'bar' },
+      GroupId: sourceGroupId,
+      expires: new Date(Date.now() - 1000),
+    });
+
+    authorizeAppMember(app, appMember);
+    const response = await request.put(
+      `/api/apps/${app.id}/resources/testResource/${expiredResource.id}/group?selectedGroupId=${sourceGroupId}`,
+      { groupId: targetGroupId },
+    );
+
+    expect(response).toMatchObject({ status: 404, data: { message: 'Resource not found' } });
+    await expiredResource.reload();
+    expect(expiredResource.GroupId).toBe(sourceGroupId);
+  });
+
+  it('should not move a seed resource of a demo app', async () => {
+    await app.update({ demoMode: true });
+    const { Resource } = await getAppDB(app.id);
+    const seedResource = await Resource.create({
+      type: 'testResource',
+      data: { foo: 'bar' },
+      GroupId: sourceGroupId,
+      seed: true,
+    });
+
+    authorizeAppMember(app, appMember);
+    const response = await request.put(
+      `/api/apps/${app.id}/resources/testResource/${seedResource.id}/group?selectedGroupId=${sourceGroupId}`,
+      { groupId: targetGroupId },
+    );
+
+    expect(response).toMatchObject({ status: 404, data: { message: 'Resource not found' } });
+    await seedResource.reload();
+    expect(seedResource.GroupId).toBe(sourceGroupId);
+  });
+
+  it('should move an ephemeral resource of a demo app', async () => {
+    await app.update({ demoMode: true });
+    const { Resource } = await getAppDB(app.id);
+    const ephemeralResource = await Resource.create({
+      type: 'testResource',
+      data: { foo: 'bar' },
+      GroupId: sourceGroupId,
+      ephemeral: true,
+    });
+
+    authorizeAppMember(app, appMember);
+    const response = await request.put(
+      `/api/apps/${app.id}/resources/testResource/${ephemeralResource.id}/group?selectedGroupId=${sourceGroupId}`,
+      { groupId: targetGroupId },
+    );
+
+    expect(response.status).toBe(200);
+    await ephemeralResource.reload();
+    expect(ephemeralResource.GroupId).toBe(targetGroupId);
+  });
+
   it('should keep the files of a moved resource when its old group is deleted', async () => {
     const { Asset, Resource } = await getAppDB(app.id);
     const groupResource = await Resource.create({

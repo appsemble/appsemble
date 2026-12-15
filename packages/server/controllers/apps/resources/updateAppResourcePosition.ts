@@ -24,7 +24,13 @@ export async function updateAppResourcePosition(ctx: Context): Promise<void> {
   const { query } = parseQuery({ $filter, resourceDefinition, tableName: 'Resource' });
 
   const oldResource = await Resource.findOne({
-    where: { id: resourceId, type: resourceType, GroupId: groupId },
+    where: {
+      id: resourceId,
+      type: resourceType,
+      GroupId: groupId,
+      expires: { [Op.or]: [{ [Op.gt]: new Date() }, null] },
+      ...(app.demoMode ? { seed: false, ephemeral: true } : {}),
+    },
     include: [{ association: 'Author', attributes: ['id', 'name'], required: false }],
     attributes: ['Position', 'id', 'type', 'created', 'updated', 'data'],
   });
