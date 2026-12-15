@@ -1,7 +1,7 @@
 import { getDefaultBootstrapParams } from '@appsemble/block-interaction-tests';
 import { Context } from '@appsemble/preact';
 import { type Action, type BootstrapParams } from '@appsemble/sdk';
-import { act, render, screen } from '@testing-library/preact';
+import { act, render, screen, within } from '@testing-library/preact';
 import userEvent from '@testing-library/user-event';
 import { expect, it, onTestFinished, vi } from 'vitest';
 
@@ -181,6 +181,79 @@ it('should run the click action from the keyboard for an item that only shows an
   });
 
   expect(onClickMock).toHaveBeenCalledExactlyOnceWith({ id: 4 }, { index: 0 });
+});
+
+it('should run the click action and open the preview from the keyboard for an item that only shows an image with a preview', async () => {
+  const onClickMock = vi.fn();
+  const onClick = Object.assign(
+    // eslint-disable-next-line func-names,prefer-arrow-callback
+    function <R>(data?: any, context?: Record<string, any>): Promise<R> {
+      return onClickMock(data, context) as Promise<R>;
+    },
+    { type: 'link' as const, href: () => 'href' },
+  );
+
+  await withVisibleImages(async () => {
+    render(
+      <Context.Provider
+        value={{
+          ...defaultBootstrapParams,
+          parameters: {
+            item: { content: { image: { alt: 'Tux', file: 'https://example.com/x.png' } } },
+          },
+          actions: { onClick, onDrop: { type: 'noop' } as Action },
+          utils: {
+            ...defaultBootstrapParams.utils,
+            formatMessage: ((id: string, values?: { name: string }) =>
+              values ? `${id} ${values.name}` : id) as BlockProps['utils']['formatMessage'],
+          },
+        }}
+      >
+        <ListItem index={0} item={{ id: 5 }} />
+      </Context.Provider>,
+    );
+
+    await userEvent.tab();
+    expect(document.activeElement).toBe(screen.getByRole('link', { name: 'openNamedItem Tux' }));
+    await userEvent.keyboard('{Enter}');
+    expect(onClickMock).toHaveBeenCalledExactlyOnceWith({ id: 5 }, { index: 0 });
+
+    await userEvent.tab();
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Tux' }));
+    await userEvent.keyboard('{Enter}');
+    expect(within(screen.getByRole('dialog')).getByRole('img', { name: 'Tux' })).toBeDefined();
+  });
+
+  expect(onClickMock).toHaveBeenCalledExactlyOnceWith({ id: 5 }, { index: 0 });
+});
+
+it('should name the keyboard control of an item without text or image alt text', async () => {
+  const onClickMock = vi.fn();
+  const onClick = Object.assign(
+    // eslint-disable-next-line func-names,prefer-arrow-callback
+    function <R>(data?: any, context?: Record<string, any>): Promise<R> {
+      return onClickMock(data, context) as Promise<R>;
+    },
+    { type: 'dialog' as const },
+  );
+
+  render(
+    <Context.Provider
+      value={{
+        ...defaultBootstrapParams,
+        parameters: { item: { header: { icon: 'user' } } },
+        actions: { onClick, onDrop: { type: 'noop' } as Action },
+      }}
+    >
+      <ListItem index={0} item={{ id: 6 }} />
+    </Context.Provider>,
+  );
+
+  expect(screen.queryByRole('button', { name: '' })).toBeNull();
+  await userEvent.tab();
+  expect(document.activeElement).toBe(screen.getByRole('button', { name: 'openItem' }));
+  await userEvent.keyboard('{Enter}');
+  expect(onClickMock).toHaveBeenCalledExactlyOnceWith({ id: 6 }, { index: 0 });
 });
 
 it('should trigger the click action only when its button is activated from the keyboard', async () => {

@@ -7,6 +7,7 @@ import { ContentComponent } from './Content/index.js';
 import { FooterComponent } from './Footer/index.js';
 import { HeaderComponent } from './Header/index.js';
 import styles from './index.module.css';
+import { ItemControl } from './ItemControl/index.js';
 import { type Item } from '../../../block.js';
 
 interface ListItemProps {
@@ -22,6 +23,7 @@ export function ListItem({ dataTestId, index, item }: ListItemProps): VNode {
       item: { content, footer, header },
     },
     pathIndex,
+    utils: { formatMessage, remap },
   } = useBlock();
 
   const [isVisible, setIsVisible] = useState(false);
@@ -48,6 +50,17 @@ export function ListItem({ dataTestId, index, item }: ListItemProps): VNode {
     },
     [actions.onClick, index, item, pathIndex],
   );
+
+  // The item's link or button wraps the header title, the fields and an image without a preview.
+  // Without them, a visually hidden one stands in, and the item shows its focus.
+  const hasControl =
+    (header && 'title' in header) ||
+    (content && 'fields' in content && content.fields?.length) ||
+    (content && 'image' in content && content.image.openPreview === false);
+  const image =
+    (content && 'image' in content && content.image) ||
+    (header && 'image' in header && header.image);
+  const imageAlt = image ? (remap(image.alt, item, { index }) as string) : undefined;
 
   const ref = useRef<HTMLDivElement>(null);
 
@@ -115,7 +128,7 @@ export function ListItem({ dataTestId, index, item }: ListItemProps): VNode {
   }, [itemHash]);
 
   return (
-    // Keyboard users activate the item through the button or link in the header or content
+    // Keyboard users activate the item through its link or button
     // eslint-disable-next-line jsx-a11y-x/click-events-have-key-events, jsx-a11y-x/no-static-element-interactions
     <div
       className={classNames(
@@ -128,6 +141,13 @@ export function ListItem({ dataTestId, index, item }: ListItemProps): VNode {
       onClick={onItemClick}
       ref={(ref as RefObject<HTMLDivElement>) || undefined}
     >
+      {hasControl || actions.onClick.type === 'noop' ? null : (
+        <ItemControl className="is-sr-only" href={itemHref} onClick={onItemClick}>
+          {imageAlt
+            ? formatMessage('openNamedItem', { name: imageAlt })
+            : formatMessage('openItem')}
+        </ItemControl>
+      )}
       {header ? (
         <HeaderComponent
           index={index}

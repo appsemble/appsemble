@@ -5,6 +5,7 @@ import { type VNode } from 'preact';
 import styles from './index.module.css';
 import { type Field, type Item } from '../../../../block.js';
 import { Image } from '../Image/index.js';
+import { ItemControl } from '../ItemControl/index.js';
 
 interface ContentComponentProps {
   readonly index: number;
@@ -22,7 +23,6 @@ export function ContentComponent({
   onItemClick,
 }: ContentComponentProps): VNode {
   const {
-    actions,
     parameters: {
       item: { content },
     },
@@ -48,23 +48,6 @@ export function ContentComponent({
     </div>
   );
 
-  const itemControl = (children: VNode): VNode =>
-    actions.onClick.type === 'noop' ? (
-      children
-    ) : actions.onClick.type === 'link' ? (
-      <a className={`${styles.item} has-text-left is-block`} href={itemHref}>
-        {children}
-      </a>
-    ) : (
-      <button
-        className={`${styles.item} has-text-left is-block`}
-        onClick={onItemClick}
-        type="button"
-      >
-        {children}
-      </button>
-    );
-
   const imageField = content && 'image' in content ? content.image : undefined;
   const image = imageField ? (
     <Image field={imageField} index={index} isVisible={isVisible} item={item} />
@@ -75,7 +58,17 @@ export function ContentComponent({
       {image ? (
         <figure className={`image ${styles.image}`}>
           {/* An image with a preview is a button of its own, so it stays out of the item's link or button */}
-          {imageField?.openPreview === false ? itemControl(image) : image}
+          {imageField?.openPreview === false ? (
+            <ItemControl
+              className={`${styles.item} has-text-left is-block`}
+              href={itemHref}
+              onClick={onItemClick}
+            >
+              {image}
+            </ItemControl>
+          ) : (
+            image
+          )}
         </figure>
       ) : null}
       {content && 'fields' in content
@@ -94,7 +87,13 @@ export function ContentComponent({
             return (
               // There is nothing that is guaranteed to be unique in these items.
               <div className={`${styles.fieldWrapper} is-flex`} key={0}>
-                {itemControl(contentHTML(field, label, value))}
+                <ItemControl
+                  className={`${styles.item} has-text-left is-block`}
+                  href={itemHref}
+                  onClick={onItemClick}
+                >
+                  {contentHTML(field, label, value)}
+                </ItemControl>
               </div>
             );
           })

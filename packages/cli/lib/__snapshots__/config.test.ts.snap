@@ -6245,6 +6245,12 @@ Commonly used with a filter.",
     "noData": {
       "description": "The text that is shown when no data was found.",
     },
+    "openItem": {
+      "description": "The accessible name of the visually hidden control of an item without image alt text.",
+    },
+    "openNamedItem": {
+      "description": "The accessible name of the visually hidden control of an item, including its image alt text.",
+    },
     "toggleList": {
       "description": "The accessible name of the button that expands and collapses a list without a title.",
     },

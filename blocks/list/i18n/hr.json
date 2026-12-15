@@ -8,5 +8,7 @@
   "moveDown": "Pomakni prema dolje",
   "moveUp": "Pomakni prema gore",
   "noData": "Nema podataka.",
+  "openItem": "",
+  "openNamedItem": "",
   "toggleList": "Prikaži ili sakrij stavke"
 }
