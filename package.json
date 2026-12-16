@@ -103,7 +103,7 @@
     "stylelint-order": "6.0.4",
     "stylelint-prettier": "5.1.0",
     "ts-json-schema-generator": "1.5.1",
-    "tsx": "4.23.15",
+    "tsx": "4.23.16",
     "typescript": "5.9.3",
     "unified": "11.0.5",
     "unified-consistency": "2.0.0",
