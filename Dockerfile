@@ -85,19 +85,19 @@ COPY --from=build /app/package.json package.json
 COPY --from=build /app/package-lock.json package-lock.json
 COPY --from=build /app/trainings trainings
 RUN npm install --omit=dev
-RUN npm prune
 COPY --from=build /app/node_modules/sharp/src/build/Release /app/node_modules/sharp/src/build/Release
 RUN find . -name '*.ts' -delete
 RUN rm -r package-lock.json
 
 # Setup the production docker image.
-FROM node:24-trixie-slim
+FROM node:24-trixie-slim AS production
 
 # Install PostgreSQL 18 client tools for pg_dump (used by backup-production-data command)
 RUN --mount=type=cache,target=/var/cache/apt,sharing=locked \
   --mount=type=cache,target=/var/lib/apt/lists,sharing=locked \
   rm -f /etc/apt/apt.conf.d/docker-clean \
   && apt-get update \
+  && apt-get upgrade --yes \
   && apt-get install --yes --no-install-recommends ca-certificates postgresql-common \
   && /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y \
   && apt-get update \
@@ -106,6 +106,9 @@ RUN --mount=type=cache,target=/var/cache/apt,sharing=locked \
     libglib2.0-0t64 libhwy1t64 libimagequant0 libjpeg62-turbo liblcms2-2 \
     libpango-1.0-0 libpangocairo-1.0-0 libpng16-16t64 librsvg2-2 \
     libtiff6 libwebp7 libwebpdemux2 libwebpmux3 zlib1g
+
+# The server runs on Node.js alone; npm is only needed to build it.
+RUN rm -r /usr/local/lib/node_modules/npm /usr/local/bin/npm /usr/local/bin/npx
 
 COPY --from=image-libraries /usr/local/lib/libheif.so* /usr/local/lib/libvips*.so* /usr/local/lib/
 RUN ldconfig
