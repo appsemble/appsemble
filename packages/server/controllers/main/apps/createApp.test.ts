@@ -1358,6 +1358,20 @@ describe('createApp', () => {
     `);
   });
 
+  it('should refuse an app definition sent as a file', async () => {
+    authorizeStudio();
+    const form = createFormData({ OrganizationId: organization.id });
+    form.append('yaml', 'name: Test App', { filename: 'app-definition.yaml' });
+    const response = await request.post('/api/apps', form);
+
+    expect(response).toMatchObject({
+      status: 400,
+      data: {
+        errors: [{ message: 'must be sent as text, not as a file', property: 'instance.yaml' }],
+      },
+    });
+  });
+
   it('should not allow apps to be created without an organization.id', async () => {
     authorizeStudio();
     const response = await request.post(

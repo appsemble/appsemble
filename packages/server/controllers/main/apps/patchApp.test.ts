@@ -241,9 +241,23 @@ describe('patchApp', () => {
       Content-Type: application/json; charset=utf-8
 
       {
-        "error": "Bad Request",
-        "message": "The yaml field must be a string",
-        "statusCode": 400,
+        "errors": [
+          {
+            "argument": "text",
+            "instance": {
+              "yaml": "",
+            },
+            "message": "must be sent as text, not as a file",
+            "name": "format",
+            "path": [
+              "yaml",
+            ],
+            "property": "instance.yaml",
+            "schema": {},
+            "stack": "instance must be sent as text, not as a file",
+          },
+        ],
+        "message": "Invalid content types found",
       }
     `);
   });
@@ -3316,19 +3330,19 @@ describe('patchApp', () => {
       {
         "errors": [
           {
-            "argument": "text/css",
+            "argument": "text",
             "instance": {
               "coreStyle": "",
               "definition": "{"name":"Test App","defaultPage":"Test Page","path":"a","pages":[{"name":"Test Page","blocks":[{"type":"test","version":"0.0.0"}]}]}",
             },
-            "message": "has an invalid content type",
-            "name": "contentType",
+            "message": "must be sent as text, not as a file",
+            "name": "format",
             "path": [
               "coreStyle",
             ],
             "property": "instance.coreStyle",
             "schema": {},
-            "stack": "instance has an invalid content type",
+            "stack": "instance must be sent as text, not as a file",
           },
         ],
         "message": "Invalid content types found",

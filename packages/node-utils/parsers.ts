@@ -136,6 +136,14 @@ const parseMultipart = async (
   const paths: string[] = [];
   tempFilePaths.set(ctx, paths);
 
+  function takesFile(fieldName: string): boolean {
+    const propertySchema = resolveRef(properties[fieldName]);
+    return (
+      resolveRef(propertySchema?.type === 'array' ? propertySchema.items : propertySchema)
+        ?.format === 'binary'
+    );
+  }
+
   function addTempFile(fieldName: string, tempFile: Promise<TempFile>): void {
     const propertySchema = resolveRef(properties[fieldName]);
     let write: Promise<void>;
@@ -202,11 +210,7 @@ const parseMultipart = async (
     })
       .on('field', (fieldName, content) => {
         const propertySchema = resolveRef(properties[fieldName]);
-        const upload =
-          resolveRef(propertySchema?.type === 'array' ? propertySchema.items : propertySchema)
-            ?.format === 'binary'
-            ? resolveUpload?.(ctx, content)
-            : undefined;
+        const upload = takesFile(fieldName) ? resolveUpload?.(ctx, content) : undefined;
         if (upload) {
           addTempFile(fieldName, upload);
         } else if (propertySchema && propertySchema.type === 'array') {
@@ -238,6 +242,17 @@ const parseMultipart = async (
   // (strictNullChecks) (schema may be undefined for some reason)
   const result = ctx.openApi!.validate(response, schema, { throw: false });
   for (const [key, values] of Object.entries(tempFiles)) {
+    if (key in properties && !takesFile(key)) {
+      const error = result.addError({
+        name: 'format',
+        argument: 'text',
+        message: 'must be sent as text, not as a file',
+      });
+      error.schema = {};
+      error.path = [key];
+      error.property = `instance.${key}`;
+      continue;
+    }
     const vals = Array.isArray(values) ? values : [values];
     for (const [index, value] of vals.entries()) {
       if (!encoding?.[key]?.contentType) {
