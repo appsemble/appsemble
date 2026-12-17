@@ -1,6 +1,7 @@
 import { createFixtureStream, createFormData } from '@appsemble/node-utils';
 import { PredefinedOrganizationRole } from '@appsemble/types';
 import { request, setTestApp } from 'axios-test-instance';
+import FormData from 'form-data';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import {
@@ -287,6 +288,37 @@ describe('createAppScreenshot', () => {
           },
         ],
         "message": "Invalid content types found",
+      }
+    `);
+  });
+
+  it.each([
+    ['empty', Buffer.alloc(0)],
+    ['in an unsupported format', Buffer.from('P6 1 1 255 RGB')],
+  ])('should not accept images that are %s', async (description, contents) => {
+    const app = await App.create({
+      definition: {},
+      OrganizationId: organization.id,
+      vapidPrivateKey: '',
+      vapidPublicKey: '',
+    });
+    const form = new FormData();
+    form.append('screenshots', contents, {
+      contentType: 'image/png',
+      filename: 'screenshot.png',
+    });
+
+    authorizeStudio();
+    const response = await request.post(`/api/apps/${app.id}/screenshots`, form);
+
+    expect(response).toMatchInlineSnapshot(`
+      HTTP/1.1 400 Bad Request
+      Content-Type: application/json; charset=utf-8
+
+      {
+        "error": "Bad Request",
+        "message": "Image uploads must contain a valid image",
+        "statusCode": 400,
       }
     `);
   });

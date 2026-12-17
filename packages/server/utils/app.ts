@@ -429,9 +429,9 @@ export async function createAppScreenshots(
       await Promise.all(
         sortedScreenshots.map(async ({ path }: TempFile, index) => {
           const contents = await uploadToBuffer(path);
-          const img = sharp(contents);
-
-          const { format, height, width } = await img.metadata();
+          const { format, height, width } = await sharp(path)
+            .metadata()
+            .catch(() => throwKoaError(ctx, 400, 'Image uploads must contain a valid image'));
           const mime = lookup(format);
 
           assertKoaCondition(mime !== false, ctx, 404, `Unknown screenshot mime type: ${mime}`);

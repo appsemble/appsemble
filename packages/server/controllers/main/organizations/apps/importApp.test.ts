@@ -925,7 +925,7 @@ describe('importApp', () => {
         'screenshots/nl/0.png': await readFixture('standing.png'),
       });
 
-      expect(status).toBe(500);
+      expect(status).toBe(400);
       expect(await readdir(temporaryDirectory)).toStrictEqual([]);
     });
 
@@ -951,7 +951,7 @@ describe('importApp', () => {
         'screenshots/0.png': Buffer.from('not an image'),
       });
 
-      expect(status).toBe(500);
+      expect(status).toBe(400);
       const [[bucket, key]] = upload.mock.calls;
       await expect(getS3FileBuffer(bucket, key)).rejects.toThrow(
         'The specified key does not exist.',
