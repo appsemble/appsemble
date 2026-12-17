@@ -227,11 +227,13 @@ build docker image:
     # so the builder runs on a context created from it.
     - docker context create ci
     - docker buildx create --use ci
+    # A cached production stage would keep the Debian packages of the day it was cached.
     - docker buildx build
       -t "$CI_REGISTRY_IMAGE:$CI_COMMIT_REF_SLUG"
       --cache-from "type=registry,ref=$CACHE_IMAGE"
       --cache-from "type=registry,ref=$CI_REGISTRY_IMAGE/cache:main"
       --cache-to "type=registry,ref=$CACHE_IMAGE,mode=max"
+      --no-cache-filter production
       --build-arg "version=$CI_COMMIT_REF_NAME"
       --build-arg "date=$CI_JOB_STARTED_AT"
       --build-arg "commit=$CI_COMMIT_SHA"
