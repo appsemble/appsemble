@@ -1,6 +1,6 @@
 import { assertKoaCondition } from '@appsemble/node-utils';
 import { type Context } from 'koa';
-import { authenticator } from 'otplib';
+import { generateSecret, generateURI } from 'otplib';
 
 import { App, getAppDB } from '../../../../models/index.js';
 import { argv } from '../../../../utils/argv.js';
@@ -46,7 +46,7 @@ export async function setupAppMemberTotp(ctx: Context): Promise<void> {
     assertUnusedTotpPendingToken(ctx, pending, member);
   }
 
-  const secret = authenticator.generateSecret();
+  const secret = generateSecret();
 
   // Store the secret encrypted (not enabled yet until verified). The replay counter belongs to the
   // previous secret, so it’s reset along with it.
@@ -54,7 +54,7 @@ export async function setupAppMemberTotp(ctx: Context): Promise<void> {
 
   // Generate otpauth URL for QR code
   const appName = app.definition.name || `App ${appId}`;
-  const otpauthUrl = authenticator.keyuri(member.email, appName, secret);
+  const otpauthUrl = generateURI({ issuer: appName, label: member.email, secret });
 
   ctx.body = {
     secret,

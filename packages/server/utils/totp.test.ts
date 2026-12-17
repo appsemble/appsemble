@@ -1,6 +1,6 @@
 import { PredefinedOrganizationRole } from '@appsemble/types';
 import { type Context } from 'koa';
-import { authenticator } from 'otplib';
+import { generateSecret, generateSync } from 'otplib';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { setArgv } from './argv.js';
@@ -54,7 +54,7 @@ beforeEach(async () => {
     OrganizationId: organization.id,
     totp: 'enabled',
   });
-  secret = authenticator.generateSecret();
+  secret = generateSecret();
   appMember = await createTestAppMember(app.id);
   await appMember.update({ totpEnabled: true, totpSecret: encrypt(secret, 'test') });
 });
@@ -63,7 +63,7 @@ describe('assertTotpToken', () => {
   it('should resolve the counter against a single epoch', async () => {
     const { AppMember } = await getAppDB(app.id);
     // A code for the step starting at 0, generated just before the step boundary.
-    const token = authenticator.clone({ epoch: 29_999 }).generate(secret);
+    const token = generateSync({ secret, epoch: 29 });
 
     // The clock ticks over the boundary between the two reads a naive implementation does: one for
     // its own counter arithmetic, and one inside otplib. Both have to land on the same counter, or
@@ -85,6 +85,27 @@ describe('assertTotpToken', () => {
     expect((await AppMember.findByPk(appMember.id))?.totpLastCounter).toBe(0);
   });
 
+  it('should accept a code from one step before until one step after its own for a 10 byte secret', async () => {
+    const { AppMember } = await getAppDB(app.id);
+    await appMember.update({ totpSecret: encrypt('ABCDEFGHIJKLMNOP', 'test') });
+
+    const isAccepted = async (time: number): Promise<boolean> => {
+      await AppMember.update({ totpLastCounter: null }, { where: { id: appMember.id } });
+      const member = (await AppMember.findByPk(appMember.id))!;
+      vi.spyOn(Date, 'now').mockReturnValue(time);
+      return assertTotpToken(createContext(), member, '625848', 401).then(
+        () => true,
+        () => false,
+      );
+    };
+
+    // Authenticator apps show this code for this secret from second 60 until second 90.
+    expect(await isAccepted(29_999)).toBe(false);
+    expect(await isAccepted(30_000)).toBe(true);
+    expect(await isAccepted(119_999)).toBe(true);
+    expect(await isAccepted(120_000)).toBe(false);
+  });
+
   it('should reject a code if the secret was reset after the member was read', async () => {
     const { AppMember } = await getAppDB(app.id);
     const member = (await AppMember.findByPk(appMember.id))!;
@@ -94,7 +115,7 @@ describe('assertTotpToken', () => {
     );
 
     await expect(
-      assertTotpToken(createContext(), member, authenticator.generate(secret), 401, 'jti'),
+      assertTotpToken(createContext(), member, generateSync({ secret }), 401, 'jti'),
     ).rejects.toThrow('TOTP token already used');
     expect((await AppMember.findByPk(appMember.id))?.totpConsumedJti).toBeNull();
   });
@@ -104,10 +125,7 @@ describe('assertTotpToken', () => {
     vi.spyOn(Date, 'now').mockReturnValue(0);
     // Codes for two different counters, both within the verification window, so only the pending
     // token they share can reject one of them.
-    const codes = [
-      authenticator.clone({ epoch: 0 }).generate(secret),
-      authenticator.clone({ epoch: 30_000 }).generate(secret),
-    ];
+    const codes = [generateSync({ secret, epoch: 0 }), generateSync({ secret, epoch: 30 })];
     // Both requests read the member before either of them spends the token.
     const members = await Promise.all(codes.map(() => AppMember.findByPk(appMember.id)));
 
@@ -125,7 +143,7 @@ describe('assertTotpToken', () => {
   it('should not count a replayed code as a failed attempt', async () => {
     const { AppMember } = await getAppDB(app.id);
     vi.spyOn(Date, 'now').mockReturnValue(0);
-    const token = authenticator.clone({ epoch: 0 }).generate(secret);
+    const token = generateSync({ secret, epoch: 0 });
     await assertTotpToken(createContext(), (await AppMember.findByPk(appMember.id))!, token, 401);
 
     for (let replay = 0; replay < 5; replay += 1) {

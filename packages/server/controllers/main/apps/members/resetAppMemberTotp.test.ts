@@ -5,7 +5,7 @@ import { PredefinedOrganizationRole } from '@appsemble/types';
 import { jwtPattern } from '@appsemble/utils';
 import { request, setTestApp } from 'axios-test-instance';
 import type Koa from 'koa';
-import { authenticator } from 'otplib';
+import { generateSecret, generateSync } from 'otplib';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import {
@@ -71,7 +71,7 @@ describe('resetAppMemberTotp', () => {
 
     app = await createDefaultAppWithSecurity(organization);
     await app.update({ totp: 'enabled' });
-    oldSecret = authenticator.generateSecret();
+    oldSecret = generateSecret();
     appMember = await createTestAppMember(app.id);
     await appMember.update({
       totpSecret: encrypt(oldSecret, 'test'),
@@ -124,13 +124,13 @@ describe('resetAppMemberTotp', () => {
     expect(setup.status).toBe(200);
 
     const oldCode = await request.post(`/api/apps/${app.id}/auth/totp/verify-setup`, {
-      token: authenticator.generate(oldSecret),
+      token: generateSync({ secret: oldSecret }),
       totpToken,
     });
     expect(oldCode.status).toBe(400);
 
     const newCode = await request.post(`/api/apps/${app.id}/auth/totp/verify-setup`, {
-      token: authenticator.generate(setup.data.secret),
+      token: generateSync({ secret: setup.data.secret }),
       totpToken,
     });
     expect(newCode).toMatchObject({
@@ -154,7 +154,7 @@ describe('resetAppMemberTotp', () => {
     const { totpToken } = login.data.data;
     const setup = await request.post(`/api/apps/${app.id}/auth/totp/setup`, { totpToken });
     const verify = await request.post(`/api/apps/${app.id}/auth/totp/verify-setup`, {
-      token: authenticator.generate(setup.data.secret),
+      token: generateSync({ secret: setup.data.secret }),
       totpToken,
     });
 
@@ -171,7 +171,7 @@ describe('resetAppMemberTotp', () => {
     const { totpToken } = login.data.data;
     vi.setSystemTime(30_000);
     const verify = await request.post(`/api/apps/${app.id}/auth/totp/verify`, {
-      token: authenticator.generate(oldSecret),
+      token: generateSync({ secret: oldSecret }),
       totpToken,
     });
     expect(verify.status).toBe(200);
@@ -193,7 +193,7 @@ describe('resetAppMemberTotp', () => {
     expect(spentSetup.status).toBe(401);
 
     const verifySetup = await request.post(`/api/apps/${app.id}/auth/totp/verify-setup`, {
-      token: authenticator.generate(setup.data.secret),
+      token: generateSync({ secret: setup.data.secret }),
       totpToken: newTotpToken,
     });
     expect(verifySetup.status).toBe(200);
@@ -217,7 +217,7 @@ describe('resetAppMemberTotp', () => {
     );
     vi.setSystemTime(30_000);
     const verify = await request.post(`/api/apps/${app.id}/auth/totp/verify`, {
-      token: authenticator.generate(oldSecret),
+      token: generateSync({ secret: oldSecret }),
       totpToken: login.data.data.totpToken,
     });
     expect(verify.status).toBe(200);
@@ -250,7 +250,7 @@ describe('resetAppMemberTotp', () => {
     });
 
     const verify = await request.post(`/api/apps/${app.id}/auth/totp/verify`, {
-      token: authenticator.generate(oldSecret),
+      token: generateSync({ secret: oldSecret }),
       totpToken: login.data.data.totpToken,
     });
 
@@ -286,7 +286,7 @@ describe('resetAppMemberTotp', () => {
     });
 
     const verify = await request.post(`/api/apps/${app.id}/auth/totp/verify`, {
-      token: authenticator.generate(oldSecret),
+      token: generateSync({ secret: oldSecret }),
       totpToken: login.data.data.totpToken,
     });
     expect(verify.status).toBe(200);

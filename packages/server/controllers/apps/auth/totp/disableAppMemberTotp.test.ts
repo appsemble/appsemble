@@ -1,6 +1,6 @@
 import { PredefinedOrganizationRole } from '@appsemble/types';
 import { request, setTestApp } from 'axios-test-instance';
-import { authenticator } from 'otplib';
+import { generateSecret, generateSync } from 'otplib';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import {
@@ -122,7 +122,7 @@ describe('disableAppMemberTotp', () => {
   });
 
   it('should return 400 if token is invalid', async () => {
-    const secret = authenticator.generateSecret();
+    const secret = generateSecret();
     const appMember = await createTestAppMember(app.id);
     await appMember.update({ totpEnabled: true, totpSecret: encrypt(secret, 'test') });
     authorizeAppMember(app, appMember);
@@ -144,13 +144,13 @@ describe('disableAppMemberTotp', () => {
   });
 
   it('should disable TOTP when token is valid', async () => {
-    const secret = authenticator.generateSecret();
+    const secret = generateSecret();
     const appMember = await createTestAppMember(app.id);
     const { AppMember } = await getAppDB(app.id);
     await appMember.update({ totpEnabled: true, totpSecret: encrypt(secret, 'test') });
     authorizeAppMember(app, appMember);
 
-    const token = authenticator.generate(secret);
+    const token = generateSync({ secret });
     const response = await request.post(`/api/apps/${app.id}/auth/totp/disable`, {
       token,
     });
