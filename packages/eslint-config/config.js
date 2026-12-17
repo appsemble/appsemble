@@ -1,8 +1,11 @@
+import { fileURLToPath } from 'node:url';
+
+import { includeIgnoreFile } from '@eslint/compat';
 import remcohaszing from '@remcohaszing/eslint';
 import typescriptEslint from '@typescript-eslint/eslint-plugin';
 import tsParser from '@typescript-eslint/parser';
 import vitest from '@vitest/eslint-plugin';
-import { defineConfig, globalIgnores } from 'eslint/config';
+import { defineConfig } from 'eslint/config';
 import formatjs from 'eslint-plugin-formatjs';
 import appsemble from '@appsemble/eslint-plugin';
 import { BasicAnnotationsReader } from 'ts-json-schema-generator';
@@ -10,12 +13,11 @@ import playwright from 'eslint-plugin-playwright';
 
 import { preact, react, web } from './configs/index.js';
 import jsxA11y from './configs/jsx-a11y.js';
-import { getIgnorePatterns } from './utils/getIgnorePatterns.js';
 
 import globals from 'globals';
 
 export default defineConfig([
-  globalIgnores(getIgnorePatterns()),
+  includeIgnoreFile(fileURLToPath(new URL('../../.gitignore', import.meta.url))),
   {
     languageOptions: {
       ecmaVersion: 'latest',
