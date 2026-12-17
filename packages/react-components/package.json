@@ -46,7 +46,7 @@
     "@types/react-router-dom": "^5.0.0",
     "@types/react-transition-group": "^4.0.0",
     "@types/webpack-env": "^1.0.0",
-    "@zxcvbn-ts/core": "^3.0.0",
+    "@zxcvbn-ts/core": "^4.3.0",
     "axios": "^1.0.0",
     "classnames": "^2.0.0",
     "fast-deep-equal": "^3.0.0",

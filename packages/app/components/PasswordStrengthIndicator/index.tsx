@@ -1,8 +1,8 @@
-import { zxcvbn, type ZxcvbnResult } from '@zxcvbn-ts/core';
+import { ZxcvbnFactory, type ZxcvbnResult } from '@zxcvbn-ts/core';
 import classNames from 'classnames';
 import { useSimpleForm } from '@appsemble/preact-components';
 import { type VNode } from 'preact';
-import { useEffect, useState } from 'preact/hooks';
+import { useMemo } from 'preact/hooks';
 
 import styles from './index.module.css';
 import { messages } from './messages.js';
@@ -17,6 +17,8 @@ interface PasswordStrengthIndicatorProps {
   readonly name: string;
   readonly minLength: number;
 }
+
+const zxcvbn = new ZxcvbnFactory();
 
 const emptyResult: PartialResult = {
   feedback: {
@@ -33,23 +35,9 @@ export function PasswordStrengthIndicator({
   name,
 }: PasswordStrengthIndicatorProps): VNode {
   const { pristine, values } = useSimpleForm();
-  const [result, setResult] = useState(emptyResult);
 
   const value = values[name];
-  useEffect(() => {
-    if (value) {
-      let isCurrent = true;
-      Promise.resolve(zxcvbn(value)).then((r) => {
-        if (isCurrent) {
-          setResult(r);
-        }
-      });
-      return () => {
-        isCurrent = false;
-      };
-    }
-    setResult(emptyResult);
-  }, [value]);
+  const result = useMemo(() => (value ? zxcvbn.check(value) : emptyResult), [value]);
 
   const {
     feedback: {
