@@ -169,6 +169,32 @@ describe('updateAppCollection', () => {
     `);
   });
 
+  it.each(['expertProfileImage', 'headerImage'])(
+    'should refuse an %s that is not an image',
+    async (field) => {
+      const collection = await AppCollection.create({
+        name: 'Productivity',
+        expertName: 'Expert van den Expert',
+        expertProfileImage: Buffer.from('expertProfileImage'),
+        expertProfileImageMimeType: 'image/png',
+        headerImage: Buffer.from('headerImage'),
+        headerImageMimeType: 'image/png',
+        OrganizationId: organization.id,
+        visibility: 'public',
+      });
+      const formData = createFormData({});
+      formData.append(field, Buffer.from('not an image'), { filename: 'image.png' });
+
+      authorizeStudio(user);
+      const response = await request.patch(`/api/app-collections/${collection.id}`, formData);
+
+      expect(response).toMatchObject({
+        status: 400,
+        data: { message: 'Image uploads must contain a valid image' },
+      });
+    },
+  );
+
   it('should normalize domain on update', async () => {
     const collection = await AppCollection.create({
       name: 'Productivity',

@@ -118,6 +118,30 @@ describe('createOrganizationAppCollection', () => {
     `);
   });
 
+  it.each(['expertProfileImage', 'headerImage'])(
+    'should refuse a collection whose %s is not an image',
+    async (field) => {
+      const formData = createFormData({
+        name: 'Test Collection',
+        expertName: 'Expert van den Expert',
+        [field === 'headerImage' ? 'expertProfileImage' : 'headerImage']:
+          createFixtureStream('tux.png'),
+      });
+      formData.append(field, Buffer.from('not an image'), { filename: 'image.png' });
+
+      authorizeStudio(user);
+      const response = await request.post(
+        `/api/organizations/${organization.id}/app-collections`,
+        formData,
+      );
+
+      expect(response).toMatchObject({
+        status: 400,
+        data: { message: 'Image uploads must contain a valid image' },
+      });
+    },
+  );
+
   it('should normalize a domain on create', async () => {
     authorizeStudio(user);
     const response = await request.post(

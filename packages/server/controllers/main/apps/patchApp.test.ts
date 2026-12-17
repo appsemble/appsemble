@@ -262,6 +262,26 @@ describe('patchApp', () => {
     `);
   });
 
+  it.each(['icon', 'maskableIcon'])('should refuse an %s that is not an image', async (field) => {
+    const app = await App.create({
+      definition: { name: 'Test App', defaultPage: 'Test Page' },
+      path: 'test-app',
+      vapidPublicKey: 'a',
+      vapidPrivateKey: 'b',
+      OrganizationId: organization.id,
+    });
+    const form = createFormData({});
+    form.append(field, Buffer.from('not an image'), { filename: 'icon.png' });
+
+    authorizeStudio();
+    const response = await request.patch(`/api/apps/${app.id}`, form);
+
+    expect(response).toMatchObject({
+      status: 400,
+      data: { message: 'Image uploads must contain a valid image' },
+    });
+  });
+
   it('should update the supportedLanguages of an app', async () => {
     const app = await App.create({
       definition: {

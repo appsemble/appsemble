@@ -110,6 +110,19 @@ describe('createOrganization', () => {
     });
   });
 
+  it('should refuse an icon that is not an image', async () => {
+    authorizeStudio();
+    const formData = createFormData({ id: 'foo' });
+    formData.append('icon', Buffer.from('not an image'), { filename: 'icon.png' });
+    const response = await request.post('/api/organizations', formData);
+
+    expect(response).toMatchObject({
+      status: 400,
+      data: { message: 'Image uploads must contain a valid image' },
+    });
+    expect(await Organization.findByPk('foo')).toBeNull();
+  });
+
   it('should create a new organization with payment information', async () => {
     authorizeStudio();
     const formData = createFormData({

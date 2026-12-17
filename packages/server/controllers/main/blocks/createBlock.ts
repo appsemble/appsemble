@@ -11,6 +11,7 @@ import {
   isValidBlockAssetFilename,
   throwKoaError,
   uploadS3File,
+  uploadImageToBuffer,
   uploadToBuffer,
 } from '@appsemble/node-utils';
 import { OrganizationPermission } from '@appsemble/types';
@@ -136,7 +137,7 @@ export async function createBlock(ctx: Context): Promise<void> {
         {
           ...data,
           visibility: data.visibility || 'public',
-          icon: icon ? await uploadToBuffer(icon.path) : undefined,
+          icon: icon ? await uploadImageToBuffer(icon) : undefined,
           name: blockId,
           OrganizationId,
         },

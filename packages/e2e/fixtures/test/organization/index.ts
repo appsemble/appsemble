@@ -40,7 +40,9 @@ export const test = base.extend<OrganizationFixtures>({
       formData.set('description', description ?? '');
       formData.set('email', email ?? '');
       formData.set('website', website ?? 'http');
-      formData.set('icon', icon ?? (null as unknown as Blob));
+      if (icon) {
+        formData.set('icon', icon);
+      }
 
       const response = await request.post('/api/organizations', {
         multipart: formData,

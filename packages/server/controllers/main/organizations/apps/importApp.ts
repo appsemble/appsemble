@@ -19,6 +19,7 @@ import {
   type TempFile,
   throwKoaError,
   uploadS3File,
+  validateImage,
 } from '@appsemble/node-utils';
 import {
   APP_VALIDATION_FAILED,
@@ -144,6 +145,9 @@ export async function importApp(ctx: Context): Promise<void> {
     const path = normalize(definition.name);
     const iconFile = zip.file('icon.png');
     const icon = iconFile ? await buffer(unpack(iconFile)) : undefined;
+    if (icon) {
+      await validateImage(icon);
+    }
     const keys = webpush.generateVAPIDKeys();
     result = {
       definition,
@@ -355,7 +359,7 @@ export async function importApp(ctx: Context): Promise<void> {
           }
         }
 
-        await createAppScreenshots(record.id, screenshots, transaction, ctx);
+        await createAppScreenshots(record.id, screenshots, transaction);
 
         const readmeFiles: TempFile[] = [];
         for (const jsZipObject of zip.filter(

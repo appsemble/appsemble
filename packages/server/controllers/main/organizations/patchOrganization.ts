@@ -1,4 +1,4 @@
-import { assertKoaCondition, uploadToBuffer } from '@appsemble/node-utils';
+import { assertKoaCondition, uploadImageToBuffer } from '@appsemble/node-utils';
 import { OrganizationPermission } from '@appsemble/types';
 import { type Context } from 'koa';
 
@@ -43,7 +43,7 @@ export async function patchOrganization(ctx: Context): Promise<void> {
   }
 
   if (icon !== undefined) {
-    result.icon = icon ? await uploadToBuffer(icon.path) : undefined;
+    result.icon = icon ? await uploadImageToBuffer(icon) : undefined;
   }
 
   if (description !== undefined) {

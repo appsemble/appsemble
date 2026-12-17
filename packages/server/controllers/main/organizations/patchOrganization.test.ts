@@ -68,6 +68,19 @@ describe('patchOrganization', () => {
     expect(organization.icon).toStrictEqual(buffer);
   });
 
+  it('should refuse an icon that is not an image', async () => {
+    const formData = new FormData();
+    formData.append('icon', Buffer.from('not an image'), { filename: 'icon.png' });
+
+    authorizeStudio();
+    const response = await request.patch(`/api/organizations/${organization.id}`, formData);
+
+    expect(response).toMatchObject({
+      status: 400,
+      data: { message: 'Image uploads must contain a valid image' },
+    });
+  });
+
   it('should not allow anything if the user is not an owner', async () => {
     await OrganizationMember.update(
       { role: 'Member' },

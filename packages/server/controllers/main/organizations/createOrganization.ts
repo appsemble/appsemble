@@ -1,4 +1,8 @@
-import { assertKoaCondition, organizationBlocklist, uploadToBuffer } from '@appsemble/node-utils';
+import {
+  assertKoaCondition,
+  organizationBlocklist,
+  uploadImageToBuffer,
+} from '@appsemble/node-utils';
 import { PredefinedOrganizationRole } from '@appsemble/types';
 import { type Context } from 'koa';
 import { Op } from 'sequelize';
@@ -85,7 +89,7 @@ export async function createOrganization(ctx: Context): Promise<void> {
         description,
         locale,
         website,
-        icon: icon ? await uploadToBuffer(icon.path) : null,
+        icon: icon ? await uploadImageToBuffer(icon) : null,
         vatIdNumber,
         city,
         countryCode,

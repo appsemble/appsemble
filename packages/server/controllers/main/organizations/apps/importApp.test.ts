@@ -929,6 +929,11 @@ describe('importApp', () => {
       expect(await readdir(temporaryDirectory)).toStrictEqual([]);
     });
 
+    it('should refuse an icon that is not an image', async () => {
+      expect(await importAppWithFiles({ 'icon.png': Buffer.from('not an image') })).toBe(400);
+      expect(await App.count()).toBe(0);
+    });
+
     it('should keep screenshots with the same filename apart', async () => {
       const first = await readFixture('standing.png');
       const second = await readFixture('en-standing.png');

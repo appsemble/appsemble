@@ -121,6 +121,33 @@ async function detectMime(buffer: Buffer, declaredMime: string): Promise<string 
   return detectOggVideoMime(buffer, declaredMime);
 }
 
+/**
+ * Check that a file or buffer holds an image in a supported format.
+ *
+ * @param image The path of the file, or its content.
+ * @returns The MIME type and the dimensions of the image.
+ * @throws {AssetUploadValidationError} If it holds anything else.
+ */
+export async function validateImage(
+  image: Buffer | string,
+): Promise<{ height: number; mime: string; width: number }> {
+  try {
+    const { format, height, width } = await sharp(image).metadata();
+    const mime = normalizeImageMime(format);
+
+    if (!mime) {
+      throw new Error(`Unsupported image format: ${format}`);
+    }
+
+    return { height, mime, width };
+  } catch {
+    throw new AssetUploadValidationError(
+      'Image uploads must contain a valid image',
+      MimeTypeCategory.Image,
+    );
+  }
+}
+
 export async function validateUploadedFile({ mime, path }: UploadedFileLike): Promise<string> {
   const declaredCategory = getMimeTypeCategory(mime);
   const { size } = await stat(path);
@@ -155,26 +182,7 @@ export async function validateUploadedFile({ mime, path }: UploadedFileLike): Pr
   }
 
   if (declaredCategory === MimeTypeCategory.Image || detectedCategory === MimeTypeCategory.Image) {
-    try {
-      const metadata = await sharp(path).metadata();
-
-      if (!metadata.format) {
-        throw new Error('Missing image format');
-      }
-
-      const normalizedMime = normalizeImageMime(metadata.format);
-
-      if (!normalizedMime) {
-        throw new Error(`Unsupported image format: ${metadata.format}`);
-      }
-
-      return normalizedMime;
-    } catch {
-      throw new AssetUploadValidationError(
-        'Image uploads must contain a valid image',
-        MimeTypeCategory.Image,
-      );
-    }
+    return (await validateImage(path)).mime;
   }
 
   if (declaredCategory === MimeTypeCategory.Video || detectedCategory === MimeTypeCategory.Video) {

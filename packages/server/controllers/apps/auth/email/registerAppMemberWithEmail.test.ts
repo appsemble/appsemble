@@ -268,6 +268,25 @@ describe('registerAppMemberWithEmail', () => {
     expect(responseB.data).toStrictEqual(await readFixture('tux.png'));
   });
 
+  it('should refuse a profile picture that is not an image', async () => {
+    const app = await createDefaultAppWithSecurity(organization);
+    const formData = createFormData({
+      email: 'test@example.com',
+      password: 'password',
+      timezone: 'Europe/Amsterdam',
+    });
+    formData.append('picture', Buffer.from('not an image'), { filename: 'picture.png' });
+
+    const response = await request.post(`/api/apps/${app.id}/auth/email/register`, formData);
+
+    expect(response).toMatchObject({
+      status: 400,
+      data: { message: 'Image uploads must contain a valid image' },
+    });
+    const { AppMember } = await getAppDB(app.id);
+    expect(await AppMember.count()).toBe(0);
+  });
+
   it('should not register invalid email addresses', async () => {
     const app = await createDefaultAppWithSecurity(organization);
 

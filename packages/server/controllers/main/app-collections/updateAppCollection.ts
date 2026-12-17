@@ -1,4 +1,4 @@
-import { assertKoaCondition, uploadToBuffer } from '@appsemble/node-utils';
+import { assertKoaCondition, uploadImageToBuffer } from '@appsemble/node-utils';
 import { OrganizationPermission } from '@appsemble/types';
 import { type Context } from 'koa';
 
@@ -33,10 +33,10 @@ export async function updateAppCollection(ctx: Context): Promise<void> {
       expertName: body.expertName ?? undefined,
       expertDescription: body.expertDescription ?? undefined,
       expertProfileImage: body.expertProfileImage
-        ? await uploadToBuffer(body.expertProfileImage.path)
+        ? await uploadImageToBuffer(body.expertProfileImage)
         : undefined,
       expertProfileImageMimeType: body.expertProfileImage?.mime ?? undefined,
-      headerImage: body.headerImage ? await uploadToBuffer(body.headerImage.path) : undefined,
+      headerImage: body.headerImage ? await uploadImageToBuffer(body.headerImage) : undefined,
       headerImageMimeType: body.headerImage?.mime ?? undefined,
       visibility: body.visibility ?? undefined,
       domain: body.domain === undefined ? undefined : normalizeDomain(body.domain),

@@ -6,7 +6,7 @@ import {
   logger,
   PhoneNumberValidationError,
   throwKoaError,
-  uploadToBuffer,
+  uploadImageToBuffer,
 } from '@appsemble/node-utils';
 import { appOAuth2Scope, defaultLocale } from '@appsemble/utils';
 import { hash } from 'bcrypt';
@@ -150,7 +150,7 @@ export async function registerAppMemberWithEmail(ctx: Context): Promise<void> {
       password: hashedPassword,
       email,
       role: app.definition.security.default.role,
-      picture: picture ? await uploadToBuffer(picture.path) : null,
+      picture: picture ? await uploadImageToBuffer(picture) : null,
       properties: parseAppMemberProperties(properties),
       timezone,
       locale,

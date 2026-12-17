@@ -157,6 +157,19 @@ describe('patchCurrentAppMember', () => {
     });
   });
 
+  it('should refuse a profile picture that is not an image', async () => {
+    const formData = createFormData({ name: 'Me' });
+    formData.append('picture', Buffer.from('not an image'), { filename: 'picture.png' });
+
+    authorizeAppMember(app);
+    const response = await request.patch(`/api/apps/${app.id}/members/current`, formData);
+
+    expect(response).toMatchObject({
+      status: 400,
+      data: { message: 'Image uploads must contain a valid image' },
+    });
+  });
+
   it('should allow for updating the profile picture', async () => {
     authorizeAppMember(app);
 
