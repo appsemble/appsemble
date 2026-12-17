@@ -105,8 +105,8 @@ async function requestAccessToken(
  * Login to the server using OAuth2 client credentials.
  *
  * Requests to the remote carry the access token of the latest login. A login with the same client
- * credentials is reused, a login with other client credentials replaces it. The access token is
- * renewed halfway its lifetime, so commands that run longer than its lifetime stay logged in.
+ * credentials and scope is reused, any other login replaces it. The access token is renewed halfway
+ * its lifetime, so commands that run longer than its lifetime stay logged in.
  *
  * @param remote Host to fetch token from.
  * @param scope The OAuth2 scope to request. This may be space separated to request
@@ -120,7 +120,7 @@ export async function authenticate(
 ): Promise<void> {
   const credentials = await getClientCredentials(remote, inputCredentials);
   const login = logins.get(remote);
-  if (login?.credentials === credentials) {
+  if (login?.credentials === credentials && login.scope === scope) {
     logger.verbose(`Already logged in to ${remote}`);
     return;
   }

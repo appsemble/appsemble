@@ -36,7 +36,7 @@ import {
   writeAppMessages,
 } from './app.js';
 import { initAxios } from './initAxios.js';
-import { authorizeCLI } from './testUtils.js';
+import { authorizeCLI, createClientCredentials } from './testUtils.js';
 
 const {
   App,
@@ -833,7 +833,7 @@ describe('app', () => {
           visibility: 'unlisted',
           iconBackground: '#ffffff',
         }),
-      ).rejects.toThrow('Request failed with status code 401');
+      ).rejects.toThrow('Request failed with status code 400');
       vi.useFakeTimers();
       const app = await App.findOne();
       expect(app).toBeNull();
@@ -1026,6 +1026,26 @@ describe('app', () => {
           }),
         ),
       ).toStrictEqual([tuxData]);
+    });
+
+    it('should publish the assets of an app after publishing an app without assets', async () => {
+      vi.useRealTimers();
+      const clientCredentials = await createClientCredentials('apps:write assets:write');
+      for (const assets of [false, true]) {
+        await publishApp({
+          path: resolveFixture('apps/test'),
+          organization: organization.id,
+          remote: testApp.defaults.baseURL!,
+          clientCredentials,
+          assets,
+          // Required defaults
+          visibility: 'unlisted',
+          iconBackground: '#ffffff',
+        });
+      }
+      vi.useFakeTimers();
+      const { Asset } = await getAppDB(2);
+      expect((await Asset.findAll()).map(({ name }) => name)).toStrictEqual(['tux']);
     });
 
     it('should not create the app if two asset files normalize to the same name', async () => {
@@ -1764,7 +1784,7 @@ describe('app', () => {
           iconBackground: '#ffffff',
           force: false,
         }),
-      ).rejects.toThrow('Request failed with status code 401');
+      ).rejects.toThrow('Request failed with status code 400');
       vi.useFakeTimers();
 
       // Updating an app replaces its app database instance and closes the old one once idle.
@@ -2069,7 +2089,7 @@ describe('app', () => {
           visibility: 'unlisted',
           iconBackground: '#ffffff',
         }),
-      ).rejects.toThrow('Request failed with status code 401');
+      ).rejects.toThrow('Request failed with status code 400');
       vi.useFakeTimers();
       await app.reload();
       expect(app).toMatchObject({
