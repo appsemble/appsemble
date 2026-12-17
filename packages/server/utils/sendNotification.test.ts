@@ -1,7 +1,7 @@
 import { createECDH, randomBytes } from 'node:crypto';
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import webpush from 'web-push';
+import { generateVAPIDKeys } from 'web-push';
 
 import { setArgv } from './argv.js';
 import { sendNotification } from './sendNotification.js';
@@ -22,7 +22,7 @@ describe('sendNotification', () => {
     'should not connect to a push endpoint at %s',
     async (hostname) => {
       const target = await countConnections();
-      const { privateKey, publicKey } = webpush.generateVAPIDKeys();
+      const { privateKey, publicKey } = generateVAPIDKeys();
       const userAgentKey = createECDH('prime256v1');
       userAgentKey.generateKeys();
       const app = {

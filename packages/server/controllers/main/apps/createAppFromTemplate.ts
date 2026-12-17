@@ -10,7 +10,7 @@ import {
 import { OrganizationPermission } from '@appsemble/types';
 import { normalize } from '@appsemble/utils';
 import { type Context } from 'koa';
-import webpush from 'web-push';
+import { generateVAPIDKeys } from 'web-push';
 import { parseDocument } from 'yaml';
 
 import {
@@ -112,7 +112,7 @@ export async function createAppFromTemplate(ctx: Context): Promise<void> {
   let createdApp: App | undefined;
   let result: Partial<App> | undefined;
   try {
-    const keys = webpush.generateVAPIDKeys();
+    const keys = generateVAPIDKeys();
     result = {
       definition: {
         ...template.definition,

@@ -1,6 +1,6 @@
 import { type NotifyActionDefinition } from '@appsemble/lang-sdk';
-import webpush from 'web-push';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { sendNotification, WebPushError } from 'web-push';
 
 import { notify } from './notify.js';
 import { App, getAppDB, Organization } from '../../models/index.js';
@@ -9,7 +9,11 @@ import { handleAction } from '../action.js';
 import { argv, setArgv } from '../argv.js';
 import { Mailer } from '../email/Mailer.js';
 
-const originalSendNotification = webpush.sendNotification;
+vi.mock(import('web-push'), async (importOriginal) => ({
+  ...(await importOriginal()),
+  sendNotification: vi.fn(),
+}));
+
 let pushedEndpoints: string[];
 let app: App;
 let managerId: string;
@@ -29,10 +33,10 @@ describe('notify', () => {
   beforeEach(async () => {
     setArgv({ host: 'https://example.com' });
     pushedEndpoints = [];
-    webpush.sendNotification = (subscription) => {
+    vi.mocked(sendNotification).mockImplementation((subscription) => {
       pushedEndpoints.push(subscription.endpoint);
       return Promise.resolve({ statusCode: 201, body: '', headers: {} });
-    };
+    });
 
     const organization = await Organization.create({ id: 'testorganization' });
     app = await App.create({
@@ -76,10 +80,6 @@ describe('notify', () => {
     });
   });
 
-  afterEach(() => {
-    webpush.sendNotification = originalSendNotification;
-  });
-
   it('should notify the members of a role', async () => {
     await runNotify('Manager');
 
@@ -102,6 +102,19 @@ describe('notify', () => {
     await vi.waitFor(() => {
       expect(pushedEndpoints.toSorted()).toStrictEqual([
         'https://192.0.2.1/manager',
+        'https://192.0.2.1/staff',
+      ]);
+    });
+  });
+
+  it('should remove a subscription that the push service no longer knows', async () => {
+    vi.mocked(sendNotification).mockRejectedValue(new WebPushError('Gone', 410, {}, '', ''));
+
+    await runNotify('Manager');
+
+    const { AppSubscription } = await getAppDB(app.id);
+    await vi.waitFor(async () => {
+      expect((await AppSubscription.findAll()).map(({ endpoint }) => endpoint)).toStrictEqual([
         'https://192.0.2.1/staff',
       ]);
     });

@@ -2,7 +2,6 @@ import { PredefinedAppRole } from '@appsemble/lang-sdk';
 import { PredefinedOrganizationRole } from '@appsemble/types';
 import { request, setTestApp } from 'axios-test-instance';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import webpush from 'web-push';
 
 import {
   type App,
@@ -23,7 +22,6 @@ import { exampleApp } from '../../../../utils/test/exampleApp.js';
 let organization: Organization;
 let user: User;
 let app: App;
-let originalSendNotification: typeof webpush.sendNotification;
 
 describe('countAppResources', () => {
   beforeAll(async () => {
@@ -31,7 +29,6 @@ describe('countAppResources', () => {
     setArgv({ host: 'http://localhost', secret: 'test' });
     const server = await createServer();
     await setTestApp(server);
-    originalSendNotification = webpush.sendNotification;
   });
 
   beforeEach(async () => {
@@ -52,7 +49,6 @@ describe('countAppResources', () => {
   });
 
   afterAll(() => {
-    webpush.sendNotification = originalSendNotification;
     vi.useRealTimers();
   });
 

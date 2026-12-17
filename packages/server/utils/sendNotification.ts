@@ -1,5 +1,5 @@
 import { getSSRFProtectedAgents, logger } from '@appsemble/node-utils';
-import webpush from 'web-push';
+import { sendNotification as sendWebPushNotification, WebPushError } from 'web-push';
 
 import { argv } from './argv.js';
 import { type App, type AppSubscription } from '../models/index.js';
@@ -25,7 +25,7 @@ export async function sendNotification(
     const icon = `${protocol}//${app.path}.${app.OrganizationId}.${host}/icon-96.png`;
     const { httpsAgent } = await getSSRFProtectedAgents({ hostname: new URL(endpoint).hostname });
 
-    await webpush.sendNotification(
+    await sendWebPushNotification(
       {
         endpoint,
         keys: { auth, p256dh },
@@ -48,7 +48,7 @@ export async function sendNotification(
       },
     );
   } catch (error: unknown) {
-    if (!(error instanceof webpush.WebPushError && error.statusCode === 410)) {
+    if (!(error instanceof WebPushError && error.statusCode === 410)) {
       throw error;
     }
 
