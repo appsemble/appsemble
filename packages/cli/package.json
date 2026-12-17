@@ -76,7 +76,7 @@
     "url": "0.11.4",
     "webpack": "^5.0.0",
     "yaml": "^2.0.0",
-    "yargs": "^17.0.0"
+    "yargs": "^18.0.0"
   },
   "devDependencies": {
     "@appsemble/types": "0.42.8",
