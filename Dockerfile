@@ -68,7 +68,6 @@ RUN npm --workspace @appsemble/sdk run prepack
 RUN npm --workspace @appsemble/lang-sdk run prepack
 RUN npm --workspace @appsemble/utils run prepack
 RUN npm --workspace @appsemble/node-utils run prepack
-RUN npm --workspace @appsemble/eslint-plugin run prepack
 RUN npm --workspace @appsemble/server run prepack
 
 # Install production dependencies
@@ -80,14 +79,15 @@ COPY --from=build /app/packages/lang-sdk packages/lang-sdk
 COPY --from=build /app/packages/server packages/server
 COPY --from=build /app/packages/types packages/types
 COPY --from=build /app/packages/utils packages/utils
-COPY --from=build /app/packages/eslint-plugin packages/eslint-plugin
 COPY --from=build /app/package.json package.json
 COPY --from=build /app/package-lock.json package-lock.json
 COPY --from=build /app/trainings trainings
 RUN npm install --omit=dev
 COPY --from=build /app/node_modules/sharp/src/build/Release /app/node_modules/sharp/src/build/Release
 RUN find . -name '*.ts' -delete
-RUN rm -r package-lock.json
+# npm also installs the nested development dependencies of the ESLint configuration, which is not
+# copied here.
+RUN rm -r package-lock.json packages/eslint-config
 
 # Setup the production docker image.
 FROM node:24-trixie-slim AS production
