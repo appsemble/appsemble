@@ -39,7 +39,9 @@ and is ready for launch, switch to Live mode to accept real payments.
 2.  Navigate to the `Product catalog` and create the product you wish to sell. Here you can choose
     between a one time payment or a recurring payment in which you can configure Stripe to collect
     payment from a customer on a defined billing interval (for example monthly subscription).
-3.  Create a [webhook endpoint](https://docs.stripe.com/webhooks) by navigating to `Developers` ->
+3.  Navigate to `Settings` -> `Payment methods` and turn on the payment methods you wish to accept.
+    An app checkout offers cards, iDEAL, and Klarna if they are turned on.
+4.  Create a [webhook endpoint](https://docs.stripe.com/webhooks) by navigating to `Developers` ->
     `Webhooks` and selecting `Add destination`. Stripe will deliver selected events to the provided
     end enabling you to know when user payment has been accepted. Firstly you need to select events
     that you wish to receive for use in your app, we recommend using `checkout.session.completed`

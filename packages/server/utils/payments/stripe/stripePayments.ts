@@ -176,7 +176,7 @@ export class StripePayments implements Payments {
             },
           ],
           customer: organization.stripeCustomerId,
-          payment_method_types: Object.values(PaymentMethod),
+          allowed_payment_method_types: Object.values(PaymentMethod),
           locale: 'auto',
           success_url: `${argv.host}/organizations/${invoice.organizationId}/subscriptions/success/${invoice.subscriptionPlan}`,
           cancel_url: `${argv.host}/organizations/${invoice.organizationId}/subscriptions/failure`,
@@ -190,7 +190,7 @@ export class StripePayments implements Payments {
           initial: String(initial),
         },
         customer: organization.stripeCustomerId,
-        payment_method_types: Object.values(PaymentMethod),
+        allowed_payment_method_types: Object.values(PaymentMethod),
         locale: 'auto',
         success_url: `${argv.host}/organizations/${invoice.organizationId}/subscriptions/success/${invoice.subscriptionPlan}`,
         cancel_url: `${argv.host}/organizations/${invoice.organizationId}/subscriptions/failure`,
@@ -250,8 +250,8 @@ export class StripePayments implements Payments {
         tax_id_collection: { enabled: true },
         locale: locale ? (locale as Stripe.Checkout.SessionCreateParams['locale']) : 'auto',
         // TODO enable paypal when it's enabled in Stripe dashboard
-        // payment_method_types: ['paypal', 'ideal', 'card', 'klarna'],
-        payment_method_types: ['ideal', 'card', 'klarna'],
+        // allowed_payment_method_types: ['paypal', 'ideal', 'card', 'klarna'],
+        allowed_payment_method_types: ['ideal', 'card', 'klarna'],
       });
       return { id: checkoutSession.id, paymentUrl: checkoutSession?.url };
     } catch (error) {
