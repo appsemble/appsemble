@@ -31,7 +31,10 @@ export function createCustomSvg(iconName: any, hasPlus?: boolean): string | unde
   library.add(fas);
 
   /* Parse the library for an icon with given name and then return it as a font awesome icon object. */
-  const iconDefinition = icon(findIconDefinition({ prefix: 'fas', iconName }));
+  const iconDefinition = icon(findIconDefinition({ prefix: 'fas', iconName }), {
+    // Browsers only load a standalone SVG image that declares its namespace.
+    attributes: { xmlns: 'http://www.w3.org/2000/svg' },
+  });
   let svgContent;
 
   if (iconDefinition === undefined) {

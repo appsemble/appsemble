@@ -109,6 +109,11 @@ describe('createIconElement', () => {
     expect(element.outerHTML).toBe('<span class="icon"><i class="fas fa-home"></i></span>');
   });
 
+  it('should render a brand icon in the brands font', () => {
+    const element = createIconElement({ type: 'fontawesome', name: 'x-twitter' });
+    expect(element.querySelector('i')?.className).toBe('fab fa-x-twitter');
+  });
+
   it('should apply wrapper and glyph sizes', () => {
     const element = createIconElement(
       { type: 'fontawesome', name: 'home' },

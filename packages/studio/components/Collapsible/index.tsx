@@ -1,4 +1,4 @@
-import { Title, useToggle } from '@appsemble/react-components';
+import { useToggle } from '@appsemble/react-components';
 import classNames from 'classnames';
 import { type ReactNode } from 'react';
 
@@ -75,9 +75,7 @@ export function Collapsible({
           onClick={toggle}
           style={{ cursor: 'pointer' }}
         >
-          <Title className={classNames('mb-0', className)} level={level} size={size}>
-            {title}
-          </Title>
+          <span className={classNames('title', `is-${size}`, 'mb-0', className)}>{title}</span>
           <i
             className={classNames(
               'icon',

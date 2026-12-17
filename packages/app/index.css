@@ -3,6 +3,11 @@ html {
   overflow-y: auto;
 }
 
+/* Blocks and custom app styles lay out icons by the width of their glyph. */
+:root {
+  --fa-width: auto;
+}
+
 body {
   height: 100%;
 }

@@ -38,7 +38,7 @@
     "@appsemble/web-utils": "0.42.8",
     "@appsemble/lang-sdk": "0.42.8",
     "@creativebulma/bulma-tagsinput": "^1.0.0",
-    "@fortawesome/fontawesome-common-types": "^6.0.0",
+    "@fortawesome/fontawesome-common-types": "^7.0.0",
     "@types/creativebulma__bulma-tagsinput": "^1.0.0",
     "@types/css-modules": "^1.0.0",
     "@types/leaflet": "^1.0.0",
