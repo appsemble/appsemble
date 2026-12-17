@@ -32,7 +32,7 @@
   },
   "dependencies": {
     "@appsemble/utils": "0.42.8",
-    "css-tree": "3.1.0",
+    "css-tree": "3.2.1",
     "type-fest": "^5.0.0"
   },
   "devDependencies": {
