@@ -46,7 +46,7 @@
 }
 
 .buttons {
-  box-shadow: 0 3px 2px -1px rgba(0 0 0 / 30%);
+  box-shadow: 0 3px 2px -1px rgb(0 0 0 / 30%);
   flex-wrap: nowrap !important;
   overflow-x: scroll;
   padding-bottom: 0.4rem;

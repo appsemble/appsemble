@@ -26,5 +26,5 @@
 /* Add shadow to search field on block store page */
 /* stylelint-disable-next-line selector-max-type */
 div.blockStoreSearch > div.searchField > div.searchField {
-  box-shadow: 0 5px 13px -5px rgba(0 0 0 / 30%);
+  box-shadow: 0 5px 13px -5px rgb(0 0 0 / 30%);
 }

@@ -60,10 +60,6 @@ table {
   width: 100% !important;
 }
 
-td {
-  padding: auto;
-}
-
 .marginBox {
   display: flex;
   overflow-wrap: normal;

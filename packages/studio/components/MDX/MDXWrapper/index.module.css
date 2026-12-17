@@ -23,19 +23,16 @@
   & h6 {
     position: relative;
 
-    /* stylelint-disable-next-line selector-max-type */
     & > a:only-of-type {
       left: -1em;
       position: absolute;
 
-      /* stylelint-disable-next-line selector-max-compound-selectors, selector-max-type */
       & > :global(.fas):global(.fa-link) {
         opacity: 0;
         transition: 300ms;
       }
     }
 
-    /* stylelint-disable-next-line selector-max-compound-selectors, selector-max-type */
     &:hover > a > :global(.fas):global(.fa-link) {
       opacity: 1;
     }

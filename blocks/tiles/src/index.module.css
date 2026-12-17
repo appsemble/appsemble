@@ -1,6 +1,6 @@
 .wrapper {
   display: grid;
-  grid-gap: 0.25rem;
+  gap: 0.25rem;
   grid-template-columns: repeat(auto-fit, minmax(8rem, 1fr));
   grid-template-rows: auto;
   margin: 0.25rem;
@@ -17,6 +17,7 @@
   justify-content: space-around;
   min-height: 6rem;
 
+  /* stylelint-disable-next-line selector-max-type */
   &:is(a, button) {
     cursor: pointer;
   }

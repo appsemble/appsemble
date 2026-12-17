@@ -11,7 +11,7 @@
 }
 
 .goBack {
-  box-shadow: 0 0 7px 0 rgba(0 0 0 / 30%);
+  box-shadow: 0 0 7px 0 rgb(0 0 0 / 30%);
   position: absolute;
   right: 1.4rem;
 
@@ -152,7 +152,6 @@ button[class*='pages-right-tab-btn'] {
 .panelSliderRight > button[class*='no-text'] {
   padding-right: 3.5px;
 
-  /* stylelint-disable selector-max-type */
   > span:not([class='icon']) {
     display: none !important;
   }

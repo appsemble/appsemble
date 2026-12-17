@@ -53,6 +53,7 @@
 
 /* Custom header layouts can be taller than Bulma's default navbar. Let the fixed bar grow and keep
    it in flow so page content is not hidden behind it. */
+/* stylelint-disable-next-line selector-max-class */
 :global(.navbar.is-fixed-top):has(.brandColumn, .navbarGrid) {
   height: auto;
   position: sticky;
