@@ -185,6 +185,7 @@ export class StripePayments implements Payments {
       }
       checkoutSession = await this.stripe.checkout.sessions.create({
         mode: 'setup',
+        currency: 'eur',
         metadata: {
           id: invoice.id,
           initial: String(initial),
