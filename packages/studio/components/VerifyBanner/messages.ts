@@ -1,6 +1,7 @@
 import { defineMessages } from 'react-intl';
+import type { MessageValue } from 'react-intl';
 
-export const messages = defineMessages({
+export const messages = defineMessages<{ readonly verifyEmail: { readonly email: MessageValue } }>({
   verifyEmail: {
     id: 'studio.FBt1Ti',
     defaultMessage:

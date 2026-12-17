@@ -1,6 +1,16 @@
 import { defineMessages } from 'react-intl';
+import type { MessageValue, NoMessageValues } from 'react-intl';
 
-export const messages = defineMessages({
+export const messages = defineMessages<{
+  readonly get: { readonly resourceName: MessageValue };
+  readonly query: { readonly resourceName: MessageValue };
+  readonly create: { readonly resourceName: MessageValue };
+  readonly delete: { readonly resourceName: MessageValue };
+  readonly $count: { readonly resourceName: MessageValue };
+  readonly update: { readonly resourceName: MessageValue };
+  readonly role: { readonly role: MessageValue };
+  readonly guest: NoMessageValues;
+}>({
   get: {
     id: 'studio.qxLJfs',
     defaultMessage: 'Get a single {resourceName} resource',

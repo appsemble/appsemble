@@ -1,6 +1,35 @@
 import { defineMessages } from 'react-intl';
+import type { NoMessageValues, MessageValue } from 'react-intl';
 
-export const messages = defineMessages({
+export const messages = defineMessages<{
+  readonly title: NoMessageValues;
+  readonly submit: NoMessageValues;
+  readonly selectedLanguage: NoMessageValues;
+  readonly messages: NoMessageValues;
+  readonly addLanguageTitle: NoMessageValues;
+  readonly addLanguage: NoMessageValues;
+  readonly cancel: NoMessageValues;
+  readonly add: NoMessageValues;
+  readonly addSuccess: NoMessageValues;
+  readonly uploadError: NoMessageValues;
+  readonly addError: NoMessageValues;
+  readonly deleteTitle: { readonly language: MessageValue };
+  readonly deleteBody: NoMessageValues;
+  readonly delete: NoMessageValues;
+  readonly deleteError: NoMessageValues;
+  readonly language: NoMessageValues;
+  readonly deleteSuccess: NoMessageValues;
+  readonly export: NoMessageValues;
+  readonly exportAll: NoMessageValues;
+  readonly import: NoMessageValues;
+  readonly importSuccess: { readonly selectedLanguage: MessageValue };
+  readonly importError: NoMessageValues;
+  readonly errorMessage: NoMessageValues;
+  readonly loadingMessage: NoMessageValues;
+  readonly overrideWarningLanguage: { readonly language: MessageValue };
+  readonly overrideWarningAll: NoMessageValues;
+  readonly deleteLanguage: NoMessageValues;
+}>({
   title: {
     id: 'studio.aFyu8N',
     defaultMessage: 'Translations',

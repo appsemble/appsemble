@@ -1,6 +1,59 @@
 import { defineMessages } from 'react-intl';
+import type { NoMessageValues, MessageTag } from 'react-intl';
 
-export const messages = defineMessages({
+export const messages = defineMessages<{
+  readonly title: NoMessageValues;
+  readonly appsembleLogin: NoMessageValues;
+  readonly displayAppsembleLogin: NoMessageValues;
+  readonly displayAppsembleOAuth2Login: NoMessageValues;
+  readonly displaySelfRegistration: NoMessageValues;
+  readonly loginMethodsLocked: NoMessageValues;
+  readonly emailSettings: NoMessageValues;
+  readonly emailName: NoMessageValues;
+  readonly emailNameDescription: NoMessageValues;
+  readonly emailUser: NoMessageValues;
+  readonly emailUserDescription: NoMessageValues;
+  readonly emailHost: NoMessageValues;
+  readonly emailHostDescription: NoMessageValues;
+  readonly emailPassword: NoMessageValues;
+  readonly emailPasswordDescription: NoMessageValues;
+  readonly emailPort: NoMessageValues;
+  readonly emailPortDescription: NoMessageValues;
+  readonly emailSecure: NoMessageValues;
+  readonly emailSecureDescription: NoMessageValues;
+  readonly emailConnectionApp: NoMessageValues;
+  readonly emailConnectionOrganization: NoMessageValues;
+  readonly emailConnectionServer: NoMessageValues;
+  readonly emailConnectionLockedOrganization: NoMessageValues;
+  readonly emailConnectionLockedServer: NoMessageValues;
+  readonly emailConnectionNone: NoMessageValues;
+  readonly emailOverride: NoMessageValues;
+  readonly emailRevert: NoMessageValues;
+  readonly emailRevertSuccess: NoMessageValues;
+  readonly emailFrom: NoMessageValues;
+  readonly yes: NoMessageValues;
+  readonly no: NoMessageValues;
+  readonly emailUpdateSuccess: NoMessageValues;
+  readonly emailSettingsError: NoMessageValues;
+  readonly emailLoading: NoMessageValues;
+  readonly submit: NoMessageValues;
+  readonly submitError: NoMessageValues;
+  readonly ssl: NoMessageValues;
+  readonly sslDescription: { readonly link: MessageTag };
+  readonly paymentSettings: NoMessageValues;
+  readonly paymentSettingsError: NoMessageValues;
+  readonly paymentLoading: NoMessageValues;
+  readonly paymentUpdateSuccess: NoMessageValues;
+  readonly stripeApiSecretKeyDescription: NoMessageValues;
+  readonly stripeApiSecretKey: NoMessageValues;
+  readonly stripeWebhookSecretDescription: NoMessageValues;
+  readonly stripeWebhookSecret: NoMessageValues;
+  readonly successUrl: NoMessageValues;
+  readonly successUrlDescription: NoMessageValues;
+  readonly cancelUrl: NoMessageValues;
+  readonly cancelUrlDescription: NoMessageValues;
+  readonly enablePaymentsDescription: NoMessageValues;
+}>({
   title: {
     id: 'studio.WKtGHy',
     defaultMessage: 'Secrets',

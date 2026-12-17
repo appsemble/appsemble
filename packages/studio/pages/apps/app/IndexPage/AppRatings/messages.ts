@@ -1,6 +1,18 @@
 import { defineMessages } from 'react-intl';
+import type { NoMessageValues, MessageValue } from 'react-intl';
 
-export const messages = defineMessages({
+export const messages = defineMessages<{
+  readonly anonymous: NoMessageValues;
+  readonly ratings: NoMessageValues;
+  readonly rateApp: NoMessageValues;
+  readonly noRatings: NoMessageValues;
+  readonly loadingRatings: NoMessageValues;
+  readonly average: { readonly average: MessageValue };
+  readonly ratingSuccessful: NoMessageValues;
+  readonly you: NoMessageValues;
+  readonly loadError: NoMessageValues;
+  readonly retry: NoMessageValues;
+}>({
   anonymous: {
     id: 'studio.LXxsbk',
     defaultMessage: 'Anonymous',

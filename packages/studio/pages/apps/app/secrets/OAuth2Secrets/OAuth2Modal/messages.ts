@@ -1,6 +1,45 @@
 import { defineMessages } from 'react-intl';
+import type { NoMessageValues, MessageTag, MessageValue } from 'react-intl';
 
-export const messages = defineMessages({
+export const messages = defineMessages<{
+  readonly modalTitle: NoMessageValues;
+  readonly nameLabel: NoMessageValues;
+  readonly nameHelp: NoMessageValues;
+  readonly iconLabel: NoMessageValues;
+  readonly iconHelp: NoMessageValues;
+  readonly submitError: NoMessageValues;
+  readonly redirectUrlLabel: NoMessageValues;
+  readonly redirectUrlHelp: NoMessageValues;
+  readonly redirectUrlCopySuccess: NoMessageValues;
+  readonly redirectUrlCopyError: NoMessageValues;
+  readonly authorizationUrlLabel: NoMessageValues;
+  readonly authorizationUrlHelp: NoMessageValues;
+  readonly tokenUrlLabel: NoMessageValues;
+  readonly tokenUrlHelp: NoMessageValues;
+  readonly clientIdLabel: NoMessageValues;
+  readonly clientIdHelp: NoMessageValues;
+  readonly clientSecretLabel: NoMessageValues;
+  readonly clientSecretHelp: NoMessageValues;
+  readonly clientSecretKeepHelp: NoMessageValues;
+  readonly clientSecretTokenUrlHelp: NoMessageValues;
+  readonly scopeLabel: NoMessageValues;
+  readonly scopeHelp: NoMessageValues;
+  readonly userInfoUrlLabel: NoMessageValues;
+  readonly userInfoUrlHelp: { readonly info: MessageTag; readonly n: MessageTag };
+  readonly remapperLabel: NoMessageValues;
+  readonly remapperHelp: { readonly link: MessageTag };
+  readonly roleMappingsLabel: NoMessageValues;
+  readonly roleMappingsHelp: NoMessageValues;
+  readonly badUrl: NoMessageValues;
+  readonly close: NoMessageValues;
+  readonly save: NoMessageValues;
+  readonly deleteWarningTitle: NoMessageValues;
+  readonly deleteWarning: NoMessageValues;
+  readonly cancel: NoMessageValues;
+  readonly delete: NoMessageValues;
+  readonly deleteSuccess: { readonly name: MessageValue };
+  readonly deleteButton: NoMessageValues;
+}>({
   modalTitle: {
     id: 'studio.RQEFoh',
     defaultMessage: 'OAuth2 Secret',

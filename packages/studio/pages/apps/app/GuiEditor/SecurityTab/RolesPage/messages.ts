@@ -1,6 +1,35 @@
 import { defineMessages } from 'react-intl';
+import type { NoMessageValues, MessageValue } from 'react-intl';
 
-export const messages = defineMessages({
+export const messages = defineMessages<{
+  readonly roleAlreadyExists: NoMessageValues;
+  readonly roleNameLabel: NoMessageValues;
+  readonly cancelRoleNameButton: NoMessageValues;
+  readonly editRoleNameButton: NoMessageValues;
+  readonly editNameRoleTitle: NoMessageValues;
+  readonly editRoleNameDescription: NoMessageValues;
+  readonly defaultPageLabel: NoMessageValues;
+  readonly noneLabel: NoMessageValues;
+  readonly roleDescriptionLabel: NoMessageValues;
+  readonly roleInheritedLabel: NoMessageValues;
+  readonly deleteRoleButton: NoMessageValues;
+  readonly roleDeleted: { readonly name: MessageValue };
+  readonly deleteRole: NoMessageValues;
+  readonly deleteRoleWarning: NoMessageValues;
+  readonly cancelDeleteRole: NoMessageValues;
+  readonly forceDeleteRole: NoMessageValues;
+  readonly deleteRoleReferences: NoMessageValues;
+  readonly deleteRoleInherited: { readonly roleName: MessageValue };
+  readonly deleteRoleInGroupsCreate: { readonly roleName: MessageValue };
+  readonly deleteRoleInGroupsInvite: { readonly roleName: MessageValue };
+  readonly deleteRoleResourceRoles: { readonly roleName: MessageValue };
+  readonly deleteRoleResourceViews: { readonly roleName: MessageValue };
+  readonly deleteRoleResourceQuery: { readonly roleName: MessageValue };
+  readonly deleteRolePages: { readonly roleName: MessageValue };
+  readonly deleteRoleBlocks: { readonly roleName: MessageValue };
+  readonly deleteRoleInAppRoles: { readonly roleName: MessageValue };
+  readonly deleteRoleInDefaultRole: { readonly roleName: MessageValue };
+}>({
   roleAlreadyExists: {
     id: 'studio.USqX/R',
     defaultMessage: 'Role already exists',

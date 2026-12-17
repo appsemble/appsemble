@@ -1,6 +1,27 @@
 import { defineMessages } from 'react-intl';
+import type { NoMessageValues, MessageValue } from 'react-intl';
 
-export const messages = defineMessages({
+export const messages = defineMessages<{
+  readonly title: NoMessageValues;
+  readonly description: NoMessageValues;
+  readonly loginWith: { readonly name: MessageValue };
+  readonly continue: NoMessageValues;
+  readonly chooseOrganization: NoMessageValues;
+  readonly changeEmail: NoMessageValues;
+  readonly otherOptions: NoMessageValues;
+  readonly existingAccount: NoMessageValues;
+  readonly personalPassword: NoMessageValues;
+  readonly discoveryFailed: NoMessageValues;
+  readonly loginFailed: NoMessageValues;
+  readonly tooManyAttempts: NoMessageValues;
+  readonly emailLabel: NoMessageValues;
+  readonly emailInvalid: NoMessageValues;
+  readonly emailRequired: NoMessageValues;
+  readonly passwordLabel: NoMessageValues;
+  readonly passwordRequired: NoMessageValues;
+  readonly registerLink: NoMessageValues;
+  readonly forgotPasswordLink: NoMessageValues;
+}>({
   title: {
     id: 'studio.AyGauy',
     defaultMessage: 'Login',

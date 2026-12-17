@@ -1,6 +1,20 @@
 import { defineMessages } from 'react-intl';
+import type { NoMessageValues, MessageTag } from 'react-intl';
 
-export const messages = defineMessages({
+export const messages = defineMessages<{
+  readonly title: NoMessageValues;
+  readonly error: NoMessageValues;
+  readonly loading: NoMessageValues;
+  readonly placeholder: NoMessageValues;
+  readonly noSecrets: NoMessageValues;
+  readonly addNew: NoMessageValues;
+  readonly unsecuredServiceSecretsWarning: { readonly link: MessageTag };
+  readonly enableUnsecuredServiceSecrets: NoMessageValues;
+  readonly unsecuredWarningTitle: NoMessageValues;
+  readonly unsecuredWarning: { readonly bold: MessageTag; readonly link: MessageTag };
+  readonly cancel: NoMessageValues;
+  readonly continue: NoMessageValues;
+}>({
   title: {
     id: 'studio.n7yYXG',
     defaultMessage: 'Service',

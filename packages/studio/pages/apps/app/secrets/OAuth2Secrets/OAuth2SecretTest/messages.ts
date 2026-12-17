@@ -1,6 +1,57 @@
 import { defineMessages } from 'react-intl';
+import type { NoMessageValues, MessageValue } from 'react-intl';
 
-export const messages = defineMessages({
+export const messages = defineMessages<{
+  readonly testConnection: NoMessageValues;
+  readonly tryLogin: NoMessageValues;
+  readonly help: NoMessageValues;
+  readonly loginPending: NoMessageValues;
+  readonly popupBlocked: NoMessageValues;
+  readonly requestError: NoMessageValues;
+  readonly pass: NoMessageValues;
+  readonly warn: NoMessageValues;
+  readonly fail: NoMessageValues;
+  readonly skip: NoMessageValues;
+  readonly authorizationUrl: NoMessageValues;
+  readonly tokenUrl: NoMessageValues;
+  readonly clientCredentials: NoMessageValues;
+  readonly userInfoUrl: NoMessageValues;
+  readonly discovery: NoMessageValues;
+  readonly scope: NoMessageValues;
+  readonly reachable: NoMessageValues;
+  readonly httpError: NoMessageValues;
+  readonly blocked: NoMessageValues;
+  readonly certificate: NoMessageValues;
+  readonly timeout: NoMessageValues;
+  readonly unreachable: NoMessageValues;
+  readonly authorizationUrlWarning: NoMessageValues;
+  readonly accepted: NoMessageValues;
+  readonly rejected: NoMessageValues;
+  readonly unexpected: NoMessageValues;
+  readonly tokenUrlFailed: NoMessageValues;
+  readonly notConfigured: NoMessageValues;
+  readonly match: NoMessageValues;
+  readonly mismatch: NoMessageValues;
+  readonly notDerivable: NoMessageValues;
+  readonly notFound: NoMessageValues;
+  readonly noRoleMappings: NoMessageValues;
+  readonly groupsScopeIncluded: NoMessageValues;
+  readonly groupsScopeMissing: NoMessageValues;
+  readonly providerError: NoMessageValues;
+  readonly codeExchangeFailed: NoMessageValues;
+  readonly userInfoFailed: NoMessageValues;
+  readonly noSubject: NoMessageValues;
+  readonly loggedIn: { readonly email: MessageValue; readonly sub: MessageValue };
+  readonly groups: { readonly groups: MessageValue };
+  readonly noGroups: NoMessageValues;
+  readonly roles: { readonly roles: MessageValue };
+  readonly noRoleMatch: NoMessageValues;
+  readonly defaultRole: NoMessageValues;
+  readonly idToken: NoMessageValues;
+  readonly accessToken: NoMessageValues;
+  readonly userInfo: NoMessageValues;
+  readonly user: NoMessageValues;
+}>({
   testConnection: {
     id: 'studio.q46BGE',
     defaultMessage: 'Test connection',

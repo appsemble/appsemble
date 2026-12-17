@@ -1,6 +1,12 @@
 import { defineMessages } from 'react-intl';
+import type { MessageValue, NoMessageValues } from 'react-intl';
 
-export const messages = defineMessages({
+export const messages = defineMessages<{
+  readonly download: { readonly filename: MessageValue };
+  readonly copy: NoMessageValues;
+  readonly copySuccess: NoMessageValues;
+  readonly copyError: NoMessageValues;
+}>({
   download: {
     id: 'studio.j161zh',
     defaultMessage: 'Download {filename}',

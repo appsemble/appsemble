@@ -1,6 +1,25 @@
 import { defineMessages } from 'react-intl';
+import type { NoMessageValues, MessageTag, MessageValue } from 'react-intl';
 
-export const messages = defineMessages({
+export const messages = defineMessages<{
+  readonly modalTitle: NoMessageValues;
+  readonly docs: { readonly link: MessageTag };
+  readonly webhookNameLabel: NoMessageValues;
+  readonly webhookNameHelp: NoMessageValues;
+  readonly nameLabel: NoMessageValues;
+  readonly nameHelp: NoMessageValues;
+  readonly badWebhookSecret: NoMessageValues;
+  readonly close: NoMessageValues;
+  readonly save: NoMessageValues;
+  readonly deleteWarningTitle: NoMessageValues;
+  readonly deleteWarning: NoMessageValues;
+  readonly cancel: NoMessageValues;
+  readonly delete: NoMessageValues;
+  readonly deleteSuccess: { readonly name: MessageValue };
+  readonly deleteButton: NoMessageValues;
+  readonly showSecret: NoMessageValues;
+  readonly hideSecret: NoMessageValues;
+}>({
   modalTitle: {
     id: 'studio.UKaRLd',
     defaultMessage: 'Webhook secret',

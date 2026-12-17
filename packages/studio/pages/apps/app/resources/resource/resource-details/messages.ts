@@ -1,6 +1,22 @@
 import { defineMessages } from 'react-intl';
+import type { NoMessageValues, MessageValue } from 'react-intl';
 
-export const messages = defineMessages({
+export const messages = defineMessages<{
+  readonly error: NoMessageValues;
+  readonly loading: NoMessageValues;
+  readonly loadingEditor: NoMessageValues;
+  readonly json: NoMessageValues;
+  readonly properties: NoMessageValues;
+  readonly history: NoMessageValues;
+  readonly edit: { readonly name: MessageValue };
+  readonly updateSuccess: { readonly id: MessageValue };
+  readonly updateError: NoMessageValues;
+  readonly save: NoMessageValues;
+  readonly copy: NoMessageValues;
+  readonly download: NoMessageValues;
+  readonly copySuccess: NoMessageValues;
+  readonly copyError: NoMessageValues;
+}>({
   error: {
     id: 'studio.HFwnMq',
     defaultMessage: 'Something went wrong loading this resource',

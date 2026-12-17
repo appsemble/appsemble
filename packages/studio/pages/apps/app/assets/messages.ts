@@ -1,6 +1,34 @@
 import { defineMessages } from 'react-intl';
+import type { NoMessageValues, MessageValue } from 'react-intl';
 
-export const messages = defineMessages({
+export const messages = defineMessages<{
+  readonly title: NoMessageValues;
+  readonly uploadButton: NoMessageValues;
+  readonly deleteButton: { readonly amount: number | bigint };
+  readonly id: NoMessageValues;
+  readonly resource: NoMessageValues;
+  readonly mime: NoMessageValues;
+  readonly filename: NoMessageValues;
+  readonly name: NoMessageValues;
+  readonly nameDescription: NoMessageValues;
+  readonly actions: NoMessageValues;
+  readonly preview: NoMessageValues;
+  readonly cancel: NoMessageValues;
+  readonly delete: NoMessageValues;
+  readonly deleteWarningTitle: { readonly amount: number | bigint };
+  readonly deleteWarning: { readonly amount: number | bigint };
+  readonly deleteSuccess: { readonly amount: number | bigint; readonly assets: MessageValue };
+  readonly upload: NoMessageValues;
+  readonly uploadTitle: NoMessageValues;
+  readonly file: NoMessageValues;
+  readonly chooseFile: NoMessageValues;
+  readonly noFile: NoMessageValues;
+  readonly uploadSuccess: { readonly id: MessageValue };
+  readonly uploadError: NoMessageValues;
+  readonly error: NoMessageValues;
+  readonly loading: NoMessageValues;
+  readonly empty: NoMessageValues;
+}>({
   title: {
     id: 'studio.d1uESJ',
     defaultMessage: 'Assets',

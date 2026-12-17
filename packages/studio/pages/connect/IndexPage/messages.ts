@@ -1,6 +1,19 @@
 import { defineMessages } from 'react-intl';
+import type { MessageValue, NoMessageValues } from 'react-intl';
 
-export const messages = defineMessages({
+export const messages = defineMessages<{
+  readonly title: { readonly app: MessageValue };
+  readonly invalidClientId: { readonly clientId: MessageValue };
+  readonly missingRedirectUri: NoMessageValues;
+  readonly unknownError: NoMessageValues;
+  readonly prompt: { readonly app: MessageValue };
+  readonly notAllowed: { readonly app: MessageValue };
+  readonly deny: NoMessageValues;
+  readonly allow: NoMessageValues;
+  readonly readProfile: NoMessageValues;
+  readonly manageResource: NoMessageValues;
+  readonly returnToApp: NoMessageValues;
+}>({
   title: {
     id: 'studio.6jyoQa',
     defaultMessage: 'Authorize {app}',

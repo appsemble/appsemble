@@ -1,6 +1,15 @@
 import { defineMessages } from 'react-intl';
+import type { NoMessageValues, MessageValue } from 'react-intl';
 
-export const messages = defineMessages({
+export const messages = defineMessages<{
+  readonly 'http-basic': NoMessageValues;
+  readonly 'client-certificate': NoMessageValues;
+  readonly 'client-credentials': NoMessageValues;
+  readonly cookie: NoMessageValues;
+  readonly 'custom-header': NoMessageValues;
+  readonly 'query-parameter': NoMessageValues;
+  readonly tokenError: { readonly date: MessageValue; readonly error: MessageValue };
+}>({
   'http-basic': {
     id: 'studio.8eYILH',
     defaultMessage: 'HTTP basic authentication',

@@ -1,6 +1,56 @@
 import { defineMessages } from 'react-intl';
+import type { NoMessageValues, MessageValue } from 'react-intl';
 
-export const messages = defineMessages({
+export const messages = defineMessages<{
+  readonly modalTitle: NoMessageValues;
+  readonly iconLabel: NoMessageValues;
+  readonly iconHelp: NoMessageValues;
+  readonly submitError: NoMessageValues;
+  readonly nameLabel: NoMessageValues;
+  readonly nameHelp: NoMessageValues;
+  readonly acsUrlLabel: NoMessageValues;
+  readonly acsUrlHelp: NoMessageValues;
+  readonly acsUrlCopySuccess: NoMessageValues;
+  readonly acsUrlCopyError: NoMessageValues;
+  readonly acsUrlPlaceholder: NoMessageValues;
+  readonly idpEntityIdLabel: NoMessageValues;
+  readonly idpEntityIdHelp: NoMessageValues;
+  readonly emailAttributeLabel: NoMessageValues;
+  readonly emailAttributeHelp: NoMessageValues;
+  readonly emailVerifiedAttributeLabel: NoMessageValues;
+  readonly emailVerifiedAttributeHelp: NoMessageValues;
+  readonly nameAttributeLabel: NoMessageValues;
+  readonly nameAttributeHelp: NoMessageValues;
+  readonly objectIdAttributeLabel: NoMessageValues;
+  readonly objectIdAttributeHelp: NoMessageValues;
+  readonly groupAttributeLabel: NoMessageValues;
+  readonly groupAttributeHelp: NoMessageValues;
+  readonly roleMappingsLabel: NoMessageValues;
+  readonly roleMappingsHelp: NoMessageValues;
+  readonly idpCertificateLabel: NoMessageValues;
+  readonly idpCertificateHelp: NoMessageValues;
+  readonly ssoUrlLabel: NoMessageValues;
+  readonly ssoUrlHelp: NoMessageValues;
+  readonly spEntityIdLabel: NoMessageValues;
+  readonly spEntityIdHelp: NoMessageValues;
+  readonly spEntityIdCopySuccess: NoMessageValues;
+  readonly spEntityIdCopyError: NoMessageValues;
+  readonly spEntityIdPlaceholder: NoMessageValues;
+  readonly spCertificateLabel: NoMessageValues;
+  readonly spCertificateHelp: NoMessageValues;
+  readonly spCertificateCopySuccess: NoMessageValues;
+  readonly spCertificateCopyError: NoMessageValues;
+  readonly spCertificatePlaceholder: NoMessageValues;
+  readonly badUrl: NoMessageValues;
+  readonly close: NoMessageValues;
+  readonly save: NoMessageValues;
+  readonly deleteWarningTitle: NoMessageValues;
+  readonly deleteWarning: NoMessageValues;
+  readonly cancel: NoMessageValues;
+  readonly delete: NoMessageValues;
+  readonly deleteSuccess: { readonly name: MessageValue };
+  readonly deleteButton: NoMessageValues;
+}>({
   modalTitle: {
     id: 'studio.ULlRxz',
     defaultMessage: 'SAML secret',

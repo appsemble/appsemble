@@ -1,6 +1,46 @@
 import { defineMessages } from 'react-intl';
+import type { NoMessageValues, MessageValue } from 'react-intl';
 
-export const messages = defineMessages({
+export const messages = defineMessages<{
+  readonly profile: NoMessageValues;
+  readonly title: NoMessageValues;
+  readonly loadEmailError: NoMessageValues;
+  readonly actions: NoMessageValues;
+  readonly addEmail: NoMessageValues;
+  readonly addEmailSuccess: NoMessageValues;
+  readonly addEmailConflict: NoMessageValues;
+  readonly addEmailError: NoMessageValues;
+  readonly cancel: NoMessageValues;
+  readonly deleteEmail: NoMessageValues;
+  readonly deleteEmailSuccess: NoMessageValues;
+  readonly email: NoMessageValues;
+  readonly emails: NoMessageValues;
+  readonly emailWarningTitle: NoMessageValues;
+  readonly emailWarning: NoMessageValues;
+  readonly emailInvalid: NoMessageValues;
+  readonly emailRequired: NoMessageValues;
+  readonly displayName: NoMessageValues;
+  readonly displayNameHelp: NoMessageValues;
+  readonly saveProfile: NoMessageValues;
+  readonly submitSuccess: NoMessageValues;
+  readonly submitError: NoMessageValues;
+  readonly setPrimaryEmail: NoMessageValues;
+  readonly primaryEmailSuccess: { readonly email: MessageValue };
+  readonly verified: NoMessageValues;
+  readonly unverified: NoMessageValues;
+  readonly primary: NoMessageValues;
+  readonly preferredLanguage: NoMessageValues;
+  readonly preferredLanguageHelp: NoMessageValues;
+  readonly timezone: NoMessageValues;
+  readonly timezoneHelp: NoMessageValues;
+  readonly newsletter: NoMessageValues;
+  readonly passwordLabel: NoMessageValues;
+  readonly changePassword: NoMessageValues;
+  readonly currentPasswordLabel: NoMessageValues;
+  readonly newPasswordLabel: NoMessageValues;
+  readonly wrongPasswordError: NoMessageValues;
+  readonly changePasswordSuccess: NoMessageValues;
+}>({
   profile: {
     id: 'studio.G6hIMy',
     defaultMessage: 'Public profile',

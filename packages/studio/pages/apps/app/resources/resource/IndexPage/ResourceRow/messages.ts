@@ -1,6 +1,21 @@
 import { defineMessages } from 'react-intl';
+import type { NoMessageValues, MessageValue } from 'react-intl';
 
-export const messages = defineMessages({
+export const messages = defineMessages<{
+  readonly actions: NoMessageValues;
+  readonly edit: NoMessageValues;
+  readonly details: NoMessageValues;
+  readonly cancelButton: NoMessageValues;
+  readonly editButton: NoMessageValues;
+  readonly editTitle: { readonly id: MessageValue; readonly resource: MessageValue };
+  readonly updateError: NoMessageValues;
+  readonly updateSuccess: { readonly id: MessageValue };
+  readonly deleteButton: NoMessageValues;
+  readonly resourceWarningTitle: NoMessageValues;
+  readonly resourceWarning: NoMessageValues;
+  readonly deleteSuccess: { readonly id: MessageValue };
+  readonly deleteError: NoMessageValues;
+}>({
   actions: {
     id: 'studio.wL7VAE',
     defaultMessage: 'Actions',

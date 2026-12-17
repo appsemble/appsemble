@@ -1,6 +1,27 @@
 import { defineMessages } from 'react-intl';
+import type { NoMessageValues, MessageValue } from 'react-intl';
 
-export const messages = defineMessages({
+export const messages = defineMessages<{
+  readonly you: NoMessageValues;
+  readonly changeRoleSuccess: { readonly name: MessageValue; readonly roles: MessageValue };
+  readonly changeRoleError: NoMessageValues;
+  readonly empty: NoMessageValues;
+  readonly editProperties: NoMessageValues;
+  readonly key: NoMessageValues;
+  readonly value: NoMessageValues;
+  readonly properties: NoMessageValues;
+  readonly editButton: NoMessageValues;
+  readonly cancelLabel: NoMessageValues;
+  readonly deleteMember: NoMessageValues;
+  readonly deleteConfirmationBody: { readonly member: MessageValue };
+  readonly deleteSuccess: { readonly member: MessageValue };
+  readonly totpEnabled: NoMessageValues;
+  readonly totpDisabled: NoMessageValues;
+  readonly resetTotp: NoMessageValues;
+  readonly resetTotpConfirmationBody: { readonly member: MessageValue };
+  readonly resetTotpSuccess: { readonly member: MessageValue };
+  readonly resetTotpError: { readonly member: MessageValue };
+}>({
   you: {
     id: 'studio.bDz3Hi',
     defaultMessage: 'It’s you!',

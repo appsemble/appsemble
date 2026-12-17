@@ -82,7 +82,12 @@ export function CollectionsPage({ organizationId }: CollectionsPageProps): React
       axios
         .delete(`/api/app-collections/${collection.id}`)
         .then(() => setCollections(collections.filter((c) => c.id !== collection.id)))
-        .then(() => push({ color: 'info', body: formatMessage(settingsMessages.deleteSuccess) }))
+        .then(() =>
+          push({
+            color: 'info',
+            body: formatMessage(settingsMessages.deleteSuccess, { name: collection.name }),
+          }),
+        )
         .catch(() => push({ color: 'danger', body: formatMessage(settingsMessages.deleteError) }));
     },
   });

@@ -1,6 +1,31 @@
 import { defineMessages } from 'react-intl';
+import type { NoMessageValues, MessageValue } from 'react-intl';
 
-export const messages = defineMessages({
+export const messages = defineMessages<{
+  readonly guest: NoMessageValues;
+  readonly managedRoles: NoMessageValues;
+  readonly ssoUsernames: { readonly usernames: MessageValue };
+  readonly Member: NoMessageValues;
+  readonly AppTranslator: NoMessageValues;
+  readonly AppContentsExplorer: NoMessageValues;
+  readonly AppContentsManager: NoMessageValues;
+  readonly AppMemberManager: NoMessageValues;
+  readonly AppGroupManager: NoMessageValues;
+  readonly AppGroupMembersManager: NoMessageValues;
+  readonly AppManager: NoMessageValues;
+  readonly AppCollectionManager: NoMessageValues;
+  readonly BlockManager: NoMessageValues;
+  readonly Maintainer: NoMessageValues;
+  readonly Owner: NoMessageValues;
+  readonly deleteMember: NoMessageValues;
+  readonly cancelLabel: NoMessageValues;
+  readonly deleteConfirmationBody: { readonly member: MessageValue };
+  readonly deleteSuccess: { readonly member: MessageValue };
+  readonly leaving: NoMessageValues;
+  readonly leaveConfirmationBody: NoMessageValues;
+  readonly you: NoMessageValues;
+  readonly leave: NoMessageValues;
+}>({
   guest: {
     id: 'studio.f6U5Gw',
     defaultMessage: 'External guest',

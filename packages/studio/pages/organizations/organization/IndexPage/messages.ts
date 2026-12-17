@@ -1,6 +1,20 @@
 import { defineMessages } from 'react-intl';
+import type { MessageValue, NoMessageValues } from 'react-intl';
 
-export const messages = defineMessages({
+export const messages = defineMessages<{
+  readonly title: { readonly name: MessageValue };
+  readonly logo: NoMessageValues;
+  readonly editOrganization: NoMessageValues;
+  readonly viewMembers: NoMessageValues;
+  readonly apps: NoMessageValues;
+  readonly appsLoading: NoMessageValues;
+  readonly appsError: NoMessageValues;
+  readonly appsEmpty: NoMessageValues;
+  readonly blocks: NoMessageValues;
+  readonly blocksLoading: NoMessageValues;
+  readonly blocksError: NoMessageValues;
+  readonly blocksEmpty: NoMessageValues;
+}>({
   title: {
     id: 'studio.AsB1PR',
     defaultMessage: 'Organization {name}',

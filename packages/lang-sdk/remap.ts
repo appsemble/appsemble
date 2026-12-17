@@ -1142,7 +1142,9 @@ const mapperImplementations: MapperImplementations = {
     try {
       const remappedMessageId = remap(messageId ?? null, input, context) as string;
       const message = context.getMessage({ id: remappedMessageId, defaultMessage: template });
-      return message.format(
+      // Without strictNullChecks, as in the studio, IntlMessageFormat types the values of an
+      // untyped message as empty.
+      return (message.format as (messageValues?: Record<string, unknown>) => unknown)(
         values ? mapValues(values, (val) => remap(val, input, context)) : undefined,
       );
     } catch (error: unknown) {

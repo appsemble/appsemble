@@ -1,6 +1,10 @@
 import { defineMessages } from 'react-intl';
+import type { NoMessageValues, MessageValue } from 'react-intl';
 
-export const messages = defineMessages({
+export const messages = defineMessages<{
+  readonly notFound: NoMessageValues;
+  readonly notManaged: { readonly link: MessageValue };
+}>({
   notFound: {
     id: 'studio.+nKwXg',
     defaultMessage:
