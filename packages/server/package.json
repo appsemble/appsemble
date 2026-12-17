@@ -93,7 +93,7 @@
     "openid-client": "6.8.9",
     "otplib": "^13.6.0",
     "pdf-lib": "^1.17.1",
-    "raw-body": "^2.0.0",
+    "raw-body": "^4.0.0",
     "redis-semaphore": "6.0.0",
     "reflect-metadata": "^0.2.0",
     "rehype-document": "^7.0.0",
