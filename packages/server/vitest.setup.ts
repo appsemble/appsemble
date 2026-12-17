@@ -6,6 +6,7 @@ import {
   setFixtureBase,
   setLogLevel,
 } from '@appsemble/node-utils';
+// eslint-disable-next-line import-x/no-extraneous-dependencies
 import axiosSnapshotSerializer, { setResponseTransformer } from 'jest-axios-snapshot';
 // @ts-expect-error We define this manually to make it compatible with Vite.
 // https://vitest.dev/guide/snapshot.html#image-snapshots
