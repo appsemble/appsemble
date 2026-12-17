@@ -268,7 +268,7 @@ seed database:
         POSTGRES_DB: appsemble
         POSTGRES_USER: admin
         POSTGRES_PASSWORD: password
-    - name: chrislusf/seaweedfs:4.47
+    - name: chrislusf/seaweedfs:4.57
       alias: s3
       entrypoint: ['sh', '-c']
       command:
@@ -506,7 +506,7 @@ test node:
     - name: valkey/valkey:9.1.3
       alias: valkey
       command: ['valkey-server', '--requirepass', 'password']
-    - name: chrislusf/seaweedfs:4.47
+    - name: chrislusf/seaweedfs:4.57
       alias: s3
       entrypoint: ['sh', '-c']
       command:
@@ -566,7 +566,7 @@ test node single bucket:
     # provisioned before SeaweedFS listens on the port the job connects to. Block assets are
     # served through the server here, so the bucket stays private.
     - &seaweedfs-single-bucket
-      name: chrislusf/seaweedfs:4.47
+      name: chrislusf/seaweedfs:4.57
       alias: s3
       entrypoint: ['sh', '-c']
       command:
@@ -723,7 +723,7 @@ validate snippets:
         POSTGRES_DB: appsemble
         POSTGRES_USER: admin
         POSTGRES_PASSWORD: password
-    - name: chrislusf/seaweedfs:4.47
+    - name: chrislusf/seaweedfs:4.57
       alias: s3
       entrypoint: ['sh', '-c']
       command:
@@ -1009,7 +1009,7 @@ e2e keycloak:
         POSTGRES_USER: admin
         POSTGRES_PASSWORD: password
     - &keycloak-object-storage
-      name: chrislusf/seaweedfs:4.47
+      name: chrislusf/seaweedfs:4.57
       alias: s3
       entrypoint: ['sh', '-c']
       command:
