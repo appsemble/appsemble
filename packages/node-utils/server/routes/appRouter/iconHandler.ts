@@ -22,7 +22,7 @@ export function createIconHandler({ getApp, getAppIcon, getDbUpdated }: Options)
 
     await serveIcon(ctx, {
       background: maskable ? app?.iconBackground || '#ffffff' : undefined,
-      cache: dbUpdated ? isEqual(parseISO(updated as string), dbUpdated) : false,
+      cache: dbUpdated ? isEqual(parseISO(String(updated)), dbUpdated) : false,
       fallback: 'mobile-alt-solid.png',
       height: size && Number.parseInt(size as string),
       // @ts-expect-error 2322 null is not assignable to type (strictNullChecks)

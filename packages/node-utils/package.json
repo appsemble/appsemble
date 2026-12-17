@@ -60,7 +60,7 @@
     "cli-highlight": "^2.0.0",
     "css-tree": "^3.0.0",
     "csv-parse": "^7.0.0",
-    "date-fns": "^2.0.0",
+    "date-fns": "^4.0.0",
     "express-to-koa": "^2.0.0",
     "fast-glob": "^3.0.0",
     "file-type": "^22.0.0",

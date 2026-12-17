@@ -20,7 +20,7 @@ export async function getBlockVersionIcon(ctx: Context): Promise<void> {
 
   const cache = version.icon
     ? true
-    : isEqual(parseISO(updated as string), version.Organization!.updated);
+    : isEqual(parseISO(String(updated)), version.Organization!.updated);
 
   return serveIcon(ctx, {
     cache,

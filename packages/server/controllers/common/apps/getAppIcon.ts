@@ -28,7 +28,7 @@ export async function getAppIcon(ctx: Context): Promise<void> {
 
   return serveIcon(ctx, {
     background: maskable ? app.iconBackground || '#ffffff' : undefined,
-    cache: isDeepStrictEqual(parseISO(updated as string), dbUpdated),
+    cache: isDeepStrictEqual(parseISO(String(updated)), dbUpdated),
     fallback: 'mobile-alt-solid.png',
     height: size ? Number.parseInt(size as string) : undefined,
     icon: app.icon || app.Organization!.icon,

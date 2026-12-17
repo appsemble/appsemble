@@ -14,7 +14,7 @@ import {
   startOfWeek,
   startOfYear,
 } from 'date-fns';
-import { utcToZonedTime, zonedTimeToUtc } from 'date-fns-tz';
+import { fromZonedTime, toZonedTime } from 'date-fns-tz';
 import equal from 'fast-deep-equal';
 import { XMLParser } from 'fast-xml-parser';
 import { createEvent, type EventAttributes } from 'ics';
@@ -407,7 +407,7 @@ const mapperImplementations: MapperImplementations = {
   ics(mappers, input, context) {
     let event;
     const mappedStart = remap(mappers.start, input, context);
-    const start = mappedStart instanceof Date ? mappedStart : parseISO(mappedStart as string);
+    const start = mappedStart instanceof Date ? mappedStart : parseISO(String(mappedStart));
     const sharedAttributes = {
       start: [
         start.getUTCFullYear(),
@@ -428,7 +428,7 @@ const mapperImplementations: MapperImplementations = {
 
     if ('end' in mappers) {
       const mappedEnd = remap(mappers.end, input, context);
-      const end = mappedEnd instanceof Date ? mappedEnd : parseISO(mappedEnd as string);
+      const end = mappedEnd instanceof Date ? mappedEnd : parseISO(String(mappedEnd));
       event = {
         ...sharedAttributes,
         endInputType: 'utc',
@@ -904,7 +904,8 @@ const mapperImplementations: MapperImplementations = {
 
   // eslint-disable-next-line @typescript-eslint/ban-ts-comment
   // @ts-ignore 2322 ... is not assignable to type (strictNullChecks)
-  'date.parse': (fmt, input: string) => (fmt ? parse(input, fmt, new Date()) : parseISO(input)),
+  'date.parse': (fmt, input) =>
+    fmt ? parse(String(input), fmt, new Date()) : parseISO(String(input)),
 
   'date.now': () => new Date(),
 
@@ -1012,9 +1013,9 @@ const mapperImplementations: MapperImplementations = {
     }
 
     // Convert to UTC-zoned date so set operates in UTC
-    const zonedDate = utcToZonedTime(date, 'UTC');
+    const zonedDate = toZonedTime(date, 'UTC');
     const result = setDate(zonedDate, setValues);
-    return zonedTimeToUtc(result, 'UTC').toJSON();
+    return fromZonedTime(result, 'UTC').toJSON();
   },
 
   'null.strip': (args, input) => stripNullValues(input, args || {}),

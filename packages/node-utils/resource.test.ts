@@ -30,4 +30,18 @@ describe('processResourceBody', () => {
       ),
     ).rejects.toThrow('boom');
   });
+
+  it('should reject an expiration that is not a string', async () => {
+    await expect(
+      processResourceBody(
+        { request: { method: 'POST' } } as any,
+        { schema: { type: 'object', properties: {} } } as any,
+        [],
+        undefined,
+        [],
+        false,
+        { $expires: null },
+      ),
+    ).rejects.toThrow('Resource validation failed');
+  });
 });

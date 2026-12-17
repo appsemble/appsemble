@@ -11,7 +11,7 @@ import {
 import { PredefinedOrganizationRole } from '@appsemble/types';
 import { defaultLocale, has, normalizeLocale } from '@appsemble/utils';
 import { startOfDay } from 'date-fns';
-import { zonedTimeToUtc } from 'date-fns-tz';
+import { fromZonedTime } from 'date-fns-tz';
 import addrs, { type ParsedMailbox } from 'email-addresses';
 import { ImapFlow } from 'imapflow';
 import { type FormatXMLElementFn, IntlMessageFormat, type PrimitiveType } from 'intl-messageformat';
@@ -384,7 +384,7 @@ export class Mailer {
 
   async tryRateLimiting({ app }: Pick<SendMailOptions, 'app'>): Promise<void> {
     if (argv.enableAppEmailQuota && app) {
-      const todayStartUTC = zonedTimeToUtc(startOfDay(new Date()), 'UTC');
+      const todayStartUTC = fromZonedTime(startOfDay(new Date()), 'UTC');
       await transactional(async (transaction) => {
         const emailsSentToday = await AppEmailQuotaLog.count({
           where: {

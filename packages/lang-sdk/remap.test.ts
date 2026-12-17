@@ -339,6 +339,36 @@ describe('date.add', () => {
   });
 });
 
+describe('date.parse', () => {
+  runTests({
+    'parse ISO 8601 strings without a format': {
+      input: '2020-01-02T03:04:05Z',
+      mappers: { 'date.parse': '' },
+      expected: new Date('2020-01-02T03:04:05Z'),
+    },
+    'parse strings in a custom format': {
+      input: '02-01-2020',
+      mappers: [{ 'date.parse': 'dd-MM-yyyy' }, { 'date.format': 'yyyy-MM-dd' }],
+      expected: '2020-01-02',
+    },
+    'parse numbers in a custom format': {
+      input: 20_200_102,
+      mappers: [{ 'date.parse': 'yyyyMMdd' }, { 'date.format': 'yyyy-MM-dd' }],
+      expected: '2020-01-02',
+    },
+    'return an invalid date for a missing value': {
+      input: null,
+      mappers: { 'date.parse': '' },
+      expected: new Date(Number.NaN),
+    },
+    'return an invalid date for a missing value in a custom format': {
+      input: null,
+      mappers: { 'date.parse': 'dd-MM-yyyy' },
+      expected: new Date(Number.NaN),
+    },
+  });
+});
+
 describe('date.format', () => {
   runTests({
     'format date objects': {
