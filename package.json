@@ -112,7 +112,6 @@
     "unified": "11.0.5",
     "unified-consistency": "2.0.0",
     "unified-prettier": "2.0.1",
-    "vite-tsconfig-paths": "5.1.4",
     "vitest": "4.1.12"
   },
   "engines": {
