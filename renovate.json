@@ -104,6 +104,11 @@
       "description": "monaco-worker-manager, used by the studio editor and by monaco-yaml, has no released version supporting monaco-editor v0.53+ (editor.createWebWorker became internal, and v0.56 no longer resolves its monaco-editor/esm/vs/... imports); cap monaco-editor below v0.53 until https://github.com/remcohaszing/monaco-worker-manager/issues/3 ships a compatible release",
       "matchPackageNames": ["monaco-editor"],
       "allowedVersions": "<0.53.0"
+    },
+    {
+      "description": "ts-json-schema-generator v2.10 accepts TypeScript 6 (https://github.com/vega/ts-json-schema-generator/pull/2509), which npm then installs for a global @appsemble/cli and in projects on TypeScript 5.8 or older; every block that extends the create-appsemble tsconfig.json fails there with TS5107 on moduleResolution node. Cap below v2.10 until the typescript peer dependency of @appsemble/webpack-config accepts TypeScript 6",
+      "matchPackageNames": ["ts-json-schema-generator"],
+      "allowedVersions": "<2.10.0"
     }
   ]
 }

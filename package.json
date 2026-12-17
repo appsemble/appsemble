@@ -111,7 +111,6 @@
     "stylelint-no-unsupported-browser-features": "8.1.2",
     "stylelint-order": "6.0.4",
     "stylelint-prettier": "5.1.0",
-    "ts-json-schema-generator": "1.5.1",
     "tsx": "4.23.16",
     "typescript": "5.9.3",
     "unified": "11.0.5",
