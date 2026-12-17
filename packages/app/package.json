@@ -52,7 +52,7 @@
     "@zxcvbn-ts/core": "^3.0.0",
     "async-mutex": "^0.5.0",
     "axios": "^1.0.0",
-    "axios-mock-adapter": "^1.0.0",
+    "axios-mock-adapter": "^2.0.0",
     "classnames": "^2.0.0",
     "csv-parse": "^7.0.0",
     "events": "^3.0.0",
