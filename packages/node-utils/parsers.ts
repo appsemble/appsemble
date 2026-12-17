@@ -14,7 +14,7 @@ import { type Parser } from 'koas-body-parser';
 import { SchemaValidationError } from 'koas-core';
 import { type OpenAPIV3 } from 'openapi-types';
 import raw from 'raw-body';
-import { is } from 'type-is';
+import { TypeIs } from 'type-is';
 
 import { logger } from './logger.js';
 import { TempFile } from './server/types.js';
@@ -259,10 +259,9 @@ const parseMultipart = async (
         continue;
       }
       if (
-        !is(
-          value.mime,
+        !new TypeIs(
           encoding[key].contentType.split(',').map((contentType) => contentType.trim()),
-        )
+        ).is(value.mime)
       ) {
         const error = result.addError({
           name: 'contentType',
