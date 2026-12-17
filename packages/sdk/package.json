@@ -46,7 +46,7 @@
     "@appsemble/types": "0.42.8",
     "@appsemble/lang-sdk": "0.42.8",
     "@fortawesome/fontawesome-common-types": "^6.0.0",
-    "type-fest": "^4.0.0"
+    "type-fest": "^5.0.0"
   },
   "devDependencies": {
     "vitest": "4.1.12"

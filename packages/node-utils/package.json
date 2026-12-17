@@ -99,7 +99,7 @@
     "sharp": "0.35.6",
     "sort-keys": "^5.0.0",
     "strip-bom": "^5.0.0",
-    "type-fest": "^4.0.0",
+    "type-fest": "^5.0.0",
     "type-is": "^1.6.18",
     "uuid": "^14.0.2",
     "winston": "^3.0.0",

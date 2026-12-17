@@ -33,7 +33,7 @@
   "dependencies": {
     "@appsemble/utils": "0.42.8",
     "css-tree": "3.1.0",
-    "type-fest": "^4.0.0"
+    "type-fest": "^5.0.0"
   },
   "devDependencies": {
     "@types/service-worker-mock": "2.0.4",
