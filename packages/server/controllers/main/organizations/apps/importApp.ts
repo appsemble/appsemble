@@ -20,6 +20,7 @@ import {
   throwKoaError,
   uploadS3File,
   validateImage,
+  validateUploadedFile,
 } from '@appsemble/node-utils';
 import {
   APP_VALIDATION_FAILED,
@@ -291,7 +292,10 @@ export async function importApp(ctx: Context): Promise<void> {
                 const asset = await Asset.create(
                   {
                     filename: name,
-                    mime: lookup(name),
+                    mime: await validateUploadedFile({
+                      mime: lookup(name) || 'application/octet-stream',
+                      path: tempPath,
+                    }),
                     sha256: await hashFile(tempPath),
                   },
                   { transaction: appTransaction },
