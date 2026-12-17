@@ -10,6 +10,7 @@ import {
   getS3FileStats,
   isS3ErrorCode,
   setAssetHeaders,
+  throwKoaError,
   uploadS3File,
 } from '@appsemble/node-utils';
 import { type Context } from 'koa';
@@ -171,14 +172,10 @@ export async function getAppAssetById(ctx: Context): Promise<void> {
 
     const source = getAppAssetLocation(app, sourceAsset.id);
     const sourceBuffer = await getS3FileBuffer(source.bucket, source.key);
-    const image = sharp(sourceBuffer);
-    const metadata = await image.metadata();
-    assertKoaCondition(
-      metadata.width != null && metadata.height != null,
-      ctx,
-      422,
-      'Invalid asset',
-    );
+    const refuseAsset = (): never => throwKoaError(ctx, 422, 'Invalid asset');
+    // Sharp throws on an empty buffer before it returns a promise.
+    const image = sourceBuffer.length ? sharp(sourceBuffer) : refuseAsset();
+    const metadata = await image.metadata().catch(refuseAsset);
 
     const shouldDownscale =
       shouldResize && (metadata.width > parsedWidth || metadata.height > parsedHeight);
@@ -221,9 +218,9 @@ export async function getAppAssetById(ctx: Context): Promise<void> {
           fit: 'inside',
           withoutEnlargement: true,
         });
-    const derivedImage = await (
-      alpha ? pipeline.webp() : pipeline.jpeg(JPEG_DERIVATIVE_OPTIONS)
-    ).toBuffer();
+    const derivedImage = await (alpha ? pipeline.webp() : pipeline.jpeg(JPEG_DERIVATIVE_OPTIONS))
+      .toBuffer()
+      .catch(refuseAsset);
 
     try {
       const newAsset = await Asset.create({
