@@ -18,7 +18,7 @@ artwork for navigation, buttons and login providers without changing any block.
 ## Registering icons
 
 An icon is an app-level [asset](../app/assets.md). SVG is recommended, because it scales to any
-size, but any image format the browser can display works. The asset must have a name matching
+size. AVIF, GIF, HEIC, JPEG, PNG, TIFF and WebP images work too. The asset must have a name matching
 `^[a-z0-9]+(?:-[a-z0-9]+)*$`, which is the format the CLI and Studio upload flows produce. Upload
 the asset first, for example with the CLI:
 
