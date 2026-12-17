@@ -36,7 +36,7 @@
     "@appsemble/types": "0.42.8",
     "@appsemble/utils": "0.42.8",
     "@appsemble/webpack-core": "0.42.8",
-    "@formatjs/cli-lib": "^6.0.0",
+    "@formatjs/cli-lib": "^10.0.0",
     "axios": "^1.0.0",
     "date-fns": "^2.0.0",
     "fast-glob": "^3.0.0",
