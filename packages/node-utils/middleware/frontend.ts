@@ -3,8 +3,7 @@ import { isIP } from 'node:net';
 import expressToKoa from 'express-to-koa';
 import { type Context, type Middleware } from 'koa';
 import compose from 'koa-compose';
-import webpack, { type Configuration } from 'webpack';
-import webpackDevMiddleware from 'webpack-dev-middleware';
+import { type Configuration } from 'webpack';
 
 /**
  * Bypass the dev server for API requests to speed them up.
@@ -20,6 +19,11 @@ export async function frontend(
   // @ts-ignore Because the webpack core config isn’t built when building the server, an error is
   // expected here at build time, but while type checking.
   const { createAppConfig, createStudioConfig } = await import('@appsemble/webpack-core');
+  // Only the development server gets here, so webpack stays a development dependency.
+  // eslint-disable-next-line import-x/no-extraneous-dependencies
+  const { default: webpack } = await import('webpack');
+  // eslint-disable-next-line import-x/no-extraneous-dependencies
+  const { default: webpackDevMiddleware } = await import('webpack-dev-middleware');
 
   const configApp = createAppConfig({ mode: 'development' });
   const configStudio = createStudioConfig({ mode: 'development' });

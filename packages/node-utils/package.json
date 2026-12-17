@@ -102,8 +102,6 @@
     "type-fest": "^4.0.0",
     "type-is": "^1.6.18",
     "uuid": "^14.0.2",
-    "webpack": "^5.0.0",
-    "webpack-dev-middleware": "^7.4.6",
     "winston": "^3.0.0",
     "yaml": "^2.0.0",
     "yargs": "^17.0.0"
@@ -119,7 +117,9 @@
     "@types/type-is": "1.6.7",
     "axios-mock-adapter": "1.22.0",
     "axios-test-instance": "8.0.0",
-    "vitest": "4.1.12"
+    "vitest": "4.1.12",
+    "webpack": "5.105.0",
+    "webpack-dev-middleware": "7.4.6"
   },
   "peerDependencies": {
     "prettier": "^3"
