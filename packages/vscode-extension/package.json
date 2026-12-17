@@ -72,6 +72,6 @@
   },
   "devDependencies": {
     "@types/node": "24.19.5",
-    "@types/vscode": "1.146.0"
+    "@types/vscode": "1.150.0"
   }
 }
