@@ -29,6 +29,10 @@ await import('./index.js');
 // Jsdom doesn’t implement scrolling.
 Element.prototype.scrollIntoView = () => null;
 
+// Jsdom implements no layout, so the text in a range has no boxes.
+Range.prototype.getClientRects = () => document.createElement('div').getClientRects();
+Range.prototype.getBoundingClientRect = () => new DOMRect();
+
 const mount = sdk.bootstrap.mock.calls[0][0] as (params: BootstrapParams) => Promise<void>;
 const containers = new Set<HTMLElement>();
 
@@ -200,6 +204,7 @@ it.each(['data', 'fields'] as const)(
   'should distinguish external %s updates from edits to a local time',
   async (eventName) => {
     const container = document.createElement('div');
+    document.body.append(container);
     // eslint-disable-next-line unicorn/prefer-event-target
     const emitter = new EventEmitter();
     const changes: { values: Values; lastChanged: string | null }[] = [];
@@ -334,6 +339,7 @@ it('should submit the markdown typed right before the submit', async () => {
 it('should hide the error summary when hideErrorSummary is set', async () => {
   async function submitInvalidForm(parameters: Record<string, unknown>): Promise<HTMLElement> {
     const container = document.createElement('div');
+    document.body.append(container);
     const defaultParams = getDefaultBootstrapParams();
     await mount({
       ...defaultParams,
@@ -401,6 +407,7 @@ it('should hide the error summary when hideErrorSummary is set', async () => {
 
 it('should show the errors of untouched fields after submitting', async () => {
   const container = document.createElement('div');
+  document.body.append(container);
   const defaultParams = getDefaultBootstrapParams();
   await mount({
     ...defaultParams,
@@ -1285,6 +1292,7 @@ it.each([
   'should show $shown in the alert when the submit action fails and submitErrorMessage $when',
   async ({ shown, submitErrorMessage }) => {
     const container = document.createElement('div');
+    document.body.append(container);
     const defaultParams = getDefaultBootstrapParams();
     await mount({
       ...defaultParams,

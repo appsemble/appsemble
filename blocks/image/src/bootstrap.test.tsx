@@ -147,7 +147,7 @@ it('applies the default size on the first render', () => {
 
   expect(getImageStyle().width).toBe('250px');
   expect(getImageStyle().height).toBe('250px');
-  expect(getImageStyle().borderRadius).toBe('');
+  expect(getImageStyle().borderRadius).toBe('0px');
 });
 
 it('rounds the image when rounded is on', () => {
@@ -160,7 +160,7 @@ it('fills the block width without pixel dimensions when fill is on', () => {
   setup({ fill: true, height: 100, url: 'photo.jpg', width: 100 });
 
   expect(getImageStyle().width).toBe('100%');
-  expect(getImageStyle().height).toBe('');
+  expect(getImageStyle().height).toBe('auto');
 });
 
 it.each([

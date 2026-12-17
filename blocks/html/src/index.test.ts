@@ -116,7 +116,7 @@ it('keeps a mapped value from adding unrelated CSS declarations', async () => {
   );
 
   expect(getComputedStyle(schedule).color).toBe('rgb(0, 0, 0)');
-  expect(getComputedStyle(schedule).width).toBe('');
+  expect(getComputedStyle(schedule).width).toBe('auto');
 });
 
 it('preserves content and static styling without a matching style mapping', async () => {

@@ -61,11 +61,14 @@ describe('JSONSchemaEditor', () => {
     expect(
       screen.getByRole('checkbox', { name: 'active active' }).classList.contains('is-danger'),
     ).toBe(false);
+    // Bulma, which isn't loaded in tests, separates the optional marker from the label.
     expect(
-      screen.getByRole('spinbutton', { name: 'count (Optional)' }).classList.contains('is-danger'),
+      screen
+        .getByRole('spinbutton', { name: /^count ?\(Optional\)$/ })
+        .classList.contains('is-danger'),
     ).toBe(false);
 
-    fireEvent.change(screen.getByRole('textbox', { name: 'profile.name (Optional)' }), {
+    fireEvent.change(screen.getByRole('textbox', { name: /^profile\.name ?\(Optional\)$/ }), {
       target: { value: 'Alice' },
     });
     expect(onFieldChange).toHaveBeenLastCalledWith(['profile', 'name']);
