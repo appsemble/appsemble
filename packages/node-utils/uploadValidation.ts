@@ -3,7 +3,6 @@ import { open, stat } from 'node:fs/promises';
 
 import { MimeTypeCategory, getMimeTypeCategory } from '@appsemble/utils';
 import { fileTypeFromBuffer } from 'file-type';
-import { lookup } from 'mime-types';
 import sharp from 'sharp';
 
 interface UploadedFileLike {
@@ -68,20 +67,6 @@ function detectOggVideoMime(buffer: Buffer, declaredMime: string): string | null
   return null;
 }
 
-function normalizeImageMime(format: string): string | null {
-  const mime = lookup(format);
-
-  if (mime) {
-    return mime;
-  }
-
-  if (format === 'heif') {
-    return 'image/heif';
-  }
-
-  return null;
-}
-
 function normalizeDetectedMime(mime: string): string {
   if (mime === 'video/vnd.avi') {
     return 'video/x-msvideo';
@@ -132,14 +117,13 @@ export async function validateImage(
   image: Buffer | string,
 ): Promise<{ height: number; mime: string; width: number }> {
   try {
-    const { format, height, width } = await sharp(image).metadata();
-    const mime = normalizeImageMime(format);
+    const { height, mediaType, width } = await sharp(image).metadata();
 
-    if (!mime) {
-      throw new Error(`Unsupported image format: ${format}`);
+    if (!mediaType) {
+      throw new Error('Unsupported image format');
     }
 
-    return { height, mime, width };
+    return { height, mime: mediaType, width };
   } catch {
     throw new AssetUploadValidationError(
       'Image uploads must contain a valid image',

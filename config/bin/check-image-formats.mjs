@@ -17,7 +17,7 @@ async function validateUpload(contents, mime) {
 
 test('HEIC uploads produce correctly sized and colored JPEG images', async () => {
   const path = fileURLToPath(new URL('../assets/image-pattern.heic', import.meta.url));
-  assert.equal(await validateUploadedFile({ mime: 'image/heic', path }), 'image/heif');
+  assert.equal(await validateUploadedFile({ mime: 'image/heic', path }), 'image/heic');
 
   // The fixture contains a red left half and a blue right half, encoded with HEVC.
   const jpeg = await sharp(path)
@@ -45,7 +45,7 @@ for (const format of ['jpeg', 'png', 'webp', 'avif', 'tiff', 'gif']) {
     })
       .toFormat(format)
       .toBuffer();
-    await validateUpload(encoded, `image/${format}`);
+    assert.equal(await validateUpload(encoded, `image/${format}`), `image/${format}`);
     const { data, info } = await sharp(encoded)
       .resize(4, 3)
       .removeAlpha()
