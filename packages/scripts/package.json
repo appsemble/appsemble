@@ -68,7 +68,6 @@
     "@types/mdast": "4.0.4",
     "@types/normalize-path": "3.0.2",
     "@types/semver": "7.8.0",
-    "@types/tar": "6.1.13",
     "@sindresorhus/merge-streams": "4.0.0"
   },
   "engines": {
