@@ -1,4 +1,4 @@
-import { type XYPosition } from 'reactflow';
+import { type XYPosition } from '@xyflow/react';
 
 /**
  * Defines where the chapters should be placed on the grid

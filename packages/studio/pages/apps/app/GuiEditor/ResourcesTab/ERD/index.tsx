@@ -1,7 +1,4 @@
 import { type ResourceReference } from '@appsemble/lang-sdk';
-import ELK, { type ElkNode } from 'elkjs';
-import { type OpenAPIV3 } from 'openapi-types';
-import { type ReactNode, useCallback, useEffect, useMemo } from 'react';
 import {
   Background,
   BackgroundVariant,
@@ -9,16 +6,20 @@ import {
   type EdgeProps,
   getSmoothStepPath,
   Handle,
-  internalsSymbol,
+  type InternalNode,
   MarkerType,
   type Node,
+  type NodeProps,
   Position,
   ReactFlow,
   useEdgesState,
+  useInternalNode,
   useNodesState,
-  useStore,
-} from 'reactflow';
-import 'reactflow/dist/style.css';
+} from '@xyflow/react';
+import '@xyflow/react/style.css';
+import ELK, { type ElkNode } from 'elkjs';
+import { type OpenAPIV3 } from 'openapi-types';
+import { type ReactNode, useEffect, useMemo } from 'react';
 
 import styles from './index.module.css';
 import { useApp } from '../../../index.js';
@@ -29,8 +30,8 @@ export function ERD({ className }: { readonly className?: string }): ReactNode {
   const { app } = useApp();
   const resources = useMemo(() => app?.definition?.resources ?? {}, [app]);
 
-  const [nodes, setNodes, onNodesChange] = useNodesState([]);
-  const [edges, setEdges, onEdgesChange] = useEdgesState([]);
+  const [nodes, setNodes, onNodesChange] = useNodesState<Node>([]);
+  const [edges, setEdges, onEdgesChange] = useEdgesState<Edge>([]);
   // eslint-disable-next-line @typescript-eslint/no-use-before-define
   const nodeTypes = useMemo(() => ({ erdNode: ErdNode }), []);
   // eslint-disable-next-line @typescript-eslint/no-use-before-define
@@ -43,14 +44,12 @@ export function ERD({ className }: { readonly className?: string }): ReactNode {
           ({
             id: key,
             type: 'erdNode',
-            width: 100,
-            height: 50,
             data: {
               resourceName: key,
               properties: Object.entries(resource.schema.properties),
               relationships: resource.references ?? {},
             },
-          }) as Node,
+          }) satisfies Omit<ErdNodeType, 'position'>,
       ),
     [resources],
   );
@@ -85,7 +84,10 @@ export function ERD({ className }: { readonly className?: string }): ReactNode {
   );
 
   useEffect(() => {
-    const layoutGraph = async (layoutNodes: Node[], LayoutEdges: Edge[]): Promise<any> => {
+    const layoutGraph = async (
+      layoutNodes: Omit<ErdNodeType, 'position'>[],
+      LayoutEdges: Edge[],
+    ): Promise<any> => {
       const graph = {
         id: 'root',
         layoutOptions: {
@@ -99,8 +101,8 @@ export function ERD({ className }: { readonly className?: string }): ReactNode {
         },
         children: layoutNodes.map((node) => ({
           id: node.id,
-          width: node.width,
-          height: node.height,
+          width: 100,
+          height: 50,
         })),
         edges: LayoutEdges.map((edge) => ({
           id: edge.id,
@@ -131,6 +133,7 @@ export function ERD({ className }: { readonly className?: string }): ReactNode {
       <ReactFlow
         edges={edges}
         edgeTypes={edgeTypes}
+        forceColorMode="light"
         nodes={nodes}
         nodeTypes={nodeTypes}
         onEdgesChange={onEdgesChange}
@@ -144,13 +147,13 @@ export function ERD({ className }: { readonly className?: string }): ReactNode {
 
 type Entry = [string, OpenAPIV3.ReferenceObject | OpenAPIV3.SchemaObject];
 
-interface NodeData {
+type ErdNodeType = Node<{
   resourceName: string;
   properties: Entry[];
   relationships: Record<string, ResourceReference>;
-}
+}>;
 
-function ErdNode({ data }: { readonly data: NodeData }): ReactNode {
+function ErdNode({ data }: NodeProps<ErdNodeType>): ReactNode {
   return (
     <div className={styles.erdNode}>
       <Handle
@@ -197,8 +200,8 @@ function RelationshipEdge({
   style,
   target,
 }: EdgeProps): ReactNode {
-  const sourceNode = useStore(useCallback((store) => store.nodeInternals.get(source), [source]));
-  const targetNode = useStore(useCallback((store) => store.nodeInternals.get(target), [target]));
+  const sourceNode = useInternalNode(source);
+  const targetNode = useInternalNode(target);
 
   if (!sourceNode || !targetNode) {
     return null;
@@ -234,34 +237,29 @@ function RelationshipEdge({
 }
 
 function getFixedSourceParams(
-  sourceNode: Node<any, string>,
+  sourceNode: InternalNode,
   sourceHandle: string,
 ): { x: number; y: number; position: Position } {
-  const handle = sourceNode[internalsSymbol].handleBounds.source.find((h) => h.id === sourceHandle);
+  const handle = sourceNode.internals.handleBounds.source.find((h) => h.id === sourceHandle);
 
   const offsetX = handle!.width / 2;
   const offsetY = handle!.height / 2;
 
-  const x = sourceNode.positionAbsolute!.x + handle!.x + offsetX;
-  const y = sourceNode.positionAbsolute!.y + handle!.y + offsetY;
+  const x = sourceNode.internals.positionAbsolute.x + handle!.x + offsetX;
+  const y = sourceNode.internals.positionAbsolute.y + handle!.y + offsetY;
 
   return { x, y, position: handle!.position };
 }
 
-function getNodeCenter(node: Node<any, string>): { x: number; y: number } {
+function getNodeCenter(node: InternalNode): { x: number; y: number } {
   return {
-    x: node.positionAbsolute!.x + node.width! / 2,
-    y: node.positionAbsolute!.y + node.height! / 2,
+    x: node.internals.positionAbsolute.x + node.measured.width! / 2,
+    y: node.internals.positionAbsolute.y + node.measured.height! / 2,
   };
 }
 
-function getHandleCoordsByPosition(
-  node: Node<any, string>,
-  handlePosition: Position,
-): [number, number] {
-  const handle = node[internalsSymbol].handleBounds.target.find(
-    (h) => h.position === handlePosition,
-  );
+function getHandleCoordsByPosition(node: InternalNode, handlePosition: Position): [number, number] {
+  const handle = node.internals.handleBounds.target.find((h) => h.position === handlePosition);
 
   let offsetX = handle!.width / 2;
 
@@ -276,13 +274,13 @@ function getHandleCoordsByPosition(
       break;
   }
 
-  const x = node.positionAbsolute!.x + handle!.x + offsetX;
-  const y = node.positionAbsolute!.y + handle!.y + handle!.height / 2;
+  const x = node.internals.positionAbsolute.x + handle!.x + offsetX;
+  const y = node.internals.positionAbsolute.y + handle!.y + handle!.height / 2;
 
   return [x, y];
 }
 
-function getParams(nodeA: Node<any, string>, nodeB: Node<any, string>): [number, number, Position] {
+function getParams(nodeA: InternalNode, nodeB: InternalNode): [number, number, Position] {
   const centerA = getNodeCenter(nodeA);
   const centerB = getNodeCenter(nodeB);
 
@@ -293,16 +291,16 @@ function getParams(nodeA: Node<any, string>, nodeB: Node<any, string>): [number,
 }
 
 function getTargetParams(
-  sourceNode: Node<any, string>,
-  targetNode: Node<any, string>,
+  sourceNode: InternalNode,
+  targetNode: InternalNode,
 ): { tx: number; ty: number; targetPosition: Position } {
   const [tx, ty, targetPosition] = getParams(targetNode, sourceNode);
   return { tx, ty, targetPosition };
 }
 
 function getEdgeParams(
-  source: Node<any, string>,
-  target: Node<any, string>,
+  source: InternalNode,
+  target: InternalNode,
   sourceHandle: string,
 ): {
   sx: number;

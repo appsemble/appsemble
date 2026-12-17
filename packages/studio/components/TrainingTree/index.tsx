@@ -1,6 +1,6 @@
-import '@xyflow/react/dist/style.css';
+import { type Edge, type Node, ReactFlow } from '@xyflow/react';
+import '@xyflow/react/style.css';
 import { type ReactNode, useMemo, useState } from 'react';
-import { type Edge, type Node, ReactFlow } from 'reactflow';
 
 import styles from './index.module.css';
 import { LoginBanner } from './LoginBanner/index.js';
@@ -109,6 +109,7 @@ export function TrainingTree({ chapters }: TrainingTreeProps): ReactNode {
         <ReactFlow
           edges={edges}
           fitView
+          forceColorMode="light"
           nodes={nodes}
           nodeTypes={nodeTypes}
           panOnDrag={false}
