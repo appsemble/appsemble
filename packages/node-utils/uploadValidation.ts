@@ -1,4 +1,4 @@
-// CSpell:words theora
+// CSpell:words nsgif theora
 import { open, stat } from 'node:fs/promises';
 
 import { MimeTypeCategory, getMimeTypeCategory } from '@appsemble/utils';
@@ -11,6 +11,23 @@ interface UploadedFileLike {
   mime: string;
   path: string;
 }
+
+// Load only the image formats Appsemble supports, whichever others libvips is built with. This
+// applies to every use of sharp in the process, so also to icons, screenshots and resized assets.
+sharp.block({ operation: ['VipsForeignLoad'] });
+sharp.unblock({
+  operation: [
+    // AVIF and HEIC
+    'VipsForeignLoadHeif',
+    'VipsForeignLoadJpeg',
+    // GIF
+    'VipsForeignLoadNsgif',
+    'VipsForeignLoadPng',
+    'VipsForeignLoadSvg',
+    'VipsForeignLoadTiff',
+    'VipsForeignLoadWebp',
+  ],
+});
 
 const headerLength = 4096;
 
