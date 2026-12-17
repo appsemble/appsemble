@@ -1,4 +1,4 @@
-import cronParser from 'cron-parser';
+import { CronExpressionParser } from 'cron-parser';
 import { type Schema, ValidationError, Validator, type ValidatorResult } from 'jsonschema';
 import languageTags from 'language-tags';
 import { type Promisable } from 'type-fest';
@@ -2154,7 +2154,7 @@ function validateCronJobs({ cron }: AppDefinition, report: Report): void {
       continue;
     }
     try {
-      cronParser.parseExpression(job.schedule);
+      CronExpressionParser.parse(job.schedule);
     } catch {
       report(job.schedule, 'contains an invalid expression', ['cron', id, 'schedule']);
     }

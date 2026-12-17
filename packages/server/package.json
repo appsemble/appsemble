@@ -57,7 +57,7 @@
     "bcrypt": "^6.0.0",
     "chalk": "^6.0.0",
     "cli-highlight": "^2.0.0",
-    "cron-parser": "^4.0.0",
+    "cron-parser": "^5.0.0",
     "date-fns": "^2.0.0",
     "date-fns-tz": "^2.0.0",
     "dayjs": "^1.11.13",
