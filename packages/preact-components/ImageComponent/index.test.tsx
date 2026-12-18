@@ -26,6 +26,8 @@ class MockIntersectionObserver implements IntersectionObserver {
 
   readonly rootMargin = '';
 
+  readonly scrollMargin = '';
+
   readonly thresholds = [0.1];
 
   readonly onIntersect: IntersectionObserverCallback;

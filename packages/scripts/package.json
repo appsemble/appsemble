@@ -55,7 +55,7 @@
     "sort-keys": "^6.0.0",
     "tar": "^8.0.2",
     "type-fest": "^5.0.0",
-    "typescript": "^5.0.0",
+    "typescript": "^6.0.0",
     "unified": "^11.0.0",
     "unist-util-visit": "^5.0.0",
     "webpack": "^5.0.0",

@@ -124,11 +124,6 @@
       "allowedVersions": "<9.0.0"
     },
     {
-      "description": "ts-json-schema-generator v2.10 accepts TypeScript 6 (https://github.com/vega/ts-json-schema-generator/pull/2509), which npm then installs for a global @appsemble/cli and in projects on TypeScript 5.8 or older; every block that extends the create-appsemble tsconfig.json fails there with TS5107 on moduleResolution node. Cap below v2.10 until the typescript peer dependency of @appsemble/webpack-config accepts TypeScript 6",
-      "matchPackageNames": ["ts-json-schema-generator"],
-      "allowedVersions": "<2.10.0"
-    },
-    {
       "description": "type-fest v6 requires TypeScript 6 and the exactOptionalPropertyTypes compiler option (https://github.com/sindresorhus/type-fest/releases/tag/v6.0.0); cap below v6 until the repository and the typescript peer dependency of @appsemble/webpack-config are on TypeScript 6 and that option is on",
       "matchPackageNames": ["type-fest"],
       "allowedVersions": "<6.0.0"
@@ -153,6 +148,11 @@
       "description": "Bulma 1 changes the look of every app, so the move to it is part of https://gitlab.com/appsemble/appsemble/-/issues/2345, which builds the theme variables on it; cap bulma below v1 until that issue takes it on",
       "matchPackageNames": ["bulma"],
       "allowedVersions": "<1.0.0"
+    },
+    {
+      "description": "typescript-eslint, which the ESLint config and plugin use for typed linting, accepts TypeScript >=4.8.4 <6.1.0 and does not support TypeScript 7, the native port of the compiler; cap typescript below v7 until https://github.com/typescript-eslint/typescript-eslint/issues/10940 ships a release that supports it",
+      "matchPackageNames": ["typescript"],
+      "allowedVersions": "<7.0.0"
     }
   ]
 }
