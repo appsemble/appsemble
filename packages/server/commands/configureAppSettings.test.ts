@@ -63,7 +63,7 @@ async function configure(configuration: Record<string, unknown>, smtpHost?: stri
     );
   } catch (error) {
     const { message, stdout } = error as Error & { stdout: string };
-    throw new Error(`${message}\n${stdout}`);
+    throw new Error(`${message}\n${stdout}`, { cause: error });
   }
 }
 

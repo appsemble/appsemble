@@ -51,10 +51,11 @@ const transformer: Transformer<Root> = (ast) => {
     let svg: string;
     try {
       svg = readFileSync(svgPath, 'utf8');
-    } catch {
+    } catch (error) {
       throw new Error(
         `No pre-rendered Mermaid SVG found at ${relative(process.cwd(), svgPath)}.\n` +
           'The committed SVGs are out of date with the docs. Run `npm run render-mermaid` to regenerate them.',
+        { cause: error },
       );
     }
 
