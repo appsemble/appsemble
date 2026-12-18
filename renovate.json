@@ -148,6 +148,11 @@
       "matchDatasources": ["docker"],
       "matchPackageNames": ["postgres"],
       "allowedVersions": "<19"
+    },
+    {
+      "description": "Bulma 1 changes the look of every app, so the move to it is part of https://gitlab.com/appsemble/appsemble/-/issues/2345, which builds the theme variables on it; cap bulma below v1 until that issue takes it on",
+      "matchPackageNames": ["bulma"],
+      "allowedVersions": "<1.0.0"
     }
   ]
 }
