@@ -1,7 +1,7 @@
 import './types.js';
 
 /**
- * These are exported, so @appsemble/cli can wrap them.
+ * These are exported, so `@appsemble/cli` can wrap them.
  */
 export { setArgv } from './utils/argv.js';
 export { decrypt } from './utils/crypto.js';
@@ -24,7 +24,7 @@ export { handler as cleanupExpiredDomains } from './commands/cleanupExpiredDomai
 export { handler as reencryptSecrets } from './commands/reencryptSecrets.js';
 
 /**
- * These are exported, so @appsemble/cli can use them for integration testing.
+ * These are exported, so `@appsemble/cli` can use them for integration testing.
  */
 export { setupTestDatabase, getRootDB } from './utils/test/testSchema.js';
 export {

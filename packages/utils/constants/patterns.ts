@@ -25,7 +25,7 @@ export const partialNormalized = /([0-9a-z](?:(?!.*--)[-0-9a-z]*[0-9a-z])?)/;
 export const normalized = new RegExp(`^${partialNormalized.source}$`);
 
 /**
- * A pattern for matching the block name pattern of @organization/project.
+ * A pattern for matching the block name pattern of `@organization/project`.
  */
 export const blockNamePattern = new RegExp(
   `^@${partialNormalized.source}/${partialNormalized.source}$`,

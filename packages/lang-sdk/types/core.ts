@@ -324,7 +324,7 @@ export interface BasePageDefinition {
    * The name of the page.
    *
    * This will be displayed at the *app bar* of each page and in the side menu,
-   * unless @see navTitle is set.
+   * unless {@link navTitle} is set.
    *
    * The name of the page is used to determine the URL path of the page.
    */

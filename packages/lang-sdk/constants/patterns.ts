@@ -32,7 +32,7 @@ export const normalized = new RegExp(`^${partialNormalized.source}$`);
 export const themeVariableValue = /^[^\n\r;{}]+$/;
 
 /**
- * A pattern for matching the block name pattern of @organization/project.
+ * A pattern for matching the block name pattern of `@organization/project`.
  */
 export const blockNamePattern = new RegExp(
   `^@${partialNormalized.source}/${partialNormalized.source}$`,

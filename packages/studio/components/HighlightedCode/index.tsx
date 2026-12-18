@@ -19,7 +19,7 @@ const languageRegex = /\blanguage-(\w+)/;
 /**
  * Render code using syntax highlighting based on Monaco editor.
  *
- * Don’t use this directly. Use @see CodeBlock instead.
+ * Don’t use this directly. Use {@link CodeBlock} instead.
  */
 
 export function HighlightedCode({ children, className }: HighlightedCodeProps): ReactNode {
