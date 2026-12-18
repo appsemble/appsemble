@@ -139,6 +139,26 @@ it('loads the replacement of a named app asset', async () => {
   expect(await (await browserFetch(request)).text()).toBe('Replacement lamp');
 });
 
+it('loads the theme stylesheet that replaces one not marked immutable', async () => {
+  const request = new Request('/bulma/current-sources/bulma.min.css');
+  networkResponse = new Response('Theme of other sources');
+  await browserFetch(request);
+  networkResponse = new Response('Theme of current sources');
+
+  expect(await (await browserFetch(request)).text()).toBe('Theme of current sources');
+});
+
+it('keeps serving a theme stylesheet marked immutable', async () => {
+  const request = new Request('/bulma/current-sources/bulma.min.css');
+  networkResponse = new Response('Stored theme', {
+    headers: { 'Cache-Control': 'max-age=31536000,immutable' },
+  });
+  await browserFetch(request);
+  networkResponse = new Response('Other theme');
+
+  expect(await (await browserFetch(request)).text()).toBe('Stored theme');
+});
+
 it('serves a successful response that the cache cannot store', async () => {
   const request = new Request('https://studio.example/api/apps/2/messages/en');
   const cache = await caches.open('appsemble');

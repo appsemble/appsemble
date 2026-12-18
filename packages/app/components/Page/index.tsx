@@ -35,7 +35,7 @@ import { type ShowDialogParams, type ShowShareDialog } from '../../types.js';
 import { checkPagePermissions } from '../../utils/authorization.js';
 import { getDefaultPageName } from '../../utils/getDefaultPageName.js';
 import { isActionOwnerAbortError, makeActions } from '../../utils/makeActions.js';
-import { apiUrl, appId } from '../../utils/settings.js';
+import { apiUrl, appId, bulmaVersion } from '../../utils/settings.js';
 import { AppStorage } from '../../utils/storage.js';
 import { useAppDefinition } from '../AppDefinitionProvider/index.js';
 import { useAppMember } from '../AppMemberProvider/index.js';
@@ -323,9 +323,12 @@ export function Page(): VNode {
       return;
     }
     const bulmaElement = document.getElementById('bulma-style-app') as HTMLLinkElement;
-    // @ts-expect-error 2345 argument of type is not assignable to parameter of type
-    // (strictNullChecks)
-    bulmaElement.href = createThemeURL(mergeThemes(appDefinition.theme, pageDefinition.theme));
+    bulmaElement.href = createThemeURL(
+      // @ts-expect-error 2345 argument of type is not assignable to parameter of type
+      // (strictNullChecks)
+      mergeThemes(appDefinition.theme, pageDefinition.theme),
+      bulmaVersion,
+    );
   }, [appDefinition, pageDefinition]);
 
   // Remove the listeners from any previous pages

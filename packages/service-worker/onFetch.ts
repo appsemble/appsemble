@@ -4,6 +4,7 @@ import {
   appStylesheetFirst,
   assetFirst,
   cacheFirst,
+  cacheFirstIfImmutable,
   handleModifyAndInvalidateCache,
   requestFirst,
   tryCached,
@@ -84,8 +85,13 @@ export function onFetch(event: FetchEvent): void {
     return;
   }
 
-  // Cache bulma and fa styles
-  if (/\/(bulma\.min|fa.*all\.min)\.css$/.test(pathname)) {
+  // The server marks a theme stylesheet immutable only when it compiled the sources its URL names.
+  if (/\/bulma\.min\.css$/.test(pathname)) {
+    event.respondWith(cacheFirstIfImmutable(request));
+    return;
+  }
+
+  if (/\/fa.*all\.min\.css$/.test(pathname)) {
     event.respondWith(cacheFirst(request));
     return;
   }

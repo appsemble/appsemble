@@ -875,8 +875,6 @@ export interface BooleanField extends AbstractField, InlineField {
 
   /**
    * Whether the checkbox should display as a switch instead.
-   *
-   * @see https://wikiki.github.io/form/switch/
    */
   switch?: {
     /**

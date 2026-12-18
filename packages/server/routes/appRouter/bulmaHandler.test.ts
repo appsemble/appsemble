@@ -46,6 +46,36 @@ describe('bulmaHandler', () => {
     expect(await Theme.count()).toBe(1);
   });
 
+  it('should recompile css persisted for other stylesheet sources', async () => {
+    await request.get(bulmaUrl);
+    await vi.waitFor(async () => expect(await Theme.count()).toBe(1));
+    await Theme.update({ bulmaVersion: '0.9.4', css: '.stale{color:red}' }, { where: {} });
+
+    const response = await request.get(bulmaUrl);
+    expect(response.data).toContain('#123456');
+  });
+
+  it('should let browsers cache the css of the current stylesheet sources for a year', async () => {
+    const response = await request.get(bulmaUrl);
+    expect(response.headers['cache-control']).toBe('max-age=31536000,immutable');
+  });
+
+  it('should not let browsers keep css under the URL of other stylesheet sources', async () => {
+    const response = await request.get('/bulma/other-sources/bulma.min.css?primaryColor=%23123456');
+    expect(response.status).toBe(200);
+    expect(response.headers['cache-control']).toBe('no-store');
+  });
+
+  it('should expose theme colors to block shadow roots', async () => {
+    const response = await request.get(bulmaUrl);
+    expect(response.data).toMatch(/:host[^{]*{[^}]*--primary-color: #123456/);
+  });
+
+  it('should style the form controls in the theme colors', async () => {
+    const response = await request.get(bulmaUrl);
+    expect(response.data).toMatch(/\.is-checkradio[^{]*{[^}]*accent-color:var\(--control-color\)/);
+  });
+
   it('should compile and persist each theme separately', async () => {
     await request.get(bulmaUrl);
     await request.get(`/bulma/${bulmaVersion}/bulma.min.css?primaryColor=%23654321`);
@@ -60,7 +90,9 @@ describe('bulmaHandler', () => {
       `/bulma/${bulmaVersion}/bulma.min.css?variables=${variables}`,
     );
     expect(response.status).toBe(200);
-    expect(response.data).toContain(":root{--font-display:'Baloo 2', cursive;--night:#0E1220}");
+    expect(response.data).toContain(
+      ":root,:host{--font-display:'Baloo 2', cursive;--night:#0E1220}",
+    );
 
     const theme = await vi.waitFor(async () => {
       const persisted = await Theme.findOne();
@@ -89,7 +121,7 @@ describe('bulmaHandler', () => {
       ),
     }));
 
-    const response = await request.get(createThemeURL(mergeThemes(...themes)));
+    const response = await request.get(createThemeURL(mergeThemes(...themes), bulmaVersion));
 
     expect(response.status).toBe(200);
   });
@@ -115,11 +147,43 @@ describe('bulmaHandler', () => {
     expect(response.status).toBe(400);
   });
 
+  it.each([
+    'primaryColor',
+    'linkColor',
+    'successColor',
+    'infoColor',
+    'warningColor',
+    'dangerColor',
+    'themeColor',
+    'splashColor',
+  ])('should reject a %s that is not a hex color', async (name) => {
+    const color = encodeURIComponent('red;.injected{color:red}');
+    const response = await request.get(`/bulma/${bulmaVersion}/bulma.min.css?${name}=${color}`);
+    expect(response.status).toBe(400);
+  });
+
+  it.each(['fontSource', 'displayFontSource'])('should reject an unknown %s', async (name) => {
+    const response = await request.get(`/bulma/${bulmaVersion}/bulma.min.css?${name}=local`);
+    expect(response.status).toBe(400);
+  });
+
+  it.each([
+    ['fontFamily', '--font-family'],
+    ['displayFontFamily', '--font-family-display'],
+  ])('should compile the %s as literal text', async (name, property) => {
+    const family = 'x";.injected{color:red}$y:"#{1+1}';
+    const response = await request.get(
+      `/bulma/${bulmaVersion}/bulma.min.css?${name}=${encodeURIComponent(family)}`,
+    );
+    expect(response.status).toBe(200);
+    expect(response.data).toContain(`${property}: '${family}', sans-serif`);
+  });
+
   it('should expose the body font as both font custom properties by default', async () => {
     const response = await request.get(bulmaUrl);
     expect(response.status).toBe(200);
-    expect(response.data).toContain("--font-family: 'Open Sans', sans-serif");
-    expect(response.data).toContain("--font-family-display: 'Open Sans', sans-serif");
+    expect(response.data).toContain('--font-family: "Open Sans", sans-serif');
+    expect(response.data).toContain('--font-family-display: "Open Sans", sans-serif');
   });
 
   it('should import and expose a google display font', async () => {
@@ -130,8 +194,8 @@ describe('bulmaHandler', () => {
     expect(response.data).toContain(
       '@import"https://fonts.googleapis.com/css?display=swap&family=Baloo+2"',
     );
-    expect(response.data).toContain("--font-family: 'Open Sans', sans-serif");
-    expect(response.data).toContain("--font-family-display: 'Baloo 2', sans-serif");
+    expect(response.data).toContain('--font-family: "Open Sans", sans-serif');
+    expect(response.data).toContain('--font-family-display: "Baloo 2", sans-serif');
 
     const theme = await vi.waitFor(async () => {
       const persisted = await Theme.findOne();
@@ -180,6 +244,6 @@ describe('bulmaHandler', () => {
     );
     expect(response.status).toBe(200);
     expect(response.data).not.toContain('family=Comic+Sans');
-    expect(response.data).toContain("--font-family-display: 'Comic Sans', sans-serif");
+    expect(response.data).toContain('--font-family-display: "Comic Sans", sans-serif');
   });
 });

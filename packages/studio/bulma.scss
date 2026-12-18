@@ -12,8 +12,7 @@ $danger: #ff2800;
 @import 'bulma/sass/utilities/functions.sass';
 
 @import 'bulma/bulma.sass';
-@import 'bulma-checkradio/src/sass/index.sass';
-@import 'bulma-switch/src/sass/index.sass';
+@import '@appsemble/utils/form-controls.css';
 
 // Syntax: https://sass-lang.com/documentation/breaking-changes/css-vars
 :root {

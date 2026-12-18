@@ -1,0 +1,32 @@
+// The part of a theme stylesheet that is the same for every theme. It expects the theme's color
+// variables, `$font-family` and `$display-font-family` to be set, and Bulma on the load path.
+$family-sans-serif: $font-family, sans-serif;
+
+@import 'bulma/bulma';
+@import 'form-controls';
+
+$themeColor-invert: findColorInvert($themeColor);
+$splashColor-invert: findColorInvert($splashColor);
+
+// Syntax: https://sass-lang.com/documentation/breaking-changes/css-vars
+:root,
+:host {
+  --primary-color: #{$primary};
+  --link-color: #{$link};
+  --success-color: #{$success};
+  --info-color: #{$info};
+  --warning-color: #{$warning};
+  --danger-color: #{$danger};
+  --theme-color: #{$themeColor};
+  --splash-color: #{$splashColor};
+  --primary-color-invert: #{$primary-invert};
+  --link-color-invert: #{$link-invert};
+  --success-color-invert: #{$success-invert};
+  --info-color-invert: #{$info-invert};
+  --warning-color-invert: #{$warning-invert};
+  --danger-color-invert: #{$danger-invert};
+  --theme-color-invert: #{$themeColor-invert};
+  --splash-color-invert: #{$splashColor-invert};
+  --font-family: #{inspect($font-family)}, sans-serif;
+  --font-family-display: #{inspect($display-font-family)}, sans-serif;
+}

@@ -20,6 +20,7 @@ window.settings = {
   appControllerImplementations: {},
   assetIds: {},
   blockManifests: [],
+  bulmaVersion: 'stylesheet-version',
   pageManifests: {},
   // @ts-expect-error 2322 null is not assignable to type (strictNullChecks)
   definition: null,

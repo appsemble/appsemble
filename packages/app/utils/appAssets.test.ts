@@ -38,7 +38,7 @@ it('includes hidden and dialog block files and styles for the current app revisi
     },
     { name: '@appsemble/form', version: '1.0.0', files: ['form.js'] },
   ] as BlockManifest[];
-  const assets = getAppAssets(definition, manifests, 'current-revision');
+  const assets = getAppAssets(definition, manifests, 'current-revision', 'stylesheet-version');
   expect(assets).toStrictEqual(
     expect.arrayContaining([
       '/@appsemble/detail-viewer.css?updated=current-revision',
@@ -71,9 +71,10 @@ it('includes the theme of an unvisited page and its block overrides', () => {
     },
     [],
     'current-revision',
+    'stylesheet-version',
   );
   const primaryColors = assets
-    .filter((url) => url.startsWith('/bulma/'))
+    .filter((url) => url.startsWith('/bulma/stylesheet-version/'))
     .map((url) => new URL(url, 'https://app.example').searchParams.get('primaryColor'));
   expect(primaryColors).toStrictEqual(expect.arrayContaining(['#111111', '#222222', '#333333']));
 });
