@@ -126,7 +126,7 @@ export async function getSSRFProtectedAgents(options: SSRFOptions = {}): Promise
 
   // `URL.hostname` wraps IPv6 literals in brackets (e.g. `[64:ff9b::1]`); strip them so the value
   // can be parsed as an IP and resolved by DNS.
-  const normalizedHostname = hostname?.replace(/^\[|]$/g, '');
+  const normalizedHostname = hostname?.replaceAll(/^\[|]$/g, '');
 
   if (normalizedHostname) {
     if (isIP(normalizedHostname)) {
