@@ -1922,9 +1922,9 @@ provision production:
 lighthouse:
   extends: .appsemble service
   stage: performance
+  # Run once a night, in the pipeline of the schedule that cleans up review environments.
   rules:
-    - if: $CI_COMMIT_BRANCH == 'main'
-    - if: $CI_COMMIT_BRANCH == 'staging'
+    - if: $CI_PIPELINE_SOURCE == 'schedule' && $CLEANUP_REVIEW_ENVIRONMENTS == 'true'
   # Performance scores depend on the machine, so run on the group's own runners rather than the
   # shared ones. These runners may run other jobs at the same time, so only compare scores within
   # one pipeline.
