@@ -234,9 +234,11 @@ export function RolesPage({ selectedRole }: RolesPageProps): ReactNode {
       if (pageRolesReferences.length > 0) {
         app.definition.pages = app.definition.pages.map((page) => {
           if (page.roles?.includes(selectedRole)) {
-            const newPage = { ...page };
-            newPage.roles = page.roles.filter((role) => role !== selectedRole);
-            if (newPage.roles.length === 0) {
+            const newPage: typeof page = {
+              ...page,
+              roles: page.roles.filter((role) => role !== selectedRole),
+            };
+            if (newPage.roles?.length === 0) {
               delete newPage.roles;
             }
             return newPage;
@@ -247,19 +249,22 @@ export function RolesPage({ selectedRole }: RolesPageProps): ReactNode {
       if (blockRolesReferences.length > 0) {
         app.definition.pages = app.definition.pages.map((page) => {
           if (page.type === 'page') {
-            const newPage = { ...page };
-            newPage.blocks = (page as BasicPageDefinition).blocks.map((block) => {
-              if (block.roles?.includes(selectedRole)) {
-                const newBlock = { ...block };
-                newBlock.roles = block.roles.filter((role) => role !== selectedRole);
-                if (newBlock.roles.length === 0) {
-                  delete newBlock.roles;
+            return {
+              ...page,
+              blocks: (page as BasicPageDefinition).blocks.map((block) => {
+                if (block.roles?.includes(selectedRole)) {
+                  const newBlock: typeof block = {
+                    ...block,
+                    roles: block.roles.filter((role) => role !== selectedRole),
+                  };
+                  if (newBlock.roles?.length === 0) {
+                    delete newBlock.roles;
+                  }
+                  return newBlock;
                 }
-                return newBlock;
-              }
-              return block;
-            });
-            return newPage;
+                return block;
+              }),
+            };
           }
           return page;
         });
@@ -293,9 +298,11 @@ export function RolesPage({ selectedRole }: RolesPageProps): ReactNode {
       if (pageRolesReferences.length > 0) {
         app.definition.pages = app.definition.pages.map((page) => {
           if (page.roles?.includes(selectedRole)) {
-            const newPage = { ...page };
-            newPage.roles = page.roles.filter((role) => role !== selectedRole);
-            if (newPage.roles.length === 0) {
+            const newPage: typeof page = {
+              ...page,
+              roles: page.roles.filter((role) => role !== selectedRole),
+            };
+            if (newPage.roles?.length === 0) {
               delete newPage.roles;
             }
             return newPage;
@@ -306,19 +313,22 @@ export function RolesPage({ selectedRole }: RolesPageProps): ReactNode {
       if (blockRolesReferences.length > 0) {
         app.definition.pages = app.definition.pages.map((page) => {
           if (page.type === 'page') {
-            const newPage = { ...page };
-            newPage.blocks = (page as BasicPageDefinition).blocks.map((block) => {
-              if (block.roles?.includes(selectedRole)) {
-                const newBlock = { ...block };
-                newBlock.roles = block.roles.filter((role) => role !== selectedRole);
-                if (newBlock.roles.length === 0) {
-                  delete newBlock.roles;
+            return {
+              ...page,
+              blocks: (page as BasicPageDefinition).blocks.map((block) => {
+                if (block.roles?.includes(selectedRole)) {
+                  const newBlock: typeof block = {
+                    ...block,
+                    roles: block.roles.filter((role) => role !== selectedRole),
+                  };
+                  if (newBlock.roles?.length === 0) {
+                    delete newBlock.roles;
+                  }
+                  return newBlock;
                 }
-                return newBlock;
-              }
-              return block;
-            });
-            return newPage;
+                return block;
+              }),
+            };
           }
           return page;
         });
@@ -352,9 +362,11 @@ export function RolesPage({ selectedRole }: RolesPageProps): ReactNode {
       if (pageRolesReferences.length > 0) {
         app.definition.pages = app.definition.pages.map((page) => {
           if (page.roles?.includes(selectedRole)) {
-            const newPage = { ...page };
-            newPage.roles = page.roles.filter((role) => role !== selectedRole);
-            if (newPage.roles.length === 0) {
+            const newPage: typeof page = {
+              ...page,
+              roles: page.roles.filter((role) => role !== selectedRole),
+            };
+            if (newPage.roles?.length === 0) {
               delete newPage.roles;
             }
             return newPage;
@@ -365,19 +377,22 @@ export function RolesPage({ selectedRole }: RolesPageProps): ReactNode {
       if (blockRolesReferences.length > 0) {
         app.definition.pages = app.definition.pages.map((page) => {
           if (page.type === 'page') {
-            const newPage = { ...page };
-            newPage.blocks = (page as BasicPageDefinition).blocks.map((block) => {
-              if (block.roles?.includes(selectedRole)) {
-                const newBlock = { ...block };
-                newBlock.roles = block.roles.filter((role) => role !== selectedRole);
-                if (newBlock.roles.length === 0) {
-                  delete newBlock.roles;
+            return {
+              ...page,
+              blocks: (page as BasicPageDefinition).blocks.map((block) => {
+                if (block.roles?.includes(selectedRole)) {
+                  const newBlock: typeof block = {
+                    ...block,
+                    roles: block.roles.filter((role) => role !== selectedRole),
+                  };
+                  if (newBlock.roles?.length === 0) {
+                    delete newBlock.roles;
+                  }
+                  return newBlock;
                 }
-                return newBlock;
-              }
-              return block;
-            });
-            return newPage;
+                return block;
+              }),
+            };
           }
           return page;
         });
