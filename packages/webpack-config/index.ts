@@ -70,6 +70,9 @@ export default function createWebpackConfig(
                 importLoaders: 1,
                 modules: {
                   auto: true,
+                  // Keep class names available on the default export, exactly as written in the CSS.
+                  namedExport: false,
+                  exportLocalsConvention: 'as-is',
                   localIdentName: production ? '[hash:base64:5]' : '[path][name]_[local]',
                 },
               },
