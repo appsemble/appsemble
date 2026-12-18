@@ -25,7 +25,7 @@ services:
 
   helm:
     container_name: helm
-    image: dtzar/helm-kubectl:3
+    image: dtzar/helm-kubectl:4
     networks: [pipeline]
     tty: true
     stdin_open: true

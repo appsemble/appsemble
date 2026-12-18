@@ -405,7 +405,7 @@ pack:
 
 # Package the Helm chart
 helm package:
-  image: dtzar/helm-kubectl:3
+  image: dtzar/helm-kubectl:4
   stage: build
   needs: []
   script:
@@ -441,7 +441,7 @@ eslint:
 
 # Lint Helm charts.
 helm lint:
-  image: dtzar/helm-kubectl:3
+  image: dtzar/helm-kubectl:4
   stage: test
   needs: []
   script:
@@ -1339,7 +1339,7 @@ publish docker:
 # registry, from which Argo CD can pin it by digest. Cosign signs the OCI artifact keyless with the
 # job's identity, see https://docs.gitlab.com/ci/yaml/signing_examples/
 publish helm:
-  image: dtzar/helm-kubectl:3
+  image: dtzar/helm-kubectl:4
   needs:
     - helm package
   stage: publish
@@ -1454,7 +1454,7 @@ release minor:
 
 # Deploy the Docker image for a branch to a review environment.
 .review-deploy:
-  image: dtzar/helm-kubectl:3.19.1
+  image: dtzar/helm-kubectl:4.3.3
   stage: deploy
   needs:
     - build docker image
@@ -1517,7 +1517,7 @@ release minor:
         --enabled-events invoice.payment_succeeded \
         --api-key "$STRIPE_API_SECRET_KEY" | jq -r '.secret')
     - kubectl create secret generic stripe-webhook-secret-$CI_MERGE_REQUEST_IID --from-literal=stripe-webhook-secret="$STRIPE_WEBHOOK_SECRET"
-    # --wait (not --atomic): on failure leave the release for the next deploy to
+    # --wait (not --rollback-on-failure): on failure leave the release for the next deploy to
     # clean up, instead of triggering an uninstall whose pre-delete cleanup hook
     # hangs against the un-migrated database and turns failures into ~60m jobs.
     - helm install "review-$CI_MERGE_REQUEST_IID" ./public/appsemble-*.tgz
@@ -1594,7 +1594,7 @@ review:
 
 # Stop a review environment.
 stop review:
-  image: dtzar/helm-kubectl:3
+  image: dtzar/helm-kubectl:4
   dependencies: []
   stage: deploy
   rules:
@@ -1613,7 +1613,7 @@ stop review:
 
 # Deploy the Docker image for main to the staging environment.
 staging:
-  image: dtzar/helm-kubectl:3
+  image: dtzar/helm-kubectl:4
   stage: deploy
   needs:
     - build docker image
@@ -1657,7 +1657,7 @@ staging:
     # Reserve memory for workload peaks rather than average use, leaving capacity for monitoring.
     # Asset storage needs headroom for production-sized restores, storage overhead, and growth.
     - helm install staging ./public/appsemble-*.tgz
-      --atomic
+      --rollback-on-failure
       --timeout 30m0s
       --set "gitlab.app=$CI_PROJECT_PATH_SLUG"
       --set "gitlab.env=$CI_ENVIRONMENT_SLUG"
@@ -1731,7 +1731,7 @@ staging:
     - kubectl -n default get cronjob staging-s3-assets-backup -o jsonpath='{.spec.schedule}{"\n"}'
 
 production:
-  image: dtzar/helm-kubectl:3
+  image: dtzar/helm-kubectl:4
   stage: deploy
   needs:
     - publish docker
@@ -1967,7 +1967,7 @@ lighthouse:
 
 # Stop and cleanup all review environments.
 cleanup review environments:
-  image: dtzar/helm-kubectl:3
+  image: dtzar/helm-kubectl:4
   dependencies: []
   stage: cleanup
   rules:
