@@ -150,7 +150,7 @@
     "memfs": "4.80.1",
     "strip-indent": "4.1.1",
     "validate-vat": "0.9.0",
-    "vitest": "4.1.12",
+    "vitest": "5.1.2",
     "webpack": "5.105.0"
   },
   "engines": {

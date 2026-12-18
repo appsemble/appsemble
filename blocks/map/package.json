@@ -25,6 +25,6 @@
   "devDependencies": {
     "@testing-library/dom": "10.4.2",
     "@testing-library/user-event": "14.6.15",
-    "vitest": "4.1.12"
+    "vitest": "5.1.2"
   }
 }

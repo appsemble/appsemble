@@ -16,7 +16,7 @@
     "scripts": "tsx packages/scripts/index.ts",
     "start": "tsx packages/cli/index.ts start --remote https://appsemble.app --database-port 6432",
     "stylelint": "stylelint .",
-    "test": "vitest --configLoader runner"
+    "test": "vitest --configLoader native"
   },
   "lint-staged": {
     "*.css": [
@@ -70,8 +70,8 @@
   "devDependencies": {
     "@appsemble/eslint-config": "0.42.8",
     "@playwright/test": "1.64.1",
-    "@vitest/coverage-v8": "4.1.12",
-    "@vitest/ui": "4.1.12",
+    "@vitest/coverage-v8": "5.1.2",
+    "@vitest/ui": "5.1.2",
     "cspell": "10.7.0",
     "dictionary-en": "4.0.0",
     "dictionary-nl": "2.0.0",
@@ -118,7 +118,7 @@
     "unified": "11.0.5",
     "unified-consistency": "2.0.0",
     "unified-prettier": "2.0.1",
-    "vitest": "4.1.12"
+    "vitest": "5.1.2"
   },
   "engines": {
     "node": ">=24"

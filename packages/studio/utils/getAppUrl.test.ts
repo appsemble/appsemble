@@ -2,6 +2,10 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 
 import { getAppUrl } from './getAppUrl.js';
 
+vi.mock('./settings.js', () => ({
+  customDomainAppCollection: {},
+}));
+
 let originalLocation: Location;
 
 beforeEach(() => {
@@ -10,9 +14,6 @@ beforeEach(() => {
     value: { ...originalLocation },
     writable: true,
   });
-  vi.mock('./settings.js', () => ({
-    customDomainAppCollection: {},
-  }));
 });
 
 afterEach(() => {

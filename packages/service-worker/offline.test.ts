@@ -14,7 +14,9 @@ async function browserFetch(request: Request): Promise<Response> {
 
 beforeEach(() => {
   const env = makeServiceWorkerEnv();
-  Object.assign(global, env);
+  for (const [name, value] of Object.entries(env)) {
+    vi.stubGlobal(name, value);
+  }
   // @ts-expect-error The mock environment uses the service worker fetch event.
   env.addEventListener('fetch', onFetch);
   online = true;
