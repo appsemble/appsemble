@@ -1,1 +1,1 @@
-Scale the vertical axis to 5% around the value if all values are equal
+Adjust automatic vertical axis scaling for equal non-zero values
