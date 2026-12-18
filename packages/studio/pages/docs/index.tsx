@@ -9,7 +9,7 @@ import {
 } from '@appsemble/react-components';
 import { type ComponentType, type ReactNode, useEffect } from 'react';
 import { FormattedMessage, useIntl } from 'react-intl';
-import { Navigate, Route, useLocation, useNavigate } from 'react-router-dom';
+import { Navigate, Route, useLocation, useNavigate, useParams } from 'react-router-dom';
 
 import { docs } from './docs.js';
 import { messages } from './messages.js';
@@ -75,6 +75,7 @@ function Doc({ Component, childRoutes, path, title }: DocProps): ReactNode {
 export function DocsRoutes(): ReactNode {
   const navigate = useNavigate();
   const location = useLocation();
+  const { lang } = useParams();
   const { formatMessage } = useIntl();
 
   const [, setBreadCrumbsDecoration] = useBreadCrumbsDecoration();
@@ -121,7 +122,7 @@ export function DocsRoutes(): ReactNode {
         className="my-2"
         defaultValue={decodeURIComponent(location.hash.slice(1))}
         onChange={(event) => {
-          navigate({ hash: event.target.value, pathname: 'search' });
+          navigate({ hash: event.target.value, pathname: `/${lang}/docs/search` });
         }}
         placeholder={formatMessage(messages.search)}
         type="search"
@@ -131,7 +132,7 @@ export function DocsRoutes(): ReactNode {
     return () => {
       setBreadCrumbsDecoration(null);
     };
-  }, [formatMessage, location, navigate, setBreadCrumbsDecoration]);
+  }, [formatMessage, lang, location, navigate, setBreadCrumbsDecoration]);
 
   return (
     <MetaSwitch title={messages.title}>

@@ -380,14 +380,17 @@ export function AppRoutes(): ReactNode {
             />
           }
         >
-          <Route
-            element={
-              <Suspense fallback={<Loader />}>
-                <GuiEditorPage />
-              </Suspense>
-            }
-            path="/edit/gui/*"
-          />
+          <Route path="/edit/gui">
+            <Route element={<Navigate to="pages" />} index />
+            <Route
+              element={
+                <Suspense fallback={<Loader />}>
+                  <GuiEditorPage />
+                </Suspense>
+              }
+              path="*"
+            />
+          </Route>
           <Route
             element={
               <Suspense fallback={<Loader />}>
@@ -538,7 +541,7 @@ export function AppRoutes(): ReactNode {
           <Route element={<SecretsPage />} path="/secrets" />
         </Route>
 
-        <Route element={<Navigate to={url} />} path="*" />
+        <Route element={<Navigate to=".." />} path="*" />
       </MetaSwitch>
     </Context.Provider>
   );

@@ -103,6 +103,21 @@ test.describe('Individual app', () => {
     await expect(page.getByText('Clone App')).toBeVisible();
   });
 
+  test('should show the app page for an unknown app page', async ({ page }) => {
+    await page.goto(`/en/apps/${appId}/test-app/unknown`);
+
+    await expect(page).toHaveURL(`/en/apps/${appId}/test-app`);
+  });
+
+  test('should switch between the tabs of the GUI editor', async ({ page }) => {
+    await page.goto(`/en/apps/${appId}/test-app/edit/gui`);
+    await expect(page).toHaveURL(`/en/apps/${appId}/test-app/edit/gui/pages`);
+
+    await page.getByRole('link', { name: 'Theme', exact: true }).click();
+
+    await expect(page).toHaveURL(`/en/apps/${appId}/test-app/edit/gui/theme`);
+  });
+
   test('should show which rating star has keyboard focus', async ({ page }) => {
     await page.getByRole('button', { name: 'Rate this app' }).click();
     await page.getByRole('textbox', { name: 'Review' }).click();

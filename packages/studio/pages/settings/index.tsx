@@ -42,7 +42,7 @@ export function SettingsRoutes(): ReactNode {
         <Route element={<SocialPage />} path="/user/social" />
         <Route element={<AppsRoutes />} path="/user/apps/*" />
         <Route element={<ClientCredentialsPage />} path="/client-credentials" />
-        <Route element={<Navigate to="user" />} path="*" />
+        <Route element={<Navigate to="../user" />} path="*" />
       </MetaSwitch>
     </Content>
   );

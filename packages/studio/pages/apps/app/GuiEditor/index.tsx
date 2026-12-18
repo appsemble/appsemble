@@ -575,7 +575,7 @@ export default function EditPage(): ReactNode {
   }, [setIndex, updateAppPreview]);
 
   if (!location.pathname || !tabs.some((tab) => tab.path === tabPath)) {
-    return <Navigate to="pages" />;
+    return <Navigate to="../pages" />;
   }
 
   const handlePropertiesToggle = (): void => {
@@ -648,7 +648,7 @@ export default function EditPage(): ReactNode {
                       setRightPanelOpen(true);
                     }
                   }}
-                  to={tab.path}
+                  to={`../${tab.path}`}
                 >
                   <span className="icon tab-btn-icon">
                     <i aria-hidden="true" className={tab.icon} />

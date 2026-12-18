@@ -15,12 +15,31 @@ setupSentry(sentryDsn, sentryEnvironment);
 countries.registerLocale(enLocale);
 
 // See https://github.com/remix-run/react-router/issues/9422#issuecomment-1302564759
-const router = createBrowserRouter([
-  // Match everything with "*"
-  { path: '*', element: <App /> },
-]);
+const router = createBrowserRouter(
+  [
+    // Match everything with "*"
+    { path: '*', element: <App /> },
+  ],
+  {
+    future: {
+      // eslint-disable-next-line @typescript-eslint/naming-convention
+      v7_fetcherPersist: true,
+      // eslint-disable-next-line @typescript-eslint/naming-convention
+      v7_normalizeFormMethod: true,
+      // eslint-disable-next-line @typescript-eslint/naming-convention
+      v7_partialHydration: true,
+      // eslint-disable-next-line @typescript-eslint/naming-convention
+      v7_relativeSplatPath: true,
+      // eslint-disable-next-line @typescript-eslint/naming-convention
+      v7_skipActionErrorRevalidation: true,
+    },
+  },
+);
 
-createRoot(document.getElementById('app')).render(<RouterProvider router={router} />);
+createRoot(document.getElementById('app')).render(
+  // eslint-disable-next-line @typescript-eslint/naming-convention
+  <RouterProvider future={{ v7_startTransition: true }} router={router} />,
+);
 
 if (process.env.NODE_ENV === 'production') {
   navigator.serviceWorker?.register('/service-worker.js');

@@ -8,7 +8,7 @@ import {
 import { MDXProvider } from '@mdx-js/react';
 import classNames from 'classnames';
 import { type ReactNode } from 'react';
-import { Route, Routes } from 'react-router-dom';
+import { Navigate, Outlet, Route, Routes } from 'react-router-dom';
 
 import styles from './index.module.css';
 import { messages } from './messages.js';
@@ -50,7 +50,7 @@ function StudioContent(): ReactNode {
           <BreadCrumbsDecorationProvider>
             <PageHeaderProvider>
               <Breadcrumbs />
-              <TopLevelRoutes />
+              <Outlet />
             </PageHeaderProvider>
           </BreadCrumbsDecorationProvider>
         </div>
@@ -114,14 +114,19 @@ export function App(): ReactNode {
         {/* Make sure to preserve this functionality and test it works with custom domain collections in review if you change this */}
         <Route element={<Providers content={collectionContent} />} path="/:lang/" />
         <Route element={<Providers content={collectionContent} />} path="/" />
-        <Route element={<Providers content={<StudioContent />} />} path="/:lang/*" />
+        <Route element={<Providers content={<StudioContent />} />} path="/:lang">
+          <Route element={<TopLevelRoutes />} path="*" />
+        </Route>
         <Route element={<Providers content={<StudioContent />} />} path="/*" />
       </Routes>
     );
   }
   return (
     <Routes>
-      <Route element={<Providers content={<StudioContent />} />} path="/:lang/*" />
+      <Route element={<Providers content={<StudioContent />} />} path="/:lang">
+        <Route element={<Navigate to="apps" />} index />
+        <Route element={<TopLevelRoutes />} path="*" />
+      </Route>
       <Route element={<Providers content={<StudioContent />} />} path="/*" />
     </Routes>
   );
