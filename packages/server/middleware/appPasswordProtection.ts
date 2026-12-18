@@ -34,6 +34,8 @@ async function checkRequestAppPassword(ctx: Context, next: Next): Promise<void> 
   return next();
 }
 
+const appPasswordPlugin: Plugin = () => checkRequestAppPassword;
+
 /**
  * Refuse API requests for a password protected app, unless they carry the password token of the
  * app or come from a member of its organization.
@@ -44,5 +46,5 @@ async function checkRequestAppPassword(ctx: Context, next: Next): Promise<void> 
  * @returns A Koas plugin which guards the API of password protected apps.
  */
 export function appPasswordProtection(): Plugin {
-  return () => checkRequestAppPassword;
+  return appPasswordPlugin;
 }
