@@ -314,6 +314,8 @@ seaweedfs:
 valkey:
   enabled: true
   fullnameOverride: appsemble-valkey
+  # Without a volume to hand over, the new pod starts before the old one stops.
+  deploymentStrategy: RollingUpdate
   service:
     port: 6379
   auth:
