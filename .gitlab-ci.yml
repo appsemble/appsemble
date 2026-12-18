@@ -1452,45 +1452,6 @@ release minor:
 #  Deploy Stage                                                                                   #
 ###################################################################################################
 
-# Update lockfile and fix formatting where possible
-update dependencies:
-  stage: deploy
-  variables:
-    GIT_STRATEGY: none
-  rules:
-    - if: $CI_PIPELINE_SOURCE == 'schedule' && $UPDATE_PROJECT_DEPS == 'true'
-  cache:
-    policy: push
-    key:
-      files:
-        - package-lock.json
-    paths:
-      - node_modules
-      - '**/node_modules'
-  script:
-    - apt update
-    - apt install --yes git gnupg
-    - gpg --import "$GPG_PRIVATE_KEY"
-    - git init
-    - git remote add origin "https://appsemble-bot:$GITLAB_ACCESS_TOKEN@gitlab.com/appsemble/appsemble.git"
-    - git fetch --depth 1
-    - git checkout -B update-lockfile origin/main
-    - git config commit.gpgSign true
-    - git config user.email bot@appsemble.com
-    - git config user.name Appsemble
-    - rm package-lock.json
-    - npm install --ignore-scripts
-    - npx -- eslint --fix . || true
-    - npx -- remark . -o || true
-    - npx -- stylelint --fix . || true
-    - npx -- prettier --write . || true
-    - git commit --all --message 'Update package-lock.json'
-    - git push --force origin update-lockfile
-      -o merge_request.create
-      -o merge_request.label=Chore
-      -o merge_request.merge_when_pipeline_succeeds
-      -o merge_request.remove_source_branch
-
 # Deploy the Docker image for a branch to a review environment.
 .review-deploy:
   image: dtzar/helm-kubectl:3.19.1

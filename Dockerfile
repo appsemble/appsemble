@@ -85,9 +85,9 @@ COPY --from=build /app/trainings trainings
 RUN npm install --omit=dev
 COPY --from=build /app/node_modules/sharp/src/build/Release /app/node_modules/sharp/src/build/Release
 RUN find . -name '*.ts' -delete
-# npm also installs the nested development dependencies of the ESLint configuration, which is not
-# copied here.
-RUN rm -r package-lock.json packages/eslint-config
+# npm also installs the prebuilt sharp, which the build copied above replaces, and the nested
+# development dependencies of the ESLint configuration, which is not copied here.
+RUN rm -r package-lock.json packages/eslint-config node_modules/@img/sharp-*
 
 # Setup the production docker image.
 FROM node:24-trixie-slim AS production
@@ -107,8 +107,9 @@ RUN --mount=type=cache,target=/var/cache/apt,sharing=locked \
     libpango-1.0-0 libpangocairo-1.0-0 libpng16-16t64 librsvg2-2 \
     libtiff6 libwebp7 libwebpdemux2 libwebpmux3 zlib1g
 
-# The server runs on Node.js alone; npm is only needed to build it.
-RUN rm -r /usr/local/lib/node_modules/npm /usr/local/bin/npm /usr/local/bin/npx
+# The server runs on Node.js alone; the package managers are only needed to build it.
+RUN rm -r /usr/local/lib/node_modules /usr/local/bin/npm /usr/local/bin/npx \
+  /usr/local/bin/corepack /opt/yarn-* /usr/local/bin/yarn /usr/local/bin/yarnpkg
 
 COPY --from=image-libraries /usr/local/lib/libheif.so* /usr/local/lib/libvips*.so* /usr/local/lib/
 RUN ldconfig

@@ -56,7 +56,8 @@
   "packageRules": [
     {
       "matchUpdateTypes": ["minor", "patch"],
-      "automerge": true
+      "automerge": true,
+      "prConcurrentLimit": 0
     },
     {
       "description": "Bump the npm @playwright/test pins and the matching playwright Docker image tags in a single PR",
