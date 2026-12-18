@@ -101,7 +101,7 @@ export const WebcamImageUpload = forwardRef<HTMLVideoElement, WebcamImageUploadP
         <div className={formComponentClassName}>
           {preview}
           {showVideo ? (
-            /* eslint-disable-next-line jsx-a11y/media-has-caption */
+            /* eslint-disable-next-line jsx-a11y-x/media-has-caption */
             <video autoPlay className="video" playsInline ref={videoRef} />
           ) : null}
           <div>

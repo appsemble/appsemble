@@ -55,7 +55,7 @@ export function AppPreview({ app, iframeRef, onIframeLoad }: AppPreviewProps): R
   return (
     <div className={styles.root}>
       {window.location.protocol === 'http:' || sslStatus?.[appDomain] === 'ready' ? (
-        /* eslint-disable-next-line react/iframe-missing-sandbox, jsx-a11y/no-noninteractive-element-interactions */
+        /* eslint-disable-next-line react/iframe-missing-sandbox, jsx-a11y-x/no-noninteractive-element-interactions */
         <iframe
           allow={allow.map((feature) => `${feature} ${src}`).join('; ')}
           className={styles.appFrame}

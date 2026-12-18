@@ -1021,7 +1021,7 @@ export function ResourcesTab({
                   {...(isUpdating ? messages.updatingResource : messages.creatingResource)}
                 />
               </span>
-              {/* eslint-disable-next-line jsx-a11y/anchor-has-content, jsx-a11y/anchor-is-valid, jsx-a11y/click-events-have-key-events, jsx-a11y/no-static-element-interactions */}
+              {/* eslint-disable-next-line jsx-a11y-x/anchor-has-content, jsx-a11y-x/anchor-is-valid, jsx-a11y-x/click-events-have-key-events, jsx-a11y-x/no-static-element-interactions */}
               <a
                 className={`tag is-medium is-delete ${styles.closeTag}`}
                 onClick={() => setShouldClose(true)}

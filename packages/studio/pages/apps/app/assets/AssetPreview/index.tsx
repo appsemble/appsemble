@@ -36,9 +36,9 @@ export function AssetPreview({ asset }: { readonly asset: Asset }): ReactNode {
       </Button>
       <div className="box">
         {isImage ? <img alt={asset.filename || `Asset ${asset.id}`} src={src} /> : null}
-        {/* eslint-disable-next-line jsx-a11y/media-has-caption */}
+        {/* eslint-disable-next-line jsx-a11y-x/media-has-caption */}
         {isAudio ? <audio controls src={src} /> : null}
-        {/* eslint-disable-next-line jsx-a11y/media-has-caption */}
+        {/* eslint-disable-next-line jsx-a11y-x/media-has-caption */}
         {isVideo ? <video controls src={src} /> : null}
         {!isImage && !isAudio && !isVideo ? <FormattedMessage {...messages.notSupported} /> : null}
       </div>

@@ -91,7 +91,7 @@ export function PaginationNavigator({
       </div>
       <div className="level-right">
         <div className="level-item">
-          {/* eslint-disable-next-line jsx-a11y/prefer-tag-over-role */}
+          {/* eslint-disable-next-line jsx-a11y-x/prefer-tag-over-role */}
           <div aria-label="pagination" className="pagination" role="navigation">
             <ul className="pagination-list">
               <li>

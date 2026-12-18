@@ -64,7 +64,7 @@ export function Icon({
       ) : null}
       {src ? (
         // The error handler only tracks loading failures, it doesn’t make the image interactive.
-        // eslint-disable-next-line jsx-a11y/no-noninteractive-element-interactions
+        // eslint-disable-next-line jsx-a11y-x/no-noninteractive-element-interactions
         <img
           alt=""
           className={styles.image}

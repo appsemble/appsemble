@@ -61,13 +61,13 @@ export function WordcloudLogic({ shape = 'circle', options, words }: WordcloudPr
 
   return (
     <>
-      {/* eslint-disable-next-line jsx-a11y/prefer-tag-over-role -- A canvas has no text alternative of its own */}
+      {/* eslint-disable-next-line jsx-a11y-x/prefer-tag-over-role -- A canvas has no text alternative of its own */}
       <canvas
         aria-label={name}
         className={styles.centerCloud}
         height={canvasHeight}
         ref={(canvasRef as MutableRef<HTMLCanvasElement>) || undefined}
-        // eslint-disable-next-line jsx-a11y/no-interactive-element-to-noninteractive-role
+        // eslint-disable-next-line jsx-a11y-x/no-interactive-element-to-noninteractive-role
         role="img"
         width={canvasWidth}
       />

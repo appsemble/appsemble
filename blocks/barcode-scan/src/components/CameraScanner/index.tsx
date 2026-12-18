@@ -145,7 +145,7 @@ export function CameraScanner({
 
       {scanning.enabled ? (
         <div className={styles.videoContainer}>
-          {/* eslint-disable-next-line jsx-a11y/media-has-caption -- A live camera feed has no captions */}
+          {/* eslint-disable-next-line jsx-a11y-x/media-has-caption -- A live camera feed has no captions */}
           <video id="interactive" ref={videoRef} />
           <canvas ref={drawingCanvasRef} />
           {videoPlaying ? (

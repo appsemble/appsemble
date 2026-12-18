@@ -107,7 +107,7 @@ export function StarRating({
           ))}
         </span>
       ) : (
-        // eslint-disable-next-line jsx-a11y/prefer-tag-over-role
+        // eslint-disable-next-line jsx-a11y-x/prefer-tag-over-role
         <div
           aria-label={formatMessage(messages.rated, {
             rating: formatNumber(value, { maximumFractionDigits: 1 }),

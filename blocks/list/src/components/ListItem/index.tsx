@@ -121,7 +121,7 @@ export function ListItem({ dataTestId, index, item }: ListItemProps): VNode {
 
   return (
     // Keyboard users activate the item through the button or link in the header or content
-    // eslint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-static-element-interactions
+    // eslint-disable-next-line jsx-a11y-x/click-events-have-key-events, jsx-a11y-x/no-static-element-interactions
     <div
       className={classNames(
         styles.item,

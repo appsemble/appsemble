@@ -104,7 +104,7 @@ export function VideoRenderer({
             width={width}
           />
         ) : (
-          // eslint-disable-next-line jsx-a11y/media-has-caption -- Captions are optional
+          // eslint-disable-next-line jsx-a11y-x/media-has-caption -- Captions are optional
           <video
             controls
             // Captions from another origin, such as app assets, only load over CORS.

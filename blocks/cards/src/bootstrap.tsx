@@ -52,7 +52,7 @@ export function Cards({
   return (
     <>
       {/* The region stays mounted, so screen readers announce the message added to it. */}
-      {/* eslint-disable-next-line jsx-a11y/prefer-tag-over-role */}
+      {/* eslint-disable-next-line jsx-a11y-x/prefer-tag-over-role */}
       <div role="status">
         {empty ? (
           <Message className="mt-4 mr-6 mb-4 ml-5">

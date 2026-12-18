@@ -231,7 +231,7 @@ export function EnumInput({
           // @ts-expect-error strictNullChecks undefined is not assignable
           ref={ref}
         >
-          {/* eslint-disable-next-line jsx-a11y/prefer-tag-over-role */}
+          {/* eslint-disable-next-line jsx-a11y-x/prefer-tag-over-role */}
           <InputField
             aria-autocomplete="list"
             aria-controls={`${name}-options`}
@@ -255,7 +255,7 @@ export function EnumInput({
             role="combobox"
             value={inputValue}
           />
-          {/* eslint-disable-next-line jsx-a11y/interactive-supports-focus, jsx-a11y/prefer-tag-over-role */}
+          {/* eslint-disable-next-line jsx-a11y-x/interactive-supports-focus, jsx-a11y-x/prefer-tag-over-role */}
           <div
             className="dropdown-menu"
             id={`${name}-options`}
@@ -264,7 +264,7 @@ export function EnumInput({
           >
             <div className="dropdown-content">
               {options.map((choice) => (
-                // eslint-disable-next-line jsx-a11y/prefer-tag-over-role
+                // eslint-disable-next-line jsx-a11y-x/prefer-tag-over-role
                 <Button
                   aria-selected={choice.value === value}
                   className="dropdown-item"

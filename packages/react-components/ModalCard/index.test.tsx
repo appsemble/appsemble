@@ -84,7 +84,7 @@ describe('modal dialog behavior', () => {
           onClose={() => setIsActive(false)}
           title="Edit lamp"
         >
-          {/* eslint-disable-next-line jsx-a11y/no-autofocus */}
+          {/* eslint-disable-next-line jsx-a11y-x/no-autofocus */}
           <input aria-label="Name" autoFocus={focusName} />
         </ModalCard>
       </>

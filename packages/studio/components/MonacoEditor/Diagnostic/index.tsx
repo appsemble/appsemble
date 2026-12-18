@@ -30,7 +30,7 @@ export function Diagnostic({ marker, monaco }: DiagnosticProps): ReactNode {
   }, [marker, monaco]);
 
   return (
-    // eslint-disable-next-line jsx-a11y/prefer-tag-over-role
+    // eslint-disable-next-line jsx-a11y-x/prefer-tag-over-role
     <div
       className={styles.root}
       onClick={activate}
