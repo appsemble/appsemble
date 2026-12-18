@@ -78,7 +78,7 @@
     "lint-staged": "17.6.3",
     "postcss": "8.5.35",
     "postcss-preset-env": "10.6.1",
-    "prettier": "3.9.10",
+    "prettier": "3.10.3",
     "prettier-plugin-packagejson": "2.5.22",
     "remark-cli": "12.0.1",
     "remark-frontmatter": "5.0.0",
