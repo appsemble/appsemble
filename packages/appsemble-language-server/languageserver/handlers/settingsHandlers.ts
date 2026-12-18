@@ -8,20 +8,20 @@ import {
   DocumentFormattingRequest,
 } from 'vscode-languageserver';
 import { cloneDeep } from 'lodash-es';
-import { type Telemetry } from 'yaml-language-server/lib/esm/languageservice/telemetry.js';
+import { type Telemetry } from 'yaml-language-server/out/src/languageservice/telemetry.js';
 import {
   isRelativePath,
   relativeToAbsolutePath,
-} from 'yaml-language-server/lib/esm/languageservice/utils/paths.js';
+} from 'yaml-language-server/out/src/languageservice/utils/paths.js';
 import {
   checkSchemaURI,
-  KUBERNETES_SCHEMA_URL,
-} from 'yaml-language-server/lib/esm/languageservice/utils/schemaUrls.js';
+  isKubernetes,
+} from 'yaml-language-server/out/src/languageservice/utils/schemaUrls.js';
 import {
   type LanguageService,
   type LanguageSettings,
   SchemaPriority,
-} from 'yaml-language-server/lib/esm/languageservice/yamlLanguageService.js';
+} from 'yaml-language-server/out/src/languageservice/yamlLanguageService.js';
 
 import { type ValidationHandler } from './validationHandlers.js';
 import { type Logger } from '../../Logger.js';
@@ -262,7 +262,7 @@ export class SettingsHandler {
       });
     }
 
-    if (checkedURI === KUBERNETES_SCHEMA_URL) {
+    if (isKubernetes(checkedURI)) {
       this.yamlSettings.specificValidatorPaths.push(...fileMatchArray);
     }
 

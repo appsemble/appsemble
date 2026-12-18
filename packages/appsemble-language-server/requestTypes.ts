@@ -2,9 +2,9 @@ import { NotificationType, RequestType } from 'vscode-languageserver';
 import {
   type SchemaAdditions,
   type SchemaDeletions,
-} from 'yaml-language-server/lib/esm/languageservice/services/yamlSchemaService.js';
-import { type SchemaConfiguration } from 'yaml-language-server/lib/esm/languageservice/yamlLanguageService.js';
-import { type SchemaVersions } from 'yaml-language-server/lib/esm/languageservice/yamlTypes.js';
+} from 'yaml-language-server/out/src/languageservice/services/yamlSchemaService.js';
+import { type SchemaConfiguration } from 'yaml-language-server/out/src/languageservice/yamlLanguageService.js';
+import { type SchemaVersions } from 'yaml-language-server/out/src/languageservice/yamlTypes.js';
 
 export type ISchemaAssociations = Record<string, string[]>;
 

@@ -10,13 +10,13 @@ import {
   TextDocumentSyncKind,
 } from 'vscode-languageserver';
 import { URI } from 'vscode-uri';
-import { type Telemetry } from 'yaml-language-server/lib/esm/languageservice/telemetry.js';
-import { workspaceFoldersChanged } from 'yaml-language-server/lib/esm/languageservice/utils/paths.js';
+import { type Telemetry } from 'yaml-language-server/out/src/languageservice/telemetry.js';
+import { workspaceFoldersChanged } from 'yaml-language-server/out/src/languageservice/utils/paths.js';
 import {
   getLanguageService as getCustomLanguageService,
   type LanguageService,
   type WorkspaceContextService,
-} from 'yaml-language-server/lib/esm/languageservice/yamlLanguageService.js';
+} from 'yaml-language-server/out/src/languageservice/yamlLanguageService.js';
 
 import { createAppsembleSchemaConfig } from './appsembleSchemaConfig.js';
 import { BlockSchemaRequestHandler } from './BlockSchemaRequestHandler.js';

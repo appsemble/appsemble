@@ -3,7 +3,7 @@ import { type SchemaRequestService } from 'yaml-language-server';
 import {
   type FileSystem,
   schemaRequestHandler,
-} from 'yaml-language-server/lib/esm/languageservice/services/schemaRequestHandler.js';
+} from 'yaml-language-server/out/src/languageservice/services/schemaRequestHandler.js';
 
 import { type Logger } from './Logger.js';
 import { type SettingsState } from './yamlSettings.js';

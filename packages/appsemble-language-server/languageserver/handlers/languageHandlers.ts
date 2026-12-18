@@ -33,10 +33,10 @@ import {
   type SymbolInformation,
   type TextEdit,
 } from 'vscode-languageserver-types';
-import { isKubernetesAssociatedDocument } from 'yaml-language-server/lib/esm/languageservice/parser/isKubernetes.js';
-import { yamlDocumentsCache } from 'yaml-language-server/lib/esm/languageservice/parser/yaml-documents.js';
-import { matchOffsetToDocument } from 'yaml-language-server/lib/esm/languageservice/utils/arrUtils.js';
-import { type LanguageService } from 'yaml-language-server/lib/esm/languageservice/yamlLanguageService.js';
+import { isKubernetesAssociatedDocument } from 'yaml-language-server/out/src/languageservice/parser/isKubernetes.js';
+import { yamlDocumentsCache } from 'yaml-language-server/out/src/languageservice/parser/yaml-documents.js';
+import { matchOffsetToDocument } from 'yaml-language-server/out/src/languageservice/utils/arrUtils.js';
+import { type LanguageService } from 'yaml-language-server/out/src/languageservice/yamlLanguageService.js';
 
 import { type ValidationHandler } from './validationHandlers.js';
 import { appDefinitionFileNames } from '../../appsembleSchemaConfig.js';

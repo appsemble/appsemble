@@ -8,8 +8,8 @@ import {
   type SchemaAdditions,
   type SchemaDeletions,
   type SchemaDeletionsAll,
-} from 'yaml-language-server/lib/esm/languageservice/services/yamlSchemaService.js';
-import { type LanguageService } from 'yaml-language-server/lib/esm/languageservice/yamlLanguageService.js';
+} from 'yaml-language-server/out/src/languageservice/services/yamlSchemaService.js';
+import { type LanguageService } from 'yaml-language-server/out/src/languageservice/yamlLanguageService.js';
 
 import { SchemaModificationNotification } from '../../requestTypes.js';
 

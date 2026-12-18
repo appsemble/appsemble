@@ -4,10 +4,10 @@
  *-------------------------------------------------------------------------------------------- */
 
 import { type Connection } from 'vscode-languageserver/node';
-import { type JSONSchema } from 'yaml-language-server/lib/esm/languageservice/jsonSchema.js';
-import { yamlDocumentsCache } from 'yaml-language-server/lib/esm/languageservice/parser/yaml-documents.js';
-import { type YAMLSchemaService } from 'yaml-language-server/lib/esm/languageservice/services/yamlSchemaService.js';
-import { getSchemaUrls } from 'yaml-language-server/lib/esm/languageservice/utils/schemaUrls.js';
+import { type JSONSchema } from 'yaml-language-server/out/src/languageservice/jsonSchema.js';
+import { yamlDocumentsCache } from 'yaml-language-server/out/src/languageservice/parser/yaml-documents.js';
+import { type YAMLSchemaService } from 'yaml-language-server/out/src/languageservice/services/yamlSchemaService.js';
+import { getSchemaUrls } from 'yaml-language-server/out/src/languageservice/utils/schemaUrls.js';
 
 import {
   type JSONSchemaDescription,

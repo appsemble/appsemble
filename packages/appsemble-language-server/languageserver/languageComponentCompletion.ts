@@ -6,10 +6,10 @@ import {
   CompletionItemKind,
   type Position,
 } from 'vscode-languageserver-types';
-import { type ASTNode } from 'yaml-language-server/lib/esm/languageservice/jsonASTTypes.js';
-import { getNodeValue } from 'yaml-language-server/lib/esm/languageservice/parser/astNodeUtils.js';
-import { yamlDocumentsCache } from 'yaml-language-server/lib/esm/languageservice/parser/yaml-documents.js';
-import { matchOffsetToDocument } from 'yaml-language-server/lib/esm/languageservice/utils/arrUtils.js';
+import { type ASTNode } from 'yaml-language-server/out/src/languageservice/jsonLanguageTypes.js';
+import { getNodeValue } from 'yaml-language-server/out/src/languageservice/utils/astNodeUtils.js';
+import { yamlDocumentsCache } from 'yaml-language-server/out/src/languageservice/parser/yaml-documents.js';
+import { matchOffsetToDocument } from 'yaml-language-server/out/src/languageservice/utils/arrUtils.js';
 
 let appsembleLanguage: LanguageCtx | undefined;
 

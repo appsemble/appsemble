@@ -16,9 +16,6 @@ await build({
   outfile: join(packageDir, 'build/worker.js'),
   sourcemap: true,
   plugins: [nodeModulesPolyfillPlugin()],
-  alias: {
-    'vscode-json-languageservice/lib/umd': 'vscode-json-languageservice/lib/esm/',
-  },
 });
 console.log('Built appsemble-language-server webworker bundle.');
 
@@ -30,9 +27,6 @@ await build({
   format: 'esm',
   outfile: join(packageDir, 'build/server.js'),
   sourcemap: true,
-  alias: {
-    'vscode-json-languageservice/lib/umd': 'vscode-json-languageservice/lib/esm/',
-  },
   mainFields: ['module', 'main'],
   plugins: [esbuildShimPlugin()],
 });
