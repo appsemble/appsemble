@@ -149,7 +149,7 @@ describe('setupAppMemberTotp', () => {
     });
 
     expect(response.status).toBe(200);
-    expect(response.data.secret).toMatch(/^[2-7A-Z]{16}$/);
+    expect(response.data.secret).toMatch(/^[2-7A-Z]{32}$/);
 
     const { AppMember } = await getAppDB(app.id);
     const updatedMember = await AppMember.findByPk(appMember.id);
@@ -218,7 +218,7 @@ describe('setupAppMemberTotp', () => {
     expect(response.status).toBe(200);
     expect(response.data).toHaveProperty('secret');
     expect(response.data).toHaveProperty('otpauthUrl');
-    expect(response.data.secret).toMatch(/^[2-7A-Z]{16}$/);
+    expect(response.data.secret).toMatch(/^[2-7A-Z]{32}$/);
     expect(response.data.otpauthUrl).toContain('otpauth://totp/');
     expect(response.data.otpauthUrl).toContain(encodeURIComponent(appMember.email));
 

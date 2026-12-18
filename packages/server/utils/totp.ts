@@ -1,6 +1,6 @@
 import { throwKoaError } from '@appsemble/node-utils';
 import { type Context } from 'koa';
-import { authenticator } from 'otplib';
+import { createGuardrails, verify } from 'otplib';
 import { literal, Op } from 'sequelize';
 import { type Repository } from 'sequelize-typescript';
 
@@ -18,7 +18,12 @@ import { type App, type AppMember } from '../models/index.js';
 const TOTP_STEP = 30;
 const TOTP_WINDOW = 1;
 
-authenticator.options = { window: TOTP_WINDOW, step: TOTP_STEP };
+/**
+ * App members have enrolled with secrets of 10 bytes, while otplib refuses secrets shorter than 16
+ * bytes by default.
+ */
+// eslint-disable-next-line @typescript-eslint/naming-convention
+const guardrails = createGuardrails({ MIN_SECRET_BYTES: 10 });
 
 /**
  * How many consecutive bad TOTP codes are accepted before the app member is locked out.
@@ -162,10 +167,17 @@ export async function assertTotpToken(
   const secret = decrypt(member.totpSecret!, argv.aesSecret);
   // Otplib derives the counter from its own clock. Pinning the epoch makes it the same clock the
   // counter below is derived from, so the two can’t land on either side of a step boundary.
-  const delta = authenticator.clone({ epoch: now }).checkDelta(token, secret);
+  const result = await verify({
+    secret,
+    token,
+    epoch: Math.floor(now / 1000),
+    period: TOTP_STEP,
+    epochTolerance: TOTP_WINDOW * TOTP_STEP,
+    guardrails,
+  });
   // The counter the code was generated for. It only ever increases, so a counter which is not
   // greater than the last accepted one means the code is being replayed.
-  const counter = delta == null ? null : Math.floor(now / 1000 / TOTP_STEP) + delta;
+  const counter = result.valid ? Math.floor(now / 1000 / TOTP_STEP) + result.delta : null;
 
   if (counter != null) {
     const AppMemberModel = member.constructor as Repository<AppMember>;

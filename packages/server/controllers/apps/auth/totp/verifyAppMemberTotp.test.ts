@@ -2,7 +2,7 @@ import { PredefinedOrganizationRole } from '@appsemble/types';
 import { appOAuth2Scope, jwtPattern } from '@appsemble/utils';
 import { request, setTestApp } from 'axios-test-instance';
 import jwt from 'jsonwebtoken';
-import { authenticator } from 'otplib';
+import { generateSecret, generateSync } from 'otplib';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import {
@@ -129,12 +129,12 @@ describe('verifyAppMemberTotp', () => {
       OrganizationId: organization.id,
       totp: 'enabled',
     });
-    const secret = authenticator.generateSecret();
+    const secret = generateSecret();
     const appMember = await createTestAppMember(app.id);
     await appMember.update({ totpEnabled: true, totpSecret: encrypt(secret, 'test') });
 
     const response = await request.post(`/api/apps/${otherApp.id}/auth/totp/verify`, {
-      token: authenticator.generate(secret),
+      token: generateSync({ secret }),
       totpToken: pendingToken(app.id, appMember.id),
     });
 
@@ -151,12 +151,12 @@ describe('verifyAppMemberTotp', () => {
   });
 
   it('should reject a pending TOTP token issued by another host', async () => {
-    const secret = authenticator.generateSecret();
+    const secret = generateSecret();
     const appMember = await createTestAppMember(app.id);
     await appMember.update({ totpEnabled: true, totpSecret: encrypt(secret, 'test') });
 
     const response = await request.post(`/api/apps/${app.id}/auth/totp/verify`, {
-      token: authenticator.generate(secret),
+      token: generateSync({ secret }),
       totpToken: jwt.sign(
         {
           aud: `app:${app.id}`,
@@ -183,13 +183,13 @@ describe('verifyAppMemberTotp', () => {
   });
 
   it('should return 400 if TOTP is disabled for the app', async () => {
-    const secret = authenticator.generateSecret();
+    const secret = generateSecret();
     const appMember = await createTestAppMember(app.id);
     await appMember.update({ totpEnabled: true, totpSecret: encrypt(secret, 'test') });
     await app.update({ totp: 'disabled' });
 
     const response = await request.post(`/api/apps/${app.id}/auth/totp/verify`, {
-      token: authenticator.generate(secret),
+      token: generateSync({ secret }),
       totpToken: pendingToken(app.id, appMember.id),
     });
 
@@ -244,7 +244,7 @@ describe('verifyAppMemberTotp', () => {
   });
 
   it('should return 401 if token is invalid', async () => {
-    const secret = authenticator.generateSecret();
+    const secret = generateSecret();
     const appMember = await createTestAppMember(app.id);
     await appMember.update({ totpEnabled: true, totpSecret: encrypt(secret, 'test') });
 
@@ -266,10 +266,10 @@ describe('verifyAppMemberTotp', () => {
   });
 
   it('should reject a code which has already been used', async () => {
-    const secret = authenticator.generateSecret();
+    const secret = generateSecret();
     const appMember = await createTestAppMember(app.id);
     await appMember.update({ totpEnabled: true, totpSecret: encrypt(secret, 'test') });
-    const token = authenticator.generate(secret);
+    const token = generateSync({ secret });
 
     const first = await request.post(`/api/apps/${app.id}/auth/totp/verify`, {
       token,
@@ -297,7 +297,7 @@ describe('verifyAppMemberTotp', () => {
   });
 
   it('should lock the app member out after too many invalid codes', async () => {
-    const secret = authenticator.generateSecret();
+    const secret = generateSecret();
     const appMember = await createTestAppMember(app.id);
     await appMember.update({ totpEnabled: true, totpSecret: encrypt(secret, 'test') });
 
@@ -311,7 +311,7 @@ describe('verifyAppMemberTotp', () => {
 
     // Even the correct code is refused while the app member is locked out.
     const response = await request.post(`/api/apps/${app.id}/auth/totp/verify`, {
-      token: authenticator.generate(secret),
+      token: generateSync({ secret }),
       totpToken: pendingToken(app.id, appMember.id),
     });
 
@@ -328,10 +328,10 @@ describe('verifyAppMemberTotp', () => {
   });
 
   it('should reject codes sent in parallel using the same counter', async () => {
-    const secret = authenticator.generateSecret();
+    const secret = generateSecret();
     const appMember = await createTestAppMember(app.id);
     await appMember.update({ totpEnabled: true, totpSecret: encrypt(secret, 'test') });
-    const token = authenticator.generate(secret);
+    const token = generateSync({ secret });
 
     const responses = await Promise.all(
       Array.from({ length: 2 }, () =>
@@ -348,7 +348,7 @@ describe('verifyAppMemberTotp', () => {
   });
 
   it('should lock the app member out after too many invalid codes sent in parallel', async () => {
-    const secret = authenticator.generateSecret();
+    const secret = generateSecret();
     const appMember = await createTestAppMember(app.id);
     await appMember.update({ totpEnabled: true, totpSecret: encrypt(secret, 'test') });
 
@@ -367,7 +367,7 @@ describe('verifyAppMemberTotp', () => {
     expect(updatedMember?.totpFailedAttempts).toBe(5);
 
     const response = await request.post(`/api/apps/${app.id}/auth/totp/verify`, {
-      token: authenticator.generate(secret),
+      token: generateSync({ secret }),
       totpToken: pendingToken(app.id, appMember.id),
     });
 
@@ -375,7 +375,7 @@ describe('verifyAppMemberTotp', () => {
   });
 
   it('should count from zero again once the lockout has passed', async () => {
-    const secret = authenticator.generateSecret();
+    const secret = generateSecret();
     const appMember = await createTestAppMember(app.id);
     await appMember.update({ totpEnabled: true, totpSecret: encrypt(secret, 'test') });
 
@@ -403,20 +403,20 @@ describe('verifyAppMemberTotp', () => {
     expect(updatedMember?.totpLockedUntil).toBeNull();
 
     const response = await request.post(`/api/apps/${app.id}/auth/totp/verify`, {
-      token: authenticator.generate(secret),
+      token: generateSync({ secret }),
       totpToken: pendingToken(app.id, appMember.id),
     });
     expect(response.status).toBe(200);
   });
 
   it('should reject a pending TOTP token which has already been used', async () => {
-    const secret = authenticator.generateSecret();
+    const secret = generateSecret();
     const appMember = await createTestAppMember(app.id);
     await appMember.update({ totpEnabled: true, totpSecret: encrypt(secret, 'test') });
     const totpToken = pendingToken(app.id, appMember.id);
 
     const first = await request.post(`/api/apps/${app.id}/auth/totp/verify`, {
-      token: authenticator.generate(secret),
+      token: generateSync({ secret }),
       totpToken,
     });
     expect(first.status).toBe(200);
@@ -424,7 +424,7 @@ describe('verifyAppMemberTotp', () => {
     // A fresh code, so only the spent pending token can reject this request.
     vi.setSystemTime(30 * 1000);
     const response = await request.post(`/api/apps/${app.id}/auth/totp/verify`, {
-      token: authenticator.generate(secret),
+      token: generateSync({ secret }),
       totpToken,
     });
 
@@ -441,14 +441,14 @@ describe('verifyAppMemberTotp', () => {
   });
 
   it('should reject a pending TOTP token issued before a newer one was spent', async () => {
-    const secret = authenticator.generateSecret();
+    const secret = generateSecret();
     const appMember = await createTestAppMember(app.id);
     await appMember.update({ totpEnabled: true, totpSecret: encrypt(secret, 'test') });
     const older = pendingToken(app.id, appMember.id);
 
     vi.setSystemTime(1000);
     const newer = await request.post(`/api/apps/${app.id}/auth/totp/verify`, {
-      token: authenticator.generate(secret),
+      token: generateSync({ secret }),
       totpToken: pendingToken(app.id, appMember.id),
     });
     expect(newer.status).toBe(200);
@@ -456,7 +456,7 @@ describe('verifyAppMemberTotp', () => {
     // A fresh code, so only the older pending token can reject this request.
     vi.setSystemTime(30 * 1000);
     const response = await request.post(`/api/apps/${app.id}/auth/totp/verify`, {
-      token: authenticator.generate(secret),
+      token: generateSync({ secret }),
       totpToken: older,
     });
 
@@ -467,12 +467,12 @@ describe('verifyAppMemberTotp', () => {
   });
 
   it('should accept a pending TOTP token issued right after a verification', async () => {
-    const secret = authenticator.generateSecret();
+    const secret = generateSecret();
     const appMember = await createTestAppMember(app.id);
     await appMember.update({ totpEnabled: true, totpSecret: encrypt(secret, 'test') });
 
     const first = await request.post(`/api/apps/${app.id}/auth/totp/verify`, {
-      token: authenticator.generate(secret),
+      token: generateSync({ secret }),
       totpToken: pendingToken(app.id, appMember.id),
     });
     expect(first.status).toBe(200);
@@ -485,7 +485,7 @@ describe('verifyAppMemberTotp', () => {
     // A fresh code, so only the pending token is under test here.
     vi.setSystemTime(30 * 1000);
     const response = await request.post(`/api/apps/${app.id}/auth/totp/verify`, {
-      token: authenticator.generate(secret),
+      token: generateSync({ secret }),
       totpToken,
     });
 
@@ -493,14 +493,14 @@ describe('verifyAppMemberTotp', () => {
   });
 
   it('should reject a replay across a time step boundary', async () => {
-    const secret = authenticator.generateSecret();
+    const secret = generateSecret();
     const appMember = await createTestAppMember(app.id);
     await appMember.update({ totpEnabled: true, totpSecret: encrypt(secret, 'test') });
 
     // The code for the step starting at 0, which otplib still accepts at 30001 because of its one
     // step window. Both requests must resolve it to the same counter, or the second one replays it.
     vi.setSystemTime(29_999);
-    const token = authenticator.generate(secret);
+    const token = generateSync({ secret });
 
     const first = await request.post(`/api/apps/${app.id}/auth/totp/verify`, {
       token,
@@ -525,7 +525,7 @@ describe('verifyAppMemberTotp', () => {
   });
 
   it('should record the lockout together with the attempt which causes it', async () => {
-    const secret = authenticator.generateSecret();
+    const secret = generateSecret();
     const appMember = await createTestAppMember(app.id);
     await appMember.update({ totpEnabled: true, totpSecret: encrypt(secret, 'test') });
     const { AppMember } = await getAppDB(app.id);
@@ -548,11 +548,11 @@ describe('verifyAppMemberTotp', () => {
   });
 
   it('should return JWT tokens when token is valid', async () => {
-    const secret = authenticator.generateSecret();
+    const secret = generateSecret();
     const appMember = await createTestAppMember(app.id);
     await appMember.update({ totpEnabled: true, totpSecret: encrypt(secret, 'test') });
 
-    const token = authenticator.generate(secret);
+    const token = generateSync({ secret });
     const response = await request.post(`/api/apps/${app.id}/auth/totp/verify`, {
       token,
       totpToken: pendingToken(app.id, appMember.id),

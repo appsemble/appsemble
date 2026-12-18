@@ -31,7 +31,7 @@ import { normalize, normalizeLocale, validateStyle } from '@appsemble/utils';
 import JSZip from 'jszip';
 import { type Context } from 'koa';
 import { lookup } from 'mime-types';
-import webpush from 'web-push';
+import { generateVAPIDKeys } from 'web-push';
 import { parse } from 'yaml';
 
 import {
@@ -149,7 +149,7 @@ export async function importApp(ctx: Context): Promise<void> {
     if (icon) {
       await validateImage(icon);
     }
-    const keys = webpush.generateVAPIDKeys();
+    const keys = generateVAPIDKeys();
     result = {
       definition,
       path,

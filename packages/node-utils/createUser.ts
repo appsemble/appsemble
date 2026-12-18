@@ -1,6 +1,7 @@
+import { randomUUID } from 'node:crypto';
+
 import { hash } from 'bcrypt';
 import { Client, type Client as ClientType, type QueryResult } from 'pg';
-import { v4 as uuid } from 'uuid';
 
 const {
   DATABASE_HOST = 'localhost',
@@ -55,7 +56,7 @@ export async function createUser(
   await client.connect();
 
   const hashedPassword = await hash(password, 10);
-  const userId = uuid();
+  const userId = randomUUID();
 
   await insert(
     'User',

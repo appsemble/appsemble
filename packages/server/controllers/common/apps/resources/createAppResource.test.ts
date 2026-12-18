@@ -7,7 +7,7 @@ import { request, setTestApp } from 'axios-test-instance';
 import FormData from 'form-data';
 import stripIndent from 'strip-indent';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import webpush from 'web-push';
+import { sendNotification } from 'web-push';
 
 import {
   App,
@@ -29,11 +29,15 @@ import {
 import { exampleApp } from '../../../../utils/test/exampleApp.js';
 import { refuseS3Deletions } from '../../../../utils/test/s3.js';
 
+vi.mock(import('web-push'), async (importOriginal) => ({
+  ...(await importOriginal()),
+  sendNotification: vi.fn(),
+}));
+
 let organization: Organization;
 let orgMember: OrganizationMember;
 let user: User;
 let app: App;
-let originalSendNotification: typeof webpush.sendNotification;
 
 function createMp4Header(): Buffer {
   return Buffer.from([
@@ -48,7 +52,6 @@ describe('createAppResource', () => {
     setArgv({ host: 'http://localhost', secret: 'test' });
     const server = await createServer();
     await setTestApp(server);
-    originalSendNotification = webpush.sendNotification;
   });
 
   beforeEach(async () => {
@@ -69,7 +72,6 @@ describe('createAppResource', () => {
   });
 
   afterAll(() => {
-    webpush.sendNotification = originalSendNotification;
     vi.useRealTimers();
   });
 
@@ -1277,8 +1279,6 @@ describe('createAppResource', () => {
         AppMemberId: member.id,
       });
     }
-    const sendNotification = vi.fn();
-    webpush.sendNotification = sendNotification;
 
     authorizeStudio();
     await request.post(`/api/apps/${app.id}/resources/testResource`, { foo: 'bar' });
@@ -1290,10 +1290,12 @@ describe('createAppResource', () => {
         expect.any(Object),
       ),
     );
-    expect(sendNotification.mock.calls.map(([{ endpoint }]) => endpoint).toSorted()).toStrictEqual([
-      'https://192.0.2.1/Admin',
-      'https://192.0.2.1/Reader',
-    ]);
+    expect(
+      vi
+        .mocked(sendNotification)
+        .mock.calls.map(([{ endpoint }]) => endpoint)
+        .toSorted(),
+    ).toStrictEqual(['https://192.0.2.1/Admin', 'https://192.0.2.1/Reader']);
   });
 
   it('should create ephemeral resources in demo apps', async () => {

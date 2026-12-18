@@ -17,7 +17,7 @@ import { APP_VALIDATION_FAILED, OrganizationPermission } from '@appsemble/types'
 import { validateStyle } from '@appsemble/utils';
 import { type Context } from 'koa';
 import { literal } from 'sequelize';
-import webpush from 'web-push';
+import { generateVAPIDKeys } from 'web-push';
 import { parse } from 'yaml';
 
 import {
@@ -145,7 +145,7 @@ export async function createApp(ctx: Context): Promise<void> {
     }
 
     const path = normalize(definition.name);
-    const keys = webpush.generateVAPIDKeys();
+    const keys = generateVAPIDKeys();
 
     result = {
       definition,

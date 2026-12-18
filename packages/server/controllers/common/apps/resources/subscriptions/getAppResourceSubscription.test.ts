@@ -1,6 +1,5 @@
 import { request, setTestApp } from 'axios-test-instance';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import webpush from 'web-push';
 
 import {
   type App,
@@ -21,7 +20,6 @@ import { exampleApp } from '../../../../../utils/test/exampleApp.js';
 let organization: Organization;
 let user: User;
 let app: App;
-let originalSendNotification: typeof webpush.sendNotification;
 
 describe('getAppResourceSubscription', () => {
   beforeAll(async () => {
@@ -29,7 +27,6 @@ describe('getAppResourceSubscription', () => {
     setArgv({ host: 'http://localhost', secret: 'test' });
     const server = await createServer();
     await setTestApp(server);
-    originalSendNotification = webpush.sendNotification;
   });
 
   beforeEach(async () => {
@@ -50,7 +47,6 @@ describe('getAppResourceSubscription', () => {
   });
 
   afterAll(() => {
-    webpush.sendNotification = originalSendNotification;
     vi.useRealTimers();
   });
 

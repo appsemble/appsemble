@@ -1,6 +1,6 @@
-import { zxcvbn, type ZxcvbnResult } from '@zxcvbn-ts/core';
+import { ZxcvbnFactory, type ZxcvbnResult } from '@zxcvbn-ts/core';
 import classNames from 'classnames';
-import { type ReactNode, useEffect, useState } from 'react';
+import { type ReactNode, useMemo } from 'react';
 import { FormattedMessage } from 'react-intl';
 
 import styles from './index.module.css';
@@ -17,6 +17,8 @@ interface PasswordStrengthIndicatorProps {
   readonly minLength: number;
 }
 
+const zxcvbn = new ZxcvbnFactory();
+
 const emptyResult: PartialResult = {
   feedback: {
     suggestions: ['required'],
@@ -32,23 +34,9 @@ export function PasswordStrengthIndicator({
   name,
 }: PasswordStrengthIndicatorProps): ReactNode {
   const { pristine, values } = useSimpleForm();
-  const [result, setResult] = useState(emptyResult);
 
   const value = values[name];
-  useEffect(() => {
-    if (value) {
-      let isCurrent = true;
-      Promise.resolve(zxcvbn(value)).then((r) => {
-        if (isCurrent) {
-          setResult(r);
-        }
-      });
-      return () => {
-        isCurrent = false;
-      };
-    }
-    setResult(emptyResult);
-  }, [value]);
+  const result = useMemo(() => (value ? zxcvbn.check(value) : emptyResult), [value]);
 
   const {
     feedback: {

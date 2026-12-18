@@ -4,7 +4,7 @@ import { PredefinedOrganizationRole, type Resource as ResourceType } from '@apps
 import { uuid4Pattern } from '@appsemble/utils';
 import { request, setTestApp } from 'axios-test-instance';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import webpush from 'web-push';
+import { sendNotification } from 'web-push';
 
 import {
   type App,
@@ -25,11 +25,15 @@ import {
 import { exampleApp } from '../../../../utils/test/exampleApp.js';
 import { refuseS3Deletions } from '../../../../utils/test/s3.js';
 
+vi.mock(import('web-push'), async (importOriginal) => ({
+  ...(await importOriginal()),
+  sendNotification: vi.fn(),
+}));
+
 let organization: Organization;
 let user: User;
 let app: App;
 let orgMember: OrganizationMember;
-let originalSendNotification: typeof webpush.sendNotification;
 
 describe('updateAppResource', () => {
   beforeAll(async () => {
@@ -37,7 +41,6 @@ describe('updateAppResource', () => {
     setArgv({ host: 'http://localhost', secret: 'test' });
     const server = await createServer();
     await setTestApp(server);
-    originalSendNotification = webpush.sendNotification;
   });
 
   beforeEach(async () => {
@@ -58,7 +61,6 @@ describe('updateAppResource', () => {
   });
 
   afterAll(() => {
-    webpush.sendNotification = originalSendNotification;
     vi.useRealTimers();
   });
 
@@ -395,8 +397,6 @@ describe('updateAppResource', () => {
       data: { foo: 'I am Foo.' },
       AuthorId: author.id,
     });
-    const sendNotification = vi.fn();
-    webpush.sendNotification = sendNotification;
 
     authorizeStudio();
     await request.put(`/api/apps/${app.id}/resources/testResource/${resource.id}`, {
@@ -410,7 +410,7 @@ describe('updateAppResource', () => {
         expect.any(Object),
       ),
     );
-    expect(sendNotification.mock.calls.map(([{ endpoint }]) => endpoint)).toStrictEqual([
+    expect(vi.mocked(sendNotification).mock.calls.map(([{ endpoint }]) => endpoint)).toStrictEqual([
       'https://192.0.2.1/author',
     ]);
   });

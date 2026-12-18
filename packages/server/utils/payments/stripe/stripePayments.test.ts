@@ -149,7 +149,7 @@ describe('stripePayments', () => {
           },
         ],
         customer: customer.id,
-        payment_method_types: Object.values(PaymentMethod),
+        allowed_payment_method_types: Object.values(PaymentMethod),
         locale: 'auto',
         success_url: `${argv.host}/organizations/${invoice.organizationId}/subscriptions/success/${invoice.subscriptionPlan}`,
       };
@@ -259,7 +259,7 @@ describe('stripePayments', () => {
         initial: 'false',
       },
       mode: 'payment',
-      payment_method_types: Object.values(PaymentMethod),
+      allowed_payment_method_types: Object.values(PaymentMethod),
       success_url: `${argv.host}/organizations/undefined/subscriptions/success/basic`,
     });
   });
