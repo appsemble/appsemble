@@ -1,6 +1,7 @@
 import { type Context } from 'koa';
 import sharp from 'sharp';
 
+import { assertKoaCondition } from './koa.js';
 import { readAsset } from './readAsset.js';
 
 interface RGBA {
@@ -88,9 +89,13 @@ export async function serveIcon(
   let img = sharp(buffer);
 
   if (raw) {
-    const { format } = await img.metadata();
+    const { mediaType } = await img.metadata();
+    assertKoaCondition(mediaType != null, ctx, 422, 'Invalid icon');
     ctx.body = buffer;
-    ctx.type = format;
+    ctx.type = mediaType;
+    if (mediaType === 'image/svg+xml') {
+      ctx.set('Content-Security-Policy', "default-src 'none'; style-src 'unsafe-inline'; sandbox");
+    }
     return;
   }
   if (!maskable) {

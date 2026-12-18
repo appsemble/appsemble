@@ -2,9 +2,11 @@ import { createReadStream } from 'node:fs';
 import { unlink } from 'node:fs/promises';
 import { buffer as streamToBuffer } from 'node:stream/consumers';
 
+import { MimeTypeCategory } from '@appsemble/utils';
+
 import { logger } from './logger.js';
 import { type TempFile } from './server/types.js';
-import { validateImage } from './uploadValidation.js';
+import { AssetUploadValidationError, validateImage } from './uploadValidation.js';
 
 // XXX: a bit severe
 // @ts-expect-error 2366 - Function lacks ending return statement and return type does not include 'undefined'
@@ -20,11 +22,21 @@ export async function uploadToBuffer(path: string): Promise<Buffer> {
  * Read an uploaded image into memory.
  *
  * @param image The uploaded file.
+ * @param matchMime Whether the declared MIME type must match the image content.
  * @returns The content of the file.
- * @throws {AssetUploadValidationError} If the file is not an image in a supported format.
+ * @throws {AssetUploadValidationError} If the image or its required MIME type is invalid.
  */
-export async function uploadImageToBuffer({ path }: TempFile): Promise<Buffer> {
-  await validateImage(path);
+export async function uploadImageToBuffer(
+  { mime, path }: TempFile,
+  matchMime = false,
+): Promise<Buffer> {
+  const { mime: detectedMime } = await validateImage(path);
+  if (matchMime && mime !== detectedMime) {
+    throw new AssetUploadValidationError(
+      'Image uploads must match their declared MIME type',
+      MimeTypeCategory.Image,
+    );
+  }
   return uploadToBuffer(path);
 }
 

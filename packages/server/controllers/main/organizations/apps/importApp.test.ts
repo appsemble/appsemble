@@ -934,11 +934,17 @@ describe('importApp', () => {
       expect(await App.count()).toBe(0);
     });
 
-    it('should derive the MIME type of an asset from its content', async () => {
-      await importAppWithFiles({ 'assets/logo.txt': await readFixture('10x50.png') });
-
-      const { Asset } = await getAppDB((await App.findOne())!.id);
-      expect((await Asset.findOne())!.mime).toBe('image/png');
+    it.each([
+      ['logo.txt', '10x50.png', 'image/png'],
+      ['logo.mp4', '10x50.png', 'image/png'],
+      ['document.png', 'sample.pdf', 'application/pdf'],
+    ])('should derive the MIME type of %s from its content', async (filename, fixture, mime) => {
+      expect(await importAppWithFiles({ [`assets/${filename}`]: await readFixture(fixture) })).toBe(
+        201,
+      );
+      const { id } = (await App.findOne())!;
+      const response = await request.get(`/api/apps/${id}/assets`);
+      expect(response).toMatchObject({ status: 200, data: [{ mime }] });
     });
 
     it('should keep screenshots with the same filename apart', async () => {

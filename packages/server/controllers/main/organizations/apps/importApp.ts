@@ -293,7 +293,7 @@ export async function importApp(ctx: Context): Promise<void> {
                   {
                     filename: name,
                     mime: await validateUploadedFile({
-                      mime: lookup(name) || 'application/octet-stream',
+                      filename: name,
                       path: tempPath,
                     }),
                     sha256: await hashFile(tempPath),

@@ -1,1 +1,1 @@
-Store AVIF and HEIC uploads as `image/avif` and `image/heic` instead of `image/heif`
+Serve and store AVIF and HEIC images with their correct MIME types

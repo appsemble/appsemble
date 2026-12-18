@@ -33,10 +33,10 @@ export async function updateAppCollection(ctx: Context): Promise<void> {
       expertName: body.expertName ?? undefined,
       expertDescription: body.expertDescription ?? undefined,
       expertProfileImage: body.expertProfileImage
-        ? await uploadImageToBuffer(body.expertProfileImage)
+        ? await uploadImageToBuffer(body.expertProfileImage, true)
         : undefined,
       expertProfileImageMimeType: body.expertProfileImage?.mime ?? undefined,
-      headerImage: body.headerImage ? await uploadImageToBuffer(body.headerImage) : undefined,
+      headerImage: body.headerImage ? await uploadImageToBuffer(body.headerImage, true) : undefined,
       headerImageMimeType: body.headerImage?.mime ?? undefined,
       visibility: body.visibility ?? undefined,
       domain: body.domain === undefined ? undefined : normalizeDomain(body.domain),
