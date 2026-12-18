@@ -142,12 +142,7 @@ export function ImageComponent({
       observer.observe(imgRef.current);
     }
 
-    return () => {
-      if (imgRef.current) {
-        // eslint-disable-next-line react-hooks/exhaustive-deps
-        observer.unobserve(imgRef.current);
-      }
-    };
+    return () => observer.disconnect();
   }, [src]);
 
   const handleClick = useCallback(
