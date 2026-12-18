@@ -244,7 +244,7 @@ export class Mailer {
   /**
    * Check if the SMTP connection still works
    *
-   * @throws If the SMTP connection no longer works.
+   * @throws {Error} If the SMTP connection no longer works.
    */
   async verify(): Promise<void> {
     if (!this.transport) {
@@ -457,7 +457,7 @@ export class Mailer {
    * Send an email using the configured SMTP transport.
    *
    * @param options The options specifying the contents and metadata of the email
-   * @throws EmailQuotaExceededError If an app has sent too many emails today
+   * @throws {EmailQuotaExceededError} If an app has sent too many emails today
    */
   async sendEmail({
     app,

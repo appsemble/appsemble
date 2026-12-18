@@ -19,7 +19,7 @@ describe('identity', () => {
  * Throw the input data.
  *
  * @param data The data to throw.
- * @throws The input data.
+ * @throws {unknown} The input data.
  */
 describe('rethrow', () => {
   it('should throw the input data', () => {

@@ -158,7 +158,7 @@ function startImapStub(): Promise<ImapStub> {
  * Run the `run-cronjobs` command against the test services.
  *
  * @param smtpPort The port of the SMTP stub the command delivers emails to.
- * @throws If the command exits with a non-zero exit code.
+ * @throws {Error} If the command exits with a non-zero exit code.
  */
 async function runCronJobs(smtpPort: number): Promise<void> {
   const { database, host, password, port, username } = getDB().config;
