@@ -1,3 +1,4 @@
+import { fixupPluginRules } from '@eslint/compat';
 import jsxA11y from 'eslint-plugin-jsx-a11y-x';
 import { defineConfig } from 'eslint/config';
 import react from 'eslint-plugin-react';
@@ -10,7 +11,7 @@ export default defineConfig([
   {
     files: ['**/*.{js,mjs,cjs,jsx,mjsx,ts,tsx,mtsx}'],
     plugins: {
-      react,
+      react: fixupPluginRules(react),
       'react-hooks': reactHooks,
       'jsx-a11y-x': jsxA11y,
     },

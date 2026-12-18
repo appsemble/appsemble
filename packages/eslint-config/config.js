@@ -10,11 +10,17 @@ import formatjs from 'eslint-plugin-formatjs';
 import appsemble from '@appsemble/eslint-plugin';
 import { BasicAnnotationsReader } from 'ts-json-schema-generator';
 import playwright from 'eslint-plugin-playwright';
+import prettier from 'eslint-plugin-prettier';
 
 import { preact, react, web } from './configs/index.js';
 import jsxA11y from './configs/jsx-a11y.js';
 
 import globals from 'globals';
+
+const testStatement = {
+  selector:
+    'ExpressionStatement[expression.callee.name=/^(afterAll|afterEach|beforeAll|beforeEach|describe|it|test)$/]',
+};
 
 export default defineConfig([
   includeIgnoreFile(fileURLToPath(new URL('../../.gitignore', import.meta.url))),
@@ -37,7 +43,12 @@ export default defineConfig([
   {
     extends: [remcohaszing],
 
+    plugins: {
+      prettier,
+    },
+
     rules: {
+      'prettier/prettier': 'error',
       'unicorn/no-unnecessary-slice-end': 'off',
       'unicorn/prefer-global-this': 'off',
       'perfectionist/sort-imports': 'off',
@@ -200,6 +211,7 @@ export default defineConfig([
       'no-undef': 'off',
       'import-x/no-extraneous-dependencies': 'off',
       'n/no-extraneous-import': 'off',
+      'prettier/prettier': 'off',
     },
   },
   {
@@ -258,12 +270,11 @@ export default defineConfig([
       'vitest/valid-describe-callback': 'error',
       'vitest/valid-expect': 'error',
       'vitest/valid-title': 'error',
-      'jest-formatting/padding-around-after-all-blocks': 'error',
-      'jest-formatting/padding-around-after-each-blocks': 'error',
-      'jest-formatting/padding-around-before-all-blocks': 'error',
-      'jest-formatting/padding-around-before-each-blocks': 'error',
-      'jest-formatting/padding-around-describe-blocks': 'error',
-      'jest-formatting/padding-around-test-blocks': 'error',
+      '@stylistic/padding-line-between-statements': [
+        'error',
+        { blankLine: 'always', prev: testStatement, next: '*' },
+        { blankLine: 'always', prev: '*', next: testStatement },
+      ],
     },
   },
 

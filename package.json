@@ -47,6 +47,9 @@
       "ioredis": "^6.0.0"
     },
     "axios": "~1.22.0",
+    "eslint-plugin-react": {
+      "eslint": "$eslint"
+    },
     "gitleaks-secret-scanner": {
       "tar": "7.5.21"
     },
@@ -75,6 +78,7 @@
     "cspell": "10.7.0",
     "dictionary-en": "4.0.0",
     "dictionary-nl": "2.0.0",
+    "eslint": "10.17.0",
     "eslint-formatter-gitlab": "7.2.0",
     "gitleaks-secret-scanner": "2.1.1",
     "husky": "9.1.7",
@@ -153,6 +157,7 @@
   "dependenciesComments": {
     "@playwright/test": "Pinned exact and kept in sync with the mcr.microsoft.com/playwright:v<version>-noble tags of the `mermaid svgs`, `e2e node`, `e2e keycloak`, and `lighthouse` jobs in .gitlab-ci.yml; Renovate bumps them all together (see renovate.json).",
     "@tus/server": "Declares an optional `ioredis: ^5.4.1`, also in its latest release, for a key-value store the server does not use. npm installs that copy where `redis-semaphore` finds it, and tsc rejects the client of the server as a `redis-semaphore` client because the classes have two distinct declarations. The override in `overrides` resolves one copy; drop it once @tus/server accepts ioredis 6.",
+    "eslint-plugin-react": "Declares the peer dependency `eslint: ^3 || ^4 || ^5 || ^6 || ^7 || ^8 || ^9.7`, also in its latest release, and its rule `react/jsx-filename-extension` calls `context.getFilename()`, which ESLint 10 removed. The override in `overrides` lets npm resolve the tree on ESLint 10, and packages/eslint-config wraps the plugin in `fixupPluginRules` from @eslint/compat. Drop both once eslint-plugin-react releases a version that supports ESLint 10 (https://github.com/jsx-eslint/eslint-plugin-react/pull/4022).",
     "koa": "The koas packages declare a peer dependency on koa 2, also in their latest release, while the server runs on koa 3. The override in `overrides` resolves one koa 3 for both, which lets npm resolve the tree without a lock file; drop it once the koas packages accept koa 3.",
     "koas-core": "Declares `@types/koa: ^2.0.0`, also in its latest release, which installs a second copy beside the one the server uses; the `Context` of the koas packages and the one of the server then have two distinct declarations. The override in `overrides` resolves one copy; drop it once koas-core accepts the koa 3 types.",
     "sequelize": "Declares `uuid: ^8.3.2`, also in its latest 6.x release, while the fix for CVE-2026-41907 starts at uuid 11.1.1. Sequelize only calls `v1` and `v4`, which uuid 14 exports unchanged. It is ESM only, which Node.js 22.12 and later load with `require`. Drop the override in `overrides` once sequelize accepts a fixed uuid.",
