@@ -21,18 +21,47 @@ import { countConnections } from '../../../../utils/test/countConnections.js';
 
 let app: App;
 let secret: AppSamlSecret;
+let idpCertificate: string;
+let idpPrivateKey: string;
+
+/**
+ * Sign an element of a SAML response as the identity provider.
+ *
+ * @param xml The SAML response to sign.
+ * @param element The local name of the element to sign.
+ * @returns The signed SAML response.
+ */
+function sign(xml: string, element: string): string {
+  const xpath = `//*[local-name(.)="${element}"]`;
+  const signature = new SignedXml({
+    canonicalizationAlgorithm: 'http://www.w3.org/2001/10/xml-exc-c14n#',
+    privateKey: idpPrivateKey,
+    publicCert: idpCertificate,
+    signatureAlgorithm: 'http://www.w3.org/2001/04/xmldsig-more#rsa-sha256',
+  });
+  signature.addReference({
+    digestAlgorithm: 'http://www.w3.org/2001/04/xmlenc#sha256',
+    transforms: [
+      'http://www.w3.org/2000/09/xmldsig#enveloped-signature',
+      'http://www.w3.org/2001/10/xml-exc-c14n#',
+    ],
+    xpath,
+  });
+  signature.computeSignature(xml, {
+    location: { reference: `${xpath}/*[local-name(.)="Issuer"]`, action: 'after' },
+  });
+  return signature.getSignedXml();
+}
 
 /**
  * Create SAML response object for testing.
- *
- * The response was generated using `flask-saml2`.
  *
  * @param options Options for the SAML response
  * @returns the base64 encoded SAML response object.
  */
 function createSamlResponse({
   attributes = [{ name: 'foo', values: ['bar'] }],
-  digest = 'QZii75yFqDTK8/RwecJX1RFca8o=',
+  signedElement = 'Assertion',
   statusCode = 'urn:oasis:names:tc:SAML:2.0:status:Success',
   subject = { nameId: 'user@idp.example', loginId: 'id00000000-0000-0000-0000-000000000000' },
 }: CreateSamlResponseOptions = {}): string {
@@ -55,38 +84,6 @@ function createSamlResponse({
       <saml:Issuer xmlns:saml="urn:oasis:names:tc:SAML:2.0:assertion">
         http://localhost:8000/saml/metadata.xml
       </saml:Issuer>
-      <ds:Signature xmlns:ds="http://www.w3.org/2000/09/xmldsig#">
-        <ds:SignedInfo>
-          <ds:CanonicalizationMethod Algorithm="http://www.w3.org/2001/10/xml-exc-c14n#" />
-          <ds:SignatureMethod Algorithm="http://www.w3.org/2000/09/xmldsig#rsa-sha1" />
-          <ds:Reference URI="#_5190f0683c9e4b77a4e0a8ffd4d4a4dd">
-            <ds:Transforms>
-              <ds:Transform Algorithm="http://www.w3.org/2000/09/xmldsig#enveloped-signature" />
-              <ds:Transform Algorithm="http://www.w3.org/2001/10/xml-exc-c14n#" />
-            </ds:Transforms>
-            <ds:DigestMethod Algorithm="http://www.w3.org/2000/09/xmldsig#sha1" />
-            <ds:DigestValue>{digest}</ds:DigestValue>
-          </ds:Reference>
-        </ds:SignedInfo>
-        <ds:SignatureValue>
-          GKQRfvJ0BR1geBqUttE6eXZCj9Ac+n1KPrN7R9odfrL8mXaU71aqW+rkNRCRV8NrY019bHDNDlWBpYDMLwsqcA==
-        </ds:SignatureValue>
-        <ds:KeyInfo>
-          <ds:X509Data>
-            <ds:X509Certificate>
-              MIICKzCCAdWgAwIBAgIJAM8DxRNtPj90MA0GCSqGSIb3DQEBBQUAMEUxCzAJBgNVBAYTAkFVMRMwEQYDVQQIEw
-              pTb21lLVN0YXRlMSEwHwYDVQQKExhJbnRlcm5ldCBXaWRnaXRzIFB0eSBMdGQwHhcNMTEwODEyMjA1MTIzWhcN
-              MTIwODExMjA1MTIzWjBFMQswCQYDVQQGEwJBVTETMBEGA1UECBMKU29tZS1TdGF0ZTEhMB8GA1UEChMYSW50ZX
-              JuZXQgV2lkZ2l0cyBQdHkgTHRkMFwwDQYJKoZIhvcNAQEBBQADSwAwSAJBANcNmgm4YlSUAr2xdWei5aRU/DbW
-              tsQ47gjkv28Ekje3ob+6q0M+D5phwYDcv9ygYmuJ5wOi1cPprsWdFWmvSusCAwEAAaOBpzCBpDAdBgNVHQ4EFg
-              QUzyBR9+vE8bygqvD6CZ/w6aQPikMwdQYDVR0jBG4wbIAUzyBR9+vE8bygqvD6CZ/w6aQPikOhSaRHMEUxCzAJ
-              BgNVBAYTAkFVMRMwEQYDVQQIEwpTb21lLVN0YXRlMSEwHwYDVQQKExhJbnRlcm5ldCBXaWRnaXRzIFB0eSBMdG
-              SCCQDPA8UTbT4/dDAMBgNVHRMEBTADAQH/MA0GCSqGSIb3DQEBBQUAA0EAIQuPLA/mlMJAMF680kL7reX5WgyR
-              wAtRzJK6FgNjE7kRaLZQ79UKYVYa0VAyrRdoNEyVhG4tJFEiQJzaLWsl/A==
-            </ds:X509Certificate>
-          </ds:X509Data>
-        </ds:KeyInfo>
-      </ds:Signature>
       <samlp:Status>
         <samlp:StatusCode Value={statusCode} />
       </samlp:Status>
@@ -97,38 +94,6 @@ function createSamlResponse({
         xmlns:saml="urn:oasis:names:tc:SAML:2.0:assertion"
       >
         <saml:Issuer>http://localhost:8000/saml/metadata.xml</saml:Issuer>
-        <ds:Signature xmlns:ds="http://www.w3.org/2000/09/xmldsig#">
-          <ds:SignedInfo>
-            <ds:CanonicalizationMethod Algorithm="http://www.w3.org/2001/10/xml-exc-c14n#" />
-            <ds:SignatureMethod Algorithm="http://www.w3.org/2000/09/xmldsig#rsa-sha1" />
-            <ds:Reference URI="#_2d1e69f46b0b4e569928a2a0861ff2a4">
-              <ds:Transforms>
-                <ds:Transform Algorithm="http://www.w3.org/2000/09/xmldsig#enveloped-signature/" />
-                <ds:Transform Algorithm="http://www.w3.org/2001/10/xml-exc-c14n#" />
-              </ds:Transforms>
-              <ds:DigestMethod Algorithm="http://www.w3.org/2000/09/xmldsig#sha1" />
-              <ds:DigestValue>aeMoD3gP962UNfpc8Qxd0aAELMo=</ds:DigestValue>
-            </ds:Reference>
-          </ds:SignedInfo>
-          <ds:SignatureValue>
-            Y+4rrPo0doC1Tos1zsGZJr7IgNtkbf4kVKE/Au/+RNCSSLrDSOur5D5Ic5cYMhRRzidZh1xqcxaliRjgXZK4Lg==
-          </ds:SignatureValue>
-          <ds:KeyInfo>
-            <ds:X509Data>
-              <ds:X509Certificate>
-                MIICKzCCAdWgAwIBAgIJAM8DxRNtPj90MA0GCSqGSIb3DQEBBQUAMEUxCzAJBgNVBAYTAkFVMRMwEQYDVQQI
-                EwpTb21lLVN0YXRlMSEwHwYDVQQKExhJbnRlcm5ldCBXaWRnaXRzIFB0eSBMdGQwHhcNMTEwODEyMjA1MTIz
-                WhcNMTIwODExMjA1MTIzWjBFMQswCQYDVQQGEwJBVTETMBEGA1UECBMKU29tZS1TdGF0ZTEhMB8GA1UEChMY
-                SW50ZXJuZXQgV2lkZ2l0cyBQdHkgTHRkMFwwDQYJKoZIhvcNAQEBBQADSwAwSAJBANcNmgm4YlSUAr2xdWei
-                5aRU/DbWtsQ47gjkv28Ekje3ob+6q0M+D5phwYDcv9ygYmuJ5wOi1cPprsWdFWmvSusCAwEAAaOBpzCBpDAd
-                BgNVHQ4EFgQUzyBR9+vE8bygqvD6CZ/w6aQPikMwdQYDVR0jBG4wbIAUzyBR9+vE8bygqvD6CZ/w6aQPikOh
-                SaRHMEUxCzAJBgNVBAYTAkFVMRMwEQYDVQQIEwpTb21lLVN0YXRlMSEwHwYDVQQKExhJbnRlcm5ldCBXaWRn
-                aXRzIFB0eSBMdGSCCQDPA8UTbT4/dDAMBgNVHRMEBTADAQH/MA0GCSqGSIb3DQEBBQUAA0EAIQuPLA/mlMJA
-                MF680kL7reX5WgyRwAtRzJK6FgNjE7kRaLZQ79UKYVYa0VAyrRdoNEyVhG4tJFEiQJzaLWsl/A==
-              </ds:X509Certificate>
-            </ds:X509Data>
-          </ds:KeyInfo>
-        </ds:Signature>
         {subject ? (
           <saml:Subject>
             {subject.nameId ? (
@@ -169,7 +134,7 @@ function createSamlResponse({
       </saml:Assertion>
     </samlp:Response>
   );
-  const xml = toXml(tree);
+  const xml = sign(toXml(tree), signedElement);
   const buf = Buffer.from(xml);
   return buf.toString('base64');
 }
@@ -207,10 +172,12 @@ describe('assertAppSamlConsumerService', () => {
       path: 'test-app',
     });
     const { AppSamlSecret } = await getAppDB(app.id);
+    idpCertificate = await readFixture('saml/sp-certificate.pem', 'utf8');
+    idpPrivateKey = await readFixture('saml/sp-private-key.pem', 'utf8');
     secret = await AppSamlSecret.create({
       entityId: 'https://example.com/saml/metadata.xml',
       ssoUrl: 'https://example.com/saml/login',
-      idpCertificate: await readFixture('saml/idp-certificate.pem', 'utf8'),
+      idpCertificate,
       icon: '',
       name: '',
       spCertificate: await readFixture('saml/sp-certificate.pem', 'utf8'),
@@ -337,7 +304,7 @@ describe('assertAppSamlConsumerService', () => {
 
     expect(response).toMatchObject({
       status: 302,
-      data: 'Redirecting to /saml/response/badsignature.',
+      data: 'Redirecting to /saml/response/invalidsubjectconfirmation.',
     });
     expect(target.connections).toBe(0);
   });
@@ -358,7 +325,6 @@ describe('assertAppSamlConsumerService', () => {
         { group: '/Editors', role: 'Editor' },
       ],
     });
-    vi.spyOn(SignedXml.prototype, 'checkSignature').mockReturnValue(true);
 
     await SamlLoginRequest.create({
       id: firstLoginId,
@@ -477,7 +443,6 @@ describe('assertAppSamlConsumerService', () => {
       },
     });
     await secret.update({ emailAttribute: 'email', entityId: '' });
-    vi.spyOn(SignedXml.prototype, 'checkSignature').mockReturnValue(true);
     await SamlLoginRequest.create({
       id: loginId,
       AppSamlSecretId: secret.id,
@@ -530,7 +495,6 @@ describe('assertAppSamlConsumerService', () => {
     const { AppMember, SamlLoginRequest } = await getAppDB(app.id);
     const loginId = 'id47748888-5253-48bf-8cf5-b65f793b7643';
     await secret.update({ emailAttribute: 'email', entityId: '' });
-    vi.spyOn(SignedXml.prototype, 'checkSignature').mockReturnValue(true);
     await SamlLoginRequest.create({
       id: loginId,
       AppSamlSecretId: secret.id,
@@ -577,7 +541,6 @@ describe('assertAppSamlConsumerService', () => {
       nameAttribute: 'name',
       roleMappings: [{ group: '/Managers', role: 'Manager' }],
     });
-    vi.spyOn(SignedXml.prototype, 'checkSignature').mockReturnValue(true);
 
     await SamlLoginRequest.create({
       id: loginId,
@@ -612,5 +575,109 @@ describe('assertAppSamlConsumerService', () => {
       },
     });
     expect(await AppMember.count()).toBe(0);
+  });
+
+  describe('signature', () => {
+    const loginId = 'id27748888-5253-48bf-8cf5-b65f793b7643';
+
+    beforeEach(async () => {
+      const { SamlLoginRequest } = await getAppDB(app.id);
+      await secret.update({ emailAttribute: 'email', entityId: '' });
+      await SamlLoginRequest.create({
+        id: loginId,
+        AppSamlSecretId: secret.id,
+        redirectUri: 'http://test-app.testorganization.localhost',
+        scope: 'resources:manage',
+        state: 'signature-state',
+        timezone: 'Europe/Amsterdam',
+      });
+    });
+
+    function createXml(email: string, signedElement?: 'Assertion' | 'Response'): string {
+      const samlResponse = createSamlResponse({
+        attributes: [{ name: 'email', values: [email] }],
+        signedElement,
+        subject: { nameId: email, loginId },
+      });
+      return Buffer.from(samlResponse, 'base64').toString();
+    }
+
+    function login(xml: string): Promise<AxiosResponse> {
+      return request.post(
+        `/api/apps/${app.id}/saml/${secret.id}/acs`,
+        new URLSearchParams({
+          SAMLResponse: Buffer.from(xml).toString('base64'),
+          RelayState: 'http://localhost',
+        }),
+      );
+    }
+
+    async function getMemberEmails(): Promise<string[]> {
+      const { AppMember } = await getAppDB(app.id);
+      return (await AppMember.findAll()).map(({ email }) => email);
+    }
+
+    function removeSignature(xml: string): string {
+      return xml.replace(/<Signature.*<\/Signature>/s, '');
+    }
+
+    it.each(['Assertion', 'Response'] as const)('should accept a signed %s', async (element) => {
+      const response = await login(createXml('user@example.com', element));
+
+      expect(new URL(response.headers.location).searchParams.has('code')).toBe(true);
+      expect(await getMemberEmails()).toStrictEqual(['user@example.com']);
+    });
+
+    it.each([
+      ['without a signature', removeSignature],
+      [
+        'with content changed after signing',
+        (xml: string) => xml.replaceAll('user@example.com', 'other@example.com'),
+      ],
+      [
+        'with a changed digest',
+        (xml: string) =>
+          xml.replace(/(?<=<DigestValue>)[^<]+/, Buffer.alloc(32).toString('base64')),
+      ],
+    ])('should refuse a response %s', async (description, change) => {
+      const response = await login(change(createXml('user@example.com')));
+
+      expect(response.headers.location).toBe('/saml/response/badsignature');
+      expect(await getMemberEmails()).toStrictEqual([]);
+    });
+
+    it('should refuse a response signed with another certificate than the configured one', async () => {
+      await secret.update({
+        idpCertificate: await readFixture('saml/idp-certificate.pem', 'utf8'),
+      });
+
+      const response = await login(createXml('user@example.com'));
+
+      expect(response.headers.location).toBe('/saml/response/badsignature');
+      expect(await getMemberEmails()).toStrictEqual([]);
+    });
+
+    it.each(['Assertion', 'Response'] as const)(
+      'should read the user from the signed %s',
+      async (element) => {
+        const [unsigned] = /<saml:Assertion.*<\/saml:Assertion>/s.exec(
+          removeSignature(createXml('other@example.com')),
+        )!;
+        const signed = createXml('user@example.com', element);
+        const [signedElement] =
+          element === 'Response' ? [signed] : /<saml:Assertion.*<\/saml:Assertion>/s.exec(signed)!;
+
+        await login(
+          createXml('user@example.com')
+            .replace(
+              /<saml:Assertion.*<\/saml:Assertion>/s,
+              unsigned.replace('ID="', 'ID="unsigned') + signedElement,
+            )
+            .replace('ID="', 'ID="outer'),
+        );
+
+        expect(await getMemberEmails()).toStrictEqual(['user@example.com']);
+      },
+    );
   });
 });

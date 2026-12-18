@@ -116,7 +116,7 @@
     "web-push": "^4.0.0",
     "xast-util-to-xml": "^4.0.0",
     "xastscript": "^4.0.0",
-    "xml-crypto": "^3.2.1",
+    "xml-crypto": "^6.4.0",
     "yaml": "^2.0.0",
     "yargs": "^18.0.0"
   },

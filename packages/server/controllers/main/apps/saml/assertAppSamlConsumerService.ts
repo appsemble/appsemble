@@ -1,11 +1,11 @@
 import { assertKoaCondition, getSSRFProtectedAgents, logger } from '@appsemble/node-utils';
 import { type SAMLStatus } from '@appsemble/types';
 import { wrapPem } from '@appsemble/utils';
-import { DOMParser, type Element as XmlElement, type Node as XmlNode } from '@xmldom/xmldom';
+import { DOMParser, type Document, type Element as XmlElement } from '@xmldom/xmldom';
 import axios from 'axios';
 import { type Context } from 'koa';
 import { type Promisable } from 'type-fest';
-import { SignedXml, xpath } from 'xml-crypto';
+import { SignedXml } from 'xml-crypto';
 
 import {
   App,
@@ -85,21 +85,15 @@ export async function assertAppSamlConsumerService(ctx: Context): Promise<void> 
   const xml = buf.toString('utf8');
   logger.verbose(`SAML response XML: ${xml}`);
   const doc = parser.parseFromString(xml, 'application/xml');
-  const x = (localName: string, namespace: NS, element: XmlNode = doc): XmlElement =>
-    xpath(
-      element as unknown as Node,
-      `//*[local-name(.)="${localName}" and namespace-uri(.)="${namespace}"]`,
-    )?.[0] as unknown as XmlElement;
-
-  const sig = new SignedXml();
+  const x = (localName: string, namespace: NS, parent: Document | XmlElement = doc): XmlElement =>
+    parent.getElementsByTagNameNS(namespace, localName)[0];
 
   const status = x('StatusCode', NS.samlp);
   if (status.getAttribute('Value') !== 'urn:oasis:names:tc:SAML:2.0:status:Success') {
     return prompt('invalidstatuscode');
   }
 
-  const signature = x('Signature', NS.ds);
-  let idpCertificate: string;
+  let { idpCertificate } = appSamlSecret;
   if (appSamlSecret.entityId) {
     try {
       const { data } = await axios.get<string>(
@@ -116,21 +110,24 @@ export async function assertAppSamlConsumerService(ctx: Context): Promise<void> 
     }
   }
 
-  sig.keyInfoProvider = {
-    // @ts-expect-error 2322 null is not assignable to type (strictNullChecks) - Severe
-    getKeyInfo: null,
-    getKey: () => Buffer.from(idpCertificate || appSamlSecret.idpCertificate),
-  };
-  sig.loadSignature(signature as unknown as Node);
-  const res = sig.checkSignature(xml);
-  if (!res) {
-    for (const error of sig.validationErrors) {
-      logger.warn(error);
+  const sig = new SignedXml({ publicCert: idpCertificate });
+  let signedXml: string | undefined;
+  try {
+    sig.loadSignature(x('Signature', NS.ds));
+    if (sig.checkSignature(xml)) {
+      [signedXml] = sig.getSignedReferences();
     }
+  } catch (error) {
+    logger.warn(error);
+  }
+  if (!signedXml) {
     return prompt('badsignature');
   }
 
-  const subject = x('Subject', NS.saml);
+  // The user is read from the content that the signature covers.
+  const signed = parser.parseFromString(signedXml, 'application/xml');
+
+  const subject = x('Subject', NS.saml, signed);
   if (!subject) {
     return prompt('missingsubject');
   }
@@ -166,9 +163,9 @@ export async function assertAppSamlConsumerService(ctx: Context): Promise<void> 
     include: [{ model: AppMember, attributes: ['id'] }],
   });
 
-  const attributeStatement = x('AttributeStatement', NS.saml);
+  const attributeStatement = x('AttributeStatement', NS.saml, signed);
   const attributeElements = attributeStatement
-    ? Array.from(attributeStatement.childNodes as unknown as Iterable<Element>).filter(
+    ? Array.from(attributeStatement.childNodes as unknown as Iterable<XmlElement>).filter(
         (element) => element.nodeType === 1,
       )
     : [];
@@ -182,7 +179,7 @@ export async function assertAppSamlConsumerService(ctx: Context): Promise<void> 
       .filter((element) => element.getAttribute('Name')?.trim() === attributeName)
       .flatMap(
         (attribute) =>
-          Array.from(attribute.childNodes as unknown as Iterable<Element>)
+          Array.from(attribute.childNodes as unknown as Iterable<XmlElement>)
             .filter((value) => value.nodeType === 1)
             .map((value) => value.textContent?.trim())
             .filter(Boolean) as string[],
