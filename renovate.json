@@ -4,6 +4,18 @@
   "prConcurrentLimit": 6,
   "rebaseWhen": "behind-base-branch",
   "minimumReleaseAge": "3 days",
+  "vulnerabilityAlerts": {
+    "force": {
+      "packageRules": [
+        {
+          "description": "Vulnerability alerts append their own allowedVersions after the repository packageRules, so the tar overrides cap there does not hold them back; repeat that cap here, with the same rationale and removal condition, so a tar advisory does not reopen an override update that breaks the gitleaks-secret-scanner postinstall",
+          "matchDepTypes": ["overrides"],
+          "matchPackageNames": ["tar"],
+          "allowedVersions": "<7.5.22"
+        }
+      ]
+    }
+  },
   "customManagers": [
     {
       "description": "Track the 'mermaid svgs' job's mcr.microsoft.com/playwright image tag against the @playwright/test npm version",
