@@ -10,6 +10,7 @@ export interface TrainingMatchers {
   /**
    * Asserts whether all child elements of this training node are correct for the given state
    *
+   * @param trainingNode The training node to check
    * @param status Status of the training
    */
   toHaveChapterStatus: (trainingNode: Locator, status: TrainingStatus) => Promise<void>;

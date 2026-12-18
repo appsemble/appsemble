@@ -21,8 +21,7 @@ interface AppVariableCardProps {
   /**
    * Called when the variable has been updated successfully.
    *
-   * @param newProvider The new variable values.
-   * @param oldProvider The old variable values to replace
+   * @param values The variable values.
    */
   readonly onSubmit: (values: AppConfigEntry) => Promise<void>;
 

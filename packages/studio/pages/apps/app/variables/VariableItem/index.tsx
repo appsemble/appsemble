@@ -11,8 +11,8 @@ interface VariableItemProps {
   /**
    * Called when the variable has been updated successfully.
    *
-   * @param newProvider The new variable values.
-   * @param oldProvider The old variable values to replace
+   * @param newVariable The new variable values.
+   * @param oldVariable The old variable values to replace
    */
   readonly onUpdated: (newVariable: AppConfigEntry, oldVariable: AppConfigEntry) => void;
 

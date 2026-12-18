@@ -20,6 +20,7 @@ export interface AppFixtures {
    * Create a new app for the given organization with the provided options
    *
    * @param organizationId ID of the organization to create the app for
+   * @param yaml App definition of the app
    * @param options Options to create the app with
    * @returns Created app
    */
