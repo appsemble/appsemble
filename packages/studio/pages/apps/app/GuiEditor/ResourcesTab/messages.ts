@@ -40,8 +40,8 @@ export const messages = defineMessages<{
   readonly cancel: NoMessageValues;
   readonly update: NoMessageValues;
   readonly create: NoMessageValues;
-  readonly maximumLenght: NoMessageValues;
-  readonly minimumLenght: NoMessageValues;
+  readonly maximumLength: NoMessageValues;
+  readonly minimumLength: NoMessageValues;
   readonly maximum: NoMessageValues;
   readonly minimum: NoMessageValues;
   readonly required: NoMessageValues;
@@ -111,9 +111,9 @@ export const messages = defineMessages<{
     defaultMessage: 'Properties',
   },
   systemFieldMessage: {
-    id: 'studio.z2YelC',
+    id: 'studio.Tsd2Yz',
     defaultMessage:
-      'System fields are fields that are automaticaly created with every new resource in Appsemble.',
+      'System fields are fields that are automatically created with every new resource in Appsemble.',
   },
   removeField: {
     id: 'studio.nX7n8h',
@@ -218,11 +218,11 @@ export const messages = defineMessages<{
     id: 'studio.VzzYJk',
     defaultMessage: 'Create',
   },
-  maximumLenght: {
+  maximumLength: {
     id: 'studio.ATemBX',
     defaultMessage: 'Maximum length',
   },
-  minimumLenght: {
+  minimumLength: {
     id: 'studio.0sw2UL',
     defaultMessage: 'Minimum length',
   },
