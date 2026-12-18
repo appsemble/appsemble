@@ -249,7 +249,7 @@ export class StripePayments implements Payments {
         cancel_url: cancelUrl,
         automatic_tax: { enabled: true },
         tax_id_collection: { enabled: true },
-        locale: locale ? (locale as Stripe.Checkout.SessionCreateParams['locale']) : 'auto',
+        locale: (locale as Stripe.Checkout.SessionCreateParams['locale']) || 'auto',
         // TODO enable paypal when it's enabled in Stripe dashboard
         // allowed_payment_method_types: ['paypal', 'ideal', 'card', 'klarna'],
         allowed_payment_method_types: ['ideal', 'card', 'klarna'],
