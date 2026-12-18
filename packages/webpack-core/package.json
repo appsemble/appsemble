@@ -40,7 +40,7 @@
     "@mdx-js/loader": "^3.0.0",
     "bulma": "=0.9.4",
     "case-sensitive-paths-webpack-plugin": "^2.0.0",
-    "css-loader": "^6.0.0",
+    "css-loader": "^7.0.0",
     "css-minimizer-webpack-plugin": "^8.0.0",
     "estree-util-value-to-estree": "^3.0.0",
     "hast-util-from-html-isomorphic": "^2.0.0",

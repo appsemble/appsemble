@@ -43,7 +43,7 @@
   "dependencies": {
     "@appsemble/types": "0.42.8",
     "case-sensitive-paths-webpack-plugin": "^2.0.0",
-    "css-loader": "^6.0.0",
+    "css-loader": "^7.0.0",
     "css-minimizer-webpack-plugin": "^8.0.0",
     "mini-css-extract-plugin": "^2.0.0",
     "postcss": "^8.0.0",
@@ -53,7 +53,8 @@
     "webpack": "^5.0.0"
   },
   "devDependencies": {
-    "@types/case-sensitive-paths-webpack-plugin": "2.1.9"
+    "@types/case-sensitive-paths-webpack-plugin": "2.1.9",
+    "vitest": "4.1.12"
   },
   "peerDependencies": {
     "typescript": "^5"
