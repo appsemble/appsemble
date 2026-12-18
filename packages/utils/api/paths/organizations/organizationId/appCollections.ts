@@ -1,5 +1,7 @@
 import { type OpenAPIV3 } from 'openapi-types';
 
+import { AppCollectionDefinition } from '../../../components/schemas/AppCollectionDefinition.js';
+
 export const pathItems: OpenAPIV3.PathItemObject = {
   parameters: [{ $ref: '#/components/parameters/organizationId' }],
   get: {
@@ -44,10 +46,8 @@ export const pathItems: OpenAPIV3.PathItemObject = {
       content: {
         'multipart/form-data': {
           schema: {
-            allOf: [
-              { $ref: '#/components/schemas/AppCollectionDefinition' },
-              { required: ['name', 'expertName', 'expertProfileImage', 'headerImage'] },
-            ],
+            ...AppCollectionDefinition,
+            required: ['name', 'expertName', 'expertProfileImage', 'headerImage'],
           },
           encoding: {
             expertProfileImage: {

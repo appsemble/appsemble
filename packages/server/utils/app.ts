@@ -10,13 +10,13 @@ import {
   type TempFile,
   throwKoaError,
   uploadToBuffer,
+  validateImage,
 } from '@appsemble/node-utils';
 import { type App as AppType } from '@appsemble/types';
 import { extractAppMessages, normalizeLocale, StyleValidationError } from '@appsemble/utils';
 import { hash } from 'bcrypt';
 import { type Context } from 'koa';
 import tags from 'language-tags';
-import { lookup } from 'mime-types';
 import {
   type FindOptions,
   type IncludeOptions,
@@ -24,7 +24,6 @@ import {
   type Transaction,
   type UniqueConstraintError,
 } from 'sequelize';
-import sharp from 'sharp';
 
 import { argv } from './argv.js';
 import {
@@ -384,7 +383,6 @@ export async function createAppScreenshots(
   appId: number,
   screenshots: TempFile[],
   transaction: Transaction,
-  ctx: Context,
 ): Promise<AppScreenshot[]> {
   const screenshotsByLanguage: Record<string, TempFile[]> = {};
   const supportedLanguages = await getSupportedLanguages();
@@ -429,12 +427,7 @@ export async function createAppScreenshots(
       await Promise.all(
         sortedScreenshots.map(async ({ path }: TempFile, index) => {
           const contents = await uploadToBuffer(path);
-          const { format, height, width } = await sharp(path)
-            .metadata()
-            .catch(() => throwKoaError(ctx, 400, 'Image uploads must contain a valid image'));
-          const mime = lookup(format);
-
-          assertKoaCondition(mime !== false, ctx, 404, `Unknown screenshot mime type: ${mime}`);
+          const { height, mime, width } = await validateImage(path);
 
           return {
             screenshot: contents,

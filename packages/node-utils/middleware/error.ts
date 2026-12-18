@@ -1,5 +1,7 @@
 import { type Middleware } from 'koa';
 
+import { AssetUploadValidationError } from '../uploadValidation.js';
+
 export function errorMiddleware(): Middleware {
   return async (ctx, next) => {
     try {
@@ -12,13 +14,14 @@ export function errorMiddleware(): Middleware {
       if (ctx.status && ctx.body) {
         ctx.app.emit('event', error, ctx);
       } else if (
-        error instanceof Error &&
-        error.message === 'Fields "subject" and "body" must be a valid string'
+        error instanceof AssetUploadValidationError ||
+        (error instanceof Error &&
+          error.message === 'Fields "subject" and "body" must be a valid string')
       ) {
         ctx.response.status = 400;
         ctx.response.body = {
           error: 'Bad Request',
-          message: 'Fields "subject" and "body" must be a valid string',
+          message: error.message,
           statusCode: 400,
         };
         ctx.app.emit('event', error, ctx);

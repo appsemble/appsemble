@@ -118,6 +118,54 @@ describe('createOrganizationAppCollection', () => {
     `);
   });
 
+  it.each(['expertProfileImage', 'headerImage'])(
+    'should refuse a collection whose %s is not an image',
+    async (field) => {
+      const formData = createFormData({
+        name: 'Test Collection',
+        expertName: 'Expert van den Expert',
+        [field === 'headerImage' ? 'expertProfileImage' : 'headerImage']:
+          createFixtureStream('tux.png'),
+      });
+      formData.append(field, Buffer.from('not an image'), { filename: 'image.png' });
+
+      authorizeStudio(user);
+      const response = await request.post(
+        `/api/organizations/${organization.id}/app-collections`,
+        formData,
+      );
+
+      expect(response).toMatchObject({
+        status: 400,
+        data: { message: 'Image uploads must contain a valid image' },
+      });
+    },
+  );
+
+  it('should refuse an SVG expert profile image sent as PNG', async () => {
+    const formData = createFormData({
+      name: 'Test Collection',
+      expertName: 'Expert van den Expert',
+      headerImage: createFixtureStream('tux.png'),
+    });
+    formData.append(
+      'expertProfileImage',
+      Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10"/>'),
+      { filename: 'image.png' },
+    );
+
+    authorizeStudio(user);
+    const response = await request.post(
+      `/api/organizations/${organization.id}/app-collections`,
+      formData,
+    );
+
+    expect(response).toMatchObject({
+      status: 400,
+      data: { message: 'Image uploads must match their declared MIME type' },
+    });
+  });
+
   it('should normalize a domain on create', async () => {
     authorizeStudio(user);
     const response = await request.post(
@@ -135,6 +183,29 @@ describe('createOrganizationAppCollection', () => {
 
     expect(response.status).toBe(201);
     expect(response.data.domain).toBe('test.example.com');
+  });
+
+  it('should refuse a domain sent as a file', async () => {
+    authorizeStudio(user);
+    const formData = createFormData({
+      name: 'Test Collection',
+      expertName: 'Expert van den Expert',
+      expertProfileImage: createFixtureStream('tux.png'),
+      headerImage: createFixtureStream('standing.png'),
+    });
+    formData.append('domain', 'example.com', { filename: 'domain.txt' });
+
+    const response = await request.post(
+      `/api/organizations/${organization.id}/app-collections`,
+      formData,
+    );
+
+    expect(response).toMatchObject({
+      status: 400,
+      data: {
+        errors: [{ message: 'must be sent as text, not as a file', property: 'instance.domain' }],
+      },
+    });
   });
 
   it('should reject duplicate domain on create', async () => {

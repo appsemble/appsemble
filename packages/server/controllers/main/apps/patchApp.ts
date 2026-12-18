@@ -13,7 +13,7 @@ import {
   replaceAssetFunctions,
   throwKoaError,
   updateCompanionContainers,
-  uploadToBuffer,
+  uploadImageToBuffer,
 } from '@appsemble/node-utils';
 import { APP_VALIDATION_FAILED, OrganizationPermission } from '@appsemble/types';
 import { validateStyle } from '@appsemble/utils';
@@ -161,8 +161,6 @@ export async function patchApp(ctx: Context): Promise<void> {
     const permissionsToCheck: OrganizationPermission[] = [];
     if (yaml) {
       permissionsToCheck.push(OrganizationPermission.UpdateApps);
-
-      assertKoaCondition(typeof yaml === 'string', ctx, 400, 'The yaml field must be a string');
 
       const definition = parse(yaml, { maxAliasCount: 10_000 }) as AppDefinition;
 
@@ -348,11 +346,11 @@ export async function patchApp(ctx: Context): Promise<void> {
     }
 
     if (icon) {
-      result.icon = await uploadToBuffer(icon.path);
+      result.icon = await uploadImageToBuffer(icon);
     }
 
     if (maskableIcon) {
-      result.maskableIcon = await uploadToBuffer(maskableIcon.path);
+      result.maskableIcon = await uploadImageToBuffer(maskableIcon);
     }
 
     if (iconBackground) {
@@ -557,7 +555,7 @@ WHERE resource.id = positions.id`,
 
       if (screenshots?.length) {
         await AppScreenshot.destroy({ where: { AppId: appId }, transaction });
-        dbApp.AppScreenshots = await createAppScreenshots(appId, screenshots, transaction, ctx);
+        dbApp.AppScreenshots = await createAppScreenshots(appId, screenshots, transaction);
       }
 
       if (readmes?.length) {

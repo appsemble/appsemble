@@ -328,10 +328,13 @@ describe('createAppAsset', () => {
     expect(await getS3FileBuffer(bucket, key)).toStrictEqual(image);
   });
 
-  it('should reject invalid image uploads by content', async () => {
+  it.each([
+    ['text', () => Buffer.from('not an image')],
+    ['PDF', () => readFixture('sample.pdf')],
+  ])('should reject %s uploaded as an image', async (description, getContent) => {
     authorizeStudio();
     const form = new FormData();
-    form.append('file', Buffer.from('not an image'), {
+    form.append('file', await getContent(), {
       contentType: 'image/png',
       filename: 'broken.png',
     });

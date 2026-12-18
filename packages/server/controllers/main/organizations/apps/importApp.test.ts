@@ -929,6 +929,24 @@ describe('importApp', () => {
       expect(await readdir(temporaryDirectory)).toStrictEqual([]);
     });
 
+    it('should refuse an icon that is not an image', async () => {
+      expect(await importAppWithFiles({ 'icon.png': Buffer.from('not an image') })).toBe(400);
+      expect(await App.count()).toBe(0);
+    });
+
+    it.each([
+      ['logo.txt', '10x50.png', 'image/png'],
+      ['logo.mp4', '10x50.png', 'image/png'],
+      ['document.png', 'sample.pdf', 'application/pdf'],
+    ])('should derive the MIME type of %s from its content', async (filename, fixture, mime) => {
+      expect(await importAppWithFiles({ [`assets/${filename}`]: await readFixture(fixture) })).toBe(
+        201,
+      );
+      const { id } = (await App.findOne())!;
+      const response = await request.get(`/api/apps/${id}/assets`);
+      expect(response).toMatchObject({ status: 200, data: [{ mime }] });
+    });
+
     it('should keep screenshots with the same filename apart', async () => {
       const first = await readFixture('standing.png');
       const second = await readFixture('en-standing.png');

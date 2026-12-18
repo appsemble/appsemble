@@ -643,6 +643,31 @@ describe('getAppAssetById', () => {
     expect(metadata.height).toBe(150);
   });
 
+  it.each([
+    ['is empty', () => Buffer.alloc(0)],
+    ['is not an image', () => Buffer.from('not an image')],
+    [
+      'is cut off',
+      async () => {
+        const image = await sharp({
+          create: { width: 300, height: 300, channels: 3, background: 'red' },
+        })
+          .jpeg()
+          .toBuffer();
+        return image.subarray(0, image.length / 2);
+      },
+    ],
+  ])('should respond with 422 if the content of an image %s', async (description, getContent) => {
+    const { Asset } = await getAppDB(app.id);
+    const asset = await Asset.create({ mime: 'image/jpeg' });
+    const { bucket, key } = getAppAssetLocation({ id: app.id }, asset.id);
+    await uploadS3File(bucket, key, await getContent());
+
+    const response = await request.get(`/api/apps/${app.id}/assets/${asset.id}`);
+
+    expect(response).toMatchObject({ status: 422, data: { message: 'Invalid asset' } });
+  });
+
   it('should not resize the asset when its not an image, only return original.', async () => {
     const { Asset } = await getAppDB(app.id);
     const asset = await Asset.create({

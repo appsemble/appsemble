@@ -47,7 +47,7 @@ export async function createAppScreenshot(ctx: Context): Promise<void> {
 
   let result: AppScreenshot[] = [];
   await transactional(async (transaction) => {
-    result = await createAppScreenshots(appId, languageScreenshots, transaction, ctx);
+    result = await createAppScreenshots(appId, languageScreenshots, transaction);
   });
 
   ctx.body = result.map((screenshot) => screenshot.id);

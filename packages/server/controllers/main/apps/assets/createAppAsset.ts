@@ -1,7 +1,6 @@
 import {
   assertKoaCondition,
   type AssetToUpload,
-  AssetUploadValidationError,
   deleteAppAssetObjects,
   getCompressedFileMeta,
   hashFile,
@@ -42,15 +41,7 @@ export async function createAppAsset(ctx: Context): Promise<void> {
 
   const { Asset, sequelize } = await getAppDB(appId);
 
-  let validatedMime: string;
-  try {
-    validatedMime = await validateUploadedFile({ filename, mime, path });
-  } catch (error) {
-    if (error instanceof AssetUploadValidationError) {
-      throwKoaError(ctx, 400, error.message);
-    }
-    throw error;
-  }
+  const validatedMime = await validateUploadedFile({ filename, mime, path });
 
   let asset: Asset;
   const seedAssetId = Asset.build().id;

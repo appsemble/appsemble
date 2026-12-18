@@ -11,7 +11,7 @@ import {
   handleValidatorResult,
   replaceAssetFunctions,
   updateCompanionContainers,
-  uploadToBuffer,
+  uploadImageToBuffer,
 } from '@appsemble/node-utils';
 import { APP_VALIDATION_FAILED, OrganizationPermission } from '@appsemble/types';
 import { validateStyle } from '@appsemble/utils';
@@ -186,11 +186,11 @@ export async function createApp(ctx: Context): Promise<void> {
     result.containers = definition.containers;
     result.registry = definition.registry;
     if (icon) {
-      result.icon = await uploadToBuffer(icon.path);
+      result.icon = await uploadImageToBuffer(icon);
     }
 
     if (maskableIcon) {
-      result.maskableIcon = await uploadToBuffer(maskableIcon.path);
+      result.maskableIcon = await uploadImageToBuffer(maskableIcon);
     }
 
     await setAppPath(ctx, result, path);
@@ -231,7 +231,7 @@ export async function createApp(ctx: Context): Promise<void> {
         app.AppSnapshots = [snapshot];
 
         app.AppScreenshots = screenshots?.length
-          ? await createAppScreenshots(app.id, screenshots, transaction, ctx)
+          ? await createAppScreenshots(app.id, screenshots, transaction)
           : [];
 
         app.AppReadmes = readmes?.length

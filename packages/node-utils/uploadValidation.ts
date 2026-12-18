@@ -8,7 +8,7 @@ import sharp from 'sharp';
 
 interface UploadedFileLike {
   filename?: string | null;
-  mime: string;
+  mime?: string;
   path: string;
 }
 
@@ -68,20 +68,6 @@ function detectOggVideoMime(buffer: Buffer, declaredMime: string): string | null
   return null;
 }
 
-function normalizeImageMime(format: string): string | null {
-  const mime = lookup(format);
-
-  if (mime) {
-    return mime;
-  }
-
-  if (format === 'heif') {
-    return 'image/heif';
-  }
-
-  return null;
-}
-
 function normalizeDetectedMime(mime: string): string {
   if (mime === 'video/vnd.avi') {
     return 'video/x-msvideo';
@@ -121,24 +107,44 @@ async function detectMime(buffer: Buffer, declaredMime: string): Promise<string 
   return detectOggVideoMime(buffer, declaredMime);
 }
 
-export async function validateUploadedFile({ mime, path }: UploadedFileLike): Promise<string> {
-  const declaredCategory = getMimeTypeCategory(mime);
-  const { size } = await stat(path);
-  const buffer = await readHeader(path);
-  const detectedMime = await detectMime(buffer, mime);
-  const detectedCategory = detectedMime ? getMimeTypeCategory(detectedMime) : null;
-  const category = detectedCategory ?? declaredCategory;
+/**
+ * Check that a file or buffer holds an image in a supported format.
+ *
+ * @param image The path of the file, or its content.
+ * @returns The MIME type and the dimensions of the image.
+ * @throws {AssetUploadValidationError} If it holds anything else.
+ */
+export async function validateImage(
+  image: Buffer | string,
+): Promise<{ height: number; mime: string; width: number }> {
+  try {
+    const { height, mediaType, width } = await sharp(image).metadata();
 
-  if (category !== MimeTypeCategory.Image && category !== MimeTypeCategory.Video) {
-    return mime;
-  }
+    if (!mediaType) {
+      throw new Error('Unsupported image format');
+    }
 
-  if (size === 0) {
+    return { height, mime: mediaType, width };
+  } catch {
     throw new AssetUploadValidationError(
-      `${category === MimeTypeCategory.Image ? 'Image' : 'Video'} uploads cannot be empty`,
-      category,
+      'Image uploads must contain a valid image',
+      MimeTypeCategory.Image,
     );
   }
+}
+
+export async function validateUploadedFile({
+  filename,
+  mime,
+  path,
+}: UploadedFileLike): Promise<string> {
+  const { size } = await stat(path);
+  const buffer = await readHeader(path);
+  const detectedMime = await detectMime(buffer, mime ?? '');
+  const inputMime = mime ?? detectedMime ?? (lookup(filename ?? '') || 'application/octet-stream');
+  const declaredCategory = getMimeTypeCategory(inputMime);
+  const detectedCategory = detectedMime ? getMimeTypeCategory(detectedMime) : null;
+  const category = detectedCategory ?? declaredCategory;
 
   if (
     declaredCategory &&
@@ -154,27 +160,19 @@ export async function validateUploadedFile({ mime, path }: UploadedFileLike): Pr
     );
   }
 
+  if (category !== MimeTypeCategory.Image && category !== MimeTypeCategory.Video) {
+    return inputMime;
+  }
+
+  if (size === 0) {
+    throw new AssetUploadValidationError(
+      `${category === MimeTypeCategory.Image ? 'Image' : 'Video'} uploads cannot be empty`,
+      category,
+    );
+  }
+
   if (declaredCategory === MimeTypeCategory.Image || detectedCategory === MimeTypeCategory.Image) {
-    try {
-      const metadata = await sharp(path).metadata();
-
-      if (!metadata.format) {
-        throw new Error('Missing image format');
-      }
-
-      const normalizedMime = normalizeImageMime(metadata.format);
-
-      if (!normalizedMime) {
-        throw new Error(`Unsupported image format: ${metadata.format}`);
-      }
-
-      return normalizedMime;
-    } catch {
-      throw new AssetUploadValidationError(
-        'Image uploads must contain a valid image',
-        MimeTypeCategory.Image,
-      );
-    }
+    return (await validateImage(path)).mime;
   }
 
   if (declaredCategory === MimeTypeCategory.Video || detectedCategory === MimeTypeCategory.Video) {
@@ -188,5 +186,5 @@ export async function validateUploadedFile({ mime, path }: UploadedFileLike): Pr
     return detectedMime;
   }
 
-  return mime;
+  return inputMime;
 }

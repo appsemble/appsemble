@@ -241,11 +241,45 @@ describe('patchApp', () => {
       Content-Type: application/json; charset=utf-8
 
       {
-        "error": "Bad Request",
-        "message": "The yaml field must be a string",
-        "statusCode": 400,
+        "errors": [
+          {
+            "argument": "text",
+            "instance": {
+              "yaml": "",
+            },
+            "message": "must be sent as text, not as a file",
+            "name": "format",
+            "path": [
+              "yaml",
+            ],
+            "property": "instance.yaml",
+            "schema": {},
+            "stack": "instance must be sent as text, not as a file",
+          },
+        ],
+        "message": "Invalid content types found",
       }
     `);
+  });
+
+  it.each(['icon', 'maskableIcon'])('should refuse an %s that is not an image', async (field) => {
+    const app = await App.create({
+      definition: { name: 'Test App', defaultPage: 'Test Page' },
+      path: 'test-app',
+      vapidPublicKey: 'a',
+      vapidPrivateKey: 'b',
+      OrganizationId: organization.id,
+    });
+    const form = createFormData({});
+    form.append(field, Buffer.from('not an image'), { filename: 'icon.png' });
+
+    authorizeStudio();
+    const response = await request.patch(`/api/apps/${app.id}`, form);
+
+    expect(response).toMatchObject({
+      status: 400,
+      data: { message: 'Image uploads must contain a valid image' },
+    });
   });
 
   it('should update the supportedLanguages of an app', async () => {
@@ -3316,19 +3350,19 @@ describe('patchApp', () => {
       {
         "errors": [
           {
-            "argument": "text/css",
+            "argument": "text",
             "instance": {
               "coreStyle": "",
               "definition": "{"name":"Test App","defaultPage":"Test Page","path":"a","pages":[{"name":"Test Page","blocks":[{"type":"test","version":"0.0.0"}]}]}",
             },
-            "message": "has an invalid content type",
-            "name": "contentType",
+            "message": "must be sent as text, not as a file",
+            "name": "format",
             "path": [
               "coreStyle",
             ],
             "property": "instance.coreStyle",
             "schema": {},
-            "stack": "instance has an invalid content type",
+            "stack": "instance must be sent as text, not as a file",
           },
         ],
         "message": "Invalid content types found",

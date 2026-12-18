@@ -60,6 +60,16 @@ describe('validateUploadedFile', () => {
     });
   });
 
+  it('should tell AVIF images from HEIC images', async () => {
+    const image = await sharp({ create: { width: 4, height: 4, channels: 3, background: 'red' } })
+      .avif()
+      .toBuffer();
+
+    await withTempFile(image, async (path) => {
+      expect(await validateUploadedFile({ mime: 'image/avif', path })).toBe('image/avif');
+    });
+  });
+
   it('should reject invalid image uploads', async () => {
     await withTempFile(Buffer.from('not an image'), async (path) => {
       await expect(

@@ -140,7 +140,7 @@ export function SettingsPage(): ReactNode {
     form.set('skipGroupInvites', String(values.skipGroupInvites));
     form.set('totp', values.totp);
     form.set('supportedLanguages', JSON.stringify(values.supportedLanguages));
-    if (values.icon !== app.iconUrl) {
+    if (values.icon) {
       form.set('icon', values.icon);
     }
     if (values.maskableIcon) {

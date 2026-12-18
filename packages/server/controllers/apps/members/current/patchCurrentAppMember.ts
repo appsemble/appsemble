@@ -3,7 +3,7 @@ import {
   assertKoaCondition,
   PhoneNumberValidationError,
   throwKoaError,
-  uploadToBuffer,
+  uploadImageToBuffer,
 } from '@appsemble/node-utils';
 import { type Context } from 'koa';
 import { parsePhoneNumber } from 'libphonenumber-js/min';
@@ -59,7 +59,7 @@ export async function patchCurrentAppMember(ctx: Context): Promise<void> {
   if (picture === '') {
     result.picture = null;
   } else if (picture) {
-    result.picture = await uploadToBuffer(picture.path);
+    result.picture = await uploadImageToBuffer(picture);
   }
 
   if (properties) {

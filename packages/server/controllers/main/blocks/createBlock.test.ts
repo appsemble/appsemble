@@ -76,6 +76,22 @@ describe('createBlock', () => {
     expect(status).toBe(201);
   });
 
+  it('should refuse an icon that is not an image', async () => {
+    const formData = new FormData();
+    formData.append('name', '@xkcd/standing');
+    formData.append('version', '1.32.9');
+    formData.append('files', createFixtureStream('standing.png'));
+    formData.append('icon', Buffer.from('not an image'), { filename: 'icon.png' });
+
+    await authorizeClientCredentials('blocks:write');
+    const response = await request.post('/api/blocks', formData);
+
+    expect(response).toMatchObject({
+      status: 400,
+      data: { message: 'Image uploads must contain a valid image' },
+    });
+  });
+
   it('should upload block assets to S3 and preserve database fallback content', async () => {
     const formData = new FormData();
     formData.append('name', '@xkcd/standing');
