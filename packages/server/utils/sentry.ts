@@ -188,9 +188,20 @@ export function configureSentry(settings: {
       release: version,
       integrations,
       tracesSampleRate: effectiveTracesSampleRate,
-      profilesSampleRate: effectiveProfileSampleRate,
       profileSessionSampleRate: effectiveProfileSampleRate,
       profileLifecycle: 'trace',
+      // Keep personal data, such as IP addresses, cookies, HTTP bodies and database query data,
+      // out of Sentry.
+      dataCollection: {
+        userInfo: false,
+        cookies: false,
+        httpHeaders: { deny: ['forwarded', '-ip', 'remote-', 'via', '-user'] },
+        httpBodies: [],
+        databaseQueryData: false,
+      },
+      // The `error` listener of the server reports request errors, except those caused by the client.
+      beforeSend: (event, { mechanism }) =>
+        mechanism?.type === 'auto.middleware.koa' ? null : event,
     });
   }
 }

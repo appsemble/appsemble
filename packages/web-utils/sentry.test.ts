@@ -1,8 +1,8 @@
-import { type ErrorEvent, type EventHint } from '@sentry/browser';
+import { captureException, type ErrorEvent, type EventHint, flush } from '@sentry/browser';
 import { AxiosError, type AxiosResponse, type InternalAxiosRequestConfig } from 'axios';
-import { expect, it } from 'vitest';
+import { expect, it, vi } from 'vitest';
 
-import { discardNetworkErrors } from './sentry.js';
+import { discardNetworkErrors, setupSentry } from './sentry.js';
 
 const event = { transaction: '/nl/muzikant/10101' } as ErrorEvent;
 
@@ -88,4 +88,21 @@ it('should report action errors wrapping a server response', () => {
   );
 
   expect(discardNetworkErrors(event, { originalException } as EventHint)).toBe(event);
+});
+
+it('should not let Sentry store the IP address of the user', async () => {
+  const fetch = vi.fn<typeof globalThis.fetch>().mockResolvedValue(new Response('{}'));
+  vi.stubGlobal('fetch', fetch);
+  setupSentry('https://key@sentry.example/1');
+
+  captureException(new Error('Test error'));
+  await flush();
+
+  const envelopes = fetch.mock.calls.map(([, init]) =>
+    String(init!.body)
+      .split('\n')
+      .map((line) => JSON.parse(line)),
+  );
+  const [, , sentEvent] = envelopes.find(([, item]) => item.type === 'event')!;
+  expect(sentEvent.sdk.settings.infer_ip).toBe('never');
 });

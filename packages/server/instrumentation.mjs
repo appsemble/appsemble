@@ -1,6 +1,7 @@
-import { configureSentry } from './utils/sentry.js';
-
 if (process.env.SENTRY_DSN !== undefined) {
+  // Instrument the libraries, such as pg, that are loaded before Sentry is configured.
+  await import('@sentry/node/import');
+  const { configureSentry } = await import('./utils/sentry.js');
   configureSentry({
     sentryEnvironment: process.env.SENTRY_ENVIRONMENT,
     sentryDsn: process.env.SENTRY_DSN,

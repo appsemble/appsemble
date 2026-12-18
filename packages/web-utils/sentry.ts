@@ -72,12 +72,13 @@ export function setupSentry(dsn?: string, environment?: string): void {
     release: pkg.version,
     integrations: [browserTracingIntegration(), browserProfilingIntegration(), replayIntegration()],
     tracesSampleRate,
-    profilesSampleRate: profileSampleRate,
     profileSessionSampleRate: profileSampleRate,
     profileLifecycle: 'trace',
     replaysSessionSampleRate,
     replaysOnErrorSampleRate,
     beforeSend: discardNetworkErrors,
+    // Keep personal data, such as IP addresses, cookies and HTTP bodies, out of Sentry.
+    dataCollection: { userInfo: false, cookies: false, httpBodies: [] },
   });
 
   window.addEventListener('online', () => {
