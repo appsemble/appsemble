@@ -1,15 +1,18 @@
-import { type ReactNode } from 'react';
+import { type ReactNode, useEffect } from 'react';
 import { type Blocker, useBlocker } from 'react-router-dom';
 
 function usePrompt(message: string, blocker: Blocker): void {
-  if (blocker.state === 'blocked') {
-    // eslint-disable-next-line no-alert
-    const confirm = window.confirm(message);
-    if (confirm) {
-      blocker.proceed();
+  useEffect(() => {
+    if (blocker.state === 'blocked') {
+      // eslint-disable-next-line no-alert
+      const confirm = window.confirm(message);
+      if (confirm) {
+        blocker.proceed();
+      } else {
+        blocker.reset();
+      }
     }
-    blocker.reset();
-  }
+  }, [blocker, message]);
 }
 
 interface PromptProps {
