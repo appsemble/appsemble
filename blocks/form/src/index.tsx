@@ -347,7 +347,7 @@ bootstrap(
                 if (nestedObj instanceof ArrayBuffer) {
                   try {
                     nestedObj = JSON.parse(
-                      new TextDecoder('utf8').decode(new Uint8Array(nestedObj as ArrayBuffer)),
+                      new TextDecoder('utf-8').decode(new Uint8Array(nestedObj as ArrayBuffer)),
                     );
                   } catch (parseError) {
                     // Log the error to the console for troubleshooting.
