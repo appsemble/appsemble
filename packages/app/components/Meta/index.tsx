@@ -53,7 +53,7 @@ interface MetaProviderProps {
  */
 export function MetaProvider({ children, description, title }: MetaProviderProps): VNode {
   const [breadcrumbs, setBreadcrumbs] = useState<Breadcrumb[]>([]);
-  const descriptionNode = useRef<HTMLMetaElement>();
+  const descriptionNode = useRef<HTMLMetaElement>(null);
   const { formatMessage } = useIntl();
 
   const setMeta = useCallback<SetMeta>((index, newValue) => {

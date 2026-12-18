@@ -55,7 +55,7 @@ export function EnumInput({
   const [originalOptions, setOriginalOptions] = useState<Choice[]>(options);
   const [inputValue, setInputValue] = useState<string>('');
 
-  const ref = useRef<HTMLDivElement>();
+  const ref = useRef<HTMLDivElement>(null);
   const { disable, enabled, toggle } = useToggle();
 
   const { icon, inline, label, onSelect, placeholder, tag } = field;
@@ -218,7 +218,6 @@ export function EnumInput({
     [disable, handleChange, name],
   );
 
-  // @ts-expect-error strictNullChecks undefined is not assignable
   useClickOutside(ref, disable);
 
   return (
@@ -228,7 +227,6 @@ export function EnumInput({
           className={classNames('appsemble-enum dropdown is-block', {
             'is-active': enabled,
           })}
-          // @ts-expect-error strictNullChecks undefined is not assignable
           ref={ref}
         >
           {/* eslint-disable-next-line jsx-a11y-x/prefer-tag-over-role */}

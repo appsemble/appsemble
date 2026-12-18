@@ -1,14 +1,8 @@
 import { useBlock } from '@appsemble/preact';
 import { Button, FormButtons } from '@appsemble/preact-components';
 import classNames from 'classnames';
-import { type JSX, type VNode } from 'preact';
-import {
-  type Dispatch,
-  type MutableRef,
-  type StateUpdater,
-  useCallback,
-  useMemo,
-} from 'preact/hooks';
+import { type RefObject, type TargetedMouseEvent, type VNode } from 'preact';
+import { type Dispatch, type StateUpdater, useCallback, useMemo } from 'preact/hooks';
 
 import styles from './index.module.css';
 import {
@@ -31,7 +25,7 @@ interface FieldsetProps extends InputProps<Values | Values[], FieldsetType> {
   readonly hasTriedToSubmit: boolean;
   readonly setFieldErrorLink?: (
     fieldName: string,
-    params: { ref: MutableRef<any>; error: string; label: string },
+    params: { ref: RefObject<any>; error: string; label: string },
   ) => void;
   readonly addThumbnail: (thumbnail: File) => void;
   readonly removeThumbnail: (thumbnail: File) => void;
@@ -89,7 +83,7 @@ export function Fieldset({
   }, [field, onChange, localValues]);
 
   const removeEntry = useCallback(
-    (event: JSX.TargetedMouseEvent<HTMLButtonElement>) => {
+    (event: TargetedMouseEvent<HTMLButtonElement>) => {
       const index = Number(event.currentTarget.name);
 
       onChange(field.name, localValues.slice(0, index).concat(localValues.slice(index + 1)));

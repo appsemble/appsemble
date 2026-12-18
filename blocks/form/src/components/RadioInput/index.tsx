@@ -1,8 +1,7 @@
 import { useBlock } from '@appsemble/preact';
 import { RadioButton, RadioGroup } from '@appsemble/preact-components';
 import classNames from 'classnames';
-import { type VNode } from 'preact';
-import { type MutableRef } from 'preact/hooks';
+import { type RefObject, type VNode } from 'preact';
 
 import styles from './index.module.css';
 import { type InputProps, type RadioField } from '../../../block.js';
@@ -35,7 +34,7 @@ export function RadioInput({
     <RadioGroup
       className={classNames('appsemble-radio', className)}
       error={dirty ? error : null}
-      errorLinkRef={(errorLinkRef as MutableRef<HTMLElement>) ?? undefined}
+      errorLinkRef={(errorLinkRef as RefObject<HTMLElement>) ?? undefined}
       help={utils.remap(help, value) as string}
       label={(utils.remap(label, value) as string) ?? name}
       name={name}

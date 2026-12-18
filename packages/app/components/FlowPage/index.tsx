@@ -65,7 +65,7 @@ export function FlowPage({
   const [, navigate] = useLocation();
   const params = useRouteParams();
   const [currentStep, setCurrentStep] = useState(0);
-  const abortController = useRef<AbortController>();
+  const abortController = useRef<AbortController>(null);
   if (!abortController.current) {
     abortController.current = new AbortController();
   }

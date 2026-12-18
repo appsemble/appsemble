@@ -8,8 +8,8 @@ import {
   useToggle,
 } from '@appsemble/preact-components';
 import classNames from 'classnames';
-import { type VNode } from 'preact';
-import { type MutableRef, useCallback, useEffect, useRef, useState } from 'preact/hooks';
+import { type RefObject, type VNode } from 'preact';
+import { useCallback, useEffect, useRef, useState } from 'preact/hooks';
 
 import styles from './index.module.css';
 import { type Choice, type InputProps, type ListField } from '../../../block.js';
@@ -184,7 +184,7 @@ export function ListInput({
               )}
               data-field={field.name}
               disabled={disabled || readOnly || loading || !options.length}
-              errorLinkRef={errorLinkRef as MutableRef<HTMLDivElement>}
+              errorLinkRef={errorLinkRef as RefObject<HTMLDivElement>}
               icon="chevron-down"
               iconRight={Boolean(icon)}
               id={name}

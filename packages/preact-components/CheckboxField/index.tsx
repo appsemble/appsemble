@@ -1,6 +1,5 @@
-import { type ComponentChild, type ComponentProps } from 'preact';
+import { type ComponentChild, type ComponentProps, type RefObject } from 'preact';
 import { forwardRef } from 'preact/compat';
-import { type MutableRef } from 'preact/hooks';
 
 import { IconCheckbox } from '../IconCheckbox/index.js';
 import {
@@ -30,7 +29,7 @@ type CheckboxFieldProps = Omit<ComponentProps<typeof Checkbox>, 'error'> &
     /**
      * The ref to use for the error link
      */
-    readonly errorLinkRef?: MutableRef<HTMLElement>;
+    readonly errorLinkRef?: RefObject<HTMLElement>;
   };
 
 /**
@@ -57,8 +56,8 @@ export const CheckboxField = forwardRef<HTMLInputElement, CheckboxFieldProps>(
     ref,
   ) => {
     const combinedRef = useCombinedRefs(
-      ref as MutableRef<HTMLElement>,
-      errorLinkRef as MutableRef<HTMLElement>,
+      ref as RefObject<HTMLElement>,
+      errorLinkRef as RefObject<HTMLElement>,
     );
     return (
       <FormComponent

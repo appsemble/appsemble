@@ -1,6 +1,5 @@
-import { type ComponentProps } from 'preact';
+import { type ComponentProps, type RefObject } from 'preact';
 import { forwardRef } from 'preact/compat';
-import { type MutableRef } from 'preact/hooks';
 
 import { DualSlider, FormComponent, Icon, type SharedFormComponentProps } from '../index.js';
 
@@ -22,7 +21,7 @@ type DualSliderFieldProps = Omit<
     /**
      * The ref to the element used for scrolling to the field error
      */
-    readonly errorLinkRef?: MutableRef<HTMLElement>;
+    readonly errorLinkRef?: RefObject<HTMLElement>;
   };
 
 /**

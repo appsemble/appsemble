@@ -10,16 +10,8 @@ import {
 import { identity } from '@appsemble/utils';
 import classNames from 'classnames';
 import { recursive } from 'merge';
-import { type VNode } from 'preact';
-import {
-  type MutableRef,
-  useCallback,
-  useEffect,
-  useId,
-  useMemo,
-  useRef,
-  useState,
-} from 'preact/hooks';
+import { type RefObject, type VNode } from 'preact';
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'preact/hooks';
 
 import { FormInput } from './components/FormInput/index.js';
 import styles from './index.module.css';
@@ -29,7 +21,7 @@ import { generateDefaultValidity } from './utils/generateDefaultValidity.js';
 import { generateDefaultValues } from './utils/generateDefaultValues.js';
 import { isFormValid } from './utils/validity.js';
 
-const goToRef = (ref: MutableRef<any>): void => {
+const goToRef = (ref: RefObject<any>): void => {
   ref?.current?.scrollIntoView({ block: 'center' });
   ref?.current?.focus({ preventScroll: true });
 };
@@ -120,12 +112,12 @@ bootstrap(
     );
 
     const [fieldErrorLinks, setFieldErrorLinks] = useState<
-      Record<string, { error: string; element: VNode; ref: MutableRef<any> } | null>
+      Record<string, { error: string; element: VNode; ref: RefObject<any> } | null>
     >({});
 
     const setFieldErrorLink = (
       fieldName: string,
-      params: { ref: MutableRef<any>; label: string; error: string },
+      params: { ref: RefObject<any>; label: string; error: string },
     ): void => {
       if (params) {
         const { error, label, ref } = params;
@@ -189,7 +181,7 @@ bootstrap(
       }
     }, [failedSubmitCount]);
 
-    const lock = useRef<symbol>();
+    const lock = useRef<symbol>(null);
 
     const onChange = useCallback((name: string, value: Values) => {
       setValues((oldValues) => ({ ...oldValues, [name]: value }));

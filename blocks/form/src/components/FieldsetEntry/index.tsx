@@ -1,5 +1,5 @@
-import { type VNode } from 'preact';
-import { type Dispatch, type MutableRef, type StateUpdater, useCallback } from 'preact/hooks';
+import { type RefObject, type VNode } from 'preact';
+import { type Dispatch, type StateUpdater, useCallback } from 'preact/hooks';
 
 import {
   type Field,
@@ -27,7 +27,7 @@ interface FieldsetEntryProps extends InputProps<Values, Fieldset> {
 
   readonly setFieldErrorLink?: (
     fieldName: string,
-    params: { ref: MutableRef<any>; error: string; label: string },
+    params: { ref: RefObject<any>; error: string; label: string },
   ) => void;
 
   readonly addThumbnail: (thumbnail: File) => void;

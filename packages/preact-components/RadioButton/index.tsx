@@ -1,13 +1,13 @@
 import { type IconReference } from '@appsemble/lang-sdk';
-import { type ComponentChild, type JSX, type VNode } from 'preact';
+import { type ComponentChild, type HTMLAttributes, type TargetedEvent, type VNode } from 'preact';
 import { useCallback, useContext } from 'preact/hooks';
 
 import styles from './index.module.css';
 import { FormComponentContext, Icon, useValuePicker } from '../index.js';
 
 interface RadioButtonProps<T> extends Omit<
-  JSX.HTMLAttributes<HTMLInputElement>,
-  'name' | 'onChange' | 'value'
+  HTMLAttributes<HTMLInputElement>,
+  'name' | 'onChange' | 'role' | 'value'
 > {
   /**
    * The node to render as a label.
@@ -66,10 +66,10 @@ export function RadioButton<T>({
   const aria = useContext(FormComponentContext);
 
   const handleChange = useCallback(
-    (event: JSX.TargetedEvent<HTMLInputElement>) => onChange(event, value),
+    (event: TargetedEvent<HTMLInputElement>) => onChange(event, value),
     [onChange, value],
   );
-  const handleClick = useCallback((event: JSX.TargetedEvent<HTMLInputElement>) => {
+  const handleClick = useCallback((event: TargetedEvent<HTMLInputElement>) => {
     const radioButton = event.target as HTMLInputElement;
     if (radioButton.readOnly) {
       event.preventDefault();

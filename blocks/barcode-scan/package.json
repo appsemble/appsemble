@@ -21,7 +21,7 @@
     "@appsemble/preact-components": "0.42.8",
     "@appsemble/sdk": "0.42.8",
     "@ericblade/quagga2": "^1.8.2",
-    "preact": "^10.0.0"
+    "preact": "^11.3.0"
   },
   "devDependencies": {
     "@appsemble/block-interaction-tests": "0.42.8",

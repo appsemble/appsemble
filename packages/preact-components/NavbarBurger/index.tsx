@@ -1,12 +1,12 @@
 import classNames from 'classnames';
-import { type JSX, type VNode } from 'preact';
+import { type ButtonHTMLAttributes, type VNode } from 'preact';
 
 import styles from './index.module.css';
 import { Icon } from '../Icon/index.js';
 import { useIconContext } from '../IconProvider/index.js';
 
 interface NavbarBurgerProps extends Omit<
-  JSX.ButtonHTMLAttributes<HTMLButtonElement>,
+  ButtonHTMLAttributes<HTMLButtonElement>,
   'children' | 'type'
 > {
   /**

@@ -1,6 +1,6 @@
 import { FormattedMessage, useBlock } from '@appsemble/preact';
-import { type VNode } from 'preact';
-import { type MutableRef, useEffect, useMemo, useRef } from 'preact/hooks';
+import { type RefObject, type VNode } from 'preact';
+import { useEffect, useMemo, useRef } from 'preact/hooks';
 import WordCloud, { type ListEntry, type Options } from 'wordcloud';
 
 import styles from './wordcloud.module.css';
@@ -35,7 +35,7 @@ export function WordcloudLogic({ shape = 'circle', options, words }: WordcloudPr
     utils,
   } = useBlock();
   const name = (utils.remap(description, {}) as string) || utils.formatMessage('wordcloud');
-  const canvasRef = useRef<HTMLCanvasElement>();
+  const canvasRef = useRef<HTMLCanvasElement>(null);
   const canvasWidth = Math.floor(window.innerWidth * 0.61);
   const canvasHeight = Math.floor(window.innerHeight * 0.82);
 
@@ -66,7 +66,7 @@ export function WordcloudLogic({ shape = 'circle', options, words }: WordcloudPr
         aria-label={name}
         className={styles.centerCloud}
         height={canvasHeight}
-        ref={(canvasRef as MutableRef<HTMLCanvasElement>) || undefined}
+        ref={(canvasRef as RefObject<HTMLCanvasElement>) || undefined}
         // eslint-disable-next-line jsx-a11y-x/no-interactive-element-to-noninteractive-role
         role="img"
         width={canvasWidth}

@@ -1,4 +1,5 @@
-import { type MutableRef, useEffect } from 'preact/hooks';
+import { type RefObject } from 'preact';
+import { useEffect } from 'preact/hooks';
 import { useLocationProperty } from 'wouter-preact/use-browser-location';
 
 /**
@@ -6,7 +7,7 @@ import { useLocationProperty } from 'wouter-preact/use-browser-location';
  *
  * @param ref A ref which holds the the element to scroll to.
  */
-export function useScrollTo(ref: MutableRef<HTMLElement | null>): void {
+export function useScrollTo(ref: RefObject<HTMLElement | null>): void {
   const hash = useLocationProperty(() => window.location.hash);
 
   useEffect(() => {

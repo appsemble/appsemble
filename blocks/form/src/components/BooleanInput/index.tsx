@@ -31,9 +31,9 @@ type BooleanInputProps = InputProps<boolean, BooleanField>;
 /**
  * A link that opens in a new tab, so following it keeps the state of the page the form is on.
  */
-function Anchor({ children, href, ...props }: JSX.IntrinsicElements['a']): VNode {
+function Anchor({ children, ...props }: JSX.IntrinsicElements['a']): VNode {
   return (
-    <a {...props} href={href} rel="noopener noreferrer" target="_blank">
+    <a {...props} rel="noopener noreferrer" target="_blank">
       {children}
     </a>
   );

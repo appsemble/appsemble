@@ -1,7 +1,7 @@
 import { useBlock } from '@appsemble/preact';
 import { Button } from '@appsemble/preact-components';
-import { type VNode } from 'preact';
-import { type MutableRef, useEffect, useRef, useState } from 'preact/hooks';
+import { type RefObject, type VNode } from 'preact';
+import { useEffect, useRef, useState } from 'preact/hooks';
 
 import styles from './index.module.css';
 import { type SelectionChoice } from '../../../../block.js';
@@ -35,7 +35,7 @@ export function SelectionOption({
 
   const [isVisible, setIsVisible] = useState(false);
 
-  const ref = useRef<HTMLDivElement>();
+  const ref = useRef<HTMLDivElement>(null);
 
   const onClick = (): void => {
     if (selected && mayRemove) {
@@ -76,7 +76,7 @@ export function SelectionOption({
   return (
     <div
       className={`${styles.option} has-text-left is-flex my-1 p-2`}
-      ref={(ref as MutableRef<HTMLDivElement>) || undefined}
+      ref={(ref as RefObject<HTMLDivElement>) || undefined}
     >
       {image && !imageInline ? (
         <div className={styles.image}>

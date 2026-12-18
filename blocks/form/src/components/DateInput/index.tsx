@@ -2,7 +2,7 @@ import { useBlock } from '@appsemble/preact';
 import { DateTimeField } from '@appsemble/preact-components';
 import classNames from 'classnames';
 import { getMonth, getYear } from 'date-fns';
-import { type JSX, type VNode } from 'preact';
+import { type TargetedEvent, type VNode } from 'preact';
 import { useCallback, useEffect, useMemo, useState } from 'preact/hooks';
 
 import { type DateDecoration, type DateField, type InputProps } from '../../../block.js';
@@ -52,7 +52,7 @@ export function DateInput({
   );
 
   const handleOnChange = useCallback(
-    (event: JSX.TargetedEvent<HTMLInputElement>, v: string): void =>
+    (event: TargetedEvent<HTMLInputElement>, v: string): void =>
       onChange(event, extractDate(new Date(v))),
     [onChange],
   );

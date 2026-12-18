@@ -2,7 +2,7 @@ import { useBlock } from '@appsemble/preact';
 import { Button, Icon, Input, isPreactChild, Location } from '@appsemble/preact-components';
 import { type IconName } from '@appsemble/sdk';
 import { type DivIcon, type Icon as LeafletIcon } from 'leaflet';
-import { type JSX, type VNode } from 'preact';
+import { type TargetedEvent, type VNode } from 'preact';
 import { useCallback, useEffect, useRef, useState } from 'preact/hooks';
 
 import styles from './index.module.css';
@@ -31,7 +31,7 @@ export interface CardProps {
  * A single card in the feed.
  */
 export function Card({ content, onUpdate }: CardProps): VNode {
-  const replyContainer = useRef<HTMLDivElement>();
+  const replyContainer = useRef<HTMLDivElement>(null);
   const { actions, parameters, theme, utils } = useBlock();
   const [message, setMessage] = useState('');
   const [replies, setReplies] = useState<unknown[]>([]);
@@ -82,7 +82,7 @@ export function Card({ content, onUpdate }: CardProps): VNode {
   );
 
   const onChange = useCallback(
-    (event: JSX.TargetedEvent<HTMLInputElement>, value: string): void => {
+    (event: TargetedEvent<HTMLInputElement>, value: string): void => {
       setMessage(value);
       setValid(event.currentTarget.validity.valid);
     },
@@ -237,7 +237,6 @@ export function Card({ content, onUpdate }: CardProps): VNode {
         )}
         {actions.onLoadReply.type !== 'noop' && replies ? (
           <>
-            {/* @ts-expect-error strictNullChecks undefined is not assignable */}
             <div className={styles.replies} ref={replyContainer}>
               {replies.map((reply: any) => {
                 const author =

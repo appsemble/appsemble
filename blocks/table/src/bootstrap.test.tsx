@@ -319,7 +319,7 @@ it('should stop listening for data when unmounted', async () => {
   const { emitData, offData, unmount } = setup();
 
   await emitData([{ id: 1, title: 'Listening' }]);
-  unmount();
+  act(() => unmount());
 
   expect(offData.mock.calls).toHaveLength(1);
 });

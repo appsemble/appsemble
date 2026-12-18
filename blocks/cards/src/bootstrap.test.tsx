@@ -226,7 +226,7 @@ it('should clear the cards when reset', async () => {
 it('should stop listening for data and reset when unmounted', () => {
   const { dataCallback, offData, offReset, resetCallback, unmount } = setup();
 
-  unmount();
+  act(() => unmount());
 
   expect(offData).toHaveBeenCalledExactlyOnceWith(dataCallback);
   expect(offReset).toHaveBeenCalledExactlyOnceWith(resetCallback);

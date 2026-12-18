@@ -1,8 +1,8 @@
-import { type ComponentChildren, type JSX, type VNode } from 'preact';
+import { type ComponentChildren, type HTMLAttributes, type VNode } from 'preact';
 import { Link, useLocation } from 'wouter-preact';
 
 interface NavLinkProps extends Omit<
-  JSX.HTMLAttributes<HTMLAnchorElement>,
+  HTMLAttributes<HTMLAnchorElement>,
   'children' | 'className' | 'ref'
 > {
   readonly children?: ComponentChildren | ((isActive: boolean) => ComponentChildren);

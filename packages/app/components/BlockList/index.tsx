@@ -130,7 +130,7 @@ export function BlockList({
   const blockStatus = useRef(visibleBlocks.map(() => false));
 
   const [isLoading, setIsLoading] = useState(true);
-  const resolvePageReady = useRef<Function>();
+  const resolvePageReady = useRef<Function>(null);
 
   const ready = useCallback(
     (block: BlockDefinition) => {

@@ -141,9 +141,9 @@ export function Block({
   const { refetchDemoAppMembers } = useDemoAppMembers();
   const { setBlockMenu } = usePage();
 
-  const ref = useRef<HTMLDivElement>();
+  const ref = useRef<HTMLDivElement>(null);
   const cleanups = useRef<(() => void)[]>([]);
-  const abortController = useRef<AbortController>();
+  const abortController = useRef<AbortController>(null);
   if (!abortController.current) {
     abortController.current = new AbortController();
   }
@@ -414,7 +414,6 @@ export function Block({
           data-path-index={prefixIndex}
         >
           {header}
-          {/* @ts-expect-error 2322 null is not assignable to type (strictNullChecks) */}
           <div className={styles.host} ref={ref} />
         </div>
       );
@@ -436,7 +435,6 @@ export function Block({
         style={{ gridArea: block.gridArea }}
       >
         {header}
-        {/* @ts-expect-error 2322 null is not assignable to type (strictNullChecks) */}
         <div className={styles.host} ref={ref} />
       </div>
     );

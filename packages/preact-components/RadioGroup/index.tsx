@@ -1,5 +1,5 @@
-import { type ComponentChild, type JSX, type VNode } from 'preact';
-import { type MutableRef, useId } from 'preact/hooks';
+import { type ComponentChild, type HTMLAttributes, type RefObject, type VNode } from 'preact';
+import { useId } from 'preact/hooks';
 
 import {
   FormComponent,
@@ -8,9 +8,9 @@ import {
   ValuePickerProvider,
 } from '../index.js';
 
-type RadioGroupProps = Omit<JSX.HTMLAttributes<HTMLInputElement>, 'label' | 'onChange' | 'value'> &
+type RadioGroupProps = Omit<HTMLAttributes<HTMLInputElement>, 'label' | 'onChange' | 'value'> &
   SharedFormComponentProps & {
-    readonly children: VNode<JSX.HTMLAttributes<HTMLInputElement>>[];
+    readonly children: VNode<HTMLAttributes<HTMLInputElement>>[];
 
     /**
      * An error message to render.
@@ -40,7 +40,7 @@ type RadioGroupProps = Omit<JSX.HTMLAttributes<HTMLInputElement>, 'label' | 'onC
     /**
      * The ref to the element used for scrolling to the field error
      */
-    readonly errorLinkRef?: MutableRef<HTMLElement>;
+    readonly errorLinkRef?: RefObject<HTMLElement>;
   };
 
 export function RadioGroup({

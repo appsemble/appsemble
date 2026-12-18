@@ -1,7 +1,7 @@
 import classNames from 'classnames';
-import { type ComponentProps, type JSX } from 'preact';
+import { type ComponentProps, type RefObject, type TargetedEvent } from 'preact';
 import { forwardRef } from 'preact/compat';
-import { type MutableRef, useCallback, useContext } from 'preact/hooks';
+import { useCallback, useContext } from 'preact/hooks';
 
 import { FormComponentContext } from '../FormComponent/index.js';
 import { useCombinedRefs } from '../useCombinedRefs.js';
@@ -23,12 +23,12 @@ export interface TextAreaProps extends Omit<
   /**
    * This is fired when the input value has changed.
    */
-  onChange?: (event: JSX.TargetedEvent<HTMLTextAreaElement>, value: string) => void;
+  onChange?: (event: TargetedEvent<HTMLTextAreaElement>, value: string) => void;
 
   /**
    * The ref to use for the error link
    */
-  readonly errorLinkRef?: MutableRef<HTMLElement>;
+  readonly errorLinkRef?: RefObject<HTMLElement>;
 }
 
 /**
@@ -37,15 +37,15 @@ export interface TextAreaProps extends Omit<
 export const TextArea = forwardRef<HTMLTextAreaElement, TextAreaProps>(
   ({ errorLinkRef, error, name, loading, onChange, readOnly, id = name, ...props }, ref) => {
     const handleChange = useCallback(
-      (event: JSX.TargetedEvent<HTMLTextAreaElement>) => {
+      (event: TargetedEvent<HTMLTextAreaElement>) => {
         onChange?.(event, event.currentTarget.value);
       },
       [onChange],
     );
 
     const combinedRef = useCombinedRefs(
-      ref as MutableRef<HTMLTextAreaElement>,
-      errorLinkRef as MutableRef<HTMLElement>,
+      ref as RefObject<HTMLTextAreaElement>,
+      errorLinkRef as RefObject<HTMLElement>,
     );
 
     const aria = useContext(FormComponentContext);

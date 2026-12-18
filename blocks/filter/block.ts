@@ -1,5 +1,5 @@
 import { type BulmaColor, type BulmaSize, type IconReference, type Remapper } from '@appsemble/sdk';
-import { type JSX } from 'preact/jsx-runtime';
+import { type TargetedEvent } from 'preact';
 
 export interface EnumOption {
   /**
@@ -183,7 +183,7 @@ export interface FieldComponentProps<F extends Field, T = F['defaultValue']> {
 
   loading: boolean;
 
-  onChange: (event: JSX.TargetedEvent<HTMLElement & { name: string }>, value: T) => void;
+  onChange: (event: TargetedEvent<HTMLElement & { name: string }>, value: T) => void;
 
   value: T;
 }

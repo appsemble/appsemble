@@ -1,6 +1,6 @@
 import { useBlock } from '@appsemble/preact';
 import { Input, TextArea, useDebounce } from '@appsemble/preact-components';
-import { type JSX, type VNode } from 'preact';
+import { type TargetedEvent, type VNode } from 'preact';
 import { useCallback, useEffect, useRef, useState } from 'preact/hooks';
 
 import { type StringField } from '../../../block.js';
@@ -48,13 +48,10 @@ export function StringInput({ field, index, item, repeatedIndex }: StringFieldPr
     });
   }, [actions, debouncedValue, item, index, name, onEdit, repeatedIndex]);
 
-  const onChange = useCallback(
-    (event: JSX.TargetedEvent<HTMLInputElement | HTMLTextAreaElement>) => {
-      const { value: fieldValue } = event.currentTarget;
-      setValue(fieldValue);
-    },
-    [],
-  );
+  const onChange = useCallback((event: TargetedEvent<HTMLInputElement | HTMLTextAreaElement>) => {
+    const { value: fieldValue } = event.currentTarget;
+    setValue(fieldValue);
+  }, []);
 
   return multiline ? (
     <TextArea

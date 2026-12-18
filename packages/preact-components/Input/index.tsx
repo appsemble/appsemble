@@ -1,7 +1,7 @@
 import classNames from 'classnames';
-import { type ComponentProps, type JSX } from 'preact';
+import { type ComponentProps, type RefObject, type TargetedEvent } from 'preact';
 import { forwardRef } from 'preact/compat';
-import { type MutableRef, useCallback, useContext } from 'preact/hooks';
+import { useCallback, useContext } from 'preact/hooks';
 
 import { FormComponentContext } from '../FormComponent/index.js';
 import { useCombinedRefs } from '../useCombinedRefs.js';
@@ -21,6 +21,11 @@ export interface InputProps extends Omit<
   error?: boolean;
 
   /**
+   * The id of a datalist element with auto complete options.
+   */
+  list?: string;
+
+  /**
    * Indicate the select box is in a loading state.
    */
   loading?: boolean;
@@ -30,7 +35,7 @@ export interface InputProps extends Omit<
    *
    * If the input type is `number`, the value is a number, otherwise it is a string.
    */
-  onChange?: (event: JSX.TargetedEvent<HTMLInputElement>, value: number | string) => void;
+  onChange?: (event: TargetedEvent<HTMLInputElement>, value: number | string) => void;
 
   /**
    * A regular expression the input must match.
@@ -50,7 +55,7 @@ export interface InputProps extends Omit<
   /**
    * The ref to use for the error link
    */
-  readonly errorLinkRef?: MutableRef<HTMLElement>;
+  readonly errorLinkRef?: RefObject<HTMLElement>;
 }
 
 /**
@@ -76,7 +81,7 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(
     ref,
   ) => {
     const handleChange = useCallback(
-      (event: JSX.TargetedEvent<HTMLInputElement>) => {
+      (event: TargetedEvent<HTMLInputElement>) => {
         const { currentTarget } = event;
         onChange?.(event, type === 'number' ? currentTarget.valueAsNumber : currentTarget.value);
       },
@@ -84,14 +89,15 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(
     );
 
     const combinedRef = useCombinedRefs(
-      ref as MutableRef<HTMLDivElement>,
-      errorLinkRef as MutableRef<HTMLDivElement>,
+      ref as RefObject<HTMLDivElement>,
+      errorLinkRef as RefObject<HTMLDivElement>,
     );
 
     const aria = useContext(FormComponentContext);
 
     return (
       <>
+        {/* @ts-expect-error 2322 The input type varies, so no single input type variant fits */}
         <input
           {...aria}
           {...props}

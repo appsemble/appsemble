@@ -84,7 +84,7 @@ export function Page(): VNode {
   const [loadedPage, setLoadedPage] = useState<PageDefinition | null>();
 
   const [dialog, setDialog] = useState<ShowDialogParams | undefined>();
-  const stepRef = useRef<unknown>();
+  const stepRef = useRef<unknown>(null);
   const url = `/${lang}`;
 
   const permissionError = useCallback(
@@ -123,12 +123,12 @@ export function Page(): VNode {
     [],
   );
 
-  const appStorage = useRef<AppStorage>();
+  const appStorage = useRef<AppStorage>(null);
   if (!appStorage.current) {
     appStorage.current = new AppStorage();
   }
 
-  const ee = useRef<EventEmitter>();
+  const ee = useRef<EventEmitter>(null);
   if (!ee.current) {
     // eslint-disable-next-line unicorn/prefer-event-target
     ee.current = new EventEmitter();

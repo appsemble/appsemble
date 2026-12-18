@@ -106,7 +106,7 @@ export function AppRoutes(): VNode | null {
   const { getAppMessage, messagesReady } = useAppMessages();
   const { definition } = useAppDefinition();
   const { appMemberRoles, appMemberSelectedGroup, isLoggedIn, totpPending } = useAppMember();
-  const focusedPage = useRef<string>();
+  const focusedPage = useRef<string | undefined>(null);
   const { lang } = useParams<{ lang: string }>();
 
   // The language and page segments identify the page, so switching tabs or page parameters keeps

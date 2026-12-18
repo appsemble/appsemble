@@ -1,7 +1,13 @@
 import classNames from 'classnames';
-import { type ComponentProps, type JSX, toChildArray, type VNode } from 'preact';
+import {
+  type ComponentProps,
+  type RefObject,
+  type TargetedEvent,
+  toChildArray,
+  type VNode,
+} from 'preact';
 import { forwardRef } from 'preact/compat';
-import { type MutableRef, useCallback, useContext } from 'preact/hooks';
+import { useCallback, useContext } from 'preact/hooks';
 
 import { FormComponentContext } from '../FormComponent/index.js';
 import { Option, type OptionProps } from '../Option/index.js';
@@ -9,7 +15,7 @@ import { useCombinedRefs } from '../useCombinedRefs.js';
 
 export interface SelectProps extends Omit<
   ComponentProps<'select'>,
-  'loading' | 'onChange' | 'onInput'
+  'loading' | 'onChange' | 'onInput' | 'role'
 > {
   /**
    * A custom class name to add to the select box.
@@ -29,7 +35,7 @@ export interface SelectProps extends Omit<
   /**
    * This is fired when the input value has changed.
    */
-  onChange?: (event: JSX.TargetedEvent<HTMLSelectElement>, value?: any) => void;
+  onChange?: (event: TargetedEvent<HTMLSelectElement>, value?: any) => void;
 
   /**
    * The current value.
@@ -39,7 +45,7 @@ export interface SelectProps extends Omit<
   /**
    * The ref to use for the error link
    */
-  readonly errorLinkRef?: MutableRef<HTMLElement>;
+  readonly errorLinkRef?: RefObject<HTMLElement>;
 
   // TODO: comment me well
   /**
@@ -80,7 +86,7 @@ export const Select = forwardRef<HTMLSelectElement, SelectProps>(
     ) as VNode<OptionProps>[];
 
     const handleChange = useCallback(
-      (event: JSX.TargetedEvent<HTMLSelectElement>) => {
+      (event: TargetedEvent<HTMLSelectElement>) => {
         onChange?.(event, childArray[Number(event.currentTarget.value)].props.value);
       },
       [childArray, onChange],
@@ -101,8 +107,8 @@ export const Select = forwardRef<HTMLSelectElement, SelectProps>(
     }
 
     const combinedRef = useCombinedRefs(
-      ref as MutableRef<HTMLSelectElement>,
-      errorLinkRef as MutableRef<HTMLSelectElement>,
+      ref as RefObject<HTMLSelectElement>,
+      errorLinkRef as RefObject<HTMLSelectElement>,
     );
 
     const aria = useContext(FormComponentContext);

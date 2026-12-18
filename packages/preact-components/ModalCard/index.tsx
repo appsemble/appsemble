@@ -1,5 +1,10 @@
 import classNames from 'classnames';
-import { type ComponentChildren, type ComponentProps, type VNode } from 'preact';
+import {
+  type ComponentChildren,
+  type ComponentProps,
+  type ComponentType,
+  type VNode,
+} from 'preact';
 import { useCallback, useId, useRef } from 'preact/hooks';
 
 import styles from './index.module.css';
@@ -105,6 +110,9 @@ export function ModalCard<T extends ElementType = 'div'>({
     return null;
   }
 
+  // The component is either an intrinsic element or a component accepting the remaining props.
+  const Root = Component as ComponentType<any>;
+
   return (
     // eslint-disable-next-line jsx-a11y-x/no-noninteractive-element-interactions
     <dialog
@@ -119,8 +127,7 @@ export function ModalCard<T extends ElementType = 'div'>({
       tabIndex={-1}
     >
       <div className="modal-background" ref={backgroundRef} />
-      {/* @ts-expect-error This construct should work */}
-      <Component
+      <Root
         className={classNames('modal-card', cardClassName, { [styles.fullscreen]: fullscreen })}
         {...props}
       >
@@ -141,7 +148,7 @@ export function ModalCard<T extends ElementType = 'div'>({
         <div className={classNames('modal-card-foot', 'p-0', styles.footer)}>
           {footer || <div className={styles['footer-placeholder']} />}
         </div>
-      </Component>
+      </Root>
       <slot name={dialogProps.slot} />
     </dialog>
   );

@@ -1,5 +1,5 @@
 import classNames from 'classnames';
-import { type ComponentChildren, type JSX, type VNode } from 'preact';
+import { type ComponentChildren, type TargetedMouseEvent, type VNode } from 'preact';
 import { useCallback } from 'preact/hooks';
 
 import { useValuePicker } from '../index.js';
@@ -38,7 +38,7 @@ export function Tab({ children, className, href, value }: TabProps): VNode {
   const { onChange, value: currentValue } = useValuePicker();
 
   const handleClick = useCallback(
-    (event: JSX.TargetedMouseEvent<HTMLAnchorElement>) => {
+    (event: TargetedMouseEvent<HTMLAnchorElement>) => {
       event.preventDefault();
 
       onChange(event, value);

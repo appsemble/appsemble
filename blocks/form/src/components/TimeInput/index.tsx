@@ -24,7 +24,7 @@ export function TimeInput({
 }: TimeInputProps): VNode {
   const wrapper = useRef<HTMLDivElement>(null);
   const input = useRef<HTMLInputElement>(null);
-  const picker = useRef<flatpickr.Instance>();
+  const picker = useRef<flatpickr.Instance>(null);
   const change = useRef(onChange);
   change.current = onChange;
   const displayFormat = hourCycle === 'h23' ? 'H:i' : 'h:i K';
@@ -57,7 +57,7 @@ export function TimeInput({
     picker.current = instance;
     return () => {
       instance.destroy();
-      picker.current = undefined;
+      picker.current = null;
     };
   }, [disabled, displayFormat, hourCycle, name, readOnly]);
 

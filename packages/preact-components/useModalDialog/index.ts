@@ -53,7 +53,7 @@ interface UseModalDialogResult {
   /**
    * The ref to apply on the dialog element.
    */
-  ref: RefObject<HTMLDialogElement>;
+  ref: RefObject<HTMLDialogElement | null>;
 
   /**
    * The name of the slot to render inside the dialog element.

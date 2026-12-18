@@ -1,4 +1,4 @@
-import { type ComponentProps, type JSX, type VNode } from 'preact';
+import { type ComponentProps, type TargetedMouseEvent, type VNode } from 'preact';
 import { useCallback, useState } from 'preact/hooks';
 
 import { Button } from '../index.js';
@@ -7,7 +7,7 @@ interface AsyncButtonProps extends Omit<ComponentProps<typeof Button>, 'onClick'
   /**
    * The asynchronous action to perform when the button is clicked.
    */
-  readonly onClick: (event: JSX.TargetedMouseEvent<HTMLButtonElement>) => Promise<void>;
+  readonly onClick: (event: TargetedMouseEvent<HTMLButtonElement>) => Promise<void>;
 }
 
 /**
@@ -18,7 +18,7 @@ export function AsyncButton({ disabled, onClick, ...props }: AsyncButtonProps): 
   const [isBusy, setIsBusy] = useState(false);
 
   const handleClick = useCallback(
-    async (event: JSX.TargetedMouseEvent<HTMLButtonElement>) => {
+    async (event: TargetedMouseEvent<HTMLButtonElement>) => {
       setIsBusy(true);
       try {
         await onClick(event);

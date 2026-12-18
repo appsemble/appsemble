@@ -1,5 +1,5 @@
 import classNames from 'classnames';
-import { type ComponentProps, type JSX, type VNode } from 'preact';
+import { type ComponentProps, type TargetedEvent, type VNode } from 'preact';
 import { useCallback } from 'preact/hooks';
 
 import { Button, useValuePicker } from '../index.js';
@@ -23,7 +23,7 @@ export function ButtonOption({
   const values = currentValue as unknown[];
 
   const onClick = useCallback(
-    (event: JSX.TargetedEvent<HTMLButtonElement>) => {
+    (event: TargetedEvent<HTMLButtonElement>) => {
       if (multiple) {
         const index = values.indexOf(value);
         if (index === -1) {

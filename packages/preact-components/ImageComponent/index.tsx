@@ -1,7 +1,7 @@
 import { AppAssetDownloadButton } from '../AppAssetDownloadButton/index.js';
 import { Modal, useToggle } from '../index.js';
-import { Fragment, type VNode } from 'preact';
-import { type MutableRef, useCallback, useEffect, useRef, useState } from 'preact/hooks';
+import { Fragment, type RefObject, type VNode } from 'preact';
+import { useCallback, useEffect, useRef, useState } from 'preact/hooks';
 
 import styles from './index.module.css';
 
@@ -107,7 +107,7 @@ export function ImageComponent({
 
   const [isVisible, setIsVisible] = useState(false);
 
-  const imgRef = useRef<HTMLImageElement>();
+  const imgRef = useRef<HTMLImageElement>(null);
 
   let width = size === 'auto' ? null : size;
   let height = size === 'auto' ? null : size;
@@ -167,7 +167,7 @@ export function ImageComponent({
       <img
         alt={alt || (openPreview ? enlargeLabel : '')}
         className={`${styles.img} ${rounded && 'is-rounded'}`}
-        ref={imgRef as MutableRef<HTMLImageElement>}
+        ref={imgRef as RefObject<HTMLImageElement>}
         src={
           isVisible
             ? isAppAsset

@@ -1,8 +1,7 @@
 import { useBlock } from '@appsemble/preact';
 import { InputField, SliderField } from '@appsemble/preact-components';
 import classNames from 'classnames';
-import { type VNode } from 'preact';
-import { type MutableRef } from 'preact/hooks';
+import { type RefObject, type VNode } from 'preact';
 
 import { type InputProps, type NumberField } from '../../../block.js';
 import { getValueByNameSequence } from '../../utils/getNested.js';
@@ -66,7 +65,7 @@ export function NumberInput({
       <SliderField
         {...commonProps}
         bottomLabels={bottomLabels?.map((bottomLabel) => utils.remap(bottomLabel, value) as string)}
-        errorLinkRef={errorLinkRef as MutableRef<HTMLElement>}
+        errorLinkRef={errorLinkRef as RefObject<HTMLElement>}
         onChange={onChange}
         topLabels={topLabels?.map((topLabel) => utils.remap(topLabel, value) as string)}
       />
@@ -84,7 +83,7 @@ export function NumberInput({
       }
       type="number"
       {...commonProps}
-      errorLinkRef={errorLinkRef as MutableRef<HTMLElement>}
+      errorLinkRef={errorLinkRef as RefObject<HTMLElement>}
       icon={icon}
     />
   );

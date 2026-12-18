@@ -1,6 +1,6 @@
 import { ButtonChildren, type ButtonChildrenProps } from '@appsemble/preact-components';
 import classNames from 'classnames';
-import { type ComponentProps, type JSX, type VNode } from 'preact';
+import { type ComponentProps, type MouseEventHandler, type VNode } from 'preact';
 
 import styles from './index.module.css';
 import { NavLink } from '../NavLink/index.js';
@@ -10,7 +10,7 @@ type NavbarItemProps = ButtonChildrenProps &
     /**
      * The click event handler.
      */
-    readonly onClick?: JSX.MouseEventHandler<HTMLButtonElement>;
+    readonly onClick?: MouseEventHandler<HTMLButtonElement>;
 
     readonly dataTestId?: string;
   };

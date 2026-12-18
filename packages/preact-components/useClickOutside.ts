@@ -11,9 +11,9 @@ import { useEventListener } from './index.js';
  * @param exceptionRef A ref which is exempt from triggering the handler.
  */
 export function useClickOutside(
-  ref: RefObject<Element>,
+  ref: RefObject<Element | null>,
   handler: (event: Event) => void,
-  exceptionRef?: RefObject<Element>,
+  exceptionRef?: RefObject<Element | null>,
 ): void {
   const listener = useCallback(
     (event: Event): void => {

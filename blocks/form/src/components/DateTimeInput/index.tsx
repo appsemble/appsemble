@@ -1,7 +1,7 @@
 import { useBlock } from '@appsemble/preact';
 import { DateTimeField as DateTimeComponent } from '@appsemble/preact-components';
 import classNames from 'classnames';
-import { type JSX, type VNode } from 'preact';
+import { type TargetedEvent, type VNode } from 'preact';
 import { useCallback, useMemo } from 'preact/hooks';
 
 import { type DateTimeField, type InputProps } from '../../../block.js';
@@ -42,7 +42,7 @@ export function DateTimeInput({
   const confirmLabel = utils.formatMessage('confirmLabel');
 
   const handleOnChange = useCallback(
-    (event: JSX.TargetedEvent<HTMLInputElement, Event>, v: string): void => onChange(event, v),
+    (event: TargetedEvent<HTMLInputElement, Event>, v: string): void => onChange(event, v),
     [onChange],
   );
 

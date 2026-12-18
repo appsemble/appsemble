@@ -1,13 +1,7 @@
 import { useBlock } from '@appsemble/preact';
 import classNames from 'classnames';
-import { type ComponentChildren, type VNode } from 'preact';
-import {
-  type Dispatch,
-  type MutableRef,
-  type StateUpdater,
-  useCallback,
-  useMemo,
-} from 'preact/hooks';
+import { type ComponentChildren, type RefObject, type VNode } from 'preact';
+import { type Dispatch, type StateUpdater, useCallback, useMemo } from 'preact/hooks';
 
 import styles from './index.module.css';
 import {
@@ -73,7 +67,7 @@ interface FieldGroupProps {
    */
   readonly setFieldErrorLink?: (
     fieldName: string,
-    params: { ref: MutableRef<HTMLElement>; error: string; label: string },
+    params: { ref: RefObject<HTMLElement>; error: string; label: string },
   ) => void;
 
   readonly addThumbnail: (thumbnail: File) => void;

@@ -1,5 +1,10 @@
 import classNames from 'classnames';
-import { type ComponentChildren, type ComponentProps, type VNode } from 'preact';
+import {
+  type ComponentChildren,
+  type ComponentProps,
+  type ComponentType,
+  type VNode,
+} from 'preact';
 import { useCallback, useRef } from 'preact/hooks';
 
 import styles from './index.module.css';
@@ -92,6 +97,9 @@ export function Modal<T extends ElementType = 'div'>({
     return null;
   }
 
+  // The component is either an intrinsic element or a component accepting the remaining props.
+  const Root = Component as ComponentType<any>;
+
   return (
     // eslint-disable-next-line jsx-a11y-x/no-noninteractive-element-interactions
     <dialog
@@ -105,10 +113,9 @@ export function Modal<T extends ElementType = 'div'>({
       tabIndex={-1}
     >
       <div className="modal-background" ref={backgroundRef} />
-      {/* @ts-expect-error This construct should work */}
-      <Component className={classNames('modal-content', className)} {...props}>
+      <Root className={classNames('modal-content', className)} {...props}>
         {children}
-      </Component>
+      </Root>
       {closable ? (
         <button
           aria-label={closeButtonLabel}

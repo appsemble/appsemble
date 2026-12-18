@@ -1,5 +1,12 @@
-import { type ComponentChildren, createContext, type JSX, type Ref, type VNode } from 'preact';
-import { type MutableRef, useContext, useMemo } from 'preact/hooks';
+import {
+  type ComponentChildren,
+  createContext,
+  type Ref,
+  type RefObject,
+  type TargetedEvent,
+  type VNode,
+} from 'preact';
+import { useContext, useMemo } from 'preact/hooks';
 
 interface ValuePickerContext<T> {
   /**
@@ -10,7 +17,7 @@ interface ValuePickerContext<T> {
   /**
    * The change handler for if a value changes.
    */
-  readonly onChange: (event: JSX.TargetedEvent<HTMLElement>, value: T) => void;
+  readonly onChange: (event: TargetedEvent<HTMLElement>, value: T) => void;
 
   /**
    * The current value.
@@ -26,7 +33,7 @@ export interface ValuePickerProviderProps<T> extends ValuePickerContext<T> {
   /**
    * The ref to the element used for scrolling to the field error
    */
-  readonly errorLinkRef?: MutableRef<HTMLElement>;
+  readonly errorLinkRef?: RefObject<HTMLElement>;
 }
 
 /**
