@@ -75,9 +75,9 @@ export function checkTokenRequestParameters(
  * @returns If the client is allowed to perform the operation based on the scopes.
  */
 export function hasScope(grantedScopes: string, requiredScopes: string): boolean {
-  const granted = grantedScopes.split(' ');
+  const granted = new Set(grantedScopes.split(' '));
   const required = requiredScopes.split(' ');
-  return required.every((scope) => granted.includes(scope));
+  return required.every((scope) => granted.has(scope));
 }
 
 /**
