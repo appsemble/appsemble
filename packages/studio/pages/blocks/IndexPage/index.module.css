@@ -2,8 +2,8 @@
   align-items: center;
   display: grid;
   flex-flow: row wrap;
+  gap: 1rem;
   grid-auto-rows: 1fr;
-  grid-gap: 1rem;
   grid-template-columns: repeat(auto-fill, minmax(360px, 1fr));
   justify-content: space-around;
   margin: 0 auto;

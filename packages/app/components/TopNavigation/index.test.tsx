@@ -130,7 +130,10 @@ describe('TopNavigation', () => {
 
   it('should render page badge counts', () => {
     renderNav();
-    expect(screen.getByRole('link', { name: 'Alerts 7' }).getAttribute('href')).toBe('/en/alerts');
+    // Bulma, which isn't loaded in tests, separates the badge from the page name.
+    expect(screen.getByRole('link', { name: /^Alerts ?7$/ }).getAttribute('href')).toBe(
+      '/en/alerts',
+    );
   });
 
   it('should render debug as a top navigation link', () => {

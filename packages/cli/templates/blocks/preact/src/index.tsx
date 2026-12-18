@@ -12,7 +12,7 @@ import { useEffect, useState } from 'preact/hooks';
 bootstrap(({ events, parameters: { fields }, ready }) => {
   // The @appsemble/preact bootstrap function renders a component. This means preact hooks such as
   // useState and useEffect can be used.
-  const [data, setData] = useState<any[]>();
+  const [data, setData] = useState<Record<string, string | undefined>[]>();
   const [error, setError] = useState(false);
 
   // The block needs to call ready() once when it’s ready. Appsemble waits for all blocks to be
@@ -26,7 +26,7 @@ bootstrap(({ events, parameters: { fields }, ready }) => {
   // in another block, or to render the same data in different blocks. Typically user data is loaded
   // using the data-loader block.
   useEffect(() => {
-    const onData = (newData: unknown[], newError: unknown): void => {
+    const onData = (newData: Record<string, string | undefined>[], newError: unknown): void => {
       if (newError) {
         setError(true);
         // @ts-expect-error this is valid.
@@ -87,7 +87,7 @@ bootstrap(({ events, parameters: { fields }, ready }) => {
           // Because any data may be emitted, it’s often hard to determine the correct key to use.
           // Often an id property is known, at least this handles the use case of Appsemble
           // resources.
-          <tr key={item.id || dataIndex}>
+          <tr key={item.id ?? dataIndex}>
             {fields.map((field) => (
               <td key={field}>{item[field]}</td>
             ))}

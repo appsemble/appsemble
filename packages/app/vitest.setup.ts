@@ -1,15 +1,6 @@
 import { noop } from '@appsemble/utils';
 // eslint-disable-next-line import-x/no-extraneous-dependencies
 import 'fake-indexeddb/auto';
-// eslint-disable-next-line import-x/no-extraneous-dependencies
-import jsdom from 'jsdom';
-
-// There is no support for application/xml in happy-dom's DOMParser yet
-// https://github.com/capricorn86/happy-dom/issues/282#issuecomment-1169355360
-const {
-  window: { DOMParser },
-} = new jsdom.JSDOM();
-window.DOMParser = DOMParser;
 
 URL.createObjectURL = () => '';
 URL.revokeObjectURL = noop;
@@ -43,8 +34,8 @@ window.settings = {
   uploadChunkSize: 8 * 1024 * 1024,
 };
 
-// Jsdom implements no media queries. Evaluate `min-width` queries against `window.innerWidth`, so
-// tests pick a viewport by mocking it.
+// Jsdom evaluates media queries against a fixed viewport. Evaluate `min-width` queries against
+// `window.innerWidth`, so tests pick a viewport by mocking it.
 window.matchMedia = (query) => {
   const minWidth = /\(min-width: (\d+)px\)/.exec(query);
   return {

@@ -49,7 +49,8 @@ if (typeof document !== 'undefined') {
 
   // Jsdom has no top layer, so it doesn't implement popovers. A popover requires the popover
   // attribute, and a dialog can't be shown as a modal dialog while it is shown as a popover. Showing
-  // an element adds it on top of the top layer.
+  // an element adds it on top of the top layer. The default stylesheet hides a popover that doesn't
+  // match `:popover-open`, which never matches in jsdom, so an inline style displays a shown popover.
   const shownPopovers = new WeakSet<HTMLElement>();
 
   HTMLElement.prototype.showPopover = function showPopover() {
@@ -60,11 +61,13 @@ if (typeof document !== 'undefined') {
       return;
     }
     shownPopovers.add(this);
+    this.style.display = 'block';
     topLayer.push(this);
   };
 
   HTMLElement.prototype.hidePopover = function hidePopover() {
     shownPopovers.delete(this);
+    this.style.removeProperty('display');
     removeFromTopLayer(this);
   };
 

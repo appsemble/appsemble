@@ -218,7 +218,6 @@
       }
     }
 
-    /* stylelint-disable-next-line selector-max-class */
     &.withLeftPanel.withRightPanel {
       @media (width < 1024px) {
         width: calc(100vw - 3.7rem - 14.5rem - 18.2rem);
@@ -253,11 +252,11 @@
 }
 
 a.closeTag:hover {
-  background-color: rgba(255 0 0 / 63%) !important;
+  background-color: rgb(255 0 0 / 63%) !important;
   color: rgb(0 0 0);
 }
 
 div.tagDiv {
   border-radius: 0;
-  box-shadow: 0 12px 20px -12px rgba(0 0 0 / 30%);
+  box-shadow: 0 12px 20px -12px rgb(0 0 0 / 30%);
 }

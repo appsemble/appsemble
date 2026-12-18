@@ -1,12 +1,10 @@
 import { defineConfig } from 'eslint/config';
-import n from 'eslint-plugin-n';
 import compat from 'eslint-plugin-compat';
 
 export default defineConfig([
   {
     plugins: {
       compat,
-      n,
     },
     rules: {
       /**

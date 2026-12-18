@@ -43,8 +43,8 @@ it('should leave no timers behind if it unmounts right after confirming', async 
   await confirmed.promise;
 
   unmount();
-  // Let the jsdom dialog polyfill dispatch its close events.
-  vi.advanceTimersByTime(0);
+  // Let the jsdom dialog polyfill dispatch its close events, and jsdom update its rendering.
+  vi.advanceTimersToNextFrame();
 
   expect(vi.getTimerCount()).toBe(0);
 });

@@ -3,7 +3,6 @@ extends:
   - stylelint-config-css-modules
   - stylelint-prettier/recommended
 plugins:
-  - stylelint-color-format
   - stylelint-no-unsupported-browser-features
   - stylelint-order
 reportNeedlessDisables: true
@@ -22,7 +21,7 @@ rules:
 
   # Enforce the use of HSL colors.
   color-named: never
-  color-format/format: { format: hsl }
+  color-no-hex: true
 
   # Disallow vendor prefixes.
   at-rule-no-vendor-prefix: true
@@ -43,12 +42,16 @@ rules:
   shorthand-property-no-redundant-values: true
 
   # Limit the maximum selector specificity.
-  selector-max-attribute: [0, { ignoreAttributes: [disabled, name, rows, type] }]
+  selector-max-attribute: [0, { ignoreAttributes: [data-grid-area, disabled, name, rows, type] }]
   selector-max-class: 3
   selector-max-compound-selectors: 3
   selector-max-id: 0
   selector-max-type: 1
   selector-max-universal: 1
+
+  # The names declared by `@value` in CSS modules are not known CSS values.
+  declaration-property-value-no-unknown:
+    [true, { ignoreProperties: { /.+/: [menu-width, navbar-height] } }]
 
   # Enforce consistent sorting.
   order/order: [declarations, at-rules, rules]

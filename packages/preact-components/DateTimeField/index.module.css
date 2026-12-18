@@ -1,4 +1,4 @@
-/* stylelint-disable selector-max-attribute, color-format/format, color-hex-length */
+/* stylelint-disable selector-max-attribute, color-no-hex, color-hex-length */
 .dateDecorations .flatpickr-day {
   position: relative;
 }

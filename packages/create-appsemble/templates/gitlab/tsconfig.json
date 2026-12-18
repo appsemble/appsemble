@@ -3,6 +3,7 @@
     "forceConsistentCasingInFileNames": true,
     "lib": ["dom", "dom.iterable", "esnext"],
     "module": "esnext",
+    "moduleDetection": "force",
     "moduleResolution": "node",
     "noEmit": true,
     "skipLibCheck": true,
