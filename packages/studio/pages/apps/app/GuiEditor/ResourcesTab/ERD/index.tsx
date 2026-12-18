@@ -17,7 +17,7 @@ import {
   useNodesState,
 } from '@xyflow/react';
 import '@xyflow/react/style.css';
-import ELK, { type ElkNode } from 'elkjs';
+import ELK, { type ElkNode } from 'elkjs/lib/elk.bundled.js';
 import { type OpenAPIV3 } from 'openapi-types';
 import { type ReactNode, useEffect, useMemo } from 'react';
 
