@@ -390,6 +390,14 @@ export default defineConfig([
     },
   },
   {
+    files: ['packages/service-worker/**/*.test.ts'],
+
+    rules: {
+      // The Response class of service-worker-mock has no static json method.
+      'unicorn/prefer-response-static-json': 'off',
+    },
+  },
+  {
     files: ['packages/studio/**', 'packages/studio/**/*.{js,mjs,cjs,jsx,mjsx,ts,tsx,mtsx}'],
 
     extends: [react, web],
