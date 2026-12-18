@@ -90,6 +90,16 @@ export default defineConfig([
       'n/no-extraneous-import': 'off',
 
       '@typescript-eslint/no-invalid-void-type': 'error',
+
+      // A wrap indent on @example would flatten the nesting of the example code, such as YAML.
+      'jsdoc/check-line-alignment': [
+        'error',
+        'never',
+        {
+          wrapIndent: '  ',
+          tags: ['callback', 'param', 'property', 'returns', 'template', 'throws', 'todo', 'typedef'],
+        },
+      ],
     },
   },
 
