@@ -2,7 +2,7 @@ import { Button, Icon, useMessages, useMeta } from '@appsemble/react-components'
 import axios from 'axios';
 import { type ComponentType, type ReactNode, useCallback, useMemo, useState } from 'react';
 import { FormattedMessage, useIntl } from 'react-intl';
-import { useLocation, useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router';
 
 import { messages } from './messages.js';
 import { useUser } from '../../../components/UserProvider/index.js';

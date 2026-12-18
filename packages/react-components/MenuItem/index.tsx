@@ -1,7 +1,7 @@
 import { type IconReference } from '@appsemble/lang-sdk';
 import classNames from 'classnames';
 import { type MouseEvent, type ReactNode, useCallback, useContext } from 'react';
-import { Link } from 'react-router-dom';
+import { Link } from 'react-router';
 
 import styles from './index.module.css';
 import { CollapsedContext, Icon, NavLink } from '../index.js';

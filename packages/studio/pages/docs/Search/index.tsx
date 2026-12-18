@@ -1,7 +1,7 @@
 import { Title, useMeta } from '@appsemble/react-components';
 import { type ReactNode, useDeferredValue, useMemo } from 'react';
 import { FormattedMessage } from 'react-intl';
-import { Link, useLocation } from 'react-router-dom';
+import { Link, useLocation } from 'react-router';
 
 import styles from './index.module.css';
 import { messages } from './messages.js';

@@ -21,7 +21,7 @@ import {
   useState,
 } from 'react';
 import { FormattedMessage, useIntl } from 'react-intl';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate } from 'react-router';
 
 import { messages } from './messages.js';
 import { CollectionFields } from '../../CollectionFields/index.js';

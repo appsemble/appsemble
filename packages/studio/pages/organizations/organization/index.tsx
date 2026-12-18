@@ -13,7 +13,7 @@ import {
 } from '@appsemble/utils';
 import { type ReactNode } from 'react';
 import { FormattedMessage } from 'react-intl';
-import { Navigate, Route, useParams } from 'react-router-dom';
+import { Navigate, Route, useParams } from 'react-router';
 
 import { FailureBox } from './activateOrganizationSubscriptionPage/failureBox.js';
 import { ActivateOrganizationSubscriptionPage } from './activateOrganizationSubscriptionPage/index.js';

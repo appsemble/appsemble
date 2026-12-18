@@ -3,7 +3,7 @@ import { Title, useMeta } from '@appsemble/react-components';
 import { type Schema as JSONSchema } from 'jsonschema';
 import { type OpenAPIV3 } from 'openapi-types';
 import { Fragment, type ReactNode } from 'react';
-import { Link } from 'react-router-dom';
+import { Link } from 'react-router';
 
 import { messages } from './messages.js';
 import { type RenderRefProps, Schema } from '../../../../components/Schema/index.js';

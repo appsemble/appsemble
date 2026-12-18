@@ -6,7 +6,7 @@ import {
 } from '@appsemble/react-components';
 import { type ReactNode } from 'react';
 import { FormattedMessage } from 'react-intl';
-import { Link } from 'react-router-dom';
+import { Link } from 'react-router';
 
 import { useApp } from '../../index.js';
 import { messages } from '../messages.js';

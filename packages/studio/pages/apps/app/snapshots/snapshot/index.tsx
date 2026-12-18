@@ -10,7 +10,7 @@ import { type Snapshot } from '@appsemble/types';
 import axios from 'axios';
 import { lazy, type ReactNode, Suspense, useCallback } from 'react';
 import { FormattedMessage, useIntl } from 'react-intl';
-import { useParams } from 'react-router-dom';
+import { useParams } from 'react-router';
 import { parse } from 'yaml';
 
 import { messages } from './messages.js';

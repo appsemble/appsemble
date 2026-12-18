@@ -19,7 +19,7 @@ import { type AppAccount, type AppMemberInfo } from '@appsemble/types';
 import axios from 'axios';
 import { Fragment, type ReactNode, useCallback } from 'react';
 import { FormattedMessage, useIntl } from 'react-intl';
-import { Link, useNavigate, useParams } from 'react-router-dom';
+import { Link, useNavigate, useParams } from 'react-router';
 
 import { messages } from './messages.js';
 import { PicturePreview } from './PicturePreview/index.js';

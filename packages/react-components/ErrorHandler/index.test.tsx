@@ -1,6 +1,6 @@
 import { render } from '@testing-library/react';
 import { type ReactNode } from 'react';
-import { BrowserRouter } from 'react-router-dom';
+import { BrowserRouter } from 'react-router';
 import { expect, it, vi } from 'vitest';
 
 import { ErrorHandler } from './index.js';

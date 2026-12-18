@@ -7,7 +7,7 @@ import {
 } from '@appsemble/react-components';
 import axios from 'axios';
 import { type ReactNode, useCallback } from 'react';
-import { Navigate, useNavigate } from 'react-router-dom';
+import { Navigate, useNavigate } from 'react-router';
 
 import { messages } from './messages.js';
 import { isLocalRedirect } from '../../utils/isLocalRedirect.js';

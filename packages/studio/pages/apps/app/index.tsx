@@ -25,7 +25,7 @@ import {
   useState,
 } from 'react';
 import { FormattedMessage, useIntl } from 'react-intl';
-import { Navigate, Route, useParams } from 'react-router-dom';
+import { Navigate, Route, useParams } from 'react-router';
 
 import { AppWarnings } from './AppWarnings/index.js';
 import { AssetsPage } from './assets/index.js';

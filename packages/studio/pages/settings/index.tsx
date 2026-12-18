@@ -7,7 +7,7 @@ import {
 } from '@appsemble/react-components';
 import { type ReactNode } from 'react';
 import { FormattedMessage } from 'react-intl';
-import { Navigate, Route } from 'react-router-dom';
+import { Navigate, Route } from 'react-router';
 
 import { AppsRoutes } from './apps/index.js';
 import { ClientCredentialsPage } from './client-credentials/index.js';

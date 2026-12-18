@@ -1,5 +1,5 @@
 import { type ReactNode, useEffect } from 'react';
-import { type Blocker, useBlocker } from 'react-router-dom';
+import { type Blocker, useBlocker } from 'react-router';
 
 function usePrompt(message: string, blocker: Blocker): void {
   useEffect(() => {

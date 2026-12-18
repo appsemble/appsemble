@@ -9,7 +9,7 @@ import { type AppCollection } from '@appsemble/types';
 import axios from 'axios';
 import { type ReactNode, useCallback, useState } from 'react';
 import { FormattedMessage } from 'react-intl';
-import { useParams } from 'react-router-dom';
+import { useParams } from 'react-router';
 
 import { messages } from './messages.js';
 import { CollectionFields } from '../../CollectionFields/index.js';

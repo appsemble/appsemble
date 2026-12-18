@@ -43,7 +43,6 @@
     "@types/css-modules": "^1.0.0",
     "@types/react": "^18.0.0",
     "@types/react-dom": "^18.0.0",
-    "@types/react-router-dom": "^5.0.0",
     "@types/react-transition-group": "^4.0.0",
     "@types/webpack-env": "^1.0.0",
     "@zxcvbn-ts/core": "^4.3.0",
@@ -54,7 +53,7 @@
     "react": "^18.0.0",
     "react-dom": "^18.0.0",
     "react-intl": "^12.0.0",
-    "react-router-dom": "^6.0.0",
+    "react-router": "^7.0.0",
     "react-transition-group": "^4.0.0"
   },
   "devDependencies": {

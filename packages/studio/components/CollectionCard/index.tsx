@@ -2,7 +2,7 @@ import { Button, Icon, Subtitle, Title } from '@appsemble/react-components';
 import { type AppCollection } from '@appsemble/types';
 import { type MouseEvent, type ReactNode, useCallback } from 'react';
 import { useIntl } from 'react-intl';
-import { Link } from 'react-router-dom';
+import { Link } from 'react-router';
 
 import styles from './index.module.css';
 import { messages } from './messages.js';

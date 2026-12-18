@@ -1,6 +1,6 @@
 import { MetaSwitch } from '@appsemble/react-components';
 import { type ReactNode, useCallback, useMemo, useState } from 'react';
-import { Route } from 'react-router-dom';
+import { Route } from 'react-router';
 
 import { getTrainings } from './getTrainings.js';
 import { messages } from './messages.js';

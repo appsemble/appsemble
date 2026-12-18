@@ -1,7 +1,7 @@
 import { PredefinedOrganizationRole } from '@appsemble/types';
 import { render, screen } from '@testing-library/react';
 import { IntlProvider } from 'react-intl';
-import { MemoryRouter, Route, Routes } from 'react-router-dom';
+import { MemoryRouter, Route, Routes } from 'react-router';
 import { expect, it, vi } from 'vitest';
 
 import { AddMembersModal } from './index.js';

@@ -8,7 +8,7 @@ import {
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import axios, { AxiosError } from 'axios';
 import { IntlProvider } from 'react-intl';
-import { MemoryRouter, Route, Routes } from 'react-router-dom';
+import { MemoryRouter, Route, Routes } from 'react-router';
 import { afterEach, beforeEach, expect, it } from 'vitest';
 
 import { SingleSignOnPage } from './index.js';

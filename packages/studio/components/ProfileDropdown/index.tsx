@@ -7,7 +7,7 @@ import {
 } from '@appsemble/react-components';
 import { type ReactNode } from 'react';
 import { FormattedMessage, useIntl } from 'react-intl';
-import { useLocation } from 'react-router-dom';
+import { useLocation } from 'react-router';
 
 import styles from './index.module.css';
 import { messages } from './messages.js';

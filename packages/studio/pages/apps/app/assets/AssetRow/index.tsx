@@ -2,7 +2,7 @@ import { Button, Checkbox, ModalCard, useToggle } from '@appsemble/react-compone
 import { type Asset } from '@appsemble/types';
 import { type ChangeEvent, type ReactNode } from 'react';
 import { FormattedMessage, useIntl } from 'react-intl';
-import { Link } from 'react-router-dom';
+import { Link } from 'react-router';
 
 import { messages } from './messages.js';
 import { downloadAsset } from '../downloadAsset.js';

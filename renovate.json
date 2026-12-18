@@ -114,6 +114,11 @@
       "allowedVersions": "<7.5.22"
     },
     {
+      "description": "react-router 8 requires React 19.2.7 or later (https://github.com/remix-run/react-router/pull/15062), and the studio runs React 18; cap react-router below v8 until the studio runs React 19",
+      "matchPackageNames": ["react-router"],
+      "allowedVersions": "<8.0.0"
+    },
+    {
       "description": "monaco-worker-manager, used by the studio editor and by monaco-yaml, has no released version supporting monaco-editor v0.53+ (editor.createWebWorker became internal, and v0.56 no longer resolves its monaco-editor/esm/vs/... imports); cap monaco-editor below v0.53 until https://github.com/remcohaszing/monaco-worker-manager/issues/3 ships a compatible release",
       "matchPackageNames": ["monaco-editor"],
       "allowedVersions": "<0.53.0"

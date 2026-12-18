@@ -2,7 +2,7 @@ import { act, render, screen } from '@testing-library/react';
 import axios, { AxiosError, type AxiosAdapter } from 'axios';
 import { type ReactNode } from 'react';
 import { IntlProvider } from 'react-intl';
-import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
+import { MemoryRouter, Route, Routes, useLocation } from 'react-router';
 import { afterEach, beforeEach, expect, it } from 'vitest';
 
 import { OrganizationSsoCallback } from './index.js';

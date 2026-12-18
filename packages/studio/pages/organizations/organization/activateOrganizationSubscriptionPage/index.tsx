@@ -7,7 +7,7 @@ import {
 import axios from 'axios';
 import { type ReactNode, useCallback, useState } from 'react';
 import { FormattedMessage, useIntl } from 'react-intl';
-import { useParams } from 'react-router-dom';
+import { useParams } from 'react-router';
 
 import { BillingInformationBox } from './billingInformationBox.js';
 import { messages } from './messages.js';

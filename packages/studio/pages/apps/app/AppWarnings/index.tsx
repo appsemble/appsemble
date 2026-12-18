@@ -2,7 +2,7 @@ import { Message, useData } from '@appsemble/react-components';
 import { type AppWarning } from '@appsemble/types';
 import { type ReactNode } from 'react';
 import { FormattedMessage } from 'react-intl';
-import { Link, useParams } from 'react-router-dom';
+import { Link, useParams } from 'react-router';
 
 import { messages } from './messages.js';
 import { useApp } from '../index.js';

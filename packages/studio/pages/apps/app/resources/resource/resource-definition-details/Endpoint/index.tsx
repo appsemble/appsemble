@@ -2,7 +2,7 @@ import { generateDataFromSchema, getAppRolesByPermissions } from '@appsemble/lan
 import { Title } from '@appsemble/react-components';
 import { type ReactNode } from 'react';
 import { FormattedMessage } from 'react-intl';
-import { useParams } from 'react-router-dom';
+import { useParams } from 'react-router';
 
 import { messages } from './messages.js';
 import { useApp } from '../../../../index.js';

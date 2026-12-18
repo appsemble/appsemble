@@ -27,7 +27,7 @@ import { getLanguageDisplayName } from '@appsemble/utils';
 import axios from 'axios';
 import { type ReactNode, useMemo } from 'react';
 import { FormattedMessage, type MessageDescriptor, useIntl } from 'react-intl';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router';
 
 import { IconTool } from './IconTool/index.js';
 import { InheritedSentry } from './InheritedSentry/index.js';

@@ -3,7 +3,7 @@ import { type App } from '@appsemble/types';
 import { defaultLocale } from '@appsemble/utils';
 import { type ReactNode } from 'react';
 import { FormattedMessage } from 'react-intl';
-import { Link, useParams } from 'react-router-dom';
+import { Link, useParams } from 'react-router';
 
 import styles from './index.module.css';
 import { messages } from './messages.js';

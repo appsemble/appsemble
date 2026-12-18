@@ -1,7 +1,7 @@
 import { render, screen } from '@testing-library/react';
 import axios, { AxiosError, type InternalAxiosRequestConfig } from 'axios';
 import { IntlProvider } from 'react-intl';
-import { MemoryRouter } from 'react-router-dom';
+import { MemoryRouter } from 'react-router';
 import { afterEach, expect, it } from 'vitest';
 
 import { IndexPage } from './index.js';

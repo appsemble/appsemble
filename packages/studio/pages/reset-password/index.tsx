@@ -1,7 +1,7 @@
 import { Content, ResetPassword, useMeta, useQuery } from '@appsemble/react-components';
 import axios from 'axios';
 import { type ReactNode, useCallback } from 'react';
-import { useLocation, useResolvedPath } from 'react-router-dom';
+import { useLocation, useResolvedPath } from 'react-router';
 
 import { messages } from './messages.js';
 

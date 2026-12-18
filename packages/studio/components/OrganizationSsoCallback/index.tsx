@@ -4,7 +4,7 @@ import { clearOAuth2State, timezone } from '@appsemble/web-utils';
 import axios from 'axios';
 import { type ReactNode, useEffect, useState } from 'react';
 import { FormattedMessage } from 'react-intl';
-import { Link, useNavigate, useParams } from 'react-router-dom';
+import { Link, useNavigate, useParams } from 'react-router';
 
 import { messages } from './messages.js';
 import { type ExtendedOAuth2State } from '../../types.js';

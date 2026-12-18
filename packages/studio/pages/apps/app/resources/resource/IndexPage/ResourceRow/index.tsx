@@ -18,7 +18,7 @@ import classNames from 'classnames';
 import { type OpenAPIV3 } from 'openapi-types';
 import { type ChangeEvent, type ReactNode, useCallback, useState } from 'react';
 import { FormattedDate, FormattedMessage, useIntl } from 'react-intl';
-import { Link, useParams } from 'react-router-dom';
+import { Link, useParams } from 'react-router';
 
 import styles from './index.module.css';
 import { messages } from './messages.js';

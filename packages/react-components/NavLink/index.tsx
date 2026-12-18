@@ -1,6 +1,6 @@
 import classNames from 'classnames';
 import { type ComponentPropsWithoutRef, type ReactNode } from 'react';
-import { NavLink as NavigationLink } from 'react-router-dom';
+import { NavLink as NavigationLink } from 'react-router';
 
 interface NavLinkProps extends ComponentPropsWithoutRef<typeof NavigationLink> {
   /**

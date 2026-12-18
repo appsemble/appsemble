@@ -3,7 +3,7 @@ import { Checkbox, Title, useMeta, useToggle } from '@appsemble/react-components
 import { type Schema as JSONSchema } from 'jsonschema';
 import { Fragment, type ReactNode } from 'react';
 import { FormattedMessage } from 'react-intl';
-import { Link } from 'react-router-dom';
+import { Link } from 'react-router';
 import { stringify } from 'yaml';
 
 import { messages } from './messages.js';

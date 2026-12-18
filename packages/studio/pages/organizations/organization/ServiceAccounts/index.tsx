@@ -26,7 +26,7 @@ import { checkOrganizationRoleOrganizationPermissions, scopes } from '@appsemble
 import axios from 'axios';
 import { type ReactNode, useCallback, useState } from 'react';
 import { FormattedDate, FormattedMessage, useIntl } from 'react-intl';
-import { useParams } from 'react-router-dom';
+import { useParams } from 'react-router';
 
 import { messages } from './messages.js';
 import { HeaderControl } from '../../../../components/HeaderControl/index.js';

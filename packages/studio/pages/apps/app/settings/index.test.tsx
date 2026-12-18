@@ -3,7 +3,7 @@ import { type AppSetting } from '@appsemble/types';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import axios, { type InternalAxiosRequestConfig } from 'axios';
 import { IntlProvider } from 'react-intl';
-import { MemoryRouter } from 'react-router-dom';
+import { MemoryRouter } from 'react-router';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 
 import { SettingsPage } from './index.js';

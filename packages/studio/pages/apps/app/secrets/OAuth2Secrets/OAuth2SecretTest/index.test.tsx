@@ -2,7 +2,7 @@ import { SimpleForm, SimpleFormField } from '@appsemble/react-components';
 import { fireEvent, render, screen } from '@testing-library/react';
 import axios, { type InternalAxiosRequestConfig } from 'axios';
 import { IntlProvider } from 'react-intl';
-import { MemoryRouter } from 'react-router-dom';
+import { MemoryRouter } from 'react-router';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 
 import { OAuth2SecretTest } from './index.js';

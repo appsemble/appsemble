@@ -1,6 +1,6 @@
 import { MetaSwitch } from '@appsemble/react-components';
 import { type ReactNode } from 'react';
-import { Route } from 'react-router-dom';
+import { Route } from 'react-router';
 
 import { CollectionRoutes } from './collection/index.js';
 import { CollectionsPage } from './CollectionsPage/index.js';

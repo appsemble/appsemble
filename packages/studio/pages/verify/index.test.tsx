@@ -1,7 +1,7 @@
 import { render, screen } from '@testing-library/react';
 import axios, { AxiosError } from 'axios';
 import { IntlProvider } from 'react-intl';
-import { MemoryRouter } from 'react-router-dom';
+import { MemoryRouter } from 'react-router';
 import { afterEach, beforeEach, expect, it } from 'vitest';
 
 import { VerifyPage } from './index.js';

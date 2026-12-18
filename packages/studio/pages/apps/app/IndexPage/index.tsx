@@ -5,7 +5,7 @@ import axios from 'axios';
 import classNames from 'classnames';
 import { type ReactNode, useCallback, useEffect, useRef, useState } from 'react';
 import { FormattedMessage } from 'react-intl';
-import { Link } from 'react-router-dom';
+import { Link } from 'react-router';
 
 import { AppRatings } from './AppRatings/index.js';
 import { AppScreenshots } from './AppScreenshots/index.js';

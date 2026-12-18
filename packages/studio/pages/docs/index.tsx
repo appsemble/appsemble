@@ -9,7 +9,7 @@ import {
 } from '@appsemble/react-components';
 import { type ComponentType, type ReactNode, useEffect } from 'react';
 import { FormattedMessage, useIntl } from 'react-intl';
-import { Navigate, Route, useLocation, useNavigate, useParams } from 'react-router-dom';
+import { Navigate, Route, useLocation, useNavigate, useParams } from 'react-router';
 
 import { docs } from './docs.js';
 import { messages } from './messages.js';

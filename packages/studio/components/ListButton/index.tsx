@@ -1,7 +1,7 @@
 import { type IconReference } from '@appsemble/lang-sdk';
 import { Icon, Subtitle, Title } from '@appsemble/react-components';
 import { type ElementType, type MouseEventHandler, type ReactNode } from 'react';
-import { Link } from 'react-router-dom';
+import { Link } from 'react-router';
 
 import styles from './index.module.css';
 

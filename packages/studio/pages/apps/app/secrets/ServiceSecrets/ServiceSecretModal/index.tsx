@@ -15,7 +15,7 @@ import { type AppServiceSecret, type ServiceAuthenticationMethod } from '@appsem
 import axios from 'axios';
 import { type ChangeEvent, type ReactNode, useCallback, useState } from 'react';
 import { FormattedMessage, useIntl } from 'react-intl';
-import { Link } from 'react-router-dom';
+import { Link } from 'react-router';
 
 import { SwitchField } from './ConditionalFields/index.js';
 import styles from './index.module.css';

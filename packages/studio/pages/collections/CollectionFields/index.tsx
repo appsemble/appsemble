@@ -12,7 +12,7 @@ import { type SSLStatus } from '@appsemble/types';
 import { domainPattern, normalize } from '@appsemble/utils';
 import { type ChangeEvent, type ReactNode, useCallback } from 'react';
 import { FormattedMessage, type MessageDescriptor, useIntl } from 'react-intl';
-import { Link } from 'react-router-dom';
+import { Link } from 'react-router';
 
 import { messages } from './messages.js';
 import { AvatarEditorModal } from '../../../components/AvatarEditorModal/index.js';

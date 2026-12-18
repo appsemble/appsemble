@@ -8,7 +8,7 @@ import {
 import { MDXProvider } from '@mdx-js/react';
 import classNames from 'classnames';
 import { type ReactNode } from 'react';
-import { Navigate, Outlet, Route, Routes } from 'react-router-dom';
+import { Navigate, Outlet, Route, Routes } from 'react-router';
 
 import styles from './index.module.css';
 import { messages } from './messages.js';
