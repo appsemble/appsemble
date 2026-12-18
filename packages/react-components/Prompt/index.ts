@@ -7,7 +7,8 @@ function usePrompt(message: string, blocker: Blocker): void {
       // eslint-disable-next-line no-alert
       const confirm = window.confirm(message);
       if (confirm) {
-        blocker.proceed();
+        // A blocked back or forward navigation restores the history position first
+        setTimeout(() => blocker.proceed());
       } else {
         blocker.reset();
       }
