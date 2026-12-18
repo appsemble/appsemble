@@ -1,6 +1,27 @@
 import { defineMessages } from 'react-intl';
+import type { MessageValue, NoMessageValues, MessageTag } from 'react-intl';
 
-export const messages = defineMessages({
+export const messages = defineMessages<{
+  readonly joining: { readonly organization: MessageValue };
+  readonly invitePrompt: NoMessageValues;
+  readonly accept: NoMessageValues;
+  readonly decline: NoMessageValues;
+  readonly deletedOrganization: NoMessageValues;
+  readonly invalidInvite: NoMessageValues;
+  readonly invalidOrganization: NoMessageValues;
+  readonly error: NoMessageValues;
+  readonly successJoined: {
+    readonly makeApps: MessageTag;
+    readonly organization: MessageValue;
+    readonly viewOrganization: MessageTag;
+  };
+  readonly successDeclined: { readonly makeApps: MessageTag };
+  readonly noInvite: { readonly link: MessageTag };
+  readonly alreadyJoined: NoMessageValues;
+  readonly logout: NoMessageValues;
+  readonly login: NoMessageValues;
+  readonly loginPrompt: NoMessageValues;
+}>({
   joining: {
     id: 'studio.6rt94z',
     defaultMessage: 'Joining {organization}',

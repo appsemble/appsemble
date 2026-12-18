@@ -1,6 +1,58 @@
 import { defineMessages } from 'react-intl';
+import type { NoMessageValues, MessageTag, MessageValue } from 'react-intl';
 
-export const messages = defineMessages({
+export const messages = defineMessages<{
+  readonly name: NoMessageValues;
+  readonly nameDescription: NoMessageValues;
+  readonly logo: NoMessageValues;
+  readonly logoDescription: NoMessageValues;
+  readonly organizationIdLabel: {
+    readonly bold: MessageTag;
+    readonly organizationId: MessageValue;
+  };
+  readonly selectFile: NoMessageValues;
+  readonly title: { readonly name: MessageValue };
+  readonly submit: NoMessageValues;
+  readonly settings: NoMessageValues;
+  readonly email: NoMessageValues;
+  readonly emailDescription: NoMessageValues;
+  readonly emailInvalid: NoMessageValues;
+  readonly deleteSuccess: NoMessageValues;
+  readonly delete: NoMessageValues;
+  readonly deleteHelp: NoMessageValues;
+  readonly deleteWarningTitle: NoMessageValues;
+  readonly deleteWarning: NoMessageValues;
+  readonly deleteWithAppsWarning: { readonly apps: MessageValue };
+  readonly errorDelete: NoMessageValues;
+  readonly cancel: NoMessageValues;
+  readonly dangerZone: NoMessageValues;
+  readonly description: NoMessageValues;
+  readonly descriptionDescription: NoMessageValues;
+  readonly notMatchingOrgIds: NoMessageValues;
+  readonly website: NoMessageValues;
+  readonly websiteDescription: NoMessageValues;
+  readonly descriptionVatIdNumber: NoMessageValues;
+  readonly descriptionStreetName: NoMessageValues;
+  readonly streetName: NoMessageValues;
+  readonly descriptionHouseNumber: NoMessageValues;
+  readonly houseNumber: NoMessageValues;
+  readonly descriptionCity: NoMessageValues;
+  readonly city: NoMessageValues;
+  readonly descriptionZipCode: NoMessageValues;
+  readonly zipCode: NoMessageValues;
+  readonly selectCountry: NoMessageValues;
+  readonly descriptionCountry: NoMessageValues;
+  readonly country: NoMessageValues;
+  readonly descriptionCustomerName: NoMessageValues;
+  readonly customerName: NoMessageValues;
+  readonly vatIdNumber: NoMessageValues;
+  readonly descriptionInvoiceReference: NoMessageValues;
+  readonly invoiceReference: NoMessageValues;
+  readonly payments: NoMessageValues;
+  readonly paymentsHelp: NoMessageValues;
+  readonly preferredLanguage: NoMessageValues;
+  readonly preferredLanguageHelp: NoMessageValues;
+}>({
   name: {
     id: 'studio.HAlOn1',
     defaultMessage: 'Name',

@@ -1,6 +1,28 @@
 import { defineMessages } from 'react-intl';
+import type { NoMessageValues, MessageValue, MessageTag } from 'react-intl';
 
-export const messages = defineMessages({
+export const messages = defineMessages<{
+  readonly expertName: NoMessageValues;
+  readonly expertDescription: NoMessageValues;
+  readonly expertPhoto: NoMessageValues;
+  readonly headerImage: NoMessageValues;
+  readonly markdownTips: {
+    readonly imageHostingLink: MessageValue;
+    readonly markdownLink: MessageValue;
+  };
+  readonly name: NoMessageValues;
+  readonly noFile: NoMessageValues;
+  readonly private: NoMessageValues;
+  readonly privateExplanation: NoMessageValues;
+  readonly sslError: NoMessageValues;
+  readonly sslUnknown: NoMessageValues;
+  readonly sslMissing: NoMessageValues;
+  readonly sslReady: NoMessageValues;
+  readonly sslPending: NoMessageValues;
+  readonly domain: NoMessageValues;
+  readonly domainError: NoMessageValues;
+  readonly domainDescription: { readonly link: MessageTag };
+}>({
   expertName: {
     id: 'studio.EeE8+D',
     defaultMessage: 'Expert name',

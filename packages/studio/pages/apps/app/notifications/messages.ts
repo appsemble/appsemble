@@ -1,6 +1,15 @@
 import { defineMessages } from 'react-intl';
+import type { NoMessageValues, MessageTag, MessageValue } from 'react-intl';
 
-export const messages = defineMessages({
+export const messages = defineMessages<{
+  readonly title: NoMessageValues;
+  readonly titleLabel: NoMessageValues;
+  readonly bodyLabel: NoMessageValues;
+  readonly enableInstructions: { readonly link: MessageTag; readonly navigation: MessageValue };
+  readonly requestButton: NoMessageValues;
+  readonly submitSuccess: NoMessageValues;
+  readonly submitError: NoMessageValues;
+}>({
   title: {
     id: 'studio.NAidKb',
     defaultMessage: 'Notifications',

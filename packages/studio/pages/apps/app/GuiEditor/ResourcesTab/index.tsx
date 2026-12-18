@@ -1195,7 +1195,7 @@ function FormField({
       {field.type === 'string' && (
         <>
           <InputField
-            label={formatMessage(messages.maximumLenght)}
+            label={formatMessage(messages.maximumLength)}
             min={1}
             onChange={onChange('maxLength')}
             step={1}
@@ -1203,7 +1203,7 @@ function FormField({
             value={field.maxLength}
           />
           <InputField
-            label={formatMessage(messages.minimumLenght)}
+            label={formatMessage(messages.minimumLength)}
             min={0}
             onChange={onChange('minLength')}
             step={1}

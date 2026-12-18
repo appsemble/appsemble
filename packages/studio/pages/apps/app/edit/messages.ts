@@ -1,6 +1,37 @@
 import { defineMessages } from 'react-intl';
+import type { NoMessageValues, MessageValue } from 'react-intl';
 
-export const messages = defineMessages({
+export const messages = defineMessages<{
+  readonly title: NoMessageValues;
+  readonly errorUpdate: NoMessageValues;
+  readonly validationErrors: { readonly errors: MessageValue };
+  readonly uniqueConstraintConflict: {
+    readonly fields: MessageValue;
+    readonly resourceType: MessageValue;
+  };
+  readonly uniqueConstraintInvalidValue: {
+    readonly field: MessageValue;
+    readonly resourceType: MessageValue;
+  };
+  readonly updateSuccess: NoMessageValues;
+  readonly resourceWarningTitle: NoMessageValues;
+  readonly switchToGuiEditor: NoMessageValues;
+  readonly enterFullscreen: NoMessageValues;
+  readonly exitFullscreen: NoMessageValues;
+  readonly previewFormat: NoMessageValues;
+  readonly experimental: NoMessageValues;
+  readonly resourceWarning: NoMessageValues;
+  readonly preview: NoMessageValues;
+  readonly publish: NoMessageValues;
+  readonly viewLive: NoMessageValues;
+  readonly app: NoMessageValues;
+  readonly coreStyle: NoMessageValues;
+  readonly sharedStyle: NoMessageValues;
+  readonly shortcuts: NoMessageValues;
+  readonly cancel: NoMessageValues;
+  readonly notification: NoMessageValues;
+  readonly openPreview: NoMessageValues;
+}>({
   title: {
     id: 'studio.fWKwFM',
     defaultMessage: 'Editor',

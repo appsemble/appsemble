@@ -48,7 +48,7 @@
     "@appsemble/types": "0.42.8",
     "@appsemble/lang-sdk": "0.42.8",
     "@appsemble/utils": "0.42.8",
-    "@fortawesome/fontawesome-common-types": "^6.0.0",
+    "@fortawesome/fontawesome-common-types": "^7.0.0",
     "@inquirer/prompts": "^8.0.0",
     "axios": "^1.0.0",
     "chalk": "^6.0.0",

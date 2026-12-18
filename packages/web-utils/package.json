@@ -35,7 +35,7 @@
     "@appsemble/lang-sdk": "0.42.8",
     "@appsemble/sdk": "0.42.8",
     "@appsemble/types": "0.42.8",
-    "@fortawesome/fontawesome-common-types": "^6.0.0",
+    "@fortawesome/fontawesome-common-types": "^7.0.0",
     "@sentry/browser": "^10.0.0",
     "@types/webpack-env": "^1.0.0",
     "axios": "^1.0.0"

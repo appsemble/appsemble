@@ -52,7 +52,7 @@
     "fast-deep-equal": "^3.0.0",
     "fast-xml-parser": "^5.0.8",
     "ics": "^3.0.0",
-    "intl-messageformat": "^11.0.0",
+    "intl-messageformat": "^12.0.0",
     "jsonschema": "~1.4.1",
     "language-tags": "^2.0.0",
     "lcm": "^1.0.0",

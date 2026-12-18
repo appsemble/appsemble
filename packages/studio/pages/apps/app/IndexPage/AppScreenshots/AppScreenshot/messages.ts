@@ -1,6 +1,13 @@
 import { defineMessages } from 'react-intl';
+import type { MessageValue, NoMessageValues } from 'react-intl';
 
-export const messages = defineMessages({
+export const messages = defineMessages<{
+  readonly screenshot: { readonly app: MessageValue };
+  readonly deleteScreenshotTitle: NoMessageValues;
+  readonly deleteScreenshotBody: NoMessageValues;
+  readonly deleteCancel: NoMessageValues;
+  readonly deleteConfirm: NoMessageValues;
+}>({
   screenshot: {
     id: 'studio.TdzZP4',
     defaultMessage: 'Screenshot of {app}',

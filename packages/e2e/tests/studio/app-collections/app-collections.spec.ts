@@ -164,6 +164,33 @@ test.describe('App Collections', () => {
     appCollectionId = undefined;
   });
 
+  test('should delete an app collection from the collections page', async ({
+    createAppCollection,
+    page,
+  }) => {
+    appCollectionId = (
+      await createAppCollection(
+        organizationId,
+        appCollectionName,
+        'public',
+        'John Doe',
+        'mock-data/retail.png',
+        'mock-data/tux.png',
+        'Lorem ipsum',
+      )
+    ).id;
+    await page.goto(`/en/organizations/${organizationId}/collections`);
+    const card = page.getByRole('link', { name: appCollectionName });
+    await card.getByRole('button', { name: 'Delete app collection' }).click();
+    await page.getByRole('dialog').getByRole('button', { name: 'Delete app collection' }).click();
+
+    await expect(card).toBeHidden();
+    appCollectionId = undefined;
+    await expect(
+      page.getByText(`Successfully deleted app collection ${appCollectionName}`, { exact: true }),
+    ).toBeVisible();
+  });
+
   test('should add an app to an app collection', async ({
     createApp,
     createAppCollection,

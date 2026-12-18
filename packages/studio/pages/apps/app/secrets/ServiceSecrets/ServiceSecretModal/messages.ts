@@ -1,6 +1,27 @@
 import { defineMessages } from 'react-intl';
+import type { NoMessageValues, MessageTag, MessageValue } from 'react-intl';
 
-export const messages = defineMessages({
+export const messages = defineMessages<{
+  readonly modalTitle: NoMessageValues;
+  readonly docs: { readonly link: MessageTag };
+  readonly nameLabel: NoMessageValues;
+  readonly nameHelp: NoMessageValues;
+  readonly serviceSecretLabel: NoMessageValues;
+  readonly serviceSecretHelp: NoMessageValues;
+  readonly methodLabel: NoMessageValues;
+  readonly methodHelp: NoMessageValues;
+  readonly badServiceSecret: NoMessageValues;
+  readonly close: NoMessageValues;
+  readonly save: NoMessageValues;
+  readonly deleteWarningTitle: NoMessageValues;
+  readonly deleteWarning: NoMessageValues;
+  readonly cancel: NoMessageValues;
+  readonly delete: NoMessageValues;
+  readonly deleteSuccess: { readonly name: MessageValue };
+  readonly deleteButton: NoMessageValues;
+  readonly publicSecretHelp: NoMessageValues;
+  readonly publicSecretLabel: NoMessageValues;
+}>({
   modalTitle: {
     id: 'studio.8ATZGO',
     defaultMessage: 'Service secret',

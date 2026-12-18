@@ -1,6 +1,51 @@
 import { defineMessages } from 'react-intl';
+import type { NoMessageValues, MessageValue } from 'react-intl';
 
-export const messages = defineMessages({
+export const messages = defineMessages<{
+  readonly domains: NoMessageValues;
+  readonly domainHelp: { readonly name: MessageValue; readonly value: MessageValue };
+  readonly domain: NoMessageValues;
+  readonly verifyAndAddDomain: NoMessageValues;
+  readonly removeDomain: { readonly domain: MessageValue };
+  readonly domainManaged: NoMessageValues;
+  readonly domainError: NoMessageValues;
+  readonly verify: NoMessageValues;
+  readonly verifyHelp: NoMessageValues;
+  readonly title: NoMessageValues;
+  readonly loadError: NoMessageValues;
+  readonly managed: NoMessageValues;
+  readonly name: NoMessageValues;
+  readonly issuer: NoMessageValues;
+  readonly clientId: NoMessageValues;
+  readonly clientSecret: NoMessageValues;
+  readonly keepSecret: NoMessageValues;
+  readonly scope: NoMessageValues;
+  readonly groupClaim: NoMessageValues;
+  readonly policy: NoMessageValues;
+  readonly optional: NoMessageValues;
+  readonly required: NoMessageValues;
+  readonly requiredGuests: NoMessageValues;
+  readonly methods: NoMessageValues;
+  readonly password: NoMessageValues;
+  readonly github: NoMessageValues;
+  readonly gitlab: NoMessageValues;
+  readonly google: NoMessageValues;
+  readonly mappings: NoMessageValues;
+  readonly mappingHelp: NoMessageValues;
+  readonly mapping: { readonly number: MessageValue };
+  readonly group: NoMessageValues;
+  readonly role: NoMessageValues;
+  readonly addMapping: NoMessageValues;
+  readonly removeMapping: { readonly number: MessageValue };
+  readonly save: NoMessageValues;
+  readonly saved: NoMessageValues;
+  readonly saveError: NoMessageValues;
+  readonly signInAgain: { readonly name: MessageValue };
+  readonly remove: NoMessageValues;
+  readonly removeBody: NoMessageValues;
+  readonly cancel: NoMessageValues;
+  readonly configureLogin: NoMessageValues;
+}>({
   domains: {
     id: 'studio.LcPSSo',
     defaultMessage: 'Email domains for sign-in discovery',

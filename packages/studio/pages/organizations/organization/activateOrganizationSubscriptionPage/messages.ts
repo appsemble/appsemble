@@ -1,6 +1,72 @@
 import { defineMessages } from 'react-intl';
+import type { NoMessageValues, MessageValue } from 'react-intl';
 
-export const messages = defineMessages({
+export const messages = defineMessages<{
+  readonly title: NoMessageValues;
+  readonly help: NoMessageValues;
+  readonly subscription: NoMessageValues;
+  readonly billing: NoMessageValues;
+  readonly selectType: NoMessageValues;
+  readonly year: NoMessageValues;
+  readonly month: NoMessageValues;
+  readonly coupon: NoMessageValues;
+  readonly subscriptionPrice: NoMessageValues;
+  readonly couponDiscount: NoMessageValues;
+  readonly activeSubscriptionDiscount: NoMessageValues;
+  readonly couponCodeInvalid: NoMessageValues;
+  readonly vat: NoMessageValues;
+  readonly total: NoMessageValues;
+  readonly checkout: NoMessageValues;
+  readonly descriptionVatIdNumber: NoMessageValues;
+  readonly vatIdNumber: NoMessageValues;
+  readonly descriptionStreetName: NoMessageValues;
+  readonly streetName: NoMessageValues;
+  readonly descriptionHouseNumber: NoMessageValues;
+  readonly houseNumber: NoMessageValues;
+  readonly descriptionCity: NoMessageValues;
+  readonly city: NoMessageValues;
+  readonly descriptionZipCode: NoMessageValues;
+  readonly zipCode: NoMessageValues;
+  readonly selectCountry: NoMessageValues;
+  readonly descriptionCountry: NoMessageValues;
+  readonly country: NoMessageValues;
+  readonly descriptionName: NoMessageValues;
+  readonly name: NoMessageValues;
+  readonly descriptionInvoiceReference: NoMessageValues;
+  readonly invoiceReference: NoMessageValues;
+  readonly submit: NoMessageValues;
+  readonly confirmPaymentDetails: NoMessageValues;
+  readonly paymentPending: NoMessageValues;
+  readonly paymentFailed: NoMessageValues;
+  readonly paymentSucceeded: NoMessageValues;
+  readonly activate: NoMessageValues;
+  readonly activeSubscriptionHelp: NoMessageValues;
+  readonly discount: NoMessageValues;
+  readonly sepaDebit: NoMessageValues;
+  readonly creditCard: NoMessageValues;
+  readonly paymentInformation: NoMessageValues;
+  readonly agreement: NoMessageValues;
+  readonly verifyInformation: NoMessageValues;
+  readonly chargeInformation: { readonly email: MessageValue };
+  readonly confirmPaymentInformation: NoMessageValues;
+  readonly finish: NoMessageValues;
+  readonly expirationDate: NoMessageValues;
+  readonly subscriptionPlan: NoMessageValues;
+  readonly renewalPeriod: NoMessageValues;
+  readonly email: NoMessageValues;
+  readonly emailDescription: NoMessageValues;
+  readonly emailInvalid: NoMessageValues;
+  readonly vatAmount: NoMessageValues;
+  readonly totalPrice: NoMessageValues;
+  readonly summary: NoMessageValues;
+  readonly wantedRenewalPeriod: NoMessageValues;
+  readonly reviewDetails: NoMessageValues;
+  readonly chosenSubscription: NoMessageValues;
+  readonly purchaseSuccessful: NoMessageValues;
+  readonly purchaseFailed: NoMessageValues;
+  readonly purchaseError: NoMessageValues;
+  readonly incorrectVatId: NoMessageValues;
+}>({
   title: {
     id: 'studio.oigsub',
     defaultMessage: 'Purchase subscription',

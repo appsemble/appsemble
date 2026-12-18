@@ -18,7 +18,7 @@
   },
   "dependencies": {
     "@appsemble/sdk": "0.42.8",
-    "chart.js": "^3.0.0"
+    "chart.js": "^4.0.0"
   },
   "devDependencies": {
     "@testing-library/dom": "10.4.2",

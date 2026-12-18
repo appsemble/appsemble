@@ -92,9 +92,7 @@ export function SettingsPage({ onChangeOrganization, organization }: SettingsPag
     try {
       await axios.delete(`/api/organizations/${id}`);
       push({
-        body: formatMessage(messages.deleteSuccess, {
-          name: organization.name,
-        }),
+        body: formatMessage(messages.deleteSuccess),
         color: 'info',
       });
       navigate('/');
@@ -128,7 +126,7 @@ export function SettingsPage({ onChangeOrganization, organization }: SettingsPag
       ) : (
         <FormattedMessage
           {...messages.deleteWithAppsWarning}
-          values={{ apps: fetchedApps?.length, appCollections: fetchedAppCollections?.length }}
+          values={{ apps: fetchedApps?.length }}
         />
       )}
     </div>

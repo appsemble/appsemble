@@ -1,6 +1,24 @@
 import { defineMessages } from 'react-intl';
+import type { NoMessageValues, MessageValue } from 'react-intl';
 
-export const messages = defineMessages({
+export const messages = defineMessages<{
+  readonly organizationSso: NoMessageValues;
+  readonly organization: { readonly organization: MessageValue; readonly provider: MessageValue };
+  readonly issuer: { readonly issuer: MessageValue };
+  readonly accountId: { readonly subject: MessageValue };
+  readonly unlink: NoMessageValues;
+  readonly confirmUnlink: { readonly issuer: MessageValue; readonly subject: MessageValue };
+  readonly cancel: NoMessageValues;
+  readonly unlinkSuccess: NoMessageValues;
+  readonly unlinkError: NoMessageValues;
+  readonly noIdentities: NoMessageValues;
+  readonly title: NoMessageValues;
+  readonly connectAccount: { readonly name: MessageValue };
+  readonly disconnectAccount: { readonly name: MessageValue };
+  readonly disconnectError: { readonly name: MessageValue };
+  readonly disconnectSuccess: { readonly name: MessageValue };
+  readonly error: NoMessageValues;
+}>({
   organizationSso: {
     defaultMessage: 'Organization single sign-on',
     id: 'studio.tPPlF9',

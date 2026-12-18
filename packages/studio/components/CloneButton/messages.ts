@@ -1,6 +1,33 @@
 import { defineMessages } from 'react-intl';
+import type { NoMessageValues, MessageTag } from 'react-intl';
 
-export const messages = defineMessages({
+export const messages = defineMessages<{
+  readonly clone: NoMessageValues;
+  readonly error: NoMessageValues;
+  readonly name: NoMessageValues;
+  readonly nameDescription: NoMessageValues;
+  readonly description: NoMessageValues;
+  readonly descriptionDescription: NoMessageValues;
+  readonly visibilityLabel: NoMessageValues;
+  readonly visibilityDescription: NoMessageValues;
+  readonly public: NoMessageValues;
+  readonly unlisted: NoMessageValues;
+  readonly private: NoMessageValues;
+  readonly organization: NoMessageValues;
+  readonly resources: NoMessageValues;
+  readonly resourcesDescription: NoMessageValues;
+  readonly assets: NoMessageValues;
+  readonly assetsDescription: NoMessageValues;
+  readonly variables: NoMessageValues;
+  readonly variablesDescription: NoMessageValues;
+  readonly secrets: NoMessageValues;
+  readonly secretsDescription: NoMessageValues;
+  readonly cancel: NoMessageValues;
+  readonly submit: NoMessageValues;
+  readonly cloneLoginMessage: { readonly loginLink: MessageTag; readonly registerLink: MessageTag };
+  readonly cloneVerifyMessage: NoMessageValues;
+  readonly cloneOrganizationInstructions: NoMessageValues;
+}>({
   clone: {
     id: 'studio.p2koFn',
     defaultMessage: 'Clone app',

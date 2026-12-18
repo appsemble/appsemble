@@ -1,6 +1,61 @@
 import { defineMessages } from 'react-intl';
+import type { NoMessageValues, MessageValue } from 'react-intl';
 
-export const messages = defineMessages({
+export const messages = defineMessages<{
+  readonly cancelCreateWarningTitle: NoMessageValues;
+  readonly cancelCreateWarningMessage: NoMessageValues;
+  readonly unsavedUpdateChangesWarningTitle: NoMessageValues;
+  readonly unsavedUpdateChangesWarningMessage: { readonly resourceName: MessageValue };
+  readonly confirmChoice: NoMessageValues;
+  readonly cancelChoice: NoMessageValues;
+  readonly resourceNameHelp: NoMessageValues;
+  readonly creatingResource: NoMessageValues;
+  readonly updatingResource: NoMessageValues;
+  readonly resourceName: NoMessageValues;
+  readonly fields: NoMessageValues;
+  readonly security: NoMessageValues;
+  readonly properties: NoMessageValues;
+  readonly systemFieldMessage: NoMessageValues;
+  readonly removeField: NoMessageValues;
+  readonly newField: NoMessageValues;
+  readonly fieldName: NoMessageValues;
+  readonly fieldProperties: NoMessageValues;
+  readonly defaultValueSelect: NoMessageValues;
+  readonly booleanInfo: NoMessageValues;
+  readonly integerInfo: NoMessageValues;
+  readonly numberInfo: NoMessageValues;
+  readonly stringInfo: NoMessageValues;
+  readonly relationship: NoMessageValues;
+  readonly roles: NoMessageValues;
+  readonly roleInfo: NoMessageValues;
+  readonly noneRoleInfo: NoMessageValues;
+  readonly publicRoleInfo: NoMessageValues;
+  readonly authorRoleInfo: NoMessageValues;
+  readonly groupMemberRoleInfo: NoMessageValues;
+  readonly groupManagerRoleInfo: NoMessageValues;
+  readonly expiresInfo: NoMessageValues;
+  readonly expires: NoMessageValues;
+  readonly clonable: NoMessageValues;
+  readonly futureUpdateInfo: NoMessageValues;
+  readonly cancel: NoMessageValues;
+  readonly update: NoMessageValues;
+  readonly create: NoMessageValues;
+  readonly maximumLength: NoMessageValues;
+  readonly minimumLength: NoMessageValues;
+  readonly maximum: NoMessageValues;
+  readonly minimum: NoMessageValues;
+  readonly required: NoMessageValues;
+  readonly delete: NoMessageValues;
+  readonly relatedResource: NoMessageValues;
+  readonly selectRelatedResource: NoMessageValues;
+  readonly deletionWarning: NoMessageValues;
+  readonly deletionWarningMessage: { readonly resourceName: MessageValue };
+  readonly updateWarning: NoMessageValues;
+  readonly UpdateWarningMessage: { readonly resourceName: MessageValue };
+  readonly createNewResource: NoMessageValues;
+  readonly openErd: NoMessageValues;
+  readonly closeErd: NoMessageValues;
+}>({
   cancelCreateWarningTitle: {
     id: 'studio.qjYNH9',
     defaultMessage: 'You have an unsaved resource',
@@ -56,9 +111,9 @@ export const messages = defineMessages({
     defaultMessage: 'Properties',
   },
   systemFieldMessage: {
-    id: 'studio.z2YelC',
+    id: 'studio.Tsd2Yz',
     defaultMessage:
-      'System fields are fields that are automaticaly created with every new resource in Appsemble.',
+      'System fields are fields that are automatically created with every new resource in Appsemble.',
   },
   removeField: {
     id: 'studio.nX7n8h',
@@ -163,11 +218,11 @@ export const messages = defineMessages({
     id: 'studio.VzzYJk',
     defaultMessage: 'Create',
   },
-  maximumLenght: {
+  maximumLength: {
     id: 'studio.ATemBX',
     defaultMessage: 'Maximum length',
   },
-  minimumLenght: {
+  minimumLength: {
     id: 'studio.0sw2UL',
     defaultMessage: 'Minimum length',
   },

@@ -1,6 +1,6 @@
 import { type TrainingStatus } from '@appsemble/types';
+import { Handle, Position } from '@xyflow/react';
 import { type ReactNode } from 'react';
-import { Handle, Position } from 'reactflow';
 
 import styles from './index.module.css';
 

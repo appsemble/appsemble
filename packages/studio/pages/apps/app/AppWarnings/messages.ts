@@ -1,6 +1,8 @@
 import { defineMessages } from 'react-intl';
 
-export const messages = defineMessages({
+export const messages = defineMessages<{
+  readonly missingSecrets: { readonly count: number | bigint };
+}>({
   missingSecrets: {
     id: 'studio.XULd/v',
     defaultMessage:

@@ -1,6 +1,18 @@
 import { defineMessages } from 'react-intl';
+import type { MessageValue, NoMessageValues } from 'react-intl';
 
-export const messages = defineMessages({
+export const messages = defineMessages<{
+  readonly title: { readonly name: MessageValue };
+  readonly noSnapshot: NoMessageValues;
+  readonly error: NoMessageValues;
+  readonly loading: NoMessageValues;
+  readonly restoreButton: NoMessageValues;
+  readonly restoringTitle: NoMessageValues;
+  readonly cancel: NoMessageValues;
+  readonly restoreDescription: NoMessageValues;
+  readonly restoreError: NoMessageValues;
+  readonly restoreSuccess: NoMessageValues;
+}>({
   title: {
     id: 'studio.nw/pN6',
     defaultMessage: 'Snapshot {name}',

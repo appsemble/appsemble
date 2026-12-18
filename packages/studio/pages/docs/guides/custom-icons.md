@@ -218,5 +218,4 @@ need to be uploaded again with the names used in the registry.
 
 Custom icons require Appsemble 0.42.8 or newer. Blocks published before that version render Font
 Awesome icons only, so make sure the blocks in the app use a version which supports icon references.
-Existing Font Awesome icons keep working in every version, no changes to the app definition or the
-blocks are needed.
+Font Awesome icons do not require the custom icon registry.

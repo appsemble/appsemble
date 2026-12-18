@@ -1,6 +1,19 @@
 import { defineMessages } from 'react-intl';
+import type { NoMessageValues, MessageValue } from 'react-intl';
 
-export const messages = defineMessages({
+export const messages = defineMessages<{
+  readonly singleSignOn: NoMessageValues;
+  readonly organization: NoMessageValues;
+  readonly title: { readonly name: MessageValue };
+  readonly error: NoMessageValues;
+  readonly loading: NoMessageValues;
+  readonly logo: NoMessageValues;
+  readonly settings: NoMessageValues;
+  readonly members: NoMessageValues;
+  readonly collections: NoMessageValues;
+  readonly subscriptions: NoMessageValues;
+  readonly invoices: NoMessageValues;
+}>({
   singleSignOn: {
     id: 'studio.YQJkxw',
     defaultMessage: 'Single sign-on',

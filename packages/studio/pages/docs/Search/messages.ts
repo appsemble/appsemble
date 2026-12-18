@@ -1,6 +1,12 @@
 import { defineMessages } from 'react-intl';
+import type { NoMessageValues, MessageValue } from 'react-intl';
 
-export const messages = defineMessages({
+export const messages = defineMessages<{
+  readonly title: NoMessageValues;
+  readonly noResultsFound: NoMessageValues;
+  readonly minCharLength: NoMessageValues;
+  readonly searching: { readonly cleanedNeedle: MessageValue };
+}>({
   title: {
     id: 'studio.xmcVZ0',
     defaultMessage: 'Search',

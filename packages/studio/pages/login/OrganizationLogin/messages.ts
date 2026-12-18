@@ -1,6 +1,15 @@
 import { defineMessages } from 'react-intl';
+import type { NoMessageValues, MessageValue } from 'react-intl';
 
-export const messages = defineMessages({
+export const messages = defineMessages<{
+  readonly invalidRedirect: NoMessageValues;
+  readonly unavailable: NoMessageValues;
+  readonly loginWith: { readonly name: MessageValue };
+  readonly link: NoMessageValues;
+  readonly error: NoMessageValues;
+  readonly guestHelp: NoMessageValues;
+  readonly continue: NoMessageValues;
+}>({
   invalidRedirect: {
     id: 'studio.QQMeUU',
     defaultMessage: 'The sign-in destination is invalid.',

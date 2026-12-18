@@ -1,6 +1,14 @@
 import { defineMessages } from 'react-intl';
+import type { NoMessageValues, MessageValue } from 'react-intl';
 
-export const messages = defineMessages({
+export const messages = defineMessages<{
+  readonly title: NoMessageValues;
+  readonly description: { readonly appName: MessageValue };
+  readonly view: NoMessageValues;
+  readonly cloneText: { readonly name: MessageValue };
+  readonly explanation: NoMessageValues;
+  readonly learnMore: NoMessageValues;
+}>({
   title: {
     id: 'studio.t1Iyem',
     defaultMessage: 'App definition',

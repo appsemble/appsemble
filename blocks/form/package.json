@@ -26,8 +26,8 @@
     "@appsemble/utils": "0.42.8",
     "@appsemble/types": "0.42.8",
     "@appsemble/lang-sdk": "0.42.8",
-    "@fortawesome/fontawesome-svg-core": "^6.5.1",
-    "@fortawesome/free-solid-svg-icons": "^6.5.1",
+    "@fortawesome/fontawesome-svg-core": "^7.0.0",
+    "@fortawesome/free-solid-svg-icons": "^7.0.0",
     "@milkdown/crepe": "^7.22.2",
     "@milkdown/kit": "^7.5.5",
     "@types/leaflet": "^1.0.0",
@@ -50,7 +50,7 @@
     "@appsemble/block-interaction-tests": "0.42.8",
     "@testing-library/preact": "3.2.6",
     "@testing-library/user-event": "14.6.15",
-    "intl-messageformat": "11.2.15",
+    "intl-messageformat": "12.2.1",
     "vitest": "4.1.12"
   }
 }

@@ -1,6 +1,54 @@
 import { defineMessages } from 'react-intl';
+import type { MessageValue, NoMessageValues, MessageTag } from 'react-intl';
 
-export const messages = defineMessages({
+export const messages = defineMessages<{
+  readonly header: { readonly resourceName: MessageValue };
+  readonly resources: NoMessageValues;
+  readonly actions: NoMessageValues;
+  readonly update: NoMessageValues;
+  readonly cancelButton: NoMessageValues;
+  readonly createButton: NoMessageValues;
+  readonly deleteButton: NoMessageValues;
+  readonly delete: { readonly amount: number | bigint };
+  readonly newTitle: { readonly resource: MessageValue };
+  readonly createError: NoMessageValues;
+  readonly uniqueConstraintViolation: {
+    readonly fields: MessageValue;
+    readonly resourceType: MessageValue;
+  };
+  readonly importSuccess: { readonly ids: MessageValue };
+  readonly importError: NoMessageValues;
+  readonly empty: { readonly type: MessageValue };
+  readonly loading: { readonly type: MessageValue };
+  readonly loadError: NoMessageValues;
+  readonly createSuccess: { readonly id: MessageValue };
+  readonly export: NoMessageValues;
+  readonly import: NoMessageValues;
+  readonly id: NoMessageValues;
+  readonly author: NoMessageValues;
+  readonly editor: NoMessageValues;
+  readonly hideButton: { readonly count: MessageValue; readonly total: MessageValue };
+  readonly advancedOptions: NoMessageValues;
+  readonly apply: NoMessageValues;
+  readonly hideProperties: NoMessageValues;
+  readonly hideExplanation: NoMessageValues;
+  readonly advancedOptionsExplanation: NoMessageValues;
+  readonly created: NoMessageValues;
+  readonly updated: NoMessageValues;
+  readonly clonable: NoMessageValues;
+  readonly seed: NoMessageValues;
+  readonly ephemeral: NoMessageValues;
+  readonly resourceWarningTitle: NoMessageValues;
+  readonly resourceWarning: { readonly amount: number | bigint };
+  readonly deleteSuccess: NoMessageValues;
+  readonly deleteError: NoMessageValues;
+  readonly api: NoMessageValues;
+  readonly file: NoMessageValues;
+  readonly delimiter: NoMessageValues;
+  readonly chooseFile: NoMessageValues;
+  readonly noFile: NoMessageValues;
+  readonly delimiterHelp: { readonly bold: MessageTag };
+}>({
   header: {
     id: 'studio.gHMvwI',
     defaultMessage: 'Resource: {resourceName}',

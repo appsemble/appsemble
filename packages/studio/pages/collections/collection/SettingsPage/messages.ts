@@ -1,6 +1,19 @@
 import { defineMessages } from 'react-intl';
+import type { NoMessageValues, MessageValue } from 'react-intl';
 
-export const messages = defineMessages({
+export const messages = defineMessages<{
+  readonly cancel: NoMessageValues;
+  readonly dangerZone: NoMessageValues;
+  readonly delete: NoMessageValues;
+  readonly deleteWarningTitle: NoMessageValues;
+  readonly deleteWarning: NoMessageValues;
+  readonly deleteError: NoMessageValues;
+  readonly deleteHelp: NoMessageValues;
+  readonly deleteSuccess: { readonly name: MessageValue };
+  readonly updateError: NoMessageValues;
+  readonly updateSuccess: NoMessageValues;
+  readonly save: NoMessageValues;
+}>({
   cancel: {
     id: 'studio.47FYwb',
     defaultMessage: 'Cancel',

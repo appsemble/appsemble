@@ -1,6 +1,17 @@
 import { defineMessages } from 'react-intl';
+import type { NoMessageValues, MessageValue, MessageTag } from 'react-intl';
 
-export const messages = defineMessages({
+export const messages = defineMessages<{
+  readonly pageTitle: NoMessageValues;
+  readonly title: { readonly resourceName: MessageValue };
+  readonly endpoints: NoMessageValues;
+  readonly properties: NoMessageValues;
+  readonly description: {
+    readonly apiLink: MessageTag;
+    readonly public: MessageValue;
+    readonly securityLink: MessageTag;
+  };
+}>({
   pageTitle: {
     id: 'studio.Lv0zJu',
     defaultMessage: 'Details',

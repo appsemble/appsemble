@@ -1,6 +1,16 @@
 import { defineMessages } from 'react-intl';
+import type { MessageValue, NoMessageValues } from 'react-intl';
 
-export const messages = defineMessages({
+export const messages = defineMessages<{
+  readonly addBelow: { readonly index: MessageValue };
+  readonly addTop: { readonly name: MessageValue };
+  readonly removeAbove: { readonly name: MessageValue };
+  readonly swap: NoMessageValues;
+  readonly cancel: NoMessageValues;
+  readonly title: NoMessageValues;
+  readonly body: NoMessageValues;
+  readonly confirm: NoMessageValues;
+}>({
   addBelow: {
     id: 'studio.TL9d+v',
     defaultMessage: 'Add a new item at position {index}',
