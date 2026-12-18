@@ -317,7 +317,7 @@ describe('getAppAssetById', () => {
       status: 200,
       headers: expect.objectContaining({
         'content-type': 'image/jpeg',
-        'content-disposition': `inline; filename="${asset.id}.jpeg"`,
+        'content-disposition': `inline; filename="${asset.id}.jpg"`,
         'cache-control': 'max-age=31536000,immutable',
       }),
     });
@@ -355,7 +355,7 @@ describe('getAppAssetById', () => {
       status: 200,
       headers: expect.objectContaining({
         'content-type': 'image/jpeg',
-        'content-disposition': `inline; filename="${asset.id}.jpeg"`,
+        'content-disposition': `inline; filename="${asset.id}.jpg"`,
         'cache-control': 'max-age=31536000,immutable',
       }),
     });
@@ -525,7 +525,7 @@ describe('getAppAssetById', () => {
       status: 200,
       headers: expect.objectContaining({
         'content-type': 'image/jpeg',
-        'content-disposition': `inline; filename="${asset.id}.jpeg"`,
+        'content-disposition': `inline; filename="${asset.id}.jpg"`,
       }),
     });
 
@@ -546,7 +546,7 @@ describe('getAppAssetById', () => {
       status: 200,
       headers: expect.objectContaining({
         'content-type': 'image/jpeg',
-        'content-disposition': `inline; filename="${asset.id}.jpeg"`,
+        'content-disposition': `inline; filename="${asset.id}.jpg"`,
       }),
     });
     expect(Buffer.from(secondResponse.data)).toStrictEqual(cachedBuffer);
@@ -632,7 +632,7 @@ describe('getAppAssetById', () => {
       status: 200,
       headers: expect.objectContaining({
         'content-type': 'image/jpeg',
-        'content-disposition': `inline; filename="${asset.id}.jpeg"`,
+        'content-disposition': `inline; filename="${asset.id}.jpg"`,
         'cache-control': 'max-age=31536000,immutable',
       }),
     });
@@ -786,7 +786,7 @@ describe('getAppAssetById', () => {
       status: 200,
       headers: expect.objectContaining({
         'content-type': 'image/jpeg',
-        'content-disposition': `inline; filename="${asset.id}.jpeg"`,
+        'content-disposition': `inline; filename="${asset.id}.jpg"`,
         'cache-control': 'max-age=31536000,immutable',
       }),
     });
@@ -829,7 +829,7 @@ describe('getAppAssetById', () => {
       status: 200,
       headers: expect.objectContaining({
         'content-type': 'image/jpeg',
-        'content-disposition': 'inline; filename="logo.jpeg"',
+        'content-disposition': 'inline; filename="logo.jpg"',
       }),
     });
   });
@@ -864,7 +864,7 @@ describe('getAppAssetById', () => {
       status: 200,
       headers: expect.objectContaining({
         'content-type': 'image/jpeg',
-        'content-disposition': `inline; filename="${asset.id}.jpeg"`,
+        'content-disposition': `inline; filename="${asset.id}.jpg"`,
       }),
     });
 
@@ -888,7 +888,7 @@ describe('getAppAssetById', () => {
       status: 200,
       headers: expect.objectContaining({
         'content-type': 'image/jpeg',
-        'content-disposition': `inline; filename="${asset.id}.jpeg"`,
+        'content-disposition': `inline; filename="${asset.id}.jpg"`,
       }),
     });
     expect(Buffer.from(secondResponse.data)).toStrictEqual(cachedBuffer);
@@ -954,7 +954,7 @@ describe('getAppAssetById', () => {
       status: 200,
       headers: expect.objectContaining({
         'content-type': 'image/jpeg',
-        'content-disposition': `inline; filename="${asset.id}.jpeg"`,
+        'content-disposition': `inline; filename="${asset.id}.jpg"`,
         'cache-control': 'max-age=31536000,immutable',
       }),
     });
@@ -1010,7 +1010,7 @@ describe('getAppAssetById', () => {
       status: 200,
       headers: expect.objectContaining({
         'content-type': 'image/jpeg',
-        'content-disposition': `inline; filename="${asset.id}.jpeg"`,
+        'content-disposition': `inline; filename="${asset.id}.jpg"`,
         'cache-control': 'max-age=31536000,immutable',
       }),
     });

@@ -81,7 +81,7 @@ For example:
 
 ${schemaExample('date.parse', { exclude: ['input'] })}
 
-See [date-fns](https://date-fns.org/v2.29.3/docs/parse) for the supported formats.
+See [date-fns](https://date-fns.org/docs/parse) for the supported formats.
 
 Leaving the format empty will try to parse the date using the [ISO 8601](https://en.wikipedia.org/wiki/ISO_8601) format.
 For example:

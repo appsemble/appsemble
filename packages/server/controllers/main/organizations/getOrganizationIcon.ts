@@ -20,7 +20,7 @@ export async function getOrganizationIcon(ctx: Context): Promise<void> {
 
   await serveIcon(ctx, {
     background: background as string,
-    cache: isEqual(parseISO(updated as string), organization.updated),
+    cache: isEqual(parseISO(String(updated)), organization.updated),
     fallback: 'building-solid.png',
     height: size ? Number.parseInt(size as string) : undefined,
     icon: organization.icon,

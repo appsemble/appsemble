@@ -1,7 +1,7 @@
 import { assertKoaCondition } from '@appsemble/node-utils';
 import { OrganizationPermission } from '@appsemble/types';
 import { addDays, startOfDay } from 'date-fns';
-import { zonedTimeToUtc } from 'date-fns-tz';
+import { fromZonedTime } from 'date-fns-tz';
 import { type Context } from 'koa';
 import { Op } from 'sequelize';
 
@@ -35,7 +35,7 @@ export async function getAppEmailQuota(ctx: Context): Promise<void> {
     return;
   }
 
-  const todayStartUTC = zonedTimeToUtc(startOfDay(new Date()), 'UTC');
+  const todayStartUTC = fromZonedTime(startOfDay(new Date()), 'UTC');
   const used = await AppEmailQuotaLog.count({
     where: {
       AppId: appId,

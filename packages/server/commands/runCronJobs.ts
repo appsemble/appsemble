@@ -1,5 +1,5 @@
 import { initS3Client, logger } from '@appsemble/node-utils';
-import cron from 'cron-parser';
+import { CronExpressionParser } from 'cron-parser';
 import { Op } from 'sequelize';
 import { type Argv } from 'yargs';
 
@@ -79,7 +79,11 @@ export async function handler(): Promise<void> {
 
     for (const [id, job] of Object.entries(app.definition.cron ?? {})) {
       try {
-        const schedule = cron.parseExpression(job.schedule, { startDate });
+        const schedule = CronExpressionParser.parse(job.schedule, {
+          // Without a current date, the parser starts at `startDate` and finds no previous run.
+          currentDate: Date.now(),
+          startDate,
+        });
 
         if (!schedule.hasPrev()) {
           logger.info(`Skipping ${id}. Next scheduled run: ${schedule.next().toISOString()}`);
