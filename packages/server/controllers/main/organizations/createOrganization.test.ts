@@ -21,7 +21,7 @@ import { authorizeStudio, createTestUser } from '../../../utils/test/authorizati
 
 vi.mock('node:fs/promises', async (importOriginal) => {
   const fsPromises = await importOriginal<typeof import('node:fs/promises')>();
-  const readFile = ((path, options) =>
+  const readFile = ((...[path, options]: Parameters<typeof fsPromises.readFile>) =>
     String(path).startsWith('/var/run/secrets/kubernetes.io/serviceaccount/')
       ? Promise.resolve('test')
       : fsPromises.readFile(path, options)) as typeof fsPromises.readFile;

@@ -31,7 +31,7 @@
     "@appsemble/sdk": "0.42.8",
     "@appsemble/utils": "0.42.8",
     "@appsemble/web-utils": "0.42.8",
-    "@types/node": "22.20.8",
+    "@types/node": "26.6.12",
     "preact": "^10.0.0"
   },
   "devDependencies": {
