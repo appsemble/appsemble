@@ -192,7 +192,11 @@ describe('configureSentry', () => {
     await once(server, 'listening');
 
     await fetch(`http://127.0.0.1:${(server.address() as AddressInfo).port}`, {
-      headers: { cookie: 'theme=secret-cookie', 'x-forwarded-for': '203.0.113.7' },
+      headers: {
+        cookie: 'theme=secret-cookie',
+        'x-envoy-external-address': '203.0.113.7',
+        'x-forwarded-for': '203.0.113.7',
+      },
     });
     await close();
     server.close();

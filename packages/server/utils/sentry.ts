@@ -195,7 +195,7 @@ export function configureSentry(settings: {
       dataCollection: {
         userInfo: false,
         cookies: false,
-        httpHeaders: { deny: ['forwarded', '-ip', 'remote-', 'via', '-user'] },
+        httpHeaders: { allow: ['accept', 'content-type', 'host', 'user-agent'] },
         httpBodies: [],
         databaseQueryData: false,
       },
