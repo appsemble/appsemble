@@ -30,11 +30,11 @@ export async function getAppIcon(ctx: Context): Promise<void> {
     background: maskable ? app.iconBackground || '#ffffff' : undefined,
     cache: isDeepStrictEqual(parseISO(String(updated)), dbUpdated),
     fallback: 'mobile-alt-solid.png',
-    height: size ? Number.parseInt(size as string) : undefined,
+    height: size ? Number.parseInt(size as string, 10) : undefined,
     icon: app.icon || app.Organization!.icon,
     maskable: Boolean(maskable),
     maskableIcon: app.maskableIcon,
     raw: Boolean(raw),
-    width: size ? Number.parseInt(size as string) : undefined,
+    width: size ? Number.parseInt(size as string, 10) : undefined,
   });
 }

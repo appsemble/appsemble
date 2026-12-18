@@ -25,8 +25,8 @@ export async function getBlockVersionIcon(ctx: Context): Promise<void> {
   return serveIcon(ctx, {
     cache,
     fallback: 'cubes-solid.png',
-    height: size ? Number.parseInt(size as string) : undefined,
+    height: size ? Number.parseInt(size as string, 10) : undefined,
     icon: version.icon || version.Organization!.icon,
-    width: size ? Number.parseInt(size as string) : undefined,
+    width: size ? Number.parseInt(size as string, 10) : undefined,
   });
 }

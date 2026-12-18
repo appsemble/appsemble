@@ -749,7 +749,7 @@ export function ResourcesTab({
       if (event.target.type === 'checkbox') {
         fieldValue = (event.target as HTMLInputElement).checked;
       } else if (event.target.type === 'number') {
-        fieldValue = Number.parseInt(event.target.value);
+        fieldValue = Number.parseInt(event.target.value, 10);
       } else {
         fieldValue = event.target.value;
       }
