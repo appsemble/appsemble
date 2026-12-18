@@ -37,8 +37,7 @@ export async function apply(db: Sequelize, name: string, fn: () => Promise<void>
         // Extract-pg-schema does not flag a partitioned table's primary-key columns as such, so
         // derive isPrimaryKey from the primary-key index (which it does capture) for both sides.
         const primaryKeyColumns = new Set(
-          table.indices.find((index) => index.isPrimary)?.columns.map((column) => column.name) ??
-            [],
+          table.indices.find((index) => index.isPrimary)?.columns.map((column) => column.name),
         );
         return [
           table.name,

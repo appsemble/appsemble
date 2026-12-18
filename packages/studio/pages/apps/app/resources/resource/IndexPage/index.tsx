@@ -97,7 +97,7 @@ export function IndexPage({
   const advancedOptionsModal = useToggle();
   const importModal = useToggle();
 
-  const defaultAdvancedOptions = new Set([]);
+  const defaultAdvancedOptions = new Set();
 
   if (app?.demoMode) {
     defaultAdvancedOptions.add('$ephemeral');

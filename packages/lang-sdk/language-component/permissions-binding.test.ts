@@ -33,7 +33,7 @@ const AppPermissions = LanguageComponent.define(
     },
     complete({ node }) {
       const app = node.nearest('AppDefinition')?.val as AppDefinition;
-      const present = new Set((node.val as string[]) ?? []);
+      const present = new Set(node.val as string[]);
       return getAppPossiblePermissions(app)
         .filter((permission) => !present.has(permission))
         .map((permission) => ({ label: permission, value: permission }));
