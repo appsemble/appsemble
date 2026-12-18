@@ -64,7 +64,7 @@
     "preact": "^10.0.0",
     "pwa-install-handler": "^2.0.0",
     "regexparam": "^3.0.0",
-    "type-fest": "^4.0.0",
+    "type-fest": "^5.0.0",
     "wouter-preact": "^3.0.0"
   },
   "devDependencies": {

@@ -18,6 +18,19 @@ describe('replaceAssetFunctions', () => {
     );
   });
 
+  it('should authorize an import with layer and supports conditions', () => {
+    expect(
+      replaceAssetFunctions(
+        "@import '/api/apps/42/assets/theme' layer(base) supports(display: grid) screen;",
+        42,
+        'http://localhost',
+        'current',
+      ),
+    ).toBe(
+      "@import 'http://localhost/api/apps/42/assets/theme?passwordToken=current' layer(base) supports(display: grid) screen;",
+    );
+  });
+
   it('should remove access tokens when storing app styles', () => {
     expect(
       replaceAssetFunctions(

@@ -36,7 +36,7 @@ import { validateServerVersion } from './lib/validateServerVersion.js';
 
 process.title = 'appsemble';
 
-const explorer = cosmiconfig('appsembleServer');
+const explorer = cosmiconfig('appsembleServer', { searchStrategy: 'global' });
 const found = await explorer.search(process.cwd());
 
 let parser = yargs(process.argv.slice(2))

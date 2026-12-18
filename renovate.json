@@ -117,6 +117,21 @@
       "description": "monaco-worker-manager, used by the studio editor and by monaco-yaml, has no released version supporting monaco-editor v0.53+ (editor.createWebWorker became internal, and v0.56 no longer resolves its monaco-editor/esm/vs/... imports); cap monaco-editor below v0.53 until https://github.com/remcohaszing/monaco-worker-manager/issues/3 ships a compatible release",
       "matchPackageNames": ["monaco-editor"],
       "allowedVersions": "<0.53.0"
+    },
+    {
+      "description": "@inquirer/prompts v9 and later require Node.js ^24.15 or >=26 (https://github.com/SBoudrias/Inquirer.js/pull/2450), while the published @appsemble/cli and create-appsemble support every Node.js 24 release; cap below v9 until the engines of those packages start at Node.js 24.15",
+      "matchPackageNames": ["@inquirer/prompts"],
+      "allowedVersions": "<9.0.0"
+    },
+    {
+      "description": "ts-json-schema-generator v2.10 accepts TypeScript 6 (https://github.com/vega/ts-json-schema-generator/pull/2509), which npm then installs for a global @appsemble/cli and in projects on TypeScript 5.8 or older; every block that extends the create-appsemble tsconfig.json fails there with TS5107 on moduleResolution node. Cap below v2.10 until the typescript peer dependency of @appsemble/webpack-config accepts TypeScript 6",
+      "matchPackageNames": ["ts-json-schema-generator"],
+      "allowedVersions": "<2.10.0"
+    },
+    {
+      "description": "type-fest v6 requires TypeScript 6 and the exactOptionalPropertyTypes compiler option (https://github.com/sindresorhus/type-fest/releases/tag/v6.0.0); cap below v6 until the repository and the typescript peer dependency of @appsemble/webpack-config are on TypeScript 6 and that option is on",
+      "matchPackageNames": ["type-fest"],
+      "allowedVersions": "<6.0.0"
     }
   ]
 }

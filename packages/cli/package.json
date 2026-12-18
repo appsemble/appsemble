@@ -51,9 +51,9 @@
     "@fortawesome/fontawesome-common-types": "^6.0.0",
     "@inquirer/prompts": "^8.0.0",
     "axios": "^1.0.0",
-    "chalk": "^5.0.0",
+    "chalk": "^6.0.0",
     "comment-parser": "^1.0.0",
-    "cosmiconfig": "^7.0.0",
+    "cosmiconfig": "^10.0.0",
     "csvtojson": "^2.0.0",
     "esbuild": "^0.28.0",
     "fast-glob": "^3.0.0",
@@ -62,7 +62,7 @@
     "koa": "^3.0.0",
     "mime-types": "^2.0.0",
     "normalize-path": "^3.0.0",
-    "open": "^9.0.0",
+    "open": "^11.0.0",
     "postcss": "^8.0.0",
     "postcss-import": "^15.0.0",
     "postcss-load-config": "^4.0.0",
@@ -70,13 +70,13 @@
     "postcss-url": "^10.0.0",
     "prettier": "^3.0.0",
     "raw-body": "^2.0.0",
-    "read-package-up": "^11.0.0",
-    "ts-json-schema-generator": "^1.0.0",
-    "type-fest": "^4.0.0",
+    "read-package-up": "^12.0.0",
+    "ts-json-schema-generator": "~2.9.0",
+    "type-fest": "^5.0.0",
     "url": "0.11.4",
     "webpack": "^5.0.0",
     "yaml": "^2.0.0",
-    "yargs": "^17.0.0"
+    "yargs": "^18.0.0"
   },
   "devDependencies": {
     "@appsemble/types": "0.42.8",
@@ -99,7 +99,7 @@
     "yoctocolors-cjs": "2.1.3"
   },
   "optionalDependencies": {
-    "@napi-rs/keyring": "^1.3.0"
+    "@napi-rs/keyring": "^2.0.0"
   },
   "engines": {
     "node": ">=24"

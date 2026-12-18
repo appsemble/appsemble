@@ -12,7 +12,13 @@ import { parse } from 'comment-parser';
 import { cosmiconfig } from 'cosmiconfig';
 import { type Schema } from 'jsonschema';
 import normalizePath from 'normalize-path';
-import { createFormatter, createParser, SchemaGenerator, ts } from 'ts-json-schema-generator';
+import {
+  createFormatter,
+  createParser,
+  DEFAULT_CONFIG,
+  SchemaGenerator,
+  ts,
+} from 'ts-json-schema-generator';
 import { type PackageJson } from 'type-fest';
 import { type Configuration } from 'webpack';
 
@@ -323,7 +329,7 @@ function processParameters(
   if (!iface) {
     return;
   }
-  const formatter = createFormatter({}, (fmt) => {
+  const formatter = createFormatter(DEFAULT_CONFIG, (fmt) => {
     fmt.addTypeFormatter({
       supportsType: (type) => type.getName() === 'IconName',
       getDefinition: () => ({ type: 'string', format: 'fontawesome' }),
@@ -346,6 +352,7 @@ function processParameters(
   // `x-appsemble-language-component` lets a block field declare itself a language component so the engine
   // mounts an identity for it — the same tag `LanguageComponent.define` writes, but authored in TypeScript.
   const parser = createParser(program, {
+    ...DEFAULT_CONFIG,
     expose: 'all',
     topRef: false,
     extraTags: ['x-appsemble-gui', 'x-appsemble-language-component'],
