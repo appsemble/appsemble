@@ -59,7 +59,7 @@
     "rehype-mdx-import-media": "^1.0.0",
     "sass": "^1.0.0",
     "sass-loader": "^17.0.0",
-    "svgo-loader": "^4.0.0",
+    "svgo-loader": "^5.0.0",
     "ts-loader": "^9.0.0",
     "unified": "^11.0.0",
     "unist-util-visit": "^5.0.0",
