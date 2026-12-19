@@ -175,7 +175,11 @@ secret-scan-mr:
     - |
       scan_dir=$(mktemp -d)
       trap 'rm -rf "$scan_dir"' EXIT
-      git diff --name-only --diff-filter=ACMRT -z "$CI_MERGE_REQUEST_DIFF_BASE_SHA" "$CI_COMMIT_SHA" |
+      scan_base=$CI_MERGE_REQUEST_DIFF_BASE_SHA
+      case "$CI_MERGE_REQUEST_EVENT_TYPE" in
+        merged_result|merge_train) scan_base=$(git rev-parse "$CI_COMMIT_SHA^1") ;;
+      esac
+      git diff --name-only --diff-filter=ACMRT -z "$scan_base" "$CI_COMMIT_SHA" |
         git checkout-index --stdin -z --prefix="$scan_dir/"
       cd "$scan_dir"
       gitleaks dir --config "$CI_PROJECT_DIR/.gitleaks.toml" --redact --report-format json --report-path "$CI_PROJECT_DIR/scan-report-mr.json" .
