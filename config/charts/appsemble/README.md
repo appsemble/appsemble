@@ -123,7 +123,7 @@ PreDelete hook and adds the finalizers `pre-delete-finalizer.argocd.argoproj.io`
 manages it (app of apps), list both in its manifest, or that Application stays OutOfSync.
 
 The release pipeline signs each chart with [Cosign](https://docs.sigstore.dev/cosign/) keyless.
-Verify a digest before pinning it:
+Verify a digest with Cosign 3 or later before pinning it:
 
 ```sh
 cosign verify registry.gitlab.com/appsemble/appsemble/charts/appsemble@sha256:<digest> \

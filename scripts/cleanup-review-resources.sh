@@ -98,7 +98,7 @@ KNOWN=$(printf '%s\n' "$KNOWN" 2>/dev/null | tr -s '[:space:]' '\n' | awk '/^[0-
 keep() { echo " $ACTIVE " | grep -q " $1 "; }
 known() { echo " $KNOWN " | grep -q " $1 "; }
 
-helm list -a -o json | jq -r '.[] | select(.name | test("^review-[0-9][0-9]*$")) | "\(.name) \(.status)"' | while read -r r status; do
+helm list -o json | jq -r '.[] | select(.name | test("^review-[0-9][0-9]*$")) | "\(.name) \(.status)"' | while read -r r status; do
   iid=${r#review-}
   keep "$iid" && continue
   case "$status" in

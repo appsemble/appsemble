@@ -142,6 +142,17 @@
       "description": "Bulma 0.9.4, which the app themes and the studio stylesheet are compiled from, does not compile with sass 2, which removed the global color functions it calls (https://github.com/sass/dart-sass/releases/tag/2.0.0); cap sass below v2 until Bulma is upgraded to v1, which does compile, and sass-loader allows sass 2 (https://github.com/webpack/sass-loader/issues/1361)",
       "matchPackageNames": ["sass"],
       "allowedVersions": "<2.0.0"
+    },
+    {
+      "description": "Production runs PostgreSQL 18 on CloudNativePG (https://gitlab.com/appsemble/infra), so the development, test and CI databases run the same major, and the seed database job dumps them with postgresql-client-18; cap postgres below v19 until production moves to PostgreSQL 19",
+      "matchDatasources": ["docker"],
+      "matchPackageNames": ["postgres"],
+      "allowedVersions": "<19"
+    },
+    {
+      "description": "Bulma 1 changes the look of every app, so the move to it is part of https://gitlab.com/appsemble/appsemble/-/issues/2345, which builds the theme variables on it; cap bulma below v1 until that issue takes it on",
+      "matchPackageNames": ["bulma"],
+      "allowedVersions": "<1.0.0"
     }
   ]
 }

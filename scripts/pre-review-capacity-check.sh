@@ -78,7 +78,7 @@ to_mi() {
   esac
 }
 
-active_releases=$(helm list -a -o json | jq '[.[] | select(.name | test("^review-[0-9][0-9]*$")) | {name, status}]')
+active_releases=$(helm list -o json | jq '[.[] | select(.name | test("^review-[0-9][0-9]*$")) | {name, status}]')
 # Only live or in-progress releases occupy a review slot. Releases stuck in
 # uninstalling/failed do not, and must not block new deploys against the cap.
 active_count=$(printf '%s\n' "$active_releases" | jq '[.[] | select(.status == "deployed" or .status == "pending-install" or .status == "pending-upgrade")] | length')
