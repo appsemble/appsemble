@@ -13,7 +13,7 @@ import { createIconElement, fa, getIconAsset, resolveIcon } from '@appsemble/web
 import classNames from 'classnames';
 import { type VNode } from 'preact';
 import { createPortal } from 'preact/compat';
-import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { useLocation } from 'wouter-preact';
 import { useHistoryState } from 'wouter-preact/use-browser-location';
 import { useMessages } from '../MessagesProvider/index.js';
@@ -168,7 +168,7 @@ export function Block({
     return () => mql.removeEventListener('change', onChange);
   }, []);
 
-  useEffect(
+  useLayoutEffect(
     () => () => {
       abortController.current?.abort();
       for (const fn of cleanups.current) {

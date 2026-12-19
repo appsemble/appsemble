@@ -186,7 +186,7 @@ export function Page(): VNode {
   // page stop instead of causing side effects on the newly shown page.
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const abortController = useMemo(() => new AbortController(), [pageDefinition]);
-  useEffect(() => () => abortController.abort(), [abortController]);
+  useLayoutEffect(() => () => abortController.abort(), [abortController]);
 
   const remapWithContext = useCallback(
     (

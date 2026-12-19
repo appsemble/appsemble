@@ -11,7 +11,7 @@ import { applyRefs } from '@appsemble/preact-components';
 import { type BootstrapParams } from '@appsemble/sdk';
 import { type VNode } from 'preact';
 import { type MutableRefObject } from 'preact/compat';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'preact/hooks';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { useLocation } from 'wouter-preact';
 import { Loader } from '../Loader/index.js';
 import { useMessages } from '../MessagesProvider/index.js';
@@ -147,7 +147,7 @@ export function FlowPage({
   useMeta(name === `{${id}}` ? null : name);
 
   // Abort in-flight action chains when the flow page is unmounted.
-  useEffect(() => () => abortController.current?.abort(), []);
+  useLayoutEffect(() => () => abortController.current?.abort(), []);
 
   // A new step replaces the blocks, and with them the control that had focus. Move focus to the
   // page, so keyboard and screen reader users continue from its start. Focus outside the replaced

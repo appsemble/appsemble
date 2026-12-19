@@ -5,7 +5,7 @@ import { type BootstrapParams } from '@appsemble/sdk';
 import { type BlockManifest } from '@appsemble/types';
 import { noop } from '@appsemble/utils';
 import { cleanup, render, screen, waitFor, within } from '@testing-library/preact';
-import { type VNode } from 'preact';
+import { render as renderPreact, type VNode } from 'preact';
 import { useEffect, useState } from 'preact/hooks';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { MessagesProvider } from '../MessagesProvider/index.js';
@@ -280,6 +280,84 @@ describe('modal dialogs', () => {
 
     const message = await screen.findByRole('alert');
     expect(isRenderedInside(dialog!, message)).toBe(true);
+  });
+});
+
+describe('block events', () => {
+  it('should stop emitting and receiving events as soon as the block is unmounted', async () => {
+    let params: BootstrapParams;
+    const received: unknown[] = [];
+    const emitted: unknown[] = [];
+    loadBlock = (bootstrapParams) => {
+      params = bootstrapParams;
+      params.events.on.data((data) => {
+        received.push(data);
+      });
+    };
+    blockVersion += 1;
+    const block: BlockDefinition = {
+      type: '@test/events',
+      version: `1.0.${blockVersion}`,
+      actions: { onClick: { type: 'event', event: 'outgoing' } },
+      events: { emit: { data: 'outgoing' }, listen: { data: 'incoming' } },
+    };
+    const pageDefinition = { name: 'Home', blocks: [block] };
+    vi.spyOn(appDefinitionProvider, 'useAppDefinition').mockReturnValue({
+      definition: {
+        name: 'Test App',
+        defaultPage: 'Home',
+        pages: [pageDefinition],
+      } as AppDefinition,
+      demoMode: false,
+      revision: 1,
+      blockManifests: [
+        {
+          name: block.type,
+          version: block.version,
+          files: ['events.js'],
+          languages: [],
+          actions: { onClick: {} },
+          events: { emit: { data: {} }, listen: { data: {} } },
+        },
+      ] as BlockManifest[],
+    });
+    // eslint-disable-next-line unicorn/prefer-event-target
+    const ee = new EventEmitter();
+    ee.on('outgoing', (data) => emitted.push(data));
+
+    const { container } = render(
+      <IntlProvider locale="en">
+        <Block
+          appStorage={{} as AppStorage}
+          block={block}
+          ee={ee}
+          flowActions={{}}
+          pageDefinition={pageDefinition}
+          pageReady={Promise.resolve()}
+          prefix="pages.home.blocks.0"
+          prefixIndex="pages.0.blocks.0"
+          ready={noop}
+          remap={noop}
+          showDialog={() => noop}
+          showShareDialog={() => Promise.resolve()}
+        />
+      </IntlProvider>,
+      { wrapper: IconTestWrapper },
+    );
+    await waitFor(() => expect(params).toBeDefined());
+
+    ee.emit('incoming', 'before');
+    await params!.events.emit.data('before');
+    await params!.actions.onClick('action before');
+
+    // Commit the unmount without flushing passive effects.
+    renderPreact(null, container);
+    ee.emit('incoming', 'after');
+    await params!.events.emit.data('after');
+    await params!.actions.onClick('action after');
+
+    expect(received).toStrictEqual(['before']);
+    expect(emitted).toStrictEqual(['before', 'action before']);
   });
 });
 
