@@ -52,6 +52,7 @@ Pagina
 .editorconfig
 addrs
 AES
+ADFS
 API/URL
 Airbnb
 Automattic
@@ -182,6 +183,7 @@ badsignature
 invalidstatuscode
 invalidsecret
 invalidrelaystate
+invalidconditions
 nameid
 samlp
 xastscript

@@ -1226,6 +1226,7 @@ export interface AppWarning {
 export type SAMLStatus =
   | 'badsignature'
   | 'emailconflict'
+  | 'invalidconditions'
   | 'invalidrelaystate'
   | 'invalidsecret'
   | 'invalidstatuscode'

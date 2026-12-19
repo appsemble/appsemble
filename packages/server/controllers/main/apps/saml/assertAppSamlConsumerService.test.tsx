@@ -2,6 +2,7 @@ import { readFixture } from '@appsemble/node-utils';
 import { DOMParser } from '@xmldom/xmldom';
 import { type AxiosResponse } from 'axios';
 import { request, setTestApp } from 'axios-test-instance';
+import { addHours, addMinutes } from 'date-fns';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { SignedXml } from 'xml-crypto';
 import { toXml } from 'xast-util-to-xml';
@@ -62,6 +63,14 @@ function sign(xml: string, element: string): string {
  */
 function createSamlResponse({
   attributes = [{ name: 'foo', values: ['bar'] }],
+  audiences = [`http://localhost/api/apps/${app.id}/saml/${secret.id}/metadata.xml`],
+  confirmationMethod = 'urn:oasis:names:tc:SAML:2.0:cm:bearer',
+  confirmationNotOnOrAfter = addMinutes(new Date(), 5).toISOString(),
+  destination = `http://localhost/api/apps/${app.id}/saml/${secret.id}/acs`,
+  notBefore = new Date().toISOString(),
+  notOnOrAfter = addHours(new Date(), 1).toISOString(),
+  recipient = `http://localhost/api/apps/${app.id}/saml/${secret.id}/acs`,
+  responseInResponseTo,
   signedElement = 'Assertion',
   statusCode = 'urn:oasis:names:tc:SAML:2.0:status:Success',
   subject = { nameId: 'user@idp.example', loginId: 'id00000000-0000-0000-0000-000000000000' },
@@ -75,10 +84,12 @@ function createSamlResponse({
   );
   const tree = (
     <samlp:Response
-      Destination="http://localhost:9999/api/apps/7/saml/1/acs"
+      Destination={destination ?? undefined}
       ID="_5190f0683c9e4b77a4e0a8ffd4d4a4dd"
-      InResponseTo="id27748888-5253-48bf-8cf5-b65f793b7643"
-      IssueInstant="2020-11-20T10:26:11.008603+00:00"
+      InResponseTo={
+        responseInResponseTo === undefined ? subject?.loginId : (responseInResponseTo ?? undefined)
+      }
+      IssueInstant={new Date().toISOString()}
       Version="2.0"
       xmlns:samlp="urn:oasis:names:tc:SAML:2.0:protocol"
     >
@@ -90,7 +101,7 @@ function createSamlResponse({
       </samlp:Status>
       <saml:Assertion
         ID="_2d1e69f46b0b4e569928a2a0861ff2a4"
-        IssueInstant="2020-11-20T10:26:11.008603+00:00"
+        IssueInstant={new Date().toISOString()}
         Version="2.0"
         xmlns:saml="urn:oasis:names:tc:SAML:2.0:assertion"
       >
@@ -106,25 +117,24 @@ function createSamlResponse({
               </saml:NameID>
             ) : null}
             {subject.loginId ? (
-              <saml:SubjectConfirmation Method="urn:oasis:names:tc:SAML:2.0:cm:bearer">
+              <saml:SubjectConfirmation Method={confirmationMethod}>
                 <saml:SubjectConfirmationData
                   InResponseTo={subject.loginId}
-                  NotOnOrAfter="2020-11-20T10:41:11.008603+00:00"
-                  Recipient="http://localhost:9999/api/apps/7/saml/1/acs"
+                  NotOnOrAfter={confirmationNotOnOrAfter ?? undefined}
+                  Recipient={recipient ?? undefined}
                 />
               </saml:SubjectConfirmation>
             ) : null}
           </saml:Subject>
         ) : null}
-        <saml:Conditions
-          NotBefore="2020-11-20T10:23:11.008603+00:00"
-          NotOnOrAfter="2020-11-20T10:41:11.008603+00:00"
-        >
-          <saml:AudienceRestriction>
-            <saml:Audience>http://localhost:9999/api/apps/7/saml/1/metadata.xml</saml:Audience>
-          </saml:AudienceRestriction>
+        <saml:Conditions NotBefore={notBefore} NotOnOrAfter={notOnOrAfter}>
+          {audiences.map((audience) => (
+            <saml:AudienceRestriction>
+              <saml:Audience>{audience}</saml:Audience>
+            </saml:AudienceRestriction>
+          ))}
         </saml:Conditions>
-        <saml:AuthnStatement AuthnInstant="2020-11-20T10:26:11.008603+00:00">
+        <saml:AuthnStatement AuthnInstant={new Date().toISOString()}>
           <saml:AuthnContext>
             <saml:AuthnContextClassRef>
               urn:oasis:names:tc:SAML:2.0:ac:classes:Password
@@ -720,6 +730,36 @@ describe('assertAppSamlConsumerService', () => {
       expect(response.headers.location).toBe('/saml/response/invalidstatuscode');
     });
 
+    it('should refuse a response without an authentication statement', async () => {
+      const xml = removeSignature(createXml('user@example.com')).replace(
+        /<saml:AuthnStatement.*<\/saml:AuthnStatement>/s,
+        '',
+      );
+
+      const response = await login(sign(xml, 'Response'));
+
+      expect(response.headers.location).toBe('/saml/response/invalidsubjectconfirmation');
+      expect(await getMemberEmails()).toStrictEqual([]);
+    });
+
+    it('should refuse a login assertion that only contains conditions in its advice', async () => {
+      const first = removeSignature(createXml('alice@example.com'));
+      const [second] = /<saml:Assertion.*<\/saml:Assertion>/s.exec(
+        removeSignature(createXml('bob@example.com')),
+      )!;
+      const xml = first
+        .replace(/<saml:Conditions.*<\/saml:Conditions>/s, '')
+        .replace(
+          '<saml:AuthnStatement',
+          `<saml:Advice>${second.replace('ID="', 'ID="advice')}</saml:Advice><saml:AuthnStatement`,
+        );
+
+      const response = await login(sign(xml, 'Response'));
+
+      expect(response.headers.location).toBe('/saml/response/invalidconditions');
+      expect(await getMemberEmails()).toStrictEqual([]);
+    });
+
     it.each(['Assertion', 'Response'] as const)(
       'should read the user from the signed %s',
       async (element) => {
@@ -740,6 +780,235 @@ describe('assertAppSamlConsumerService', () => {
         );
 
         expect(await getMemberEmails()).toStrictEqual(['user@example.com']);
+      },
+    );
+  });
+
+  describe('login request', () => {
+    const loginId = 'id67748888-5253-48bf-8cf5-b65f793b7643';
+
+    beforeEach(async () => {
+      const { SamlLoginRequest } = await getAppDB(app.id);
+      await secret.update({ emailAttribute: 'email', entityId: '' });
+      await SamlLoginRequest.create({
+        id: loginId,
+        AppSamlSecretId: secret.id,
+        redirectUri: 'http://test-app.testorganization.localhost',
+        scope: 'resources:manage',
+        state: 'login-state',
+        timezone: 'Europe/Amsterdam',
+      });
+    });
+
+    function login(options?: CreateSamlResponseOptions): Promise<AxiosResponse> {
+      return request.post(
+        `/api/apps/${app.id}/saml/${secret.id}/acs`,
+        new URLSearchParams({
+          SAMLResponse: createSamlResponse({
+            attributes: [{ name: 'email', values: ['user@example.com'] }],
+            subject: { nameId: 'user@example.com', loginId },
+            ...options,
+          }),
+          RelayState: 'http://localhost',
+        }),
+      );
+    }
+
+    it('should accept a response to a login request once', async () => {
+      const first = await login();
+      const second = await login();
+
+      expect(new URL(first.headers.location).searchParams.has('code')).toBe(true);
+      expect(second.headers.location).toBe('/saml/response/invalidsubjectconfirmation');
+    });
+
+    it('should accept at most one of two simultaneous responses to a login request', async () => {
+      const { OAuth2AuthorizationCode } = await getAppDB(app.id);
+      const responses = await Promise.all([login(), login()]);
+
+      expect(
+        responses.filter(
+          (response) => response.headers.location === '/saml/response/invalidsubjectconfirmation',
+        ),
+      ).toHaveLength(1);
+      expect(await OAuth2AuthorizationCode.count()).toBe(1);
+    });
+
+    it('should refuse a response to a login request of another SAML secret', async () => {
+      const { AppSamlSecret, SamlLoginRequest } = await getAppDB(app.id);
+      const other = await AppSamlSecret.create({
+        entityId: '',
+        ssoUrl: 'https://example.com/saml/login',
+        idpCertificate,
+        icon: '',
+        name: '',
+        spCertificate: secret.spCertificate,
+        spPrivateKey: secret.spPrivateKey,
+        spPublicKey: secret.spPublicKey,
+      });
+      await SamlLoginRequest.update({ AppSamlSecretId: other.id }, { where: { id: loginId } });
+
+      const response = await login();
+
+      expect(response.headers.location).toBe('/saml/response/invalidsubjectconfirmation');
+    });
+
+    it('should refuse a response an hour after the login request', async () => {
+      vi.setSystemTime(addHours(new Date(), 1));
+
+      const response = await login();
+
+      expect(response.headers.location).toBe('/saml/response/invalidsubjectconfirmation');
+    });
+
+    it.each([
+      [
+        'for another assertion consumer service',
+        { recipient: 'http://localhost/api/apps/0/saml/0/acs' },
+        'invalidsubjectconfirmation',
+      ],
+      ['without a recipient', { recipient: null }, 'invalidsubjectconfirmation'],
+      [
+        'with proof-of-possession confirmation',
+        { confirmationMethod: 'urn:oasis:names:tc:SAML:2.0:cm:holder-of-key' },
+        'invalidsubjectconfirmation',
+      ],
+      [
+        'without an end of its subject confirmation',
+        { confirmationNotOnOrAfter: null },
+        'invalidsubjectconfirmation',
+      ],
+      [
+        'with an empty end of its subject confirmation',
+        { confirmationNotOnOrAfter: '' },
+        'invalidsubjectconfirmation',
+      ],
+      [
+        'for another audience',
+        { audiences: ['http://localhost/api/apps/0/saml/0/metadata.xml'] },
+        'invalidconditions',
+      ],
+      ['without an audience', { audiences: [] }, 'invalidconditions'],
+      [
+        'with a signed response without a destination',
+        { destination: null, signedElement: 'Response' as const },
+        'invalidsecret',
+      ],
+      [
+        'with a signed response naming a different login request',
+        { responseInResponseTo: 'id-other', signedElement: 'Response' as const },
+        'invalidsubjectconfirmation',
+      ],
+      [
+        'with a signed response without a login request ID',
+        { responseInResponseTo: null, signedElement: 'Response' as const },
+        'invalidsubjectconfirmation',
+      ],
+      [
+        'sent to another destination',
+        {
+          destination: 'http://localhost/api/apps/0/saml/0/acs',
+          signedElement: 'Response' as const,
+        },
+        'invalidsecret',
+      ],
+    ])('should refuse a response %s', async (description, options, status) => {
+      const response = await login(options);
+
+      expect(response.headers.location).toBe(`/saml/response/${status}`);
+    });
+
+    it('should use the authenticated login request ID when the response is unsigned', async () => {
+      const response = await login({ responseInResponseTo: 'id-other' });
+
+      expect(new URL(response.headers.location).searchParams.has('code')).toBe(true);
+    });
+
+    it('should refuse a response that is also restricted to another audience', async () => {
+      const response = await login({
+        audiences: [
+          `http://localhost/api/apps/${app.id}/saml/${secret.id}/metadata.xml`,
+          'http://localhost/api/apps/0/saml/0/metadata.xml',
+        ],
+      });
+
+      expect(response.headers.location).toBe('/saml/response/invalidconditions');
+    });
+
+    it.each([
+      [
+        'after its subject confirmation ended',
+        'confirmationNotOnOrAfter',
+        -6,
+        'invalidsubjectconfirmation',
+      ],
+      ['before its conditions start', 'notBefore', 6, 'invalidconditions'],
+      ['after its conditions ended', 'notOnOrAfter', -6, 'invalidconditions'],
+    ] as const)('should refuse a response %s', async (description, time, minutes, status) => {
+      const response = await login({ [time]: addMinutes(new Date(), minutes).toISOString() });
+
+      expect(response.headers.location).toBe(`/saml/response/${status}`);
+    });
+
+    it.each([
+      ['from a clock that runs ahead', 'notBefore', 4],
+      ['that arrives shortly after its subject confirmation ended', 'confirmationNotOnOrAfter', -4],
+    ] as const)('should accept a response %s', async (description, time, minutes) => {
+      const response = await login({ [time]: addMinutes(new Date(), minutes).toISOString() });
+
+      expect(new URL(response.headers.location).searchParams.has('code')).toBe(true);
+    });
+  });
+
+  describe('identity provider', () => {
+    it.each([
+      [
+        'ADFS',
+        'adfs',
+        ['Assertion'],
+        'http://schemas.xmlsoap.org/ws/2005/05/identity/claims/emailaddress',
+      ],
+      [
+        'Entra ID',
+        'entra',
+        ['Assertion'],
+        'http://schemas.xmlsoap.org/ws/2005/05/identity/claims/emailaddress',
+      ],
+      ['Keycloak', 'keycloak', ['Assertion', 'Response'], 'email'],
+    ])(
+      'should accept a response as %s sends it',
+      async (name, fixture, signedElements, emailAttribute) => {
+        const { AppMember, SamlLoginRequest } = await getAppDB(app.id);
+        await secret.update({ emailAttribute, entityId: '' });
+        vi.setSystemTime(new Date('2026-12-18T10:00:00Z'));
+        await SamlLoginRequest.create({
+          id: 'id2f0d1c8e-7a4b-4c69-9d3e-5b8a6f1e2c47',
+          AppSamlSecretId: secret.id,
+          redirectUri: 'http://test-app.testorganization.localhost',
+          scope: 'resources:manage',
+          state: 'idp-state',
+          timezone: 'Europe/Amsterdam',
+        });
+        vi.setSystemTime(new Date('2026-12-18T10:00:30Z'));
+        let xml = (await readFixture(`saml/${fixture}-response.xml`, 'utf8'))
+          .replaceAll('{appId}', String(app.id))
+          .replaceAll('{secretId}', String(secret.id));
+        for (const element of signedElements) {
+          xml = sign(xml, element);
+        }
+
+        const response = await request.post(
+          `/api/apps/${app.id}/saml/${secret.id}/acs`,
+          new URLSearchParams({
+            SAMLResponse: Buffer.from(xml).toString('base64'),
+            RelayState: 'http://localhost',
+          }),
+        );
+
+        expect(new URL(response.headers.location).searchParams.has('code')).toBe(true);
+        expect((await AppMember.findAll()).map(({ email }) => email)).toStrictEqual([
+          'user@example.com',
+        ]);
       },
     );
   });
