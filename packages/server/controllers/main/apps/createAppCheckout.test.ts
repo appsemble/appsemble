@@ -8,6 +8,13 @@ import { createServer } from '../../../utils/createServer.js';
 import { getPaymentObject } from '../../../utils/payments/getPaymentObject.js';
 import { authorizeStudio, createTestUser } from '../../../utils/test/authorization.js';
 
+vi.mock('../../../utils/payments/getPaymentObject.js', () => {
+  const paymentsMock = {
+    createAppCheckout: vi.fn(() => Promise.resolve(null)),
+  };
+  return { getPaymentObject: vi.fn(() => paymentsMock) };
+});
+
 let organization: Organization;
 let user: User;
 let app: App;
@@ -20,12 +27,6 @@ describe('createAppCheckout', () => {
     setArgv(argv);
     const server = await createServer();
     await setTestApp(server);
-    vi.mock('../../../utils/payments/getPaymentObject.js', () => {
-      const paymentsMock = {
-        createAppCheckout: vi.fn(() => Promise.resolve(null)),
-      };
-      return { getPaymentObject: vi.fn(() => paymentsMock) };
-    });
   });
 
   beforeEach(async () => {

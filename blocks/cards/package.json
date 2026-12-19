@@ -27,6 +27,6 @@
   "devDependencies": {
     "@testing-library/preact": "3.2.6",
     "@testing-library/user-event": "14.6.15",
-    "vitest": "4.1.12"
+    "vitest": "5.1.2"
   }
 }

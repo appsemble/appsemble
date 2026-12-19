@@ -26,15 +26,11 @@ import { getValkeyClient, initValkeyClient } from './utils/valkey.js';
 // SSRF tests explicitly unset this to verify protection works.
 process.env.VITEST_CONF_ALLOW_PRIVATE_IP_PROXY = '1';
 
-interface CustomMatchers<R = unknown> {
-  toMatchImageSnapshot: () => R;
-}
-
 declare module 'vitest' {
-  // eslint-disable-next-line @typescript-eslint/no-empty-object-type
-  interface Assertion<T = any> extends CustomMatchers<T> {}
-  // eslint-disable-next-line @typescript-eslint/no-empty-object-type
-  interface AsymmetricMatchersContaining extends CustomMatchers {}
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars
+  interface Matchers<R, T> {
+    toMatchImageSnapshot: () => R;
+  }
 }
 
 setFixtureBase(import.meta);

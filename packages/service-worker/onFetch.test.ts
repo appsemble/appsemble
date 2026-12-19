@@ -9,7 +9,9 @@ vi.mock('./utils');
 describe('onFetch', () => {
   beforeEach(() => {
     const env = makeServiceWorkerEnv();
-    Object.assign(global, env);
+    for (const [name, value] of Object.entries(env)) {
+      vi.stubGlobal(name, value);
+    }
     // @ts-expect-error 2769 No overload matches this call (strictNullChecks)
     env.addEventListener('fetch', onFetch);
   });

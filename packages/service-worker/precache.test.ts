@@ -25,7 +25,9 @@ async function browserFetch(url: string): Promise<Response> {
 beforeEach(async () => {
   vi.resetModules();
   const env = makeServiceWorkerEnv();
-  Object.assign(globalThis, env, { appAssets: [] });
+  for (const [name, value] of Object.entries({ ...env, appAssets: [] })) {
+    vi.stubGlobal(name, value);
+  }
   finishEvents = (
     env as typeof env & {
       ExtendableEvent: { eventsDoneWaiting: () => Promise<unknown> };

@@ -20,7 +20,9 @@ async function cacheResponse(cacheControl: string, body: string): Promise<void> 
 
 describe('appStylesheetFirst', () => {
   beforeEach(() => {
-    Object.assign(global, makeServiceWorkerEnv());
+    for (const [name, value] of Object.entries(makeServiceWorkerEnv())) {
+      vi.stubGlobal(name, value);
+    }
   });
 
   it('should serve a stored stylesheet before a fresh one', async () => {
@@ -53,7 +55,9 @@ describe('appStylesheetFirst', () => {
 
 describe('cacheFirstIfImmutable', () => {
   beforeEach(() => {
-    Object.assign(global, makeServiceWorkerEnv());
+    for (const [name, value] of Object.entries(makeServiceWorkerEnv())) {
+      vi.stubGlobal(name, value);
+    }
   });
 
   afterEach(() => {
@@ -191,7 +195,9 @@ describe('cacheFirstIfImmutable', () => {
 
 describe('assetFirst', () => {
   beforeEach(() => {
-    Object.assign(global, makeServiceWorkerEnv());
+    for (const [name, value] of Object.entries(makeServiceWorkerEnv())) {
+      vi.stubGlobal(name, value);
+    }
   });
 
   it('should serve an asset stored with an earlier password token', async () => {

@@ -112,7 +112,7 @@
     "@types/serialize-javascript": "5.0.4",
     "axios-mock-adapter": "2.1.0",
     "axios-test-instance": "8.0.0",
-    "vitest": "4.1.12",
+    "vitest": "5.1.2",
     "webpack": "5.105.0",
     "webpack-dev-middleware": "8.8.0"
   },

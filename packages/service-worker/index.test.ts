@@ -31,8 +31,9 @@ async function triggerNotificationClick(notification: Notification): Promise<voi
 describe('service worker install', () => {
   beforeEach(() => {
     vi.resetModules();
-    const env = makeServiceWorkerEnv();
-    Object.assign(serviceWorkerGlobal, env);
+    for (const [name, value] of Object.entries(makeServiceWorkerEnv())) {
+      vi.stubGlobal(name, value);
+    }
     serviceWorkerGlobal.appAssets = [{ url: '/_/main.js' }, { url: '/core.css' }];
   });
 

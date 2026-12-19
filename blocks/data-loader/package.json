@@ -20,6 +20,6 @@
     "@appsemble/sdk": "0.42.8"
   },
   "devDependencies": {
-    "vitest": "4.1.12"
+    "vitest": "5.1.2"
   }
 }

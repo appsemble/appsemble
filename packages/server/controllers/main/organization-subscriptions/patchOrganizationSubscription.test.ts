@@ -9,6 +9,13 @@ import { setArgv } from '../../../utils/argv.js';
 import { createServer } from '../../../utils/createServer.js';
 import { authorizeStudio, createTestUser } from '../../../utils/test/authorization.js';
 
+vi.mock('../../../utils/payments/getPaymentObject.js', () => {
+  const paymentsMock = {
+    deletePaymentMethods: vi.fn(() => Promise.resolve()),
+  };
+  return { getPaymentObject: vi.fn(() => paymentsMock) };
+});
+
 let organization: Organization;
 let server: Koa;
 let user: User;
@@ -18,12 +25,6 @@ describe('cancelOrganizationSubscription', () => {
     setArgv({ host: 'http://localhost', secret: 'test' });
     server = await createServer();
     await setTestApp(server);
-    vi.mock('../../../utils/payments/getPaymentObject.js', () => {
-      const paymentsMock = {
-        deletePaymentMethods: vi.fn(() => Promise.resolve()),
-      };
-      return { getPaymentObject: vi.fn(() => paymentsMock) };
-    });
   });
 
   beforeEach(async () => {
