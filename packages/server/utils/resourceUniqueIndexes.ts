@@ -176,7 +176,7 @@ export function assertResourceUniqueConstraintSchemaValues(
   resourceDefinition: ResourceDefinition,
   resources: readonly Record<string, unknown>[],
 ): void {
-  const requiredFields = new Set(resourceDefinition.schema.required ?? []);
+  const requiredFields = new Set(resourceDefinition.schema.required);
 
   for (const fields of getUniqueConstraints(resourceDefinition)) {
     for (const field of fields) {

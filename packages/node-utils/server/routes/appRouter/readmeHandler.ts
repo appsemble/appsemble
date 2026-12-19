@@ -11,7 +11,7 @@ export function createReadmeHandler({ getApp, getAppReadmes }: Options): Middlew
     assertKoaCondition(app != null, ctx, 404, 'App not found');
 
     const appReadmes = await getAppReadmes({ app, context: ctx });
-    const appReadme = appReadmes.find((readme) => readme.id === Number.parseInt(id));
+    const appReadme = appReadmes.find((readme) => readme.id === Number.parseInt(id, 10));
 
     assertKoaCondition(appReadme != null, ctx, 404, 'Readme not found');
 

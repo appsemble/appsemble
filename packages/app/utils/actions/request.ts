@@ -132,7 +132,7 @@ export const request = (({ definition, prefixIndex, remap }) => {
         const blobOptions = typeof contentType === 'string' ? { type: contentType } : undefined;
         try {
           const view = new Uint8Array(responseBody);
-          const text = new TextDecoder('utf8').decode(responseBody);
+          const text = new TextDecoder('utf-8').decode(responseBody);
           const arrayBuffer = new TextEncoder().encode(text);
           responseBody =
             arrayBuffer.byteLength === responseBody.byteLength &&

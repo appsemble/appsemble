@@ -2303,38 +2303,40 @@ describe('validateAppDefinition', () => {
 
   it('should report an error if app member actions are used without a security definition', async () => {
     const { security, ...app } = createTestApp();
-    (app.pages[0] as BasicPageDefinition).blocks.push({
-      type: 'test',
-      version: '1.2.3',
-      actions: {
-        onWhatever: {
-          type: 'app.member.login',
-          email: 'example@example.com',
-          password: 'password',
+    (app.pages[0] as BasicPageDefinition).blocks.push(
+      {
+        type: 'test',
+        version: '1.2.3',
+        actions: {
+          onWhatever: {
+            type: 'app.member.login',
+            email: 'example@example.com',
+            password: 'password',
+          },
         },
       },
-    });
-    (app.pages[0] as BasicPageDefinition).blocks.push({
-      type: 'test',
-      version: '1.2.3',
-      actions: {
-        onWhatever: {
-          type: 'app.member.register',
-          email: 'example@example.com',
-          password: 'password',
-          name: 'Test User',
+      {
+        type: 'test',
+        version: '1.2.3',
+        actions: {
+          onWhatever: {
+            type: 'app.member.register',
+            email: 'example@example.com',
+            password: 'password',
+            name: 'Test User',
+          },
         },
       },
-    });
-    (app.pages[0] as BasicPageDefinition).blocks.push({
-      type: 'test',
-      version: '1.2.3',
-      actions: {
-        onWhatever: {
-          type: 'app.member.current.patch',
+      {
+        type: 'test',
+        version: '1.2.3',
+        actions: {
+          onWhatever: {
+            type: 'app.member.current.patch',
+          },
         },
       },
-    });
+    );
 
     const result = await validateAppDefinition(app, () => [
       {

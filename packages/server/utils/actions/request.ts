@@ -115,7 +115,7 @@ export async function request({
     const errorMessage = err instanceof Error ? err.message : String(err);
     if (errorMessage.includes('is not allowed') || errorMessage.includes('private')) {
       logger.warn(`SSRF blocked: ${errorMessage}`);
-      throw new Error('Access to private network addresses is not allowed');
+      throw new Error('Access to private network addresses is not allowed', { cause: err });
     }
     throw err;
   }
@@ -134,7 +134,7 @@ export async function request({
     const blobOptions = typeof contentType === 'string' ? { type: contentType } : undefined;
     try {
       const view = new Uint8Array(responseBody);
-      const text = new TextDecoder('utf8').decode(responseBody);
+      const text = new TextDecoder('utf-8').decode(responseBody);
       const arrayBuffer = new TextEncoder().encode(text);
       responseBody =
         arrayBuffer.byteLength === responseBody.byteLength &&

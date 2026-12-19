@@ -98,16 +98,6 @@
       "versioning": "regex:^(?<major>\\d+)\\.(?<minor>\\d+)\\.(?<patch>\\d+)-(?<build>\\d+)-(?<compatibility>\\S+)$"
     },
     {
-      "description": "eslint-plugin-jsx-a11y has no released version supporting ESLint 10 yet; cap eslint below v10 until https://github.com/jsx-eslint/eslint-plugin-jsx-a11y/issues/1075 (tracked by PR https://github.com/jsx-eslint/eslint-plugin-jsx-a11y/pull/1081) ships a compatible release",
-      "matchPackageNames": ["eslint", "@eslint/js"],
-      "allowedVersions": "<10.0.0"
-    },
-    {
-      "description": "@remcohaszing/eslint v13 requires migrating ~120 call sites across the repo to eslint-plugin-unicorn's stricter rules (e.g. no-array-sort, no-immediate-mutation), and v14 additionally requires ESLint 10, which is capped below v10 until https://github.com/jsx-eslint/eslint-plugin-jsx-a11y/issues/1075 (tracked by PR https://github.com/jsx-eslint/eslint-plugin-jsx-a11y/pull/1081) ships a compatible release; cap below v13 until the lint migration is done and that issue closes",
-      "matchPackageNames": ["@remcohaszing/eslint"],
-      "allowedVersions": "<13.0.0"
-    },
-    {
       "description": "The gitleaks-secret-scanner postinstall extracts the gitleaks binary by piping an HTTP response into tar.x(), which tar 8 removed along with the rest of its Node stream API (https://github.com/isaacs/node-tar/releases/tag/v8.0.0), so npm ci fails on tar 8; tar 7.5.22 and later add advisories such as https://github.com/advisories/GHSA-6wwr-g865-f46r that 7.5.21 is not affected by. Keep the override on 7.5.21 until gitleaks-secret-scanner releases a version that supports tar 8 (https://github.com/criisv7/gitleaks-secret-scanner/issues), or until it is replaced by another scanner",
       "matchDepTypes": ["overrides"],
       "matchPackageNames": ["tar"],

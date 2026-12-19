@@ -201,7 +201,7 @@ export function IconTool({ disabled }: IconToolProps): ReactNode {
               }}
             >
               {maskableIcon ? (
-                // eslint-disable-next-line jsx-a11y/no-noninteractive-element-interactions
+                // eslint-disable-next-line jsx-a11y-x/no-noninteractive-element-interactions
                 <img
                   alt={formatMessage(messages.maskableIconPreview)}
                   className={scaleMaskableIcon ? styles.contain : styles.fill}

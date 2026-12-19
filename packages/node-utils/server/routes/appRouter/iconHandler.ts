@@ -24,11 +24,11 @@ export function createIconHandler({ getApp, getAppIcon, getDbUpdated }: Options)
       background: maskable ? app?.iconBackground || '#ffffff' : undefined,
       cache: dbUpdated ? isEqual(parseISO(String(updated)), dbUpdated) : false,
       fallback: 'mobile-alt-solid.png',
-      height: size && Number.parseInt(size as string),
+      height: size && Number.parseInt(size as string, 10),
       // @ts-expect-error 2322 null is not assignable to type (strictNullChecks)
       icon: appIcon,
       maskable: Boolean(maskable),
-      width: size && Number.parseInt(size as string),
+      width: size && Number.parseInt(size as string, 10),
     });
   };
 }

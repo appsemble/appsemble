@@ -28,7 +28,7 @@ export function CollectionRoutes({ fallbackCollectionId }: CollectionRoutesProps
     organizationId: string;
     collectionId: string;
   }>();
-  const id = Number.parseInt(collectionId) || fallbackCollectionId;
+  const id = Number.parseInt(collectionId, 10) || fallbackCollectionId;
   const {
     data: collection,
     error,

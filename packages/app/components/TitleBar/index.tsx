@@ -140,7 +140,7 @@ export function AppBar({ children, hasPageHeading, hideName }: AppBarProps): VNo
   const logoNode = logoInNavbar ? (
     <Link to={`/${locale}/${getPagePathSegment({ name: defaultPageName }, getAppMessage)}`}>
       {/* The error handler only tracks loading failures, it doesn't make the image interactive. */}
-      {/* eslint-disable-next-line jsx-a11y/no-noninteractive-element-interactions */}
+      {/* eslint-disable-next-line jsx-a11y-x/no-noninteractive-element-interactions */}
       <img
         alt="app-logo"
         className={styles.logo}

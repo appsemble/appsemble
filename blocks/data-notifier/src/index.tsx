@@ -73,7 +73,7 @@ bootstrap(({ events, parameters: { color = 'dark', id = 'id' }, utils }) => {
   });
 
   return (
-    // eslint-disable-next-line jsx-a11y/prefer-tag-over-role
+    // eslint-disable-next-line jsx-a11y-x/prefer-tag-over-role
     <div
       className={`message mx-3 is-${color} ${styles.message}`}
       ref={(node) => {

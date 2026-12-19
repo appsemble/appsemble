@@ -54,12 +54,13 @@ export async function acceptPayment(ctx: Context): Promise<void> {
       ],
     });
     assertKoaError(!(organization && organization?.email), ctx, 404, 'Organization not found.');
-    const attachments: SendMailOptions['attachments'] = [];
-    attachments.push({
-      filename: 'Invoice.pdf',
-      content: invoice!.pdfInvoice,
-      contentType: 'application/pdf',
-    });
+    const attachments: SendMailOptions['attachments'] = [
+      {
+        filename: 'Invoice.pdf',
+        content: invoice!.pdfInvoice,
+        contentType: 'application/pdf',
+      },
+    ];
     mailer.sendTranslatedEmail({
       to: {
         name: organization!.name,
@@ -82,12 +83,13 @@ export async function acceptPayment(ctx: Context): Promise<void> {
 
       const organization = await Organization.findByPk(invoice!.organizationId);
       assertKoaError(!(organization && organization?.email), ctx, 404, 'Organization not found.');
-      const attachments: SendMailOptions['attachments'] = [];
-      attachments.push({
-        filename: 'Invoice.pdf',
-        content: invoice!.pdfInvoice,
-        contentType: 'application/pdf',
-      });
+      const attachments: SendMailOptions['attachments'] = [
+        {
+          filename: 'Invoice.pdf',
+          content: invoice!.pdfInvoice,
+          contentType: 'application/pdf',
+        },
+      ];
       mailer.sendTranslatedEmail({
         to: {
           name: organization!.name,

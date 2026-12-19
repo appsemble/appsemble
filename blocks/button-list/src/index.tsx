@@ -26,7 +26,7 @@ bootstrap(({ actions, data, events, parameters: { alignment, buttons }, utils })
         const action = actions[onClick];
         const node =
           // Accessible content is added below.
-          // eslint-disable-next-line jsx-a11y/anchor-has-content
+          // eslint-disable-next-line jsx-a11y-x/anchor-has-content
           action?.type === 'link' ? <a href={action.href()} /> : <button type="button" />;
         node.className = classNames('button', `is-${size}`, {
           'is-rounded': rounded,

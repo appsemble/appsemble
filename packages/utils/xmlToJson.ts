@@ -29,7 +29,7 @@ function parseFromString(value: string | null, schema: OpenAPIV3.SchemaObject): 
       return null;
     }
     case 'integer':
-      return Number.parseInt(value);
+      return Number.parseInt(value, 10);
     case 'number':
       return Number.parseFloat(value);
     default:

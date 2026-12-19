@@ -113,7 +113,7 @@ type ListenHandler = <T>(callback: (data: T, error?: string) => void) => boolean
  * The handler types are declared locally, because `Events` maps over `EventEmitters` and
  * `EventListeners`, which are empty for blocks that don't augment them.
  *
- * FIXME This function is the same as @appsemble/app/utils/createEvents
+ * FIXME This function is the same as `@appsemble/app/utils/createEvents`
  *
  * @param ee The internal event emitter to use.
  * @param ready A promise to wait for before emitting any events.

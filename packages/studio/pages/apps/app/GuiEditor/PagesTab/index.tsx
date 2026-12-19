@@ -258,7 +258,7 @@ export function PagesTab({
         })}
         id="appPreviewDiv"
       >
-        {/* eslint-disable-next-line jsx-a11y/no-static-element-interactions */}
+        {/* eslint-disable-next-line jsx-a11y-x/no-static-element-interactions */}
         <div
           className={`${dropzoneActive ? styles.dropzoneActive : styles.dropzoneInactive} ${
             dragOver ? styles.dropzoneDragOver : styles.dropzone

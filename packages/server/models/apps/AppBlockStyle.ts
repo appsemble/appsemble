@@ -15,7 +15,7 @@ export class AppBlockStyleGlobal extends Model {
    * This refers to the organization and name of a block
    * it is agnostic of the version of the block.
    *
-   * Format: @organizationName/blockName
+   * Format: `@organizationName/blockName`
    */
   declare block: string;
 

@@ -19,7 +19,7 @@ export function Loader({
   const intl = useContext(IntlContext);
 
   return (
-    // eslint-disable-next-line jsx-a11y/prefer-tag-over-role
+    // eslint-disable-next-line jsx-a11y-x/prefer-tag-over-role
     <Component
       className={classNames(styles.loader, 'appsemble-loader', className)}
       role="status"

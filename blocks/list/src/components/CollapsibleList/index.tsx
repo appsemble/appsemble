@@ -56,7 +56,7 @@ export function CollapsibleListComponent({
   return (
     <>
       {/* The nested button is the keyboard accessible control, the bar is a larger click target. */}
-      {/* eslint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-static-element-interactions */}
+      {/* eslint-disable-next-line jsx-a11y-x/click-events-have-key-events, jsx-a11y-x/no-static-element-interactions */}
       <div
         className={classNames(
           styles['toggle-button'],

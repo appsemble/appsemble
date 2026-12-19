@@ -22,10 +22,10 @@ export async function getOrganizationIcon(ctx: Context): Promise<void> {
     background: background as string,
     cache: isEqual(parseISO(String(updated)), organization.updated),
     fallback: 'building-solid.png',
-    height: size ? Number.parseInt(size as string) : undefined,
+    height: size ? Number.parseInt(size as string, 10) : undefined,
     icon: organization.icon,
     maskable: Boolean(maskable),
     raw: Boolean(raw),
-    width: size ? Number.parseInt(size as string) : undefined,
+    width: size ? Number.parseInt(size as string, 10) : undefined,
   });
 }

@@ -104,9 +104,9 @@ export function TotpSetup({
             totpEnabled: true,
           });
         }
-      } catch {
+      } catch (err) {
         push({ body: formatMessage(messages.invalidCode), color: 'danger' });
-        throw new Error(formatMessage(messages.invalidCode));
+        throw new Error(formatMessage(messages.invalidCode), { cause: err });
       }
       await onComplete(tokens);
       push({ body: formatMessage(messages.setupSuccess), color: 'success' });

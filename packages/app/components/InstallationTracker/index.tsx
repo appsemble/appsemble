@@ -46,7 +46,7 @@ export function InstallationTracker(): VNode | null {
   const cooldownPeriod = 5 * 24 * 60 * 60 * 1000;
 
   const visitCountString = localStorage.getItem(visitCountKey) || '0';
-  const visitCount = Number.parseInt(visitCountString);
+  const visitCount = Number.parseInt(visitCountString, 10);
 
   if (!isStandalone) {
     localStorage.setItem(visitCountKey, String(visitCount + 1));
@@ -54,7 +54,7 @@ export function InstallationTracker(): VNode | null {
 
   const currentTime = Date.now();
   const lastPromptTimeString = localStorage.getItem(lastPromptTimeKey) || '0';
-  const lastPromptTime = Number.parseInt(lastPromptTimeString);
+  const lastPromptTime = Number.parseInt(lastPromptTimeString, 10);
 
   const showInstallationPrompt =
     !isStandalone &&

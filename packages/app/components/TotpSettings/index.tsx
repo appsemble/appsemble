@@ -66,9 +66,9 @@ export function TotpSettings(): VNode | null {
         setIsSettingUp(false);
         setSetupData(null);
         push({ body: formatMessage(messages.enableSuccess), color: 'success' });
-      } catch {
+      } catch (error) {
         push({ body: formatMessage(messages.invalidCode), color: 'danger' });
-        throw new Error(formatMessage(messages.invalidCode));
+        throw new Error(formatMessage(messages.invalidCode), { cause: error });
       }
     },
     [appMemberInfo, formatMessage, push, setAppMemberInfo],
@@ -94,9 +94,9 @@ export function TotpSettings(): VNode | null {
         });
         setIsDisabling(false);
         push({ body: formatMessage(messages.disableSuccess), color: 'success' });
-      } catch {
+      } catch (error) {
         push({ body: formatMessage(messages.invalidCode), color: 'danger' });
-        throw new Error(formatMessage(messages.invalidCode));
+        throw new Error(formatMessage(messages.invalidCode), { cause: error });
       }
     },
     [appMemberInfo, formatMessage, push, setAppMemberInfo],

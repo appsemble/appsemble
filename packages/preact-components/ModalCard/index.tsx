@@ -106,7 +106,7 @@ export function ModalCard<T extends ElementType = 'div'>({
   }
 
   return (
-    // eslint-disable-next-line jsx-a11y/no-noninteractive-element-interactions
+    // eslint-disable-next-line jsx-a11y-x/no-noninteractive-element-interactions
     <dialog
       aria-labelledby={title ? titleId : undefined}
       className={classNames(`is-active modal ${styles.root} ${openClass}`, dialogProps.className)}

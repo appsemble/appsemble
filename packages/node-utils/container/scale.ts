@@ -14,12 +14,13 @@ export async function scaleDeployment(
 ): Promise<void> {
   const { appsApi } = getKubeConfig();
 
-  const patch = [];
-  patch.push({
-    op: 'replace',
-    path: '/spec/replicas',
-    value: replicas,
-  });
+  const patch = [
+    {
+      op: 'replace',
+      path: '/spec/replicas',
+      value: replicas,
+    },
+  ];
 
   try {
     logger.verbose(`Scaling deployment ${deploymentName} to ${replicas} replicas ... `);

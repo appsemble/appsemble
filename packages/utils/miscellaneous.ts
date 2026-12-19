@@ -12,7 +12,7 @@ export function identity<T>(data: T): T {
  * Throw the input data.
  *
  * @param data The data to throw.
- * @throws The input data.
+ * @throws {unknown} The input data.
  */
 export function rethrow(data: unknown): never {
   throw data;

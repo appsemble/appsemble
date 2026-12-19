@@ -29,7 +29,7 @@ export function Loader({
   // Typescript hack to avoid incompatible types error
   const C = Component as 'div';
   return (
-    // eslint-disable-next-line jsx-a11y/prefer-tag-over-role
+    // eslint-disable-next-line jsx-a11y-x/prefer-tag-over-role
     <C
       className={classNames(styles.loader, 'appsemble-loader', className)}
       data-testid={testId}

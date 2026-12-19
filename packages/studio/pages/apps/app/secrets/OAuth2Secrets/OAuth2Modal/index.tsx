@@ -29,8 +29,7 @@ interface AppSecretCardProps {
   /**
    * Called when the provider has been updated successfully.
    *
-   * @param newProvider The new provider values.
-   * @param oldProvider The old provider values to replace..
+   * @param values The provider values.
    */
   readonly onSubmit: (values: AppOAuth2Secret) => Promise<void>;
 

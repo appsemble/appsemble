@@ -12,7 +12,7 @@ export function createScreenshotHandler({ getApp, getAppScreenshots }: Options):
 
     const appScreenshots = await getAppScreenshots({ app, context: ctx });
     const appScreenshot = appScreenshots.find(
-      (screenshot) => screenshot.id === Number.parseInt(id),
+      (screenshot) => screenshot.id === Number.parseInt(id, 10),
     );
 
     assertKoaCondition(appScreenshot != null, ctx, 404, 'Screenshot not found');

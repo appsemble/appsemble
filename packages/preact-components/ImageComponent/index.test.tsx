@@ -150,7 +150,7 @@ it('should open the preview and not propagate the click by default', async () =>
   const parentClick = vi.fn();
 
   render(
-    // eslint-disable-next-line jsx-a11y/no-static-element-interactions, jsx-a11y/click-events-have-key-events
+    // eslint-disable-next-line jsx-a11y-x/no-static-element-interactions, jsx-a11y-x/click-events-have-key-events
     <div onClick={parentClick}>
       <ImageComponent
         alt="Preview image"
@@ -223,7 +223,7 @@ it('should let the click propagate and not open the preview when openPreview is 
   const parentClick = vi.fn();
 
   render(
-    // eslint-disable-next-line jsx-a11y/no-static-element-interactions, jsx-a11y/click-events-have-key-events
+    // eslint-disable-next-line jsx-a11y-x/no-static-element-interactions, jsx-a11y-x/click-events-have-key-events
     <div onClick={parentClick}>
       <ImageComponent
         alt="Passthrough image"

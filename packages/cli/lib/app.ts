@@ -519,7 +519,7 @@ export async function publishSeedAppMembers(path: string, app: App, remote: stri
  * @param assetsPath The path to the assets directory.
  * @returns The absolute file paths by the normalized name of the asset, or null if the directory
  *   doesn't exist.
- * @throws AppsembleError if a file normalizes to an empty name, or two files to the same name.
+ * @throws {AppsembleError} If a file normalizes to an empty name, or two files to the same name.
  */
 export async function getSeedAssetFiles(assetsPath: string): Promise<Map<string, string> | null> {
   if (!existsSync(assetsPath)) {

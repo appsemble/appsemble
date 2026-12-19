@@ -347,7 +347,7 @@ bootstrap(
                 if (nestedObj instanceof ArrayBuffer) {
                   try {
                     nestedObj = JSON.parse(
-                      new TextDecoder('utf8').decode(new Uint8Array(nestedObj as ArrayBuffer)),
+                      new TextDecoder('utf-8').decode(new Uint8Array(nestedObj as ArrayBuffer)),
                     );
                   } catch (parseError) {
                     // Log the error to the console for troubleshooting.
@@ -645,7 +645,7 @@ bootstrap(
           />
         ) : null}
         {title ? <div className="title">{utils.remap(title, data) as string}</div> : null}
-        {/* eslint-disable-next-line jsx-a11y/prefer-tag-over-role */}
+        {/* eslint-disable-next-line jsx-a11y-x/prefer-tag-over-role */}
         <Message
           className={classNames(styles.error, { [styles.hidden]: !formErrors.some(Boolean) })}
           color="danger"

@@ -66,7 +66,7 @@ export const csvParser: Parser<unknown[]> = async (body, mediaTypeObject, option
       {
         bom: true,
         columns: true,
-        delimiter: ctx.queryParams?.delimiter?.replace(/\\t/g, '\t') ?? ',',
+        delimiter: ctx.queryParams?.delimiter?.replaceAll('\\t', '\t') ?? ',',
       },
       (error, records) => {
         if (error) {

@@ -211,7 +211,7 @@ export function List({
       ) : (
         <ul className={spaced ? 'py-4' : 'pb-4'}>
           {onDrop.type !== 'noop' && (
-            // eslint-disable-next-line jsx-a11y/no-static-element-interactions
+            // eslint-disable-next-line jsx-a11y-x/no-static-element-interactions
             <div className={styles.dividerContainer} onDragEnter={() => setCurrentLine(-1)}>
               <div
                 className={`${styles.divider} ${currentLine === -1 ? styles.dividerDragEnter : ''}`}
@@ -219,7 +219,7 @@ export function List({
             </div>
           )}
           {itemList.map((item, index) => (
-            // eslint-disable-next-line jsx-a11y/no-noninteractive-element-interactions
+            // eslint-disable-next-line jsx-a11y-x/no-noninteractive-element-interactions
             <li
               draggable={isDragging && onDrop ? onDrop.type !== 'noop' : undefined}
               key={item.id ?? index}
@@ -237,7 +237,7 @@ export function List({
               <div className="is-flex is-align-items-center">
                 {}
                 {onDrop.type === 'noop' ? null : (
-                  // eslint-disable-next-line jsx-a11y/no-static-element-interactions
+                  // eslint-disable-next-line jsx-a11y-x/no-static-element-interactions
                   <div
                     className={styles.isMovable}
                     onMouseEnter={() => setIsDragging(true)}
