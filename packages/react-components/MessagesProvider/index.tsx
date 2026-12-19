@@ -1,9 +1,8 @@
 import { type BaseMessage } from '@appsemble/lang-sdk';
 import {
+  type ComponentProps,
   createContext,
-  createRef,
   type ReactNode,
-  type RefObject,
   useCallback,
   useContext,
   useLayoutEffect,
@@ -41,17 +40,65 @@ interface UniqueMessage extends Msg {
   id: number;
 
   dismiss?: () => void;
-
-  /**
-   * The message element, which is transitioned in and out.
-   */
-  nodeRef: RefObject<HTMLDivElement | null>;
 }
 
 /**
  * The messages that finished transitioning in.
  */
 const shownMessages = new WeakSet<UniqueMessage>();
+
+interface MessageTransitionProps extends Pick<
+  ComponentProps<typeof CSSTransition<HTMLDivElement>>,
+  'appear' | 'enter' | 'exit' | 'in' | 'onExited'
+> {
+  readonly message: UniqueMessage;
+}
+
+function MessageTransition({ message, ...transitionProps }: MessageTransitionProps): ReactNode {
+  const { formatMessage } = useIntl();
+  // A message can exist in two live regions while one of them transitions out.
+  const nodeRef = useRef<HTMLDivElement>(null);
+  // A message that finished transitioning in isn't transitioned in or announced assertively
+  // again when it's rendered in another live region.
+  const shown = shownMessages.has(message);
+
+  return (
+    <CSSTransition
+      {...transitionProps}
+      classNames={{
+        enter: styles.messageEnter,
+        enterActive: styles.messageEnterActive,
+        exit: styles.messageExit,
+        exitActive: styles.messageExitActive,
+      }}
+      enter={!shown}
+      nodeRef={nodeRef}
+      onEntered={() => shownMessages.add(message)}
+      timeout={300}
+    >
+      <Message
+        className={`${styles.content} ${styles[message.layout || 'bottom']}`}
+        color={message.color || 'danger'}
+        ref={nodeRef}
+      >
+        <span
+          className={styles.body}
+          role={(message.color || 'danger') === 'danger' && !shown ? 'alert' : undefined}
+        >
+          {message.body}
+        </span>
+        {message.dismissable ? (
+          <button
+            aria-label={formatMessage(messages.dismiss)}
+            className={`delete ${styles.deleteButton}`}
+            onClick={message.dismiss}
+            type="button"
+          />
+        ) : null}
+      </Message>
+    </CSSTransition>
+  );
+}
 
 /**
  * The keys of the live regions rendered inside modal dialogs.
@@ -123,7 +170,6 @@ function LiveRegion({ active, children, modalDialogs, slot }: LiveRegionProps): 
  * existing live region.
  */
 export function MessagesProvider({ children }: MessagesProviderProps): ReactNode {
-  const { formatMessage } = useIntl();
   const forceUpdate = useForceUpdate();
   const modalDialogs = useModalDialogs();
 
@@ -136,9 +182,8 @@ export function MessagesProvider({ children }: MessagesProviderProps): ReactNode
     (message: Msg | string) => {
       const id = counter.current;
       counter.current += 1;
-      const nodeRef = createRef<HTMLDivElement>();
       const uniqueMessage: UniqueMessage =
-        typeof message === 'string' ? { id, body: message, nodeRef } : { id, ...message, nodeRef };
+        typeof message === 'string' ? { id, body: message } : { id, ...message };
 
       const dismiss = (): void => {
         const index = msgs.current.indexOf(uniqueMessage);
@@ -163,48 +208,9 @@ export function MessagesProvider({ children }: MessagesProviderProps): ReactNode
   const renderRegion = (active: boolean, slot?: string): ReactNode => (
     <LiveRegion active={active} modalDialogs={modalDialogs} slot={slot}>
       <TransitionGroup>
-        {(active ? msgs.current : []).map((message) => {
-          // A message is rendered in another live region when a modal dialog opens or closes. A
-          // message that finished transitioning in isn't transitioned in or announced assertively
-          // again.
-          const shown = shownMessages.has(message);
-          return (
-            <CSSTransition
-              classNames={{
-                enter: styles.messageEnter,
-                enterActive: styles.messageEnterActive,
-                exit: styles.messageExit,
-                exitActive: styles.messageExitActive,
-              }}
-              enter={!shown}
-              key={message.id}
-              nodeRef={message.nodeRef}
-              onEntered={() => shownMessages.add(message)}
-              timeout={300}
-            >
-              <Message
-                className={`${styles.content} ${styles[message.layout || 'bottom']}`}
-                color={message.color || 'danger'}
-                ref={message.nodeRef}
-              >
-                <span
-                  className={styles.body}
-                  role={(message.color || 'danger') === 'danger' && !shown ? 'alert' : undefined}
-                >
-                  {message.body}
-                </span>
-                {message.dismissable ? (
-                  <button
-                    aria-label={formatMessage(messages.dismiss)}
-                    className={`delete ${styles.deleteButton}`}
-                    onClick={message.dismiss}
-                    type="button"
-                  />
-                ) : null}
-              </Message>
-            </CSSTransition>
-          );
-        })}
+        {(active ? msgs.current : []).map((message) => (
+          <MessageTransition key={message.id} message={message} />
+        ))}
       </TransitionGroup>
     </LiveRegion>
   );

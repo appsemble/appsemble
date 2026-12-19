@@ -130,12 +130,102 @@ test.describe('App Collections', () => {
     await page.getByLabel('Expert description').fill('Hello world');
     await page.getByRole('button', { name: 'Save' }).click();
 
+    const success = page.getByText('Successfully updated settings');
+    await expect(success).toBeVisible();
+    await page.getByRole('button', { name: 'Delete app collection' }).press('Enter');
+    const dialog = page.getByRole('dialog', {
+      name: 'Deleting app collection',
+    });
+    await expect(dialog.getByText('Successfully updated settings')).toBeVisible();
+    await expect(success).toHaveCount(1);
+    // The message must fade out in the dialog after its copy on the page unmounts.
+    await expect
+      .poll(
+        () =>
+          dialog.evaluate((element) =>
+            element
+              .getAnimations({ subtree: true })
+              .some(
+                (animation) =>
+                  animation instanceof CSSTransition &&
+                  animation.transitionProperty === 'opacity' &&
+                  animation.effect instanceof KeyframeEffect &&
+                  animation.effect.getKeyframes().at(-1)?.opacity === '0' &&
+                  animation.effect.target?.textContent?.trim() === 'Successfully updated settings',
+              ),
+          ),
+        { intervals: [25], timeout: 7000 },
+      )
+      .toBe(true);
+    await expect(success).toBeHidden();
+    await dialog.getByRole('button', { name: 'Cancel' }).click();
+
     await page.getByRole('link', { name: 'Apps', exact: true }).click();
 
     await expect(page.getByRole('heading', { name: oldName })).toBeHidden();
 
     await page.getByRole('link', { name: 'Expert Jane Doe' }).click();
     await expect(page.locator('h1').filter({ hasText: 'Jane Doe' })).toBeVisible();
+  });
+
+  test('should save a zoomed expert photo moved with the arrow keys', async ({
+    createAppCollection,
+    page,
+    request,
+  }) => {
+    appCollectionId = (
+      await createAppCollection(
+        organizationId,
+        appCollectionName,
+        'public',
+        'John Doe',
+        'mock-data/retail.png',
+        'mock-data/tux.png',
+        'Lorem ipsum',
+      )
+    ).id;
+
+    const dialog = page.getByRole('dialog', { name: 'Edit photo' });
+    const canvas = dialog.getByRole('application', { name: /Image editor/ });
+
+    async function openZoomedPhoto(): Promise<void> {
+      await page.goto(`/en/collections/${appCollectionId}/settings`);
+      await page.getByLabel('Expert photo').setInputFiles('mock-data/retail.png');
+      await expect(dialog).toHaveCSS('opacity', '1');
+      await expect
+        .poll(() =>
+          canvas.evaluate((element: HTMLCanvasElement) => {
+            const pixel = element
+              .getContext('2d')!
+              .getImageData(element.width / 2, element.height / 2, 1, 1).data;
+            return pixel[3];
+          }),
+        )
+        .toBe(255);
+      await dialog.getByRole('slider', { name: 'Scale' }).press('End');
+      await expect(dialog.getByText('3x')).toBeVisible();
+    }
+
+    async function saveCrop(): Promise<Buffer> {
+      await dialog.getByRole('button', { name: 'Save' }).click();
+      await expect(dialog).toBeHidden();
+      await page.getByRole('button', { name: 'Save' }).click();
+      await expect(page.getByText('Successfully updated settings')).toBeVisible();
+      const response = await request.get(
+        `/api/app-collections/${appCollectionId}/expert/profile-image`,
+      );
+      await expect(response).toBeOK();
+      return response.body();
+    }
+
+    await openZoomedPhoto();
+    const centered = await saveCrop();
+    await openZoomedPhoto();
+    await canvas.focus();
+    await expect(canvas).toBeFocused();
+    await canvas.press('Shift+ArrowRight');
+    const moved = await saveCrop();
+    expect(moved.equals(centered)).toBe(false);
   });
 
   test('should delete an app collection', async ({ createAppCollection, page }) => {
