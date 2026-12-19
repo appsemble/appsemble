@@ -6,7 +6,7 @@ import { Checkbox } from './index.js';
 it('should render a checkbox', () => {
   const onChange = vi.fn();
   render(<Checkbox id="test-random" label="test-checkbox" onChange={onChange} />);
-  const checkbox = screen.getByLabelText('test-checkbox');
+  const checkbox = screen.getByRole('checkbox', { name: 'test-checkbox' });
   fireEvent.click(checkbox);
   expect(onChange).toHaveBeenCalledWith(expect.objectContaining({}), true);
   expect(checkbox).toMatchSnapshot();

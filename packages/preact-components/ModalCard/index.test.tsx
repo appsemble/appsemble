@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/preact';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/preact';
 import { type VNode } from 'preact';
 import { useState } from 'preact/hooks';
 import { expect, it, onTestFinished, vi } from 'vitest';
@@ -205,6 +205,22 @@ it('should tell the shadow host when it stops being shown as a modal dialog', ()
   expect(closeEvents).toHaveLength(1);
 });
 
+it('should tell the shadow host when it is removed while it is shown as a modal dialog', () => {
+  const { container, host } = createShadowContainer();
+  const closeEvents: Event[] = [];
+  host.addEventListener('AppsembleModalDialogClose', (event) => closeEvents.push(event));
+  const { unmount } = render(
+    <ModalCard closeButtonLabel="Close" isActive>
+      test
+    </ModalCard>,
+    { container },
+  );
+
+  act(() => unmount());
+
+  expect(closeEvents).toHaveLength(1);
+});
+
 it('should stay on top while it transitions out', () => {
   const { container } = createShadowContainer();
   const { rerender } = render(
@@ -240,4 +256,14 @@ it('should not stay on top while it transitions out if the app says it is not th
   );
 
   expect(document.elementsFromPoint(0, 0)).not.toContain(within(container).getByRole('dialog'));
+});
+
+it('should render as the given component', () => {
+  render(
+    <ModalCard aria-label="Edit" closeButtonLabel="Close" component="form" isActive>
+      test
+    </ModalCard>,
+  );
+
+  expect(screen.getByRole('form', { name: 'Edit' }).textContent).toBe('test');
 });

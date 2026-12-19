@@ -109,3 +109,13 @@ it('should show the modal again when it is reopened while it transitions out', a
     expect(screen.getByRole('dialog').contains(document.activeElement)).toBe(true),
   );
 });
+
+it('should render as the given component', () => {
+  render(
+    <Modal aria-label="Edit" closeButtonLabel="Close" component="form" isActive>
+      test
+    </Modal>,
+  );
+
+  expect(screen.getByRole('form', { name: 'Edit' }).textContent).toBe('test');
+});
