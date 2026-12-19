@@ -73,10 +73,9 @@ export function AvatarEditorModal({
       onSubmit={onSubmit}
       title={<FormattedMessage {...messages.modalTitle} />}
     >
-      <div className="is-flex is-flex-direction-column">
+      <div className="is-flex is-flex-direction-column is-align-items-center">
         <AvatarEditor
           borderRadius={Number.POSITIVE_INFINITY}
-          className="m-auto"
           height={250}
           image={photo}
           ref={editorRef}

@@ -124,11 +124,6 @@
       "allowedVersions": "<6.0.0"
     },
     {
-      "description": "react-avatar-editor 14 and later ship ES module typings (export default) in a package without \"type\": \"module\", so under the NodeNext module resolution of the studio the default import types as the module object instead of the editor component; cap below v14 until react-avatar-editor publishes typings that resolve as an ES module",
-      "matchPackageNames": ["react-avatar-editor"],
-      "allowedVersions": "<14.0.0"
-    },
-    {
       "description": "Bulma 0.9.4, which the app themes and the studio stylesheet are compiled from, does not compile with sass 2, which removed the global color functions it calls (https://github.com/sass/dart-sass/releases/tag/2.0.0); cap sass below v2 until Bulma is upgraded to v1, which does compile, and sass-loader allows sass 2 (https://github.com/webpack/sass-loader/issues/1361)",
       "matchPackageNames": ["sass"],
       "allowedVersions": "<2.0.0"
