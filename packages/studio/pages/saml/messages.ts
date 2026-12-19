@@ -25,4 +25,13 @@ export const messages = defineMessages({
     id: 'studio.xg78+f',
     defaultMessage: 'The name ID is missing from the SAML response.',
   },
+  invalidSubjectConfirmation: {
+    id: 'studio.cxlrvo',
+    defaultMessage:
+      'The SAML subject confirmation is invalid or has expired. Try signing in again.',
+  },
+  invalidConditions: {
+    id: 'studio.Bv8aZV',
+    defaultMessage: 'The SAML assertion is expired or is not valid for this app.',
+  },
 });

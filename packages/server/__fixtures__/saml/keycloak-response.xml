@@ -1,0 +1,30 @@
+<samlp:Response xmlns:samlp="urn:oasis:names:tc:SAML:2.0:protocol" xmlns:saml="urn:oasis:names:tc:SAML:2.0:assertion" Destination="http://localhost/api/apps/{appId}/saml/{secretId}/acs" ID="ID_3b8f0c27-5d41-4e9a-8c6b-1f2e3d4c5b6a" InResponseTo="id2f0d1c8e-7a4b-4c69-9d3e-5b8a6f1e2c47" IssueInstant="2026-12-18T10:00:29.873Z" Version="2.0">
+  <saml:Issuer>https://keycloak.example.com/realms/apps</saml:Issuer>
+  <samlp:Status>
+    <samlp:StatusCode Value="urn:oasis:names:tc:SAML:2.0:status:Success" />
+  </samlp:Status>
+  <saml:Assertion xmlns="urn:oasis:names:tc:SAML:2.0:assertion" ID="ID_8a7b6c5d-4e3f-4a1b-9c8d-7e6f5a4b3c2d" IssueInstant="2026-12-18T10:00:29.873Z" Version="2.0">
+    <saml:Issuer>https://keycloak.example.com/realms/apps</saml:Issuer>
+    <saml:Subject>
+      <saml:NameID Format="urn:oasis:names:tc:SAML:1.1:nameid-format:emailAddress">user@example.com</saml:NameID>
+      <saml:SubjectConfirmation Method="urn:oasis:names:tc:SAML:2.0:cm:bearer">
+        <saml:SubjectConfirmationData InResponseTo="id2f0d1c8e-7a4b-4c69-9d3e-5b8a6f1e2c47" NotOnOrAfter="2026-12-18T10:05:27.873Z" Recipient="http://localhost/api/apps/{appId}/saml/{secretId}/acs" />
+      </saml:SubjectConfirmation>
+    </saml:Subject>
+    <saml:Conditions NotBefore="2026-12-18T10:00:27.873Z" NotOnOrAfter="2026-12-18T10:01:27.873Z">
+      <saml:AudienceRestriction>
+        <saml:Audience>http://localhost/api/apps/{appId}/saml/{secretId}/metadata.xml</saml:Audience>
+      </saml:AudienceRestriction>
+    </saml:Conditions>
+    <saml:AuthnStatement AuthnInstant="2026-12-18T10:00:29.873Z" SessionIndex="4f9a2b1c-3d5e-4f60-8a7b-9c0d1e2f3a4b::6e5d4c3b-2a19-4807-b6c5-d4e3f2a1b0c9" SessionNotOnOrAfter="2026-12-18T20:00:29.873Z">
+      <saml:AuthnContext>
+        <saml:AuthnContextClassRef>urn:oasis:names:tc:SAML:2.0:ac:classes:unspecified</saml:AuthnContextClassRef>
+      </saml:AuthnContext>
+    </saml:AuthnStatement>
+    <saml:AttributeStatement>
+      <saml:Attribute FriendlyName="email" Name="email" NameFormat="urn:oasis:names:tc:SAML:2.0:attrname-format:basic">
+        <saml:AttributeValue xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:type="xs:string">user@example.com</saml:AttributeValue>
+      </saml:Attribute>
+    </saml:AttributeStatement>
+  </saml:Assertion>
+</samlp:Response>

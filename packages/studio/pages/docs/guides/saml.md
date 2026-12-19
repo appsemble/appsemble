@@ -74,6 +74,11 @@ Basic SAML configuration parameters to fill in:
 - Reply URL (Assertion Consumer Service URL): should look like:
   `https://appsemble.app/api/apps/<app id>/saml/<saml id>/acs`
 
+Appsemble accepts a SAML response only with this identifier as its audience and this reply URL as
+its recipient, within the validity times in the response, and once for each login, within an hour
+after the user pressed the login button. A signed response must also contain the matching destination
+and request ID.
+
 The following values should be retrieved from the _SAML Certificates_ section and sent back to
 Appsemble:
 

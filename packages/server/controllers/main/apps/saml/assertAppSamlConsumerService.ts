@@ -3,7 +3,9 @@ import { type SAMLStatus } from '@appsemble/types';
 import { wrapPem } from '@appsemble/utils';
 import { DOMParser, type Document, type Element as XmlElement } from '@xmldom/xmldom';
 import axios from 'axios';
+import { subHours } from 'date-fns';
 import { type Context } from 'koa';
+import { Op } from 'sequelize';
 import { type Promisable } from 'type-fest';
 import { SignedXml } from 'xml-crypto';
 
@@ -171,26 +173,67 @@ export async function assertAppSamlConsumerService(ctx: Context): Promise<void> 
     return prompt('missingnameid');
   }
 
-  const [subjectConfirmation] = children(subject, NS.saml, 'SubjectConfirmation');
+  const samlUrl = new URL(`/api/apps/${appId}/saml/${appSamlSecretId}`, argv.host);
+  const isSamlUrl = (value: string | null, path: string): boolean =>
+    URL.parse(value ?? '')?.href === `${samlUrl}/${path}`;
+  const isCurrent = (element: XmlElement): boolean => {
+    // Identity provider clocks may differ a few minutes from ours.
+    const clockSkew = 5 * 60 * 1000;
+    const now = Date.now();
+    const notBefore = element.getAttribute('NotBefore');
+    const notOnOrAfter = element.getAttribute('NotOnOrAfter');
+    return (
+      (notBefore == null || Date.parse(notBefore) - clockSkew <= now) &&
+      (notOnOrAfter == null || now < Date.parse(notOnOrAfter) + clockSkew)
+    );
+  };
+
+  if (signed.namespaceURI === NS.samlp && !isSamlUrl(signed.getAttribute('Destination'), 'acs')) {
+    return prompt('invalidsecret');
+  }
+
+  const subjectConfirmation = children(subject, NS.saml, 'SubjectConfirmation').find(
+    (element) => element.getAttribute('Method') === 'urn:oasis:names:tc:SAML:2.0:cm:bearer',
+  );
   const [confirmation] = children(subjectConfirmation, NS.saml, 'SubjectConfirmationData');
   const loginId = confirmation?.getAttribute('InResponseTo');
-  if (!loginId) {
+  if (
+    !loginId ||
+    (signed.namespaceURI === NS.samlp && signed.getAttribute('InResponseTo') !== loginId) ||
+    !children(assertion, NS.saml, 'AuthnStatement').length ||
+    !confirmation.hasAttribute('NotOnOrAfter') ||
+    !isCurrent(confirmation) ||
+    !isSamlUrl(confirmation.getAttribute('Recipient'), 'acs')
+  ) {
     return prompt('invalidsubjectconfirmation');
   }
 
+  const [conditions] = children(assertion, NS.saml, 'Conditions');
+  const audienceRestrictions = children(conditions, NS.saml, 'AudienceRestriction');
+  if (
+    !conditions ||
+    !isCurrent(conditions) ||
+    !audienceRestrictions.length ||
+    !audienceRestrictions.every((restriction) =>
+      children(restriction, NS.saml, 'Audience').some((audience) =>
+        isSamlUrl(audience.textContent, 'metadata.xml'),
+      ),
+    )
+  ) {
+    return prompt('invalidconditions');
+  }
+
   const loginRequest = await SamlLoginRequest.findOne({
-    where: { id: loginId },
-    include: [
-      {
-        model: AppSamlSecret,
-      },
-      {
-        model: AppMember,
-        attributes: ['id', 'email'],
-      },
-    ],
+    attributes: ['redirectUri', 'scope', 'state'],
+    where: {
+      id: loginId,
+      AppSamlSecretId: appSamlSecretId,
+      // The user has an hour to sign in at the identity provider.
+      created: { [Op.gt]: subHours(new Date(), 1) },
+    },
   });
-  if (!loginRequest) {
+  // A login request is answered once.
+  if (!loginRequest || !(await SamlLoginRequest.destroy({ where: { id: loginId } }))) {
     return prompt('invalidsubjectconfirmation');
   }
 

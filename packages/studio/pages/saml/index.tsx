@@ -21,6 +21,10 @@ export function SAMLResponsePage(): ReactNode {
       return <ConfigurationError message={messages.missingSubject} />;
     case 'missingnameid':
       return <ConfigurationError message={messages.missingNameID} />;
+    case 'invalidsubjectconfirmation':
+      return <ConfigurationError message={messages.invalidSubjectConfirmation} />;
+    case 'invalidconditions':
+      return <ConfigurationError message={messages.invalidConditions} />;
     default:
       return <div>Oh no</div>;
   }
