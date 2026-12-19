@@ -50,9 +50,6 @@
     "eslint-plugin-react": {
       "eslint": "$eslint"
     },
-    "gitleaks-secret-scanner": {
-      "tar": "7.5.21"
-    },
     "katex": "0.19.1",
     "koa": "^3.0.0",
     "koas-core": {
@@ -80,7 +77,6 @@
     "dictionary-nl": "2.0.0",
     "eslint": "10.17.0",
     "eslint-formatter-gitlab": "7.2.0",
-    "gitleaks-secret-scanner": "2.1.1",
     "husky": "9.1.7",
     "identity-obj-proxy": "3.0.0",
     "jsdom": "31.3.0",

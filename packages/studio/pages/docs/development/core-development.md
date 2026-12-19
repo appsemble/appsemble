@@ -29,6 +29,7 @@ websites of these tools.
 - [Docker](https://www.docker.com/)
 - [Docker Compose](https://docs.docker.com/compose/)
 - [NodeJS 24](https://nodejs.org/docs/latest-v24.x/api/index.html)
+- [Gitleaks](https://github.com/gitleaks/gitleaks#installing) (for commit hooks)
 
 You can start local development by cloning the git repository and installing the dependencies. Run
 the following commands to get started.
