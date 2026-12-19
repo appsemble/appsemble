@@ -1,4 +1,5 @@
 import { readFixture } from '@appsemble/node-utils';
+import { DOMParser } from '@xmldom/xmldom';
 import { type AxiosResponse } from 'axios';
 import { request, setTestApp } from 'axios-test-instance';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -655,6 +656,68 @@ describe('assertAppSamlConsumerService', () => {
 
       expect(response.headers.location).toBe('/saml/response/badsignature');
       expect(await getMemberEmails()).toStrictEqual([]);
+    });
+
+    it('should refuse a signed response containing multiple assertions', async () => {
+      const first = removeSignature(createXml('alice@example.com'));
+      const [second] = /<saml:Assertion.*<\/saml:Assertion>/s.exec(
+        removeSignature(createXml('bob@example.com')),
+      )!;
+      const xml = first
+        .replace(/<saml:AttributeStatement>.*<\/saml:AttributeStatement>/s, '')
+        .replace('</saml:Assertion>', `</saml:Assertion>${second.replace('ID="', 'ID="second')}`);
+
+      const response = await login(sign(xml, 'Response'));
+
+      expect(response.headers.location).toBe('/saml/response/badsignature');
+      expect(await getMemberEmails()).toStrictEqual([]);
+    });
+
+    it('should ignore attributes from assertions in the advice of the login assertion', async () => {
+      const first = removeSignature(createXml('alice@example.com'));
+      const [second] = /<saml:Assertion.*<\/saml:Assertion>/s.exec(
+        removeSignature(createXml('bob@example.com')),
+      )!;
+      const xml = first.replace(
+        '<saml:AuthnStatement',
+        `<saml:Advice>${second.replace('ID="', 'ID="advice')}</saml:Advice><saml:AuthnStatement`,
+      );
+
+      const response = await login(sign(xml, 'Response'));
+
+      expect(new URL(response.headers.location).searchParams.has('code')).toBe(true);
+      expect(await getMemberEmails()).toStrictEqual(['alice@example.com']);
+    });
+
+    it('should refuse a signed failure response surrounded by an unsigned success response', async () => {
+      const signed = sign(
+        removeSignature(createXml('user@example.com')).replace(
+          'status:Success',
+          'status:Requester',
+        ),
+        'Response',
+      );
+      const xml = removeSignature(createXml('user@example.com'))
+        .replace(/<saml:Assertion.*<\/saml:Assertion>/s, signed)
+        .replace('ID="', 'ID="outer');
+
+      const response = await login(xml);
+
+      expect(response.headers.location).toBe('/saml/response/invalidstatuscode');
+      expect(await getMemberEmails()).toStrictEqual([]);
+    });
+
+    it('should refuse a response without a status', async () => {
+      const doc = new DOMParser().parseFromString(createXml('user@example.com'), 'application/xml');
+      const status = doc.getElementsByTagNameNS(
+        'urn:oasis:names:tc:SAML:2.0:protocol',
+        'Status',
+      )[0];
+      // eslint-disable-next-line unicorn/prefer-dom-node-remove
+      status.parentNode!.removeChild(status);
+      const response = await login(String(doc));
+
+      expect(response.headers.location).toBe('/saml/response/invalidstatuscode');
     });
 
     it.each(['Assertion', 'Response'] as const)(

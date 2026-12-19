@@ -88,8 +88,26 @@ export async function assertAppSamlConsumerService(ctx: Context): Promise<void> 
   const x = (localName: string, namespace: NS, parent: Document | XmlElement = doc): XmlElement =>
     parent.getElementsByTagNameNS(namespace, localName)[0];
 
-  const status = x('StatusCode', NS.samlp);
-  if (status.getAttribute('Value') !== 'urn:oasis:names:tc:SAML:2.0:status:Success') {
+  const children = (
+    parent: XmlElement | undefined,
+    namespace: NS,
+    localName: string,
+  ): XmlElement[] =>
+    Array.from(parent?.getElementsByTagNameNS(namespace, localName) ?? []).filter(
+      (element) => element.parentNode === parent,
+    );
+  const isSuccessful = (response: XmlElement): boolean => {
+    const [status] = children(response, NS.samlp, 'Status');
+    const [statusCode] = children(status, NS.samlp, 'StatusCode');
+    return statusCode?.getAttribute('Value') === 'urn:oasis:names:tc:SAML:2.0:status:Success';
+  };
+
+  const response = doc.documentElement;
+  if (
+    response?.namespaceURI !== NS.samlp ||
+    response.localName !== 'Response' ||
+    !isSuccessful(response)
+  ) {
     return prompt('invalidstatuscode');
   }
 
@@ -125,19 +143,37 @@ export async function assertAppSamlConsumerService(ctx: Context): Promise<void> 
   }
 
   // The user is read from the content that the signature covers.
-  const signed = parser.parseFromString(signedXml, 'application/xml');
+  const signed = parser.parseFromString(signedXml, 'application/xml').documentElement;
+  let assertion: XmlElement;
+  if (signed?.namespaceURI === NS.samlp && signed.localName === 'Response') {
+    if (!isSuccessful(signed)) {
+      return prompt('invalidstatuscode');
+    }
+    const assertions = children(signed, NS.saml, 'Assertion');
+    if (assertions.length !== 1) {
+      return prompt('badsignature');
+    }
+    [assertion] = assertions;
+  } else if (signed?.namespaceURI === NS.saml && signed.localName === 'Assertion') {
+    assertion = signed;
+  } else {
+    return prompt('badsignature');
+  }
 
-  const subject = x('Subject', NS.saml, signed);
+  const [subject] = children(assertion, NS.saml, 'Subject');
   if (!subject) {
     return prompt('missingsubject');
   }
 
-  const nameId = x('NameID', NS.saml, subject)?.textContent;
+  const [nameIdElement] = children(subject, NS.saml, 'NameID');
+  const nameId = nameIdElement?.textContent;
   if (!nameId) {
     return prompt('missingnameid');
   }
 
-  const loginId = x('SubjectConfirmationData', NS.saml, subject)?.getAttribute('InResponseTo');
+  const [subjectConfirmation] = children(subject, NS.saml, 'SubjectConfirmation');
+  const [confirmation] = children(subjectConfirmation, NS.saml, 'SubjectConfirmationData');
+  const loginId = confirmation?.getAttribute('InResponseTo');
   if (!loginId) {
     return prompt('invalidsubjectconfirmation');
   }
@@ -163,12 +199,8 @@ export async function assertAppSamlConsumerService(ctx: Context): Promise<void> 
     include: [{ model: AppMember, attributes: ['id'] }],
   });
 
-  const attributeStatement = x('AttributeStatement', NS.saml, signed);
-  const attributeElements = attributeStatement
-    ? Array.from(attributeStatement.childNodes as unknown as Iterable<XmlElement>).filter(
-        (element) => element.nodeType === 1,
-      )
-    : [];
+  const [attributeStatement] = children(assertion, NS.saml, 'AttributeStatement');
+  const attributeElements = children(attributeStatement, NS.saml, 'Attribute');
 
   const getAttributeValues = (attributeName?: string): string[] => {
     if (!attributeName) {
@@ -179,8 +211,7 @@ export async function assertAppSamlConsumerService(ctx: Context): Promise<void> 
       .filter((element) => element.getAttribute('Name')?.trim() === attributeName)
       .flatMap(
         (attribute) =>
-          Array.from(attribute.childNodes as unknown as Iterable<XmlElement>)
-            .filter((value) => value.nodeType === 1)
+          children(attribute, NS.saml, 'AttributeValue')
             .map((value) => value.textContent?.trim())
             .filter(Boolean) as string[],
       );
