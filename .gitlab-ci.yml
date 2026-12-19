@@ -171,6 +171,8 @@ secret-scan-mr:
   image:
     name: ghcr.io/gitleaks/gitleaks:v8.30.1
     entrypoint: ['']
+  variables:
+    GIT_DEPTH: 0
   script:
     - |
       scan_dir=$(mktemp -d)
