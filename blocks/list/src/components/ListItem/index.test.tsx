@@ -245,6 +245,8 @@ it('should stop watching an item that leaves the page before it is scrolled into
 
       readonly rootMargin = '0px';
 
+      readonly scrollMargin = '0px';
+
       readonly thresholds = [0];
 
       readonly targets = new Set<Element>();
