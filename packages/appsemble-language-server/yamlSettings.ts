@@ -6,17 +6,17 @@ import {
 } from 'vscode-languageserver';
 import { TextDocument } from 'vscode-languageserver-textdocument';
 import { type URI } from 'vscode-uri';
-import { type JSONSchema } from 'yaml-language-server/lib/esm/languageservice/jsonSchema.js';
-import { type YamlVersion } from 'yaml-language-server/lib/esm/languageservice/parser/yamlParser07.js';
+import { type JSONSchema } from 'yaml-language-server/out/src/languageservice/jsonSchema.js';
+import { type YamlVersion } from 'yaml-language-server/out/src/languageservice/parser/yamlParser07.js';
 import {
   CRD_CATALOG_URL,
   JSON_SCHEMASTORE_URL,
-} from 'yaml-language-server/lib/esm/languageservice/utils/schemaUrls.js';
+} from 'yaml-language-server/out/src/languageservice/utils/schemaUrls.js';
 import {
   type CustomFormatterOptions,
   type SchemaConfiguration,
   type SchemasSettings,
-} from 'yaml-language-server/lib/esm/languageservice/yamlLanguageService.js';
+} from 'yaml-language-server/out/src/languageservice/yamlLanguageService.js';
 
 import { type ISchemaAssociations } from './requestTypes.js';
 
@@ -65,6 +65,10 @@ export class SettingsState {
 
   yamlShouldCompletion = true;
 
+  yamlHoverSchemaSource = true;
+
+  yamlDisableSchemaDetection: string[] = [];
+
   schemaStoreSettings: SchemasSettings[] = [];
 
   customTags: string[] = [];
@@ -76,6 +80,8 @@ export class SettingsState {
   kubernetesCRDStoreEnabled = true;
 
   kubernetesCRDStoreUrl = CRD_CATALOG_URL;
+
+  kubernetesVersion: string | undefined = undefined;
 
   indentation: string | undefined = undefined;
 
@@ -122,6 +128,10 @@ export class SettingsState {
 
   hasConfigurationCapability = false;
 
+  hasCodeLensRefreshSupport = false;
+
+  configurationPullPromise: Promise<void> = Promise.resolve();
+
   useVSCodeContentRequest = false;
 
   yamlVersion: YamlVersion = '1.2';
@@ -129,6 +139,8 @@ export class SettingsState {
   useSchemaSelectionRequests = false;
 
   hasWsChangeWatchedFileDynamicRegistration = false;
+
+  locale = 'en';
 
   fileExtensions: string[] = ['.yml', '.yaml'];
 

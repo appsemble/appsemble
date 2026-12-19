@@ -9,8 +9,8 @@
 import { readFile } from 'node:fs/promises';
 
 import { createConnection, ProposedFeatures } from 'vscode-languageserver/node';
-import { workspaceContext } from 'yaml-language-server/lib/esm/languageservice/services/schemaRequestHandler.js';
-import { convertErrorToTelemetryMsg } from 'yaml-language-server/lib/esm/languageservice/utils/objects.js';
+import { workspaceContext } from 'yaml-language-server/out/src/languageservice/services/schemaRequestHandler.js';
+import { convertErrorToTelemetryMsg } from 'yaml-language-server/out/src/languageservice/utils/objects.js';
 
 import { connectionOptions } from './languageserver/connectionOptions.js';
 import { TelemetryImpl } from './languageserver/telemetry.js';

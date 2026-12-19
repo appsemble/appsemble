@@ -2,7 +2,7 @@ import { schemas } from '@appsemble/lang-sdk';
 import { type Schema } from 'jsonschema';
 import { cloneDeep, set } from 'lodash-es';
 import { type SchemaConfiguration } from 'yaml-language-server';
-import { type JSONSchema } from 'yaml-language-server/lib/esm/languageservice/jsonSchema.js';
+import { type JSONSchema } from 'yaml-language-server/out/src/languageservice/jsonSchema.js';
 
 function mapValues<T, U>(record: Record<string, T>, fn: (value: T) => U): Record<string, U> {
   return Object.fromEntries(Object.entries(record).map(([key, value]) => [key, fn(value)]));

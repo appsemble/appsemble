@@ -7,9 +7,9 @@ import { type Connection } from 'vscode-languageserver';
 import { type TextDocument } from 'vscode-languageserver-textdocument';
 import { type Diagnostic, DiagnosticSeverity } from 'vscode-languageserver-types';
 import { type Document, isNode, type LineCounter, visit } from 'yaml';
-import { isKubernetesAssociatedDocument } from 'yaml-language-server/lib/esm/languageservice/parser/isKubernetes.js';
-import { removeDuplicatesObj } from 'yaml-language-server/lib/esm/languageservice/utils/arrUtils.js';
-import { type LanguageService } from 'yaml-language-server/lib/esm/languageservice/yamlLanguageService.js';
+import { isKubernetesAssociatedDocument } from 'yaml-language-server/out/src/languageservice/parser/isKubernetes.js';
+import { removeDuplicatesObj } from 'yaml-language-server/out/src/languageservice/utils/arrUtils.js';
+import { type LanguageService } from 'yaml-language-server/out/src/languageservice/yamlLanguageService.js';
 
 import { type SettingsState } from '../../yamlSettings.js';
 import { type BlockManifestCacher } from '../utils/BlockManifestCacher.js';

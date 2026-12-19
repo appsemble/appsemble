@@ -3,11 +3,11 @@
  *  Licensed under the MIT License. See License.txt in the project root for license information.
  *-------------------------------------------------------------------------------------------- */
 import { type Connection } from 'vscode-languageserver';
-import { type CustomSchemaProvider } from 'yaml-language-server/lib/esm/languageservice/services/yamlSchemaService.js';
+import { type CustomSchemaProvider } from 'yaml-language-server/out/src/languageservice/services/yamlSchemaService.js';
 import {
   type LanguageService,
   type SchemaConfiguration,
-} from 'yaml-language-server/lib/esm/languageservice/yamlLanguageService.js';
+} from 'yaml-language-server/out/src/languageservice/yamlLanguageService.js';
 
 import { type SettingsHandler } from './settingsHandlers.js';
 import {

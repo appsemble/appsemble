@@ -7,8 +7,8 @@ import { type Connection } from 'vscode-languageserver';
 import {
   type Telemetry,
   type TelemetryEvent,
-} from 'yaml-language-server/lib/esm/languageservice/telemetry.js';
-import { convertErrorToTelemetryMsg } from 'yaml-language-server/lib/esm/languageservice/utils/objects.js';
+} from 'yaml-language-server/out/src/languageservice/telemetry.js';
+import { convertErrorToTelemetryMsg } from 'yaml-language-server/out/src/languageservice/utils/objects.js';
 
 import { type Logger } from '../Logger.js';
 

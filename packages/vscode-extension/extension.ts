@@ -28,9 +28,6 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
     return;
   }
 
-  const outputChannel = vscode.window.createOutputChannel('Appsemble Language Server');
-  context.subscriptions.push(outputChannel);
-
   const serverOptions: ServerOptions = {
     run: {
       command: process.execPath,
@@ -49,7 +46,6 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
       { scheme: 'file', language: 'yaml', pattern: '**/app-definition.yaml' },
       { scheme: 'file', language: 'yaml', pattern: '**/app-definition.yml' },
     ],
-    outputChannel,
     synchronize: {
       fileEvents: vscode.workspace.createFileSystemWatcher('**/app-definition.{yaml,yml}'),
     },
