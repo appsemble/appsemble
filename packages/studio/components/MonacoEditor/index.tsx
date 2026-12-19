@@ -87,7 +87,7 @@ export const MonacoEditor = forwardRef<editor.IStandaloneCodeEditor, MonacoEdito
     { className, language, onChange, onSave, readOnly = false, showDiagnostics, uri, value = '' },
     ref,
   ) => {
-    const editorRef = useRef<editor.IStandaloneCodeEditor>();
+    const editorRef = useRef<editor.IStandaloneCodeEditor>(undefined);
 
     const [markers, setMarkers] = useState<editor.IMarker[]>([]);
 

@@ -60,7 +60,6 @@ const processor = unified()
       ],
     },
   })
-  // @ts-expect-error works anyways
   .use(rehypeReact, { ...production, components: { a: Anchor, pre: Pre } });
 
 /**

@@ -2,6 +2,8 @@ import { type APIRequestContext } from '@playwright/test';
 
 import { expect, authenticatedTest as test } from '../../index.js';
 
+test.use({ timezoneId: 'UTC' });
+
 let organizationId: string;
 
 function requestToken(
@@ -22,6 +24,32 @@ test.describe('Organization service accounts', () => {
 
   test.afterAll(async ({ deleteOrganization }) => {
     await deleteOrganization(organizationId);
+  });
+
+  test('should save the expiry date selected in the calendar', async ({ page, request }) => {
+    const year = new Date().getUTCFullYear() + 1;
+    await page.goto(`/en/organizations/${organizationId}/members`);
+    await page.getByRole('button', { name: 'Create service account' }).click();
+    const form = page.getByRole('dialog', { name: 'Create service account' });
+    await form.getByRole('textbox', { name: 'Description' }).fill('Expiring credentials');
+    await form.getByLabel('Role').selectOption('AppManager');
+    await form.getByText('Create and manage organizations').click();
+    await form.getByLabel('Expires').click();
+    await form.getByLabel('Year', { exact: true }).press('ArrowUp');
+    await form.getByLabel('Month', { exact: true }).selectOption('0');
+    await form.getByLabel(new RegExp(`January 15, ${year}`)).click();
+    await form.getByRole('button', { name: 'Create' }).click();
+    await expect(form.getByRole('textbox', { name: 'Client credentials' })).toBeVisible();
+    await form.getByText('Close', { exact: true }).click();
+
+    const accounts = await request.get(`/api/organizations/${organizationId}/service-accounts`);
+    await expect(accounts).toBeOK();
+    expect(await accounts.json()).toContainEqual(
+      expect.objectContaining({
+        description: 'Expiring credentials',
+        expires: `${year}-01-15T00:00:00.000Z`,
+      }),
+    );
   });
 
   test('should authenticate client credentials until the service account is revoked', async ({

@@ -34,7 +34,7 @@ export interface SharedFormComponentProps {
    * An additional control node to render right of the form field.
    */
   // eslint-disable-next-line @typescript-eslint/no-restricted-types
-  readonly control?: ReactElement;
+  readonly control?: ReactElement<any>;
 
   /**
    * An error message to render. This will also make the help text red.

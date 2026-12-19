@@ -47,7 +47,7 @@ export function SecurityTab({
 }: SecurityTabProps): ReactNode {
   const { formatMessage } = useIntl();
   const { app } = useApp();
-  const frame = useRef<HTMLIFrameElement>();
+  const frame = useRef<HTMLIFrameElement>(undefined);
   const [currentSideBar, setCurrentSideBar] = useState<LeftSidebar>(Tabs[0]);
   const [selectedRole, setSelectedRole] = useState<string>(null);
   const { fullscreen } = useFullscreenContext();

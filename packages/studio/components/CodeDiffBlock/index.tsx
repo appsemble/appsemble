@@ -34,7 +34,7 @@ export function CodeDiffBlock({
   modified,
   original,
 }: CodeBlockProps): ReactNode {
-  const ref = useRef<HTMLDivElement>();
+  const ref = useRef<HTMLDivElement>(undefined);
 
   useEffect(() => {
     const ed = editor.createDiffEditor(ref.current, {

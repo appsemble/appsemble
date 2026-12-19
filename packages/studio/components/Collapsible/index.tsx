@@ -1,6 +1,6 @@
 import { useToggle } from '@appsemble/react-components';
 import classNames from 'classnames';
-import { type ReactNode } from 'react';
+import { type ReactNode, type JSX } from 'react';
 
 import styles from './index.module.css';
 

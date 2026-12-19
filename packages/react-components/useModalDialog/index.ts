@@ -211,7 +211,7 @@ interface UseModalDialogResult {
   /**
    * The ref to apply on the dialog element.
    */
-  ref: RefObject<HTMLDialogElement>;
+  ref: RefObject<HTMLDialogElement | null>;
 }
 
 /**

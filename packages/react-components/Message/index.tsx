@@ -1,7 +1,7 @@
 import { type BulmaColor } from '@appsemble/types';
 import { getMessageIcon } from '@appsemble/web-utils';
 import classNames from 'classnames';
-import { type ReactNode } from 'react';
+import { type ReactNode, type Ref } from 'react';
 
 import styles from './index.module.css';
 import { Icon } from '../index.js';
@@ -26,13 +26,18 @@ interface MessageProps {
    * An optional header for the message.
    */
   readonly header?: ReactNode;
+
+  /**
+   * A ref to the message element.
+   */
+  readonly ref?: Ref<HTMLDivElement>;
 }
 
-export function Message({ children, className, color, header }: MessageProps): ReactNode {
+export function Message({ children, className, color, header, ref }: MessageProps): ReactNode {
   const icon = getMessageIcon(color);
 
   return (
-    <div className={classNames('message', className, { [`is-${color}`]: color })}>
+    <div className={classNames('message', className, { [`is-${color}`]: color })} ref={ref}>
       {header ? <h6 className="message-header">{header}</h6> : null}
       <div className={classNames('message-body', { [styles.body]: icon })}>
         {icon ? (

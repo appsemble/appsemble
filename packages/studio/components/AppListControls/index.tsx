@@ -62,7 +62,7 @@ export function AppListControls({
     },
     [onSortChange],
   );
-  const dropdownRef = useRef<HTMLDivElement | null>();
+  const dropdownRef = useRef<HTMLDivElement | null>(undefined);
   useClickOutside(dropdownRef, disable);
 
   return (

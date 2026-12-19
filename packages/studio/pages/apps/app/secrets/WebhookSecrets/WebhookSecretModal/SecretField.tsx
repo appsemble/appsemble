@@ -11,7 +11,7 @@ interface SecretFieldProps {
 }
 
 export const SecretField = forwardRef<HTMLInputElement, SecretFieldProps>((props, ref) => {
-  const inputRef = useRef<HTMLInputElement>();
+  const inputRef = useRef<HTMLInputElement>(undefined);
   const { appId, secretId } = props;
   const [visible, setVisible] = useState(false);
   const [value, setValue] = useState('');

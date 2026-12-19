@@ -142,6 +142,14 @@ test.describe('Individual app', () => {
     await expect(page).toHaveURL(`/en/apps/${appId}/test-app/edit/gui/theme`);
   });
 
+  test('should display resource fields in the relationship diagram', async ({ page }) => {
+    await page.goto(`/en/apps/${appId}/test-app/edit/gui/resources`);
+    await page.getByRole('button', { name: 'Show relationship diagram' }).click();
+
+    await expect(page.getByRole('heading', { name: 'document' })).toBeVisible();
+    await expect(page.getByRole('row', { name: 'file string' })).toBeVisible();
+  });
+
   test('should show which rating star has keyboard focus', async ({ page }) => {
     await page.getByRole('button', { name: 'Rate this app' }).click();
     await page.getByRole('textbox', { name: 'Review' }).click();

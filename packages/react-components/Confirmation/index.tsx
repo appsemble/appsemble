@@ -63,7 +63,7 @@ export function Confirmation({ children }: ConfirmationProps): ReactNode {
   // (strictNullChecks)
   const [options, setOptions] = useState<DeferredConfirmationOptions>(null);
   const [isActive, setIsActive] = useState(false);
-  const closeTimeout = useRef<ReturnType<typeof setTimeout>>();
+  const closeTimeout = useRef<ReturnType<typeof setTimeout>>(undefined);
 
   useEffect(() => () => clearTimeout(closeTimeout.current), []);
 

@@ -71,7 +71,7 @@ export function AppOptionsMenu({
       onExport,
     ],
   );
-  const dropdownRef = useRef<HTMLDivElement | null>();
+  const dropdownRef = useRef<HTMLDivElement | null>(undefined);
 
   useClickOutside(dropdownRef, disable);
 

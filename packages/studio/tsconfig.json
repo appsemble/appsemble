@@ -3,6 +3,8 @@
   "compilerOptions": {
     "jsx": "react-jsx",
     "lib": ["dom", "dom.iterable", "esnext"],
+    "module": "preserve",
+    "moduleResolution": "bundler",
     "resolveJsonModule": true,
     "strictNullChecks": false,
     "strictFunctionTypes": false,

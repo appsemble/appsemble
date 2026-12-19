@@ -24,7 +24,7 @@ import { type ReactNode, useEffect, useMemo } from 'react';
 import styles from './index.module.css';
 import { useApp } from '../../../index.js';
 
-const elk = new ELK.default();
+const elk = new ELK();
 
 export function ERD({ className }: { readonly className?: string }): ReactNode {
   const { app } = useApp();
