@@ -15,7 +15,7 @@ export function mockPwnedPasswords(breachedPasswords: string[]): void {
   const hashes = breachedPasswords.map((password) =>
     createHash('sha1').update(password).digest('hex').toUpperCase(),
   );
-  vi.stubGlobal('fetch', (input: RequestInfo | URL, init?: RequestInit) => {
+  vi.stubGlobal('fetch', (input: Request | string | URL, init?: RequestInit) => {
     const url = new URL(input instanceof Request ? input.url : input);
     if (url.origin !== 'https://api.pwnedpasswords.com') {
       return realFetch(input, init);
