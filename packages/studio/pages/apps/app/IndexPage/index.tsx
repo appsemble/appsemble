@@ -99,7 +99,7 @@ export function IndexPage(): ReactNode {
       ]),
   );
   const { disable, enabled: showAppShare, toggle } = useToggle();
-  const appShareRef = useRef<HTMLDivElement | null>();
+  const appShareRef = useRef<HTMLDivElement | null>(undefined);
   useClickOutside(appShareRef, disable);
 
   const showAppShareComponent = useCallback(async () => {

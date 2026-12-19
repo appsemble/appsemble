@@ -67,7 +67,7 @@ export const Checkbox = forwardRef<HTMLInputElement, CheckboxProps>(
     ref,
   ) => {
     const aria = useContext(FormComponentContext);
-    const innerRef = useRef<HTMLInputElement>();
+    const innerRef = useRef<HTMLInputElement>(undefined);
     // eslint-disable-next-line @typescript-eslint/ban-ts-comment
     // @ts-ignore 2345 argument of type is not assignable to parameter of type
     // (strictNullChecks)

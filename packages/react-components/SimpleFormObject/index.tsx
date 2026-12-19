@@ -1,4 +1,4 @@
-import { type ReactChild, type ReactNode, useCallback, useMemo } from 'react';
+import { type ReactNode, useCallback, useMemo } from 'react';
 
 import { SimpleFormProvider, useSimpleForm } from '../index.js';
 
@@ -6,7 +6,7 @@ interface SimpleFormObjectProps {
   /**
    * The children to provide the context for.
    */
-  readonly children: ReactChild | ReactChild[];
+  readonly children: ReactNode;
 
   /**
    * The name of the property that is used to store the values of the object.

@@ -1,7 +1,9 @@
 import { type BaseMessage } from '@appsemble/lang-sdk';
 import {
   createContext,
+  createRef,
   type ReactNode,
+  type RefObject,
   useCallback,
   useContext,
   useLayoutEffect,
@@ -39,6 +41,11 @@ interface UniqueMessage extends Msg {
   id: number;
 
   dismiss?: () => void;
+
+  /**
+   * The message element, which is transitioned in and out.
+   */
+  nodeRef: RefObject<HTMLDivElement | null>;
 }
 
 /**
@@ -129,8 +136,9 @@ export function MessagesProvider({ children }: MessagesProviderProps): ReactNode
     (message: Msg | string) => {
       const id = counter.current;
       counter.current += 1;
+      const nodeRef = createRef<HTMLDivElement>();
       const uniqueMessage: UniqueMessage =
-        typeof message === 'string' ? { id, body: message } : { id, ...message };
+        typeof message === 'string' ? { id, body: message, nodeRef } : { id, ...message, nodeRef };
 
       const dismiss = (): void => {
         const index = msgs.current.indexOf(uniqueMessage);
@@ -170,12 +178,14 @@ export function MessagesProvider({ children }: MessagesProviderProps): ReactNode
               }}
               enter={!shown}
               key={message.id}
+              nodeRef={message.nodeRef}
               onEntered={() => shownMessages.add(message)}
               timeout={300}
             >
               <Message
                 className={`${styles.content} ${styles[message.layout || 'bottom']}`}
                 color={message.color || 'danger'}
+                ref={message.nodeRef}
               >
                 <span
                   className={styles.body}

@@ -60,7 +60,7 @@ export const DateTimeField = forwardRef<HTMLInputElement, DateTimeFieldProps>(
     ref,
   ) => {
     const { formatDate } = useIntl();
-    const inputRef = useRef<HTMLInputElement>();
+    const inputRef = useRef<HTMLInputElement>(undefined);
     // eslint-disable-next-line @typescript-eslint/ban-ts-comment
     // @ts-ignore 2345 argument of type is not assignable to parameter of type
     // (strictNullChecks)

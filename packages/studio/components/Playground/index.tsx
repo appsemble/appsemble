@@ -79,8 +79,8 @@ interface EditorProps {
 }
 
 function Editor({ className, language, onChange, readOnly, value }: EditorProps): ReactNode {
-  const editorRef = useRef<editor.IStandaloneCodeEditor>();
-  const ref = useRef<editor.IStandaloneCodeEditor>();
+  const editorRef = useRef<editor.IStandaloneCodeEditor>(undefined);
+  const ref = useRef<editor.IStandaloneCodeEditor>(undefined);
 
   /**
    * Cleanup the editor itself.

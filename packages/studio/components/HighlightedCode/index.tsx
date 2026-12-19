@@ -23,7 +23,7 @@ const languageRegex = /\blanguage-(\w+)/;
  */
 
 export function HighlightedCode({ children, className }: HighlightedCodeProps): ReactNode {
-  const ref = useRef<HTMLPreElement>();
+  const ref = useRef<HTMLPreElement>(undefined);
   const language = languageRegex.exec(className)?.[1];
 
   useEffect(() => {

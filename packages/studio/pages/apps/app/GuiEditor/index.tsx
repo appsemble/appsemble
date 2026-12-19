@@ -97,13 +97,13 @@ export default function EditPage(): ReactNode {
   useMeta(messages.title);
   const { formatMessage } = useIntl();
   const { app, setApp } = useApp();
-  const docRef = useRef<Document<ParsedNode>>();
+  const docRef = useRef<Document<ParsedNode>>(undefined);
   if (!docRef.current) {
     docRef.current = parseDocument(app.yaml);
   }
   const [saveStack, setSaveStack] = useState([docRef.current.clone()]);
   const [index, setIndex] = useState(0);
-  const frame = useRef<HTMLIFrameElement>();
+  const frame = useRef<HTMLIFrameElement>(undefined);
   const push = useMessages();
   const { data: coreStyle, setData: setCoreStyle } = useData<string>(
     `/api/apps/${app.id}/style/core`,

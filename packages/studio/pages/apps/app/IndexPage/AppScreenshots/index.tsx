@@ -36,7 +36,7 @@ export function AppScreenshots(): ReactNode {
       OrganizationPermission.CreateAppScreenshots,
     ]);
 
-  const screenshotDiv = useRef<HTMLDivElement>();
+  const screenshotDiv = useRef<HTMLDivElement>(undefined);
   const scrollScreenshots = useCallback((reverse = false) => {
     if (!screenshotDiv.current) {
       return;

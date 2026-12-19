@@ -14,8 +14,8 @@ type TagsFieldProps = Omit<ComponentPropsWithoutRef<typeof InputField>, 'onChang
 
 export const TagsField = forwardRef<HTMLInputElement, TagsFieldProps>(
   ({ delimiter, onChange, ...props }, ref) => {
-    const innerRef = useRef<HTMLInputElement>();
-    const bulmaInputRef = useRef<BulmaTagsInput>();
+    const innerRef = useRef<HTMLInputElement>(undefined);
+    const bulmaInputRef = useRef<BulmaTagsInput>(undefined);
 
     // eslint-disable-next-line @typescript-eslint/ban-ts-comment
     // @ts-ignore 2345 argument of type is not assignable to parameter of type

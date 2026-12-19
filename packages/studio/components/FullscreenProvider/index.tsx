@@ -43,7 +43,7 @@ interface FullscreenProviderProps {
 }
 
 export function FullscreenProvider({ children }: FullscreenProviderProps): ReactNode {
-  const fullscreenRef = useRef<HTMLDivElement | null>();
+  const fullscreenRef = useRef<HTMLDivElement | null>(undefined);
   const fullscreen = useToggle(false);
 
   const enterFullscreen = useCallback(() => {

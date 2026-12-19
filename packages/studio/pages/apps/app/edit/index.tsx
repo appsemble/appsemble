@@ -70,11 +70,11 @@ export default function EditPage(): ReactNode {
   const [sharedStyleErrorCount, setSharedStyleErrorCount] = useState(0);
   const [pristine, setPristine] = useState(true);
   const [isPublishing, setIsPublishing] = useState(false);
-  const frame = useRef<HTMLIFrameElement>();
-  const modalFrame = useRef<HTMLIFrameElement>();
-  const toolbarMenuButtonRef = useRef<HTMLButtonElement>();
-  const toolbarMenuRef = useRef<HTMLDivElement>();
-  const editorRef = useRef<editor.IStandaloneCodeEditor>();
+  const frame = useRef<HTMLIFrameElement>(undefined);
+  const modalFrame = useRef<HTMLIFrameElement>(undefined);
+  const toolbarMenuButtonRef = useRef<HTMLButtonElement>(undefined);
+  const toolbarMenuRef = useRef<HTMLDivElement>(undefined);
+  const editorRef = useRef<editor.IStandaloneCodeEditor>(undefined);
   const { formatMessage } = useIntl();
   const location = useLocation();
   const navigate = useNavigate();
