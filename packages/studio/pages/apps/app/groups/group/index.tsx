@@ -23,7 +23,7 @@ import { checkOrganizationRoleOrganizationPermissions } from '@appsemble/utils';
 import axios from 'axios';
 import { type ReactNode, useCallback, useMemo } from 'react';
 import { FormattedMessage, useIntl } from 'react-intl';
-import { useLocation, useNavigate, useParams } from 'react-router-dom';
+import { useLocation, useNavigate, useParams } from 'react-router';
 
 import { AddGroupMemberModal } from './AddGroupMemberModal/index.js';
 import { GroupMemberRow } from './GroupMemberRow/index.js';

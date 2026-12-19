@@ -1,5 +1,5 @@
 import { type MutableRefObject, useEffect } from 'react';
-import { useLocation } from 'react-router-dom';
+import { useLocation } from 'react-router';
 
 /**
  * Scroll to an element if the id matches the location hash.

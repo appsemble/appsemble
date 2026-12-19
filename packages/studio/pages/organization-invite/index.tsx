@@ -15,7 +15,7 @@ import { PredefinedOrganizationRole } from '@appsemble/types';
 import axios from 'axios';
 import { type ReactNode, useCallback, useState } from 'react';
 import { FormattedMessage, useIntl } from 'react-intl';
-import { Link } from 'react-router-dom';
+import { Link } from 'react-router';
 
 import styles from './index.module.css';
 import { messages } from './messages.js';

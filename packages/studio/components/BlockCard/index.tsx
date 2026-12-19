@@ -2,7 +2,7 @@ import { defaultLocale, parseBlockName } from '@appsemble/lang-sdk';
 import { Icon, Subtitle, Title } from '@appsemble/react-components';
 import { type BlockManifest } from '@appsemble/types';
 import { type ReactNode } from 'react';
-import { Link } from 'react-router-dom';
+import { Link } from 'react-router';
 
 import styles from './index.module.css';
 

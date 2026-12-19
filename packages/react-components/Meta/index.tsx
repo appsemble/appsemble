@@ -10,7 +10,7 @@ import {
   useState,
 } from 'react';
 import { type MessageDescriptor, useIntl } from 'react-intl';
-import { Routes, useLocation } from 'react-router-dom';
+import { Routes, useLocation } from 'react-router';
 
 type Text = MessageDescriptor | string;
 

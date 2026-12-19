@@ -2,7 +2,7 @@ import { useLocationString, useQuery } from '@appsemble/react-components';
 import { type OrganizationPermission } from '@appsemble/types';
 import { checkOrganizationRoleOrganizationPermissions } from '@appsemble/utils';
 import { type ReactNode } from 'react';
-import { Navigate, Outlet, useParams } from 'react-router-dom';
+import { Navigate, Outlet, useParams } from 'react-router';
 
 import { type Organization } from '../../types.js';
 import { useUser } from '../UserProvider/index.js';

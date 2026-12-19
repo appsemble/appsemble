@@ -11,7 +11,7 @@ import { type AppCollection, OrganizationPermission } from '@appsemble/types';
 import { checkOrganizationRoleOrganizationPermissions } from '@appsemble/utils';
 import { type ReactNode } from 'react';
 import { FormattedMessage } from 'react-intl';
-import { Route, useParams } from 'react-router-dom';
+import { Route, useParams } from 'react-router';
 
 import { ExpertPage } from './ExpertPage/index.js';
 import { IndexPage } from './IndexPage/index.js';

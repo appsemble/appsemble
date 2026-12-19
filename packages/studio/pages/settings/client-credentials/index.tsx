@@ -25,7 +25,7 @@ import { storageKey } from '@appsemble/web-utils';
 import axios from 'axios';
 import { type ReactNode, useCallback, useEffect, useState } from 'react';
 import { FormattedDate, FormattedMessage, useIntl } from 'react-intl';
-import { useLocation, useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router';
 
 import styles from './index.module.css';
 import { messages } from './messages.js';

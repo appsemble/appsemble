@@ -21,7 +21,7 @@ import { editor, type IDisposable } from 'monaco-editor/esm/vs/editor/editor.api
 import 'monaco-editor/esm/vs/language/json/monaco.contribution.js';
 import { type ChangeEvent, type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
 import { FormattedMessage, useIntl } from 'react-intl';
-import { useParams } from 'react-router-dom';
+import { useParams } from 'react-router';
 import { parse, stringify, YAMLError } from 'yaml';
 
 import styles from './index.module.css';

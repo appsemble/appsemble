@@ -3,7 +3,7 @@ import { Join, Title } from '@appsemble/react-components';
 import { type Schema as SchemaType } from 'jsonschema';
 import { type FC, type ReactNode, useMemo } from 'react';
 import { FormattedMessage, useIntl } from 'react-intl';
-import { Link, useParams } from 'react-router-dom';
+import { Link, useParams } from 'react-router';
 
 import { AnyOfSchema } from './AnyOfSchema/index.js';
 import styles from './index.module.css';

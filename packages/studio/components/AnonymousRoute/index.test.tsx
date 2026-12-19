@@ -1,6 +1,6 @@
 import { render, screen } from '@testing-library/react';
 import axios from 'axios';
-import { MemoryRouter, Route, Routes } from 'react-router-dom';
+import { MemoryRouter, Route, Routes } from 'react-router';
 import { afterEach, beforeEach, expect, it } from 'vitest';
 
 import { AnonymousRoute } from './index.js';

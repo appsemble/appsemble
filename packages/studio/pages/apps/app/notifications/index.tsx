@@ -11,7 +11,7 @@ import {
 import axios from 'axios';
 import { type ReactNode, useCallback } from 'react';
 import { FormattedMessage, useIntl } from 'react-intl';
-import { Link } from 'react-router-dom';
+import { Link } from 'react-router';
 
 import { messages } from './messages.js';
 import { useApp } from '../index.js';

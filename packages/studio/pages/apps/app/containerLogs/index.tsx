@@ -10,7 +10,7 @@ import { type LogObject } from '@appsemble/types';
 import axios from 'axios';
 import { type ReactNode, useState } from 'react';
 import { FormattedMessage } from 'react-intl';
-import { useParams } from 'react-router-dom';
+import { useParams } from 'react-router';
 
 import styles from './index.module.css';
 import { messages } from './messages.js';

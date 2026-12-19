@@ -2,7 +2,7 @@ import { Modal, useData, useToggle } from '@appsemble/react-components';
 import { type ResourceVersion } from '@appsemble/types';
 import { type ReactNode, useState } from 'react';
 import { FormattedMessage } from 'react-intl';
-import { useParams } from 'react-router-dom';
+import { useParams } from 'react-router';
 
 import { messages } from './messages.js';
 import { AsyncDataView } from '../../../../../../../components/AsyncDataView/index.js';

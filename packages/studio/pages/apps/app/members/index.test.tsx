@@ -3,7 +3,7 @@ import { PredefinedOrganizationRole } from '@appsemble/types';
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import axios, { type AxiosAdapter } from 'axios';
 import { IntlProvider } from 'react-intl';
-import { MemoryRouter } from 'react-router-dom';
+import { MemoryRouter } from 'react-router';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 
 import { MembersPage } from './index.js';

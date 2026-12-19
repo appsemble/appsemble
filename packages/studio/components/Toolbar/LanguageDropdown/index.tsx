@@ -1,7 +1,7 @@
 import { NavbarDropdown, NavbarItem } from '@appsemble/react-components';
 import axios from 'axios';
 import { type ReactNode } from 'react';
-import { useLocation, useNavigate, useParams } from 'react-router-dom';
+import { useLocation, useNavigate, useParams } from 'react-router';
 
 import { supportedLanguages } from '../../../utils/constants.js';
 import { useUser } from '../../UserProvider/index.js';

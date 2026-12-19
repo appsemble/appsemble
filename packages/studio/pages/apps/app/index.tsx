@@ -25,7 +25,7 @@ import {
   useState,
 } from 'react';
 import { FormattedMessage, useIntl } from 'react-intl';
-import { Navigate, Route, useParams } from 'react-router-dom';
+import { Navigate, Route, useParams } from 'react-router';
 
 import { AppWarnings } from './AppWarnings/index.js';
 import { AssetsPage } from './assets/index.js';
@@ -380,14 +380,17 @@ export function AppRoutes(): ReactNode {
             />
           }
         >
-          <Route
-            element={
-              <Suspense fallback={<Loader />}>
-                <GuiEditorPage />
-              </Suspense>
-            }
-            path="/edit/gui/*"
-          />
+          <Route path="/edit/gui">
+            <Route element={<Navigate to="pages" />} index />
+            <Route
+              element={
+                <Suspense fallback={<Loader />}>
+                  <GuiEditorPage />
+                </Suspense>
+              }
+              path="*"
+            />
+          </Route>
           <Route
             element={
               <Suspense fallback={<Loader />}>
@@ -538,7 +541,7 @@ export function AppRoutes(): ReactNode {
           <Route element={<SecretsPage />} path="/secrets" />
         </Route>
 
-        <Route element={<Navigate to={url} />} path="*" />
+        <Route element={<Navigate to=".." />} path="*" />
       </MetaSwitch>
     </Context.Provider>
   );

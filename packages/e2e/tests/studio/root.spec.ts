@@ -9,3 +9,9 @@ test('should allow to switch languages', async ({ page }) => {
   // Translated wording is maintained externally, so assert the English source copy is gone.
   await expect(page.getByRole('heading', { name: 'All Apps', exact: true })).toBeHidden();
 });
+
+test('should open the app list from the language root', async ({ page }) => {
+  await page.goto('/en');
+
+  await expect(page).toHaveURL('/en/apps');
+});

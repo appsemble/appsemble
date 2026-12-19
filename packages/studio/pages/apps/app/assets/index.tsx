@@ -27,7 +27,7 @@ import {
 import axios from 'axios';
 import { type ChangeEvent, type ReactNode, useCallback, useState } from 'react';
 import { FormattedMessage, useIntl } from 'react-intl';
-import { useSearchParams } from 'react-router-dom';
+import { useSearchParams } from 'react-router';
 
 import { AssetRow } from './AssetRow/index.js';
 import styles from './index.module.css';

@@ -72,6 +72,30 @@ test.describe('Individual app', () => {
     await expect(page.getByText('Clone App')).toBeHidden();
   });
 
+  test('should leave the editor after confirming the unsaved changes once', async ({
+    clickAppSideMenuItem,
+    page,
+  }) => {
+    await clickAppSideMenuItem('Editor');
+    const prompts: string[] = [];
+    page.on('dialog', (alert) => {
+      prompts.push(alert.message());
+      alert.accept();
+    });
+
+    const codeEditor = page.getByRole('code');
+    await codeEditor.getByText('name: test app').click();
+    await codeEditor.getByText('name: test app').press('End');
+    await codeEditor.getByText('name: test app').press('Backspace');
+    await codeEditor.getByText('name: test ap').press('p');
+    await expect(page.getByRole('button', { name: 'Publish' })).toBeEnabled();
+
+    await page.getByRole('link', { name: 'Details' }).click();
+
+    await expect(page.getByText('Clone App')).toBeVisible();
+    expect(prompts).toStrictEqual(['You have unsaved changes. Do you wish to continue?']);
+  });
+
   test('should not prompt when user has saved their changes', async ({
     clickAppSideMenuItem,
     page,
@@ -101,6 +125,21 @@ test.describe('Individual app', () => {
     await page.getByRole('link', { name: 'Details' }).click();
 
     await expect(page.getByText('Clone App')).toBeVisible();
+  });
+
+  test('should show the app page for an unknown app page', async ({ page }) => {
+    await page.goto(`/en/apps/${appId}/test-app/unknown`);
+
+    await expect(page).toHaveURL(`/en/apps/${appId}/test-app`);
+  });
+
+  test('should switch between the tabs of the GUI editor', async ({ page }) => {
+    await page.goto(`/en/apps/${appId}/test-app/edit/gui`);
+    await expect(page).toHaveURL(`/en/apps/${appId}/test-app/edit/gui/pages`);
+
+    await page.getByRole('link', { name: 'Theme', exact: true }).click();
+
+    await expect(page).toHaveURL(`/en/apps/${appId}/test-app/edit/gui/theme`);
   });
 
   test('should show which rating star has keyboard focus', async ({ page }) => {

@@ -3,7 +3,7 @@ import { storageKey } from '@appsemble/web-utils';
 import { fireEvent, render, screen } from '@testing-library/react';
 import axios, { type AxiosAdapter, AxiosError } from 'axios';
 import { IntlProvider } from 'react-intl';
-import { MemoryRouter, Route, Routes } from 'react-router-dom';
+import { MemoryRouter, Route, Routes } from 'react-router';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 
 import { UserProvider } from '../../../components/UserProvider/index.js';

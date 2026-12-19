@@ -1,6 +1,6 @@
 import { type AppCollection } from '@appsemble/types';
 import { type ReactNode } from 'react';
-import { Link } from 'react-router-dom';
+import { Link } from 'react-router';
 
 import styles from './index.module.css';
 import { ExpertCard } from '../../ExpertCard/index.js';

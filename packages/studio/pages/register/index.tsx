@@ -8,7 +8,7 @@ import { type TokenResponse } from '@appsemble/types';
 import { timezone } from '@appsemble/web-utils';
 import axios from 'axios';
 import { type ReactNode, useCallback } from 'react';
-import { useParams } from 'react-router-dom';
+import { useParams } from 'react-router';
 
 import { messages } from './messages.js';
 import { useUser } from '../../components/UserProvider/index.js';

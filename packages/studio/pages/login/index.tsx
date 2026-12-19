@@ -10,7 +10,7 @@ import { type TokenResponse } from '@appsemble/types';
 import axios from 'axios';
 import { type ReactNode, useCallback, useState } from 'react';
 import { FormattedMessage } from 'react-intl';
-import { Navigate } from 'react-router-dom';
+import { Navigate } from 'react-router';
 
 import { LoginForm } from './LoginForm.js';
 import { OrganizationLogin } from './OrganizationLogin/index.js';

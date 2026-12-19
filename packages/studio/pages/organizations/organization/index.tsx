@@ -13,7 +13,7 @@ import {
 } from '@appsemble/utils';
 import { type ReactNode } from 'react';
 import { FormattedMessage } from 'react-intl';
-import { Navigate, Route, useParams } from 'react-router-dom';
+import { Navigate, Route, useParams } from 'react-router';
 
 import { FailureBox } from './activateOrganizationSubscriptionPage/failureBox.js';
 import { ActivateOrganizationSubscriptionPage } from './activateOrganizationSubscriptionPage/index.js';
@@ -119,7 +119,7 @@ export function OrganizationRoutes(): ReactNode {
   );
 
   if (!normalized.test(organizationId)) {
-    return <Navigate to={String(url.replace(organizationId, normalize(organizationId)))} />;
+    return <Navigate to={`../${normalize(organizationId)}`} />;
   }
 
   return (
@@ -209,7 +209,7 @@ export function OrganizationRoutes(): ReactNode {
             </Route>
           ) : null}
 
-          <Route element={<Navigate to={url} />} path="*" />
+          <Route element={<Navigate to=".." />} path="*" />
         </MetaSwitch>
       )}
     </AsyncDataView>

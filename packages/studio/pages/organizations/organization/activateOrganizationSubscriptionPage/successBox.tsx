@@ -3,7 +3,7 @@ import { type Organization, type OrganizationSubscription } from '@appsemble/typ
 import axios from 'axios';
 import { type ReactNode, useState } from 'react';
 import { FormattedMessage } from 'react-intl';
-import { Link, useParams } from 'react-router-dom';
+import { Link, useParams } from 'react-router';
 
 import { messages } from './messages.js';
 

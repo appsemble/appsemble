@@ -2,7 +2,7 @@ import { camelToHyphen, defaultLocale } from '@appsemble/lang-sdk';
 import { type Schema as JSONSchema } from 'jsonschema';
 import { type OpenAPIV3 } from 'openapi-types';
 import { type ReactNode } from 'react';
-import { Link } from 'react-router-dom';
+import { Link } from 'react-router';
 
 import { type RenderRefProps, Schema } from '../../../../components/Schema/index.js';
 

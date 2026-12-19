@@ -1,7 +1,7 @@
 import { SideMenuButton } from '@appsemble/react-components';
 import { type ReactNode } from 'react';
 import { useIntl } from 'react-intl';
-import { Link } from 'react-router-dom';
+import { Link } from 'react-router';
 
 import styles from './index.module.css';
 import { LanguageDropdown } from './LanguageDropdown/index.js';

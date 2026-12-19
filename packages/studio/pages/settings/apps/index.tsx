@@ -1,6 +1,6 @@
 import { MetaSwitch, useMeta } from '@appsemble/react-components';
 import { type ReactNode } from 'react';
-import { Navigate, Route } from 'react-router-dom';
+import { Navigate, Route } from 'react-router';
 
 import { DetailsPage } from './details/index.js';
 import { IndexPage } from './IndexPage/index.js';

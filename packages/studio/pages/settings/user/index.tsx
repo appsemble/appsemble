@@ -27,7 +27,7 @@ import { defaultLocale, emailPattern, has } from '@appsemble/utils';
 import axios from 'axios';
 import { type ReactNode, useCallback, useEffect, useState } from 'react';
 import { FormattedMessage, useIntl } from 'react-intl';
-import { useMatch, useNavigate } from 'react-router-dom';
+import { useMatch, useNavigate } from 'react-router';
 
 import styles from './index.module.css';
 import { messages } from './messages.js';

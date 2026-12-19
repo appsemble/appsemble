@@ -1,6 +1,6 @@
 import { useQuery } from '@appsemble/react-components';
 import { type ReactNode } from 'react';
-import { Navigate, Outlet } from 'react-router-dom';
+import { Navigate, Outlet } from 'react-router';
 
 import { isLocalRedirect } from '../../utils/isLocalRedirect.js';
 import { useUser } from '../UserProvider/index.js';

@@ -2,7 +2,7 @@ import { Loader, Message, useQuery } from '@appsemble/react-components';
 import axios from 'axios';
 import { type ReactNode, useEffect, useState } from 'react';
 import { FormattedMessage } from 'react-intl';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate } from 'react-router';
 
 import styles from './index.module.css';
 import { messages } from './messages.js';

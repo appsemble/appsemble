@@ -13,7 +13,7 @@ import { storageKey } from '@appsemble/web-utils';
 import axios from 'axios';
 import { type ReactNode, useCallback, useEffect, useRef, useState } from 'react';
 import { FormattedMessage } from 'react-intl';
-import { Link, Navigate, useParams } from 'react-router-dom';
+import { Link, Navigate, useParams } from 'react-router';
 
 import { messages } from './messages.js';
 import { LoginForm } from '../LoginForm.js';

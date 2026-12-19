@@ -3,7 +3,7 @@ import { defaultLocale, detectLocale, has } from '@appsemble/utils';
 import axios from 'axios';
 import { type ReactNode, useEffect, useState } from 'react';
 import { IntlProvider } from 'react-intl';
-import { Navigate, useParams } from 'react-router-dom';
+import { Navigate, useParams } from 'react-router';
 
 import { supportedLanguages } from '../../utils/constants.js';
 

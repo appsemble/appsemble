@@ -2,7 +2,7 @@ import { Button, useData, useToggle } from '@appsemble/react-components';
 import { type Organization } from '@appsemble/types';
 import { type ReactNode, useCallback } from 'react';
 import { FormattedMessage, useIntl } from 'react-intl';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate } from 'react-router';
 
 import { messages } from './messages.js';
 import { AsyncDataView } from '../../../components/AsyncDataView/index.js';

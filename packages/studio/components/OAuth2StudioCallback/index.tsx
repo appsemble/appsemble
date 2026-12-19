@@ -12,7 +12,7 @@ import axios from 'axios';
 import classNames from 'classnames';
 import { type ReactNode, useCallback, useEffect, useState } from 'react';
 import { FormattedMessage, type MessageDescriptor } from 'react-intl';
-import { Link, useNavigate, useParams } from 'react-router-dom';
+import { Link, useNavigate, useParams } from 'react-router';
 
 import styles from './index.module.css';
 import { messages } from './messages.js';

@@ -1,6 +1,6 @@
 import { type SAMLStatus } from '@appsemble/types';
 import { type ReactNode } from 'react';
-import { useParams } from 'react-router-dom';
+import { useParams } from 'react-router';
 
 import { ConfigurationError } from './ConfigurationError/index.js';
 import { messages } from './messages.js';

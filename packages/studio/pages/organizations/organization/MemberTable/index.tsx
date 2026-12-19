@@ -7,7 +7,7 @@ import {
 import { checkOrganizationRoleOrganizationPermissions } from '@appsemble/utils';
 import { type ReactNode, useCallback } from 'react';
 import { FormattedMessage, useIntl } from 'react-intl';
-import { useParams } from 'react-router-dom';
+import { useParams } from 'react-router';
 
 import styles from './index.module.css';
 import { messages } from './messages.js';

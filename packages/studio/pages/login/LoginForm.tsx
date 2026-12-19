@@ -17,7 +17,7 @@ import { emailPattern } from '@appsemble/utils';
 import axios from 'axios';
 import { type ReactNode, useEffect, useId, useRef, useState } from 'react';
 import { FormattedMessage } from 'react-intl';
-import { Link, useLocation } from 'react-router-dom';
+import { Link, useLocation } from 'react-router';
 
 import { messages } from './messages.js';
 import { enableRegistration, logins } from '../../utils/settings.js';
