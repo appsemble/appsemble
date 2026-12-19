@@ -1,6 +1,6 @@
 # syntax=docker/dockerfile:1.28-labs
 # Build the image libraries with HEVC decoding support.
-FROM node:24-trixie-slim AS image-libraries
+FROM node:26-trixie-slim AS image-libraries
 
 RUN --mount=type=cache,target=/var/cache/apt,sharing=locked \
   --mount=type=cache,target=/var/lib/apt/lists,sharing=locked \
@@ -71,7 +71,7 @@ RUN npm --workspace @appsemble/node-utils run prepack
 RUN npm --workspace @appsemble/server run prepack
 
 # Install production dependencies
-FROM node:24-trixie-slim AS prod
+FROM node:26-trixie-slim AS prod
 WORKDIR /app
 COPY --from=build /app/packages/node-utils packages/node-utils
 COPY --from=build /app/packages/sdk packages/sdk
@@ -90,7 +90,7 @@ RUN find . -name '*.ts' -delete
 RUN rm -r package-lock.json packages/eslint-config node_modules/@img/sharp-*
 
 # Setup the production docker image.
-FROM node:24-trixie-slim AS production
+FROM node:26-trixie-slim AS production
 
 # Install PostgreSQL 18 client tools for pg_dump (used by backup-production-data command)
 RUN --mount=type=cache,target=/var/cache/apt,sharing=locked \
@@ -108,8 +108,7 @@ RUN --mount=type=cache,target=/var/cache/apt,sharing=locked \
     libtiff6 libwebp7 libwebpdemux2 libwebpmux3 zlib1g
 
 # The server runs on Node.js alone; the package managers are only needed to build it.
-RUN rm -r /usr/local/lib/node_modules /usr/local/bin/npm /usr/local/bin/npx \
-  /usr/local/bin/corepack /opt/yarn-* /usr/local/bin/yarn /usr/local/bin/yarnpkg
+RUN rm -r /usr/local/lib/node_modules /usr/local/bin/npm /usr/local/bin/npx
 
 COPY --from=image-libraries /usr/local/lib/libheif.so* /usr/local/lib/libvips*.so* /usr/local/lib/
 RUN ldconfig
@@ -124,7 +123,9 @@ WORKDIR /app
 # https://www.npmjs.com/package/chalk#chalksupportscolor
 ENV FORCE_COLOR="1"
 ENV NODE_ENV="production"
-ENV NODE_OPTIONS="--enable-source-maps --import /app/packages/server/instrumentation.mjs"
+# The server uses no Web Storage. Disabling it keeps the Swagger UI bundle, which checks for
+# `localStorage`, from logging a warning about a missing storage file at every start.
+ENV NODE_OPTIONS="--enable-source-maps --no-webstorage --import /app/packages/server/instrumentation.mjs"
 USER node
 ENTRYPOINT ["appsemble-server"]
 CMD ["start"]

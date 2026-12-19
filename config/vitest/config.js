@@ -35,6 +35,9 @@ export function createVitestConfig({ url }, { css = false } = {}) {
       testTimeout: 60_000,
       maxWorkers,
       environment: lib.includes('dom') || lib.includes('webworker') ? 'jsdom' : 'node',
+      // Node.js 25 and later define their own `localStorage` and `sessionStorage`, which the jsdom
+      // environment of Vitest 4 does not replace with those of jsdom.
+      execArgv: ['--no-experimental-webstorage'],
       setupFiles: setupFilesAfterEnv,
       environmentOptions: {
         jsdom: {

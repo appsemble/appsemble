@@ -1,5 +1,5 @@
 default:
-  image: node:24-trixie-slim
+  image: node:26-trixie-slim
   retry:
     max: 2
     when:
@@ -168,7 +168,7 @@ auto-merge-weblate:
 
 secret-scan-mr:
   stage: security
-  image: node:24-trixie
+  image: node:26-trixie
   variables:
     BASE_SHA: ${CI_MERGE_REQUEST_DIFF_BASE_SHA}
     HEAD_SHA: ${CI_COMMIT_SHA}
