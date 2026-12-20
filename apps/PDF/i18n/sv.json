@@ -1,14 +1,14 @@
 {
   "app": {
-    "app.roles.User": "",
-    "app.roles.User.description": "",
-    "description": "",
-    "name": "",
-    "pages.create-report": ""
+    "app.roles.User": "Användare",
+    "app.roles.User.description": "Användare",
+    "description": "Visar hur PDF-dokument kan återges med hjälp av kompletterande behållare och dokumentmallar.",
+    "name": "PDF",
+    "pages.create-report": "Skapa rapport"
   },
   "messageIds": {
-    "author": "",
-    "content": "",
-    "reportTitle": ""
+    "author": "Författare",
+    "content": "Innehåll",
+    "reportTitle": "Rapportrubrik"
   }
 }

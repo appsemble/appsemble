@@ -1,12 +1,12 @@
 {
-  "closeImage": "",
-  "downloadImage": "",
-  "emptyMessage": "",
-  "enlargeImage": "",
-  "enlargeNamedImage": "",
-  "error": "",
-  "loading": "",
-  "moreOptions": "",
-  "selectRow": "",
-  "submitChecked": ""
+  "closeImage": "Stäng den förstorade bilden",
+  "downloadImage": "Hämta i hög upplösning",
+  "emptyMessage": "Inga data tillgängliga.",
+  "enlargeImage": "Förstora bild",
+  "enlargeNamedImage": "Förstora bild: {name}",
+  "error": "Ett fel uppstod när data hämtades",
+  "loading": "Läser in",
+  "moreOptions": "Fler alternativ",
+  "selectRow": "Välj rad",
+  "submitChecked": "Skicka"
 }

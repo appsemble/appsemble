@@ -1,6 +1,6 @@
 {
-  "navigationLabel": "",
-  "nextLabel": "",
-  "pageLabel": "",
-  "prevLabel": ""
+  "navigationLabel": "Sidindelning",
+  "nextLabel": "Nästa",
+  "pageLabel": "Sida {page} av {pageCount}",
+  "prevLabel": "Föregående"
 }

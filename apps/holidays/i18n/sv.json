@@ -1,18 +1,18 @@
 {
   "app": {
-    "description": "",
-    "name": "",
-    "pages.holidays-in-america": "",
-    "pages.holidays-in-america.tabs.0": "",
-    "pages.holidays-in-america.tabs.1": "",
-    "pages.holidays-in-america.tabs.2": "",
-    "pages.holidays-in-europe": "",
-    "pages.holidays-in-europe.tabs.0": "",
-    "pages.holidays-in-europe.tabs.1": "",
-    "pages.holidays-in-europe.tabs.2": ""
+    "description": "En enkel app som hämtar information om helgdagar i olika länder.",
+    "name": "Helgdagar",
+    "pages.holidays-in-america": "Helgdagar i Amerika",
+    "pages.holidays-in-america.tabs.0": "USA",
+    "pages.holidays-in-america.tabs.1": "Kanada",
+    "pages.holidays-in-america.tabs.2": "Mexiko",
+    "pages.holidays-in-europe": "Helgdagar i Europa",
+    "pages.holidays-in-europe.tabs.0": "Nederländerna",
+    "pages.holidays-in-europe.tabs.1": "Tyskland",
+    "pages.holidays-in-europe.tabs.2": "Spanien"
   },
   "messageIds": {
-    "date": "",
-    "name": ""
+    "date": "Datum",
+    "name": "Namn ({locale})"
   }
 }

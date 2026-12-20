@@ -1,6 +1,6 @@
 {
-  "error": "",
-  "loading": "",
-  "noData": "",
-  "openCard": ""
+    "error": "Ett fel uppstod när data hämtades.",
+    "loading": "Läser in",
+    "noData": "Det finns inga tillgängliga data.",
+    "openCard": "Öppna kort"
 }

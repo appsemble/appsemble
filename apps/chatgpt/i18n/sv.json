@@ -1,10 +1,10 @@
 {
   "app": {
-    "description": "",
-    "name": "",
-    "pages.chat": ""
+    "description": "Visar hur OpenAI:s ChatGPT används i Appsemble.",
+    "name": "ChatGPT",
+    "pages.chat": "Chatt"
   },
   "messageIds": {
-    "message": ""
+    "message": "En AI-modell som kan besvara nästan alla frågor utifrån en textinstruktion."
   }
 }

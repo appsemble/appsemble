@@ -1,9 +1,9 @@
 {
   "app": {
-    "app.roles.User": "",
-    "app.roles.User.description": "",
-    "description": "",
-    "name": "",
-    "pages.send-mail": ""
+    "app.roles.User": "Användare",
+    "app.roles.User.description": "En användare.",
+    "description": "En app som visar e-poståtgärden i demoläge.",
+    "name": "E-post",
+    "pages.send-mail": "Skicka e-post"
   }
 }

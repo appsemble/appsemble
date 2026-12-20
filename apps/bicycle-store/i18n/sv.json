@@ -1,16 +1,16 @@
 {
   "app": {
-    "app.roles.employee": "",
-    "app.roles.employee.description": "",
-    "app.roles.manager": "",
-    "app.roles.manager.description": "",
-    "description": "",
-    "name": "",
-    "pages.inventory": "",
-    "pages.sale-history": "",
-    "pages.sell-bicycle": ""
+    "app.roles.employee": "anställd",
+    "app.roles.employee.description": "Butikens medarbetare. De kan sälja cyklar.",
+    "app.roles.manager": "chef",
+    "app.roles.manager.description": "Butikens chefer. De ansvarar för butiken och kan lägga till och ta bort cykeltyper i lagret.",
+    "description": "Webbplats där medarbetarna kan hantera och sälja cyklar.",
+    "name": "Cykelbutik",
+    "pages.inventory": "Lager",
+    "pages.sale-history": "Försäljningshistorik",
+    "pages.sell-bicycle": "Sälj cykel"
   },
   "messageIds": {
-    "addBicycle": ""
+    "addBicycle": "Lägg till cykel"
   }
 }

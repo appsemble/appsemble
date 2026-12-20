@@ -1,10 +1,10 @@
 {
-  "captions": "",
-  "closeImage": "",
-  "downloadImage": "",
-  "enlargeImage": "",
-  "loading": "",
-  "map": "",
-  "video": "",
-  "videoThumbnail": ""
+  "captions": "Undertexter",
+  "closeImage": "Stäng den förstorade bilden",
+  "downloadImage": "Hämta i hög upplösning",
+  "enlargeImage": "Förstora bild",
+  "loading": "Läser in",
+  "map": "Karta",
+  "video": "Video",
+  "videoThumbnail": "Videominiatyr"
 }

@@ -1,7 +1,7 @@
 {
   "app": {
-    "description": "",
-    "name": "",
-    "pages.pdf-viewer": ""
+    "description": "App för att visa PDF-filer",
+    "name": "PDF-läsare",
+    "pages.pdf-viewer": "PDF-läsare"
   }
 }

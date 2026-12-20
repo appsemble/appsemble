@@ -1,8 +1,8 @@
 {
   "app": {
-    "description": "",
-    "name": "",
-    "pages.example-page-a": "",
-    "pages.example-page-b": ""
+    "description": "Empty App är en enkel app med två sidor och knappar för att växla mellan dem.",
+    "name": "Empty App",
+    "pages.example-page-a": "Exempelsida A",
+    "pages.example-page-b": "Exempelsida B"
   }
 }
