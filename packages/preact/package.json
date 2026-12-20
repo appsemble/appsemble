@@ -43,6 +43,6 @@
   },
   "peerDependencies": {
     "@appsemble/sdk": "0.42.8",
-    "preact": "^10"
+    "preact": "^10 || ^11"
   }
 }

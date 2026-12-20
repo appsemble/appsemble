@@ -1,6 +1,6 @@
 import { type BulmaColor, type BulmaSize } from '@appsemble/types';
 import classNames from 'classnames';
-import { type ComponentChild, type ComponentProps, type JSX } from 'preact';
+import { type ComponentChild, type ComponentProps, type TargetedEvent } from 'preact';
 import { forwardRef } from 'preact/compat';
 import { useCallback, useContext } from 'preact/hooks';
 
@@ -8,7 +8,7 @@ import { FormComponentContext } from '../FormComponent/index.js';
 
 type CheckboxProps = Omit<
   ComponentProps<'input'>,
-  'label' | 'onChange' | 'onInput' | 'size' | 'title' | 'value'
+  'label' | 'onChange' | 'onInput' | 'role' | 'size' | 'title' | 'value'
 > & {
   /**
    * If true, render an error color.
@@ -18,7 +18,7 @@ type CheckboxProps = Omit<
   /**
    * This is fired when the input value has changed.
    */
-  onChange: (event: JSX.TargetedEvent<HTMLInputElement>, value: boolean) => void;
+  onChange: (event: TargetedEvent<HTMLInputElement>, value: boolean) => void;
 
   /**
    * The title to display right of the checkbox.
@@ -81,7 +81,7 @@ export const Checkbox = forwardRef<HTMLInputElement, CheckboxProps>(
     ref,
   ) => {
     const handleChange = useCallback(
-      (event: JSX.TargetedEvent<HTMLInputElement>) => {
+      (event: TargetedEvent<HTMLInputElement>) => {
         onChange(event, event.currentTarget.checked);
       },
       [onChange],

@@ -1,6 +1,6 @@
 import { type BlockProps, Context } from '@appsemble/preact';
 import { fa, resolveIcon } from '@appsemble/web-utils';
-import { render, screen, waitFor } from '@testing-library/preact';
+import { act, render, screen, waitFor } from '@testing-library/preact';
 import userEvent from '@testing-library/user-event';
 import { type ComponentChildren, type VNode } from 'preact';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
@@ -21,6 +21,10 @@ let originalCreateObjectURL: typeof URL.createObjectURL | undefined;
 let originalFetch: typeof globalThis.fetch | undefined;
 let originalRevokeObjectURL: typeof URL.revokeObjectURL | undefined;
 
+// The observers the page created, and whether the images they watch are in view.
+const observers = new Set<MockIntersectionObserver>();
+let imagesInView = true;
+
 class MockIntersectionObserver implements IntersectionObserver {
   readonly root = null;
 
@@ -32,28 +36,38 @@ class MockIntersectionObserver implements IntersectionObserver {
 
   readonly onIntersect: IntersectionObserverCallback;
 
+  readonly targets = new Set<Element>();
+
   constructor(callback: IntersectionObserverCallback) {
     this.onIntersect = callback;
+    observers.add(this);
   }
 
   disconnect(): void {
-    return undefined;
+    this.targets.clear();
   }
 
   observe(target: Element): void {
-    this.onIntersect([{ isIntersecting: true, target } as IntersectionObserverEntry], this);
+    this.targets.add(target);
+    this.onIntersect([{ isIntersecting: imagesInView, target } as IntersectionObserverEntry], this);
   }
 
   takeRecords(): IntersectionObserverEntry[] {
     return [];
   }
 
-  unobserve(): void {
-    return undefined;
+  unobserve(target: Element): void {
+    this.targets.delete(target);
   }
 }
 
+function isWatched(element: Element): boolean {
+  return [...observers].some((observer) => observer.targets.has(element));
+}
+
 beforeEach(() => {
+  observers.clear();
+  imagesInView = true;
   originalDevicePixelRatio = Object.getOwnPropertyDescriptor(window, 'devicePixelRatio');
   originalIntersectionObserver = window.IntersectionObserver;
   originalCreateObjectURL = URL.createObjectURL;
@@ -322,4 +336,25 @@ it('should not offer to enlarge an image without alt text when openPreview is fa
 
   expect(screen.getByAltText('')).toBeDefined();
   expect(screen.queryByRole('button')).toBeNull();
+});
+
+it('should stop watching an image that leaves the page before it is scrolled into view', () => {
+  imagesInView = false;
+  const { unmount } = render(
+    <ImageComponent
+      alt="Image below the fold"
+      closeButtonLabel="Close"
+      downloadLabel="Download in HD"
+      enlargeLabel="Enlarge image"
+      id="below-the-fold"
+      size={64}
+      src="https://example.com/image.png"
+    />,
+  );
+  const image = screen.getByAltText('Image below the fold');
+  expect(isWatched(image)).toBe(true);
+
+  act(() => unmount());
+
+  expect(isWatched(image)).toBe(false);
 });

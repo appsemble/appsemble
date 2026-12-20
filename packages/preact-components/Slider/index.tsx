@@ -1,7 +1,7 @@
 import classNames from 'classnames';
-import { type ComponentProps, type JSX } from 'preact';
+import { type ComponentProps, type RefObject, type TargetedEvent } from 'preact';
 import { forwardRef } from 'preact/compat';
-import { type MutableRef, useCallback, useContext, useLayoutEffect, useRef } from 'preact/hooks';
+import { useCallback, useContext, useLayoutEffect, useRef } from 'preact/hooks';
 
 import styles from './index.module.css';
 import { FormComponentContext } from '../FormComponent/index.js';
@@ -9,7 +9,7 @@ import { useCombinedRefs } from '../useCombinedRefs.js';
 
 export interface SliderProps extends Omit<
   ComponentProps<'input'>,
-  'label' | 'onChange' | 'onInput' | 'type'
+  'label' | 'onChange' | 'onInput' | 'role' | 'type'
 > {
   /**
    * Whether to render the input in an error state.
@@ -26,12 +26,12 @@ export interface SliderProps extends Omit<
    *
    * If the input type is `number`, the value is a number, otherwise it is a string.
    */
-  onChange?: (event: JSX.TargetedEvent<HTMLInputElement>, value: number) => void;
+  onChange?: (event: TargetedEvent<HTMLInputElement>, value: number) => void;
 
   /**
    * The ref to the element used for scrolling to the field error
    */
-  readonly errorLinkRef?: MutableRef<HTMLElement>;
+  readonly errorLinkRef?: RefObject<HTMLElement>;
 }
 
 function updateProgress(input: HTMLInputElement): void {
@@ -52,7 +52,7 @@ export const Slider = forwardRef<HTMLInputElement, SliderProps>(
     });
 
     const handleChange = useCallback(
-      (event: JSX.TargetedEvent<HTMLInputElement>) => {
+      (event: TargetedEvent<HTMLInputElement>) => {
         const { currentTarget } = event;
         onChange?.(event, currentTarget.valueAsNumber);
       },
@@ -61,8 +61,8 @@ export const Slider = forwardRef<HTMLInputElement, SliderProps>(
 
     const combinedRef = useCombinedRefs(
       inputRef,
-      ref as MutableRef<HTMLElement>,
-      errorLinkRef as MutableRef<HTMLElement>,
+      ref as RefObject<HTMLElement>,
+      errorLinkRef as RefObject<HTMLElement>,
     );
 
     const aria = useContext(FormComponentContext);

@@ -1,7 +1,7 @@
 import { type IconReference } from '@appsemble/lang-sdk';
 import classNames from 'classnames';
-import { type ComponentChild, type ComponentChildren, type VNode } from 'preact';
-import { type MutableRef, useCallback, useRef } from 'preact/hooks';
+import { type ComponentChild, type ComponentChildren, type RefObject, type VNode } from 'preact';
+import { useCallback, useRef } from 'preact/hooks';
 
 import styles from './index.module.css';
 import { Button, Icon, useClickOutside, useToggle } from '../index.js';
@@ -59,7 +59,7 @@ export function Dropdown({
   iconClassName,
   label,
 }: DropdownProps): VNode {
-  const ref = useRef<HTMLDivElement>();
+  const ref = useRef<HTMLDivElement>(null);
   const { disable, enabled, toggle } = useToggle();
 
   const onKeyDown = useCallback(
@@ -80,13 +80,13 @@ export function Dropdown({
     [toggle],
   );
 
-  useClickOutside(ref as MutableRef<HTMLElement>, disable);
+  useClickOutside(ref as RefObject<HTMLElement>, disable);
 
   return (
     <div
       className={classNames('dropdown', className, { 'is-active': enabled })}
       data-testid="dropdown"
-      ref={(ref as MutableRef<HTMLDivElement>) || undefined}
+      ref={(ref as RefObject<HTMLDivElement>) || undefined}
     >
       <div className="dropdown-trigger">
         {asButton ? (

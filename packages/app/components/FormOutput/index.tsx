@@ -39,7 +39,7 @@ interface FormOutputProps extends Omit<
  */
 export const FormOutput = forwardRef<HTMLInputElement, FormOutputProps>(
   ({ copyErrorMessage, copySuccessMessage, multiline, ...props }, forwardedRef) => {
-    const ref = useRef<HTMLInputElement | HTMLTextAreaElement>();
+    const ref = useRef<HTMLInputElement | HTMLTextAreaElement>(null);
     const push = useMessages();
     const { formatMessage } = useIntl();
 

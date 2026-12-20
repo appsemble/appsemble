@@ -1,9 +1,9 @@
 import { getDefaultBootstrapParams } from '@appsemble/block-interaction-tests';
 import { Context } from '@appsemble/preact';
 import { type Action, type BootstrapParams } from '@appsemble/sdk';
-import { render, screen } from '@testing-library/preact';
+import { act, render, screen } from '@testing-library/preact';
 import userEvent from '@testing-library/user-event';
-import { expect, it, vi } from 'vitest';
+import { expect, it, onTestFinished, vi } from 'vitest';
 
 import { ListItem } from './index.js';
 
@@ -234,4 +234,63 @@ it('should not render item buttons without a click action', () => {
   expect(screen.getByText('Item title')).toBeDefined();
   expect(screen.getByText('Item field')).toBeDefined();
   expect(screen.queryByRole('button')).toBeNull();
+});
+
+it('should stop watching an item that leaves the page before it is scrolled into view', () => {
+  const observers = new Set<{ targets: Set<Element> }>();
+  vi.stubGlobal(
+    'IntersectionObserver',
+    class implements IntersectionObserver {
+      readonly root = null;
+
+      readonly rootMargin = '0px';
+
+      readonly scrollMargin = '0px';
+
+      readonly thresholds = [0];
+
+      readonly targets = new Set<Element>();
+
+      constructor() {
+        observers.add(this);
+      }
+
+      observe(target: Element): void {
+        this.targets.add(target);
+      }
+
+      unobserve(target: Element): void {
+        this.targets.delete(target);
+      }
+
+      disconnect(): void {
+        this.targets.clear();
+      }
+
+      takeRecords(): IntersectionObserverEntry[] {
+        return [];
+      }
+    },
+  );
+  onTestFinished(() => {
+    vi.unstubAllGlobals();
+  });
+  const isWatchingAnything = (): boolean =>
+    [...observers].some((observer) => observer.targets.size > 0);
+  const { unmount } = render(
+    <Context.Provider
+      value={{
+        ...defaultBootstrapParams,
+        parameters: { item: { header: { title: 'Item title' } } },
+        actions: { onClick: { type: 'noop' } as Action, onDrop: { type: 'noop' } as Action },
+      }}
+    >
+      <ListItem index={0} item={{ id: 5 }} />
+    </Context.Provider>,
+  );
+  expect(isWatchingAnything()).toBe(true);
+
+  act(() => unmount());
+
+  expect(isWatchingAnything()).toBe(false);
 });

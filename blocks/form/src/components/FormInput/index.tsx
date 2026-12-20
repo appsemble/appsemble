@@ -1,9 +1,8 @@
 import { useBlock } from '@appsemble/preact';
-import { type VNode } from 'preact';
+import { type RefObject, type VNode } from 'preact';
 import { lazy, Suspense } from 'preact/compat';
 import {
   type Dispatch,
-  type MutableRef,
   type StateUpdater,
   useCallback,
   useEffect,
@@ -39,7 +38,7 @@ interface FormInputProps extends Omit<InputProps<any, Field>, 'dirty' | 'errorLi
   readonly hasTriedToSubmit: boolean;
   readonly setFieldErrorLink?: (
     fieldName: string,
-    params: { ref: MutableRef<HTMLElement>; error: string; label: string },
+    params: { ref: RefObject<HTMLElement>; error: string; label: string },
   ) => void;
   readonly addThumbnail: (thumbnail: File) => void;
   readonly removeThumbnail: (thumbnail: File) => void;
@@ -60,7 +59,7 @@ export function FormInput({
   const dirty = changed || hasTriedToSubmit;
   const { utils } = useBlock();
 
-  const errorLinkRef = useRef<HTMLElement>() as MutableRef<HTMLElement>;
+  const errorLinkRef = useRef<HTMLElement>(null) as RefObject<HTMLElement>;
 
   const { error, formValues, setFieldErrorLink } = props;
 

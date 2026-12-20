@@ -1,7 +1,7 @@
 import { type BlockProps } from '@appsemble/preact';
 import { AppAssetDownloadButton, Icon, Modal, useToggle } from '@appsemble/preact-components';
 import classNames from 'classnames';
-import { type JSX, type VNode } from 'preact';
+import { type TargetedEvent, type VNode } from 'preact';
 import { useCallback, useEffect, useRef, useState } from 'preact/hooks';
 
 import defaultPic from './addpicture.svg';
@@ -48,12 +48,12 @@ export function ImageBlock({
   const img = remap(url, data) as string;
   const defaultSrc = remap(defaultImage, data) as string;
   const [selectedImage, setSelectedImage] = useState<string | null>(img);
-  const objectUrl = useRef<string>();
+  const objectUrl = useRef<string>(null);
 
   const revokeObjectUrl = useCallback(() => {
     if (objectUrl.current) {
       URL.revokeObjectURL(objectUrl.current);
-      objectUrl.current = undefined;
+      objectUrl.current = null;
     }
   }, []);
 
@@ -71,7 +71,7 @@ export function ImageBlock({
     : defaultSrc;
 
   const handleFileChange = useCallback(
-    (event: JSX.TargetedEvent<HTMLInputElement>): void => {
+    (event: TargetedEvent<HTMLInputElement>): void => {
       const { currentTarget } = event;
       const file = currentTarget.files?.[0];
       // @ts-expect-error strictNullCheck

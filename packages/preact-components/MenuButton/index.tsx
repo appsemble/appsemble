@@ -1,7 +1,7 @@
 import { type IconReference } from '@appsemble/lang-sdk';
 import { type BulmaColor } from '@appsemble/types';
 import classNames from 'classnames';
-import { type ComponentChildren, type JSX, type VNode } from 'preact';
+import { type ComponentChildren, type MouseEventHandler, type VNode } from 'preact';
 
 import styles from './index.module.css';
 import { Icon } from '../index.js';
@@ -35,7 +35,7 @@ interface MenuButtonItemProps {
   /**
    * Click handler for the menu item.
    */
-  readonly onClick: JSX.MouseEventHandler<HTMLButtonElement>;
+  readonly onClick: MouseEventHandler<HTMLButtonElement>;
 
   /**
    * Whether the menu item should be active.

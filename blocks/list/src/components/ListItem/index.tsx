@@ -1,7 +1,7 @@
 import { useBlock } from '@appsemble/preact';
 import classNames from 'classnames';
-import { type VNode } from 'preact';
-import { type MutableRef, useCallback, useEffect, useMemo, useRef, useState } from 'preact/hooks';
+import { type RefObject, type VNode } from 'preact';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'preact/hooks';
 
 import { ContentComponent } from './Content/index.js';
 import { FooterComponent } from './Footer/index.js';
@@ -49,7 +49,7 @@ export function ListItem({ dataTestId, index, item }: ListItemProps): VNode {
     [actions.onClick, index, item, pathIndex],
   );
 
-  const ref = useRef<HTMLDivElement>();
+  const ref = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     const observer = new IntersectionObserver(
@@ -71,12 +71,7 @@ export function ListItem({ dataTestId, index, item }: ListItemProps): VNode {
       observer.observe(ref.current);
     }
 
-    return () => {
-      if (ref.current) {
-        // eslint-disable-next-line react-hooks/exhaustive-deps
-        observer.unobserve(ref.current);
-      }
-    };
+    return () => observer.disconnect();
   }, [index]);
 
   useEffect(() => {
@@ -131,7 +126,7 @@ export function ListItem({ dataTestId, index, item }: ListItemProps): VNode {
       data-testid={dataTestId}
       id={itemHash}
       onClick={onItemClick}
-      ref={(ref as MutableRef<HTMLDivElement>) || undefined}
+      ref={(ref as RefObject<HTMLDivElement>) || undefined}
     >
       {header ? (
         <HeaderComponent

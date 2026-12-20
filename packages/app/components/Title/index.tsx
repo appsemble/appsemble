@@ -1,5 +1,5 @@
 import classNames from 'classnames';
-import { type JSX, type VNode } from 'preact';
+import { type HTMLAttributes, type VNode } from 'preact';
 import { useRef } from 'preact/hooks';
 
 import styles from './index.module.css';
@@ -9,7 +9,7 @@ type Level = 1 | 2 | 3 | 4 | 5 | 6;
 
 type HeadingComponentType = `h${Level}`;
 
-interface TitleProps extends Omit<JSX.HTMLAttributes<HTMLHeadingElement>, 'size'> {
+interface TitleProps extends Omit<HTMLAttributes<HTMLHeadingElement>, 'role' | 'size'> {
   /**
    * If the title has a title and `anchor` is true, an anchor will be rendered.
    */

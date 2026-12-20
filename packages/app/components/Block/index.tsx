@@ -13,7 +13,7 @@ import { createIconElement, fa, getIconAsset, resolveIcon } from '@appsemble/web
 import classNames from 'classnames';
 import { type VNode } from 'preact';
 import { createPortal } from 'preact/compat';
-import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { useLocation } from 'wouter-preact';
 import { useHistoryState } from 'wouter-preact/use-browser-location';
 import { useMessages } from '../MessagesProvider/index.js';
@@ -141,9 +141,9 @@ export function Block({
   const { refetchDemoAppMembers } = useDemoAppMembers();
   const { setBlockMenu } = usePage();
 
-  const ref = useRef<HTMLDivElement>();
+  const ref = useRef<HTMLDivElement>(null);
   const cleanups = useRef<(() => void)[]>([]);
-  const abortController = useRef<AbortController>();
+  const abortController = useRef<AbortController>(null);
   if (!abortController.current) {
     abortController.current = new AbortController();
   }
@@ -168,7 +168,7 @@ export function Block({
     return () => mql.removeEventListener('change', onChange);
   }, []);
 
-  useEffect(
+  useLayoutEffect(
     () => () => {
       abortController.current?.abort();
       for (const fn of cleanups.current) {
@@ -414,7 +414,6 @@ export function Block({
           data-path-index={prefixIndex}
         >
           {header}
-          {/* @ts-expect-error 2322 null is not assignable to type (strictNullChecks) */}
           <div className={styles.host} ref={ref} />
         </div>
       );
@@ -436,7 +435,6 @@ export function Block({
         style={{ gridArea: block.gridArea }}
       >
         {header}
-        {/* @ts-expect-error 2322 null is not assignable to type (strictNullChecks) */}
         <div className={styles.host} ref={ref} />
       </div>
     );

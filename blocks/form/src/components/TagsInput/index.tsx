@@ -2,8 +2,7 @@ import { useBlock } from '@appsemble/preact';
 import { TagsField } from '@appsemble/preact-components';
 import { type NamedEvent } from '@appsemble/web-utils';
 import classNames from 'classnames';
-import { type VNode } from 'preact';
-import { type MutableRef } from 'preact/hooks';
+import { type RefObject, type VNode } from 'preact';
 
 import styles from './index.module.css';
 import {
@@ -56,7 +55,7 @@ export function TagsInput({
   return (
     <TagsField
       {...commonProps}
-      errorLinkRef={(errorLinkRef as MutableRef<HTMLElement>) || undefined}
+      errorLinkRef={(errorLinkRef as RefObject<HTMLElement>) || undefined}
       regex={field.requirements?.some((r) => Boolean((r as RegexRequirement).regex))}
     />
   );

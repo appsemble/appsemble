@@ -18,7 +18,7 @@ import {
 import { findIconDefinition, icon, library } from '@fortawesome/fontawesome-svg-core';
 import { fas } from '@fortawesome/free-solid-svg-icons';
 import classNames from 'classnames';
-import { type JSX, type Ref, type VNode } from 'preact';
+import { type Ref, type TargetedEvent, type VNode } from 'preact';
 import { useCallback, useContext, useEffect, useRef, useState } from 'preact/hooks';
 
 import styles from './index.module.css';
@@ -148,7 +148,7 @@ export function FileEntry({
   const [checkedThumbnailAsset, setCheckedThumbnailAsset] = useState<boolean>(false);
 
   const onSelect = useCallback(
-    async (event: JSX.TargetedEvent<HTMLInputElement>): Promise<void> => {
+    async (event: TargetedEvent<HTMLInputElement>): Promise<void> => {
       const { maxHeight, maxWidth, quality } = field;
       const { currentTarget } = event;
 

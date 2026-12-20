@@ -1,7 +1,7 @@
 import { useBlock } from '@appsemble/preact';
 import { FormComponent, FormComponentError } from '@appsemble/preact-components';
 import classNames from 'classnames';
-import { type JSX, type VNode } from 'preact';
+import { type TargetedEvent, type VNode } from 'preact';
 import { type Dispatch, type StateUpdater, useCallback, useEffect, useState } from 'preact/hooks';
 
 import styles from './index.module.css';
@@ -55,7 +55,7 @@ export function FileInput({
   const [fileEntriesReady, setFileEntriesReady] = useState<Record<string, boolean>>({});
 
   const handleInput = useCallback(
-    (event: JSX.TargetedEvent<HTMLInputElement>, val: string): void => {
+    (event: TargetedEvent<HTMLInputElement>, val: string): void => {
       const copy = ([] as unknown[]).concat(value);
       const index = Number(event.currentTarget.name.split('.').pop());
       if (val == null) {

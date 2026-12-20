@@ -22,7 +22,7 @@
     "@appsemble/utils": "0.42.8",
     "@appsemble/preact-components": "0.42.8",
     "classnames": "^2.0.0",
-    "preact": "^10.0.0"
+    "preact": "^11.3.0"
   },
   "devDependencies": {
     "@appsemble/block-interaction-tests": "0.42.8",

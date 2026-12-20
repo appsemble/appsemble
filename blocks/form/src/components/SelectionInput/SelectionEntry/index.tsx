@@ -1,6 +1,6 @@
 import { useBlock } from '@appsemble/preact';
-import { type VNode } from 'preact';
-import { type MutableRef, useEffect, useRef, useState } from 'preact/hooks';
+import { type RefObject, type VNode } from 'preact';
+import { useEffect, useRef, useState } from 'preact/hooks';
 
 import styles from './index.module.css';
 import { type SelectionChoice } from '../../../../block.js';
@@ -21,7 +21,7 @@ export function SelectionEntry({ onRemove, option, showRemove }: SelectionOption
 
   const [isVisible, setIsVisible] = useState(false);
 
-  const ref = useRef<HTMLDivElement>();
+  const ref = useRef<HTMLDivElement>(null);
 
   const onRemoveClick = (): void => {
     onRemove(id);
@@ -47,18 +47,13 @@ export function SelectionEntry({ onRemove, option, showRemove }: SelectionOption
       observer.observe(ref.current);
     }
 
-    return () => {
-      if (ref.current) {
-        // eslint-disable-next-line react-hooks/exhaustive-deps
-        observer.unobserve(ref.current);
-      }
-    };
+    return () => observer.disconnect();
   }, [id]);
 
   return (
     <div
       className={`${styles.option} has-text-left is-flex mb-4 p-2`}
-      ref={(ref as MutableRef<HTMLDivElement>) || undefined}
+      ref={(ref as RefObject<HTMLDivElement>) || undefined}
     >
       {image && !imageInline ? (
         <div className={styles.image}>

@@ -7,8 +7,8 @@ import flatpickr from 'flatpickr';
 import 'flatpickr/dist/flatpickr.css';
 import 'flatpickr/dist/plugins/confirmDate/confirmDate.css';
 import confirmDatePlugin from 'flatpickr/dist/plugins/confirmDate/confirmDate.js';
-import { type ComponentProps, type JSX, type VNode } from 'preact';
-import { type MutableRef, useCallback, useEffect, useRef, useState } from 'preact/hooks';
+import { type ComponentProps, type RefObject, type TargetedEvent, type VNode } from 'preact';
+import { useCallback, useEffect, useRef, useState } from 'preact/hooks';
 
 import { FormComponent, Input, type SharedFormComponentProps } from '../index.js';
 import styles from './index.module.css';
@@ -57,7 +57,7 @@ type DateTimeFieldProps = Omit<ComponentProps<typeof Input>, 'error'> &
      *   element, to emulate an event.
      * @param value The value that was selected.
      */
-    readonly onChange?: (event: JSX.TargetedEvent<HTMLInputElement>, value: Date | string) => void;
+    readonly onChange?: (event: TargetedEvent<HTMLInputElement>, value: Date | string) => void;
 
     /**
      * The current value as a Date object or an ISO8601 formatted string.
@@ -72,7 +72,7 @@ type DateTimeFieldProps = Omit<ComponentProps<typeof Input>, 'error'> &
     /**
      * The ref to the element used for scrolling to the field error
      */
-    readonly errorLinkRef?: MutableRef<HTMLElement>;
+    readonly errorLinkRef?: RefObject<HTMLElement>;
 
     readonly decorations?: {
       date: string;
@@ -137,9 +137,9 @@ export function DateTimeField({
   decorations,
   ...props
 }: DateTimeFieldProps): VNode {
-  const wrapper = useRef<HTMLDivElement>();
-  const internal = useRef<HTMLDivElement>();
-  const positionElement = useRef<HTMLDivElement>();
+  const wrapper = useRef<HTMLDivElement>(null);
+  const internal = useRef<HTMLDivElement>(null);
+  const positionElement = useRef<HTMLDivElement>(null);
   const [picker, setPicker] = useState<flatpickr.Instance | null>(null);
   // Mirrors the live flatpickr instance. The `picker` state lags one render behind the actual
   // instance lifecycle, so effects that run in the same commit as a destroy/recreate would
@@ -166,7 +166,7 @@ export function DateTimeField({
   } = useBlock();
 
   const handleChange = useCallback(
-    (event: JSX.TargetedEvent<HTMLInputElement>) => {
+    (event: TargetedEvent<HTMLInputElement>) => {
       if (picker) {
         onChange?.(event, iso ? picker.selectedDates[0].toISOString() : picker.selectedDates[0]);
       } else if (event.currentTarget.value) {
@@ -382,7 +382,7 @@ export function DateTimeField({
     <div
       className={classNames(className, styles.dateDecorations)}
       id="wrapper"
-      ref={wrapper as MutableRef<HTMLDivElement>}
+      ref={wrapper as RefObject<HTMLDivElement>}
     >
       <FormComponent
         error={error}
@@ -392,12 +392,10 @@ export function DateTimeField({
         inline={inline}
         label={label}
         optionalLabel={optionalLabel}
-        // @ts-expect-error strictNullChecks not assignable to type
         ref={internal}
         required={required}
         tag={tag}
       >
-        {/* @ts-expect-error strictNullChecks not assignable to type */}
         <div ref={positionElement} />
         <Input
           {...props}

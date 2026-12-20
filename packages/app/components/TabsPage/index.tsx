@@ -96,7 +96,7 @@ export function TabsPage({
     // (strictNullChecks)
     pageDefinition.definition ? pageDefinition.definition.events : null,
   );
-  const resolvePageReady = useRef<Function>();
+  const resolvePageReady = useRef<Function>(null);
 
   useEffect(() => {
     setPageReady(

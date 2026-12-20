@@ -3,7 +3,7 @@ import { CheckboxField, FormComponent } from '@appsemble/preact-components';
 import { resourceSubscribableAction, type SubscriptionResponse } from '@appsemble/types';
 import { has } from '@appsemble/utils';
 import axios from 'axios';
-import { type JSX, type VNode } from 'preact';
+import { type TargetedEvent, type VNode } from 'preact';
 import { useEffect, useState } from 'preact/hooks';
 
 import styles from './index.module.css';
@@ -92,7 +92,7 @@ export function AppSubscriptions(): VNode | null {
     }
   }, [definition, push, subscription]);
 
-  const onSubscribeClick = async (event: JSX.TargetedEvent<HTMLInputElement>): Promise<void> => {
+  const onSubscribeClick = async (event: TargetedEvent<HTMLInputElement>): Promise<void> => {
     event.preventDefault();
 
     if (subscription) {

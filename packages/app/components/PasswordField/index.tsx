@@ -14,7 +14,7 @@ type PasswordFieldProps = Omit<
  * A Bulma styled form input element.
  */
 export const PasswordField = forwardRef<HTMLInputElement, PasswordFieldProps>((props, ref) => {
-  const inputRef = useRef<HTMLInputElement>();
+  const inputRef = useRef<HTMLInputElement>(null);
   const [visible, setVisible] = useState(false);
   const { formatMessage } = useIntl();
 

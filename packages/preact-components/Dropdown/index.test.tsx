@@ -63,3 +63,17 @@ it('should name a button trigger without a label by its aria label', () => {
 
   expect(screen.getByRole('button', { name: 'More options' })).toBeDefined();
 });
+
+it('should close when clicking outside', () => {
+  render(
+    <Dropdown label="Options">
+      <button type="button">test-button</button>
+    </Dropdown>,
+  );
+  const trigger = screen.getByRole('button', { name: 'Options' });
+  fireEvent.click(trigger);
+
+  fireEvent.mouseDown(document.body);
+
+  expect(trigger.getAttribute('aria-expanded')).toBe('false');
+});

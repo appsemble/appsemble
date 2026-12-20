@@ -61,7 +61,7 @@
     "jwt-decode": "^4.0.0",
     "lean-qr": "^2.0.0",
     "openapi-types": "^12.0.0",
-    "preact": "^10.0.0",
+    "preact": "^11.3.0",
     "pwa-install-handler": "^2.0.0",
     "regexparam": "^3.0.0",
     "type-fest": "^5.0.0",

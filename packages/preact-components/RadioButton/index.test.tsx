@@ -20,6 +20,6 @@ it('should render a radio button', () => {
       Test Radio
     </RadioButton>,
   );
-  const radioInput = screen.getByLabelText('Test Radio');
+  const radioInput = screen.getByRole('radio', { name: 'Test Radio' });
   expect(radioInput).toMatchSnapshot();
 });

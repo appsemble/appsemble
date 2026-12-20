@@ -6,7 +6,12 @@ import {
   modalDialogShowEvent,
   showDialogAsModal,
 } from '@appsemble/web-utils';
-import { createContext, type JSX, type RefObject } from 'preact';
+import {
+  createContext,
+  type RefObject,
+  type TargetedEvent,
+  type TargetedKeyboardEvent,
+} from 'preact';
 import { useSyncExternalStore } from 'preact/compat';
 import {
   useCallback,
@@ -193,22 +198,22 @@ interface UseModalDialogResult {
   /**
    * The cancel handler to apply on the dialog element.
    */
-  onCancel: (event: JSX.TargetedEvent<HTMLDialogElement>) => void;
+  onCancel: (event: TargetedEvent<HTMLDialogElement>) => void;
 
   /**
    * The close handler to apply on the dialog element.
    */
-  onClose: (event: JSX.TargetedEvent<HTMLDialogElement>) => void;
+  onClose: (event: TargetedEvent<HTMLDialogElement>) => void;
 
   /**
    * The keyboard handler to apply on the dialog element.
    */
-  onKeyDown: (event: JSX.TargetedKeyboardEvent<HTMLDialogElement>) => void;
+  onKeyDown: (event: TargetedKeyboardEvent<HTMLDialogElement>) => void;
 
   /**
    * The ref to apply on the dialog element.
    */
-  ref: RefObject<HTMLDialogElement>;
+  ref: RefObject<HTMLDialogElement | null>;
 }
 
 /**
@@ -286,7 +291,7 @@ export function useModalDialog({
   }, [isActive, opener]);
 
   const onKeyDown = useCallback(
-    (event: JSX.TargetedKeyboardEvent<HTMLDialogElement>) => {
+    (event: TargetedKeyboardEvent<HTMLDialogElement>) => {
       if (event.key !== 'Escape' || event.defaultPrevented) {
         return;
       }
@@ -303,7 +308,7 @@ export function useModalDialog({
   );
 
   const handleCancel = useCallback(
-    (event: JSX.TargetedEvent<HTMLDialogElement>) => {
+    (event: TargetedEvent<HTMLDialogElement>) => {
       event.preventDefault();
       if (closable) {
         onClose?.(event);
@@ -313,7 +318,7 @@ export function useModalDialog({
   );
 
   const handleClose = useCallback(
-    (event: JSX.TargetedEvent<HTMLDialogElement>) => {
+    (event: TargetedEvent<HTMLDialogElement>) => {
       const dialog = event.currentTarget;
       // The browser may close a modal dialog on a close request that can't be canceled. Dialogs
       // that are open again by the time the close event is fired were closed by this hook.

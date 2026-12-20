@@ -1,7 +1,7 @@
 import { type IconReference } from '@appsemble/lang-sdk';
 import classNames from 'classnames';
 import { Icon } from '@appsemble/preact-components';
-import { type ComponentChildren, type JSX, type VNode } from 'preact';
+import { type ComponentChildren, type TargetedMouseEvent, type VNode } from 'preact';
 import { useCallback, useContext } from 'preact/hooks';
 import { Link } from 'wouter-preact';
 
@@ -62,7 +62,7 @@ export function MenuItem({
 }: SideNavLinkProps): VNode {
   const { collapsed, collapsible, setCollapsed } = useContext(CollapsedContext);
   const clickHideButton = useCallback(
-    (event: JSX.TargetedMouseEvent<HTMLButtonElement>) => {
+    (event: TargetedMouseEvent<HTMLButtonElement>) => {
       event.preventDefault();
       event.stopPropagation();
       setCollapsed?.(!collapsed);

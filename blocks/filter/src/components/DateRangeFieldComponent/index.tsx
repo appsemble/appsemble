@@ -1,7 +1,7 @@
 import { useBlock } from '@appsemble/preact';
 import { Input } from '@appsemble/preact-components';
 import classNames from 'classnames';
-import { type JSX, type VNode } from 'preact';
+import { type TargetedEvent, type VNode } from 'preact';
 import { useCallback } from 'preact/hooks';
 
 import styles from './index.module.css';
@@ -18,7 +18,7 @@ export function DateRangeFieldComponent({
   const { utils } = useBlock();
 
   const onChangeFrom = useCallback(
-    (event: JSX.TargetedEvent<HTMLInputElement>) => {
+    (event: TargetedEvent<HTMLInputElement>) => {
       // @ts-expect-error strictNullChecks undefined is not assignable
       onChange(event, [event.currentTarget.value, value?.[1]]);
     },
@@ -26,7 +26,7 @@ export function DateRangeFieldComponent({
   );
 
   const onChangeTo = useCallback(
-    (event: JSX.TargetedEvent<HTMLInputElement>) => {
+    (event: TargetedEvent<HTMLInputElement>) => {
       // @ts-expect-error strictNullChecks undefined is not assignable
       onChange(event, [value?.[0], event.currentTarget.value]);
     },

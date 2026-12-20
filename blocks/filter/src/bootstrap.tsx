@@ -1,7 +1,7 @@
 import { type BlockProps } from '@appsemble/preact';
 import { Button, CardFooterButton, Form, ModalCard, useToggle } from '@appsemble/preact-components';
 import classNames from 'classnames';
-import { type JSX, type VNode } from 'preact';
+import { type TargetedEvent, type VNode } from 'preact';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'preact/hooks';
 
 import { FieldComponent } from './components/FieldComponent/index.js';
@@ -74,7 +74,7 @@ export function FilterBlock({
 
   const onChange = useCallback(
     (
-      { currentTarget: { name } }: JSX.TargetedEvent<HTMLButtonElement | HTMLInputElement>,
+      { currentTarget: { name } }: TargetedEvent<HTMLButtonElement | HTMLInputElement>,
       value: FilterValue,
     ) => {
       const newValues = {

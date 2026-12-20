@@ -7,6 +7,6 @@
   "dependencies": {
     "@appsemble/preact": "0.42.8",
     "@appsemble/sdk": "0.42.8",
-    "preact": "^10.0.0"
+    "preact": "^11.3.0"
   }
 }

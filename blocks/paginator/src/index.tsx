@@ -1,6 +1,7 @@
 import { bootstrap } from '@appsemble/preact';
 import { Button } from '@appsemble/preact-components';
-import { type MutableRef, useCallback, useEffect, useRef, useState } from 'preact/hooks';
+import { type RefObject } from 'preact';
+import { useCallback, useEffect, useRef, useState } from 'preact/hooks';
 
 bootstrap(
   ({
@@ -15,7 +16,7 @@ bootstrap(
     const [loading, setLoading] = useState(false);
     const [tracking, setTracking] = useState(false);
 
-    const ref = useRef<HTMLDivElement>();
+    const ref = useRef<HTMLDivElement>(null);
     const observerRef = useRef<IntersectionObserver | null>(null);
 
     const prevPage = useCallback(() => {
@@ -110,7 +111,7 @@ bootstrap(
 
     switch (paginatorType) {
       case 'scroll':
-        return <div ref={(ref as MutableRef<HTMLDivElement>) || undefined} />;
+        return <div ref={(ref as RefObject<HTMLDivElement>) || undefined} />;
       default:
         return (
           <nav

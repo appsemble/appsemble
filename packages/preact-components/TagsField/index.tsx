@@ -2,7 +2,8 @@ import { type NamedEvent } from '@appsemble/web-utils';
 import BulmaTagsInput, { type BulmaTagsInputOptions } from '@creativebulma/bulma-tagsinput';
 import '@creativebulma/bulma-tagsinput/dist/css/bulma-tagsinput.css';
 import { type ComponentPropsWithRef, forwardRef } from 'preact/compat';
-import { type MutableRef, useEffect, useRef } from 'preact/hooks';
+import { type RefObject } from 'preact';
+import { useEffect, useRef } from 'preact/hooks';
 
 import { InputField, useCombinedRefs } from '../index.js';
 
@@ -17,15 +18,15 @@ type TagsFieldProps = Omit<ComponentPropsWithRef<typeof InputField>, 'onChange' 
     /**
      * The ref to the element used for scrolling to the field error
      */
-    readonly errorLinkRef?: MutableRef<HTMLElement>;
+    readonly errorLinkRef?: RefObject<HTMLElement>;
   };
 
 export const TagsField = forwardRef<HTMLInputElement, TagsFieldProps>(
   ({ delimiter, errorLinkRef, onChange, regex, value, ...props }, ref) => {
-    const innerRef = useRef<HTMLInputElement>();
-    const bulmaInputRef = useRef<BulmaTagsInput>();
+    const innerRef = useRef<HTMLInputElement>(null);
+    const bulmaInputRef = useRef<BulmaTagsInput>(null);
 
-    const mergedRef = useCombinedRefs(innerRef, ref as MutableRef<HTMLElement>);
+    const mergedRef = useCombinedRefs(innerRef, ref as RefObject<HTMLElement>);
 
     useEffect(() => {
       const element = innerRef.current;

@@ -3,8 +3,8 @@ import { FormComponent, Icon } from '@appsemble/preact-components';
 import classNames from 'classnames';
 import { CircleMarker, type LocationEvent, Map, TileLayer } from 'leaflet';
 import 'leaflet/dist/leaflet.css';
-import { type Ref, type VNode } from 'preact';
-import { type MutableRef, useCallback, useEffect, useRef, useState } from 'preact/hooks';
+import { type Ref, type RefObject, type VNode } from 'preact';
+import { useCallback, useEffect, useRef, useState } from 'preact/hooks';
 
 import styles from './index.module.css';
 import { type GeoCoordinatesField, type InputProps } from '../../../block.js';
@@ -26,7 +26,7 @@ export function GeoCoordinatesInput({
   onChange,
 }: GeoCoordinatesInputProps): VNode {
   const { theme, utils } = useBlock();
-  const ref = useRef<HTMLDivElement>();
+  const ref = useRef<HTMLDivElement>(null);
   // @ts-expect-error strictNullChecks undefined is not assignable
   const [map, setMap] = useState<Map>(null);
   // @ts-expect-error strictNullChecks undefined is not assignable
@@ -139,7 +139,7 @@ export function GeoCoordinatesInput({
       >
         <div
           className={styles.map}
-          ref={ref.current ? (ref as MutableRef<HTMLDivElement>) : undefined}
+          ref={ref.current ? (ref as RefObject<HTMLDivElement>) : undefined}
         />
         <div className={styles.crossHairsOverlay}>
           <Icon

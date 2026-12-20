@@ -1,6 +1,5 @@
-import { type ComponentProps } from 'preact';
+import { type ComponentProps, type RefObject } from 'preact';
 import { forwardRef } from 'preact/compat';
-import { type MutableRef } from 'preact/hooks';
 
 import { FormComponent, Icon, type SharedFormComponentProps, Slider } from '../index.js';
 
@@ -19,7 +18,7 @@ type SliderFieldProps = Omit<ComponentProps<typeof Slider>, keyof SharedFormComp
     /**
      * The ref to the element used for scrolling to the field error
      */
-    readonly errorLinkRef?: MutableRef<HTMLElement>;
+    readonly errorLinkRef?: RefObject<HTMLElement>;
   };
 
 /**

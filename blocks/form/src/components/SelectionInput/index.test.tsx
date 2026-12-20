@@ -70,27 +70,48 @@ function renderPicker(props: { initial?: SelectionChoice[]; mayRemove?: boolean 
   );
 }
 
+// The observers the page created. Choices never scroll into view, so they stay watched.
+const observers = new Set<MockIntersectionObserver>();
+
+class MockIntersectionObserver implements IntersectionObserver {
+  readonly root = null;
+
+  readonly rootMargin = '0px';
+
+  readonly scrollMargin = '0px';
+
+  readonly thresholds = [0];
+
+  readonly targets = new Set<Element>();
+
+  constructor() {
+    observers.add(this);
+  }
+
+  observe(target: Element): void {
+    this.targets.add(target);
+  }
+
+  unobserve(target: Element): void {
+    this.targets.delete(target);
+  }
+
+  disconnect(): void {
+    this.targets.clear();
+  }
+
+  takeRecords(): IntersectionObserverEntry[] {
+    return [];
+  }
+}
+
+function isWatchingAnything(): boolean {
+  return [...observers].some((observer) => observer.targets.size > 0);
+}
+
 beforeEach(() => {
-  vi.stubGlobal(
-    'IntersectionObserver',
-    class {
-      readonly root = null;
-
-      readonly rootMargin = '0px';
-
-      readonly thresholds = [0];
-
-      observe = vi.fn<IntersectionObserver['observe']>();
-
-      unobserve = vi.fn<IntersectionObserver['unobserve']>();
-
-      disconnect = vi.fn<IntersectionObserver['disconnect']>();
-
-      takeRecords(): IntersectionObserverEntry[] {
-        return [];
-      }
-    },
-  );
+  observers.clear();
+  vi.stubGlobal('IntersectionObserver', MockIntersectionObserver);
 });
 
 afterEach(() => {
@@ -131,4 +152,27 @@ it('should identify selected choices when removal from the picker is disabled', 
     'disabled',
     false,
   );
+});
+
+it('should stop watching the choices of the picker once it is closed', async () => {
+  const user = userEvent.setup();
+  renderPicker();
+  await user.click(screen.getByRole('button', { name: 'Choose songs' }));
+  const dialog = await screen.findByRole('dialog', { name: 'Favorite songs' });
+  expect(isWatchingAnything()).toBe(true);
+
+  await user.click(within(dialog).getByRole('button', { name: 'Close selection' }));
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+
+  await waitFor(() => expect(isWatchingAnything()).toBe(false));
+});
+
+it('should stop watching a selected choice once it is removed', async () => {
+  const user = userEvent.setup();
+  renderPicker({ initial: [options[0]] });
+  expect(isWatchingAnything()).toBe(true);
+
+  await user.click(screen.getByRole('button', { name: 'Remove First song' }));
+
+  await waitFor(() => expect(isWatchingAnything()).toBe(false));
 });

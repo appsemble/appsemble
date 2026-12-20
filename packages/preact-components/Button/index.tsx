@@ -1,7 +1,12 @@
 import { type BulmaColor } from '@appsemble/types';
 import classNames from 'classnames';
-import { type ComponentProps, type ComponentType, type JSX, type VNode } from 'preact';
-import { type MutableRef } from 'preact/hooks';
+import {
+  type ComponentProps,
+  type ComponentType,
+  type JSX,
+  type RefObject,
+  type VNode,
+} from 'preact';
 
 import styles from './index.module.css';
 import { ButtonChildren, type ButtonChildrenProps, Icon, useCombinedRefs } from '../index.js';
@@ -44,7 +49,7 @@ type ButtonProps<C extends ButtonComponent = 'button'> = ButtonChildrenProps &
     /**
      * The ref to the element used for scrolling to the field error
      */
-    readonly errorLinkRef?: MutableRef<HTMLElement>;
+    readonly errorLinkRef?: RefObject<HTMLElement>;
   };
 
 /**
@@ -70,8 +75,8 @@ export function Button<C extends ButtonComponent = 'button'>({
   ...props
 }: ButtonProps<C>): VNode {
   const combinedRef = useCombinedRefs(
-    ref as MutableRef<HTMLElement>,
-    errorLinkRef as MutableRef<HTMLElement>,
+    ref as RefObject<HTMLElement>,
+    errorLinkRef as RefObject<HTMLElement>,
   );
   // TypeScript can't determine the props of a polymorphic component.
   const Tag = Component as 'button';

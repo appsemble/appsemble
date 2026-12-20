@@ -29,3 +29,16 @@ it('should fire onChange function', async () => {
   await userEvent.selectOptions(select, 'Hmm 2');
   expect(onChange).toHaveBeenCalledWith();
 });
+
+it('should render a combobox named by its label', () => {
+  render(
+    <>
+      <label htmlFor="fruit">Fruit</label>
+      <Select id="fruit" onChange={vi.fn()} value="apple">
+        <Option value="apple">Apple</Option>
+      </Select>
+    </>,
+  );
+
+  expect(screen.getByRole('combobox', { name: 'Fruit' })).toBeDefined();
+});

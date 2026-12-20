@@ -1,9 +1,9 @@
 import classNames from 'classnames';
-import { type ComponentChildren, type JSX, type VNode } from 'preact';
+import { type ComponentChildren, type HTMLAttributes, type VNode } from 'preact';
 
 import styles from './index.module.css';
 
-interface ContentProps extends Omit<JSX.HTMLAttributes<HTMLDivElement>, 'ref'> {
+interface ContentProps extends Omit<HTMLAttributes<HTMLDivElement>, 'ref' | 'role'> {
   /**
    * An additional class name to append to the element.
    */

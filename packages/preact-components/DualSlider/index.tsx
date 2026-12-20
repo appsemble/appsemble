@@ -1,8 +1,8 @@
 import classNames from 'classnames';
 import noUiSlider, { type target } from 'nouislider';
 import 'nouislider/dist/nouislider.css';
-import { type ComponentProps, type JSX, type VNode } from 'preact';
-import { type MutableRef, useEffect, useRef } from 'preact/hooks';
+import { type ComponentProps, type RefObject, type TargetedEvent, type VNode } from 'preact';
+import { useEffect, useRef } from 'preact/hooks';
 
 import styles from './index.module.css';
 import { useCombinedRefs } from '../useCombinedRefs.js';
@@ -34,12 +34,12 @@ export interface DualSliderProps extends Omit<
    *
    * If the input type is `number`, the value is a number, otherwise it is a string.
    */
-  readonly onChange?: (event: JSX.TargetedEvent<HTMLInputElement>, value: [number, number]) => void;
+  readonly onChange?: (event: TargetedEvent<HTMLInputElement>, value: [number, number]) => void;
 
   /**
    * The ref to the element used for scrolling to the field error
    */
-  readonly errorLinkRef?: MutableRef<HTMLElement>;
+  readonly errorLinkRef?: RefObject<HTMLElement>;
 }
 
 /**
@@ -92,7 +92,7 @@ export function DualSlider({
     }
   }, [from, to, onChange, name, handleLabels]);
 
-  const combinedRef = useCombinedRefs(sliderRef, errorLinkRef as MutableRef<HTMLDivElement>);
+  const combinedRef = useCombinedRefs(sliderRef, errorLinkRef as RefObject<HTMLDivElement>);
 
   return (
     <div

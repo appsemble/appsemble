@@ -72,7 +72,7 @@ export function MarkdownInput({
 }: MarkdownInputProps): VNode {
   const { utils } = useBlock();
 
-  const crepeRef = useRef<Crepe | undefined>();
+  const crepeRef = useRef<Crepe | undefined>(null);
   const crepeRootRef = useRef<HTMLDivElement | null>(null);
 
   const value = getValueByNameSequence(name, formValues) as string;
@@ -81,7 +81,7 @@ export function MarkdownInput({
 
   const remappedLabel = utils.remap(label, value) ?? name;
 
-  const initValueRef = useRef<string | undefined>();
+  const initValueRef = useRef<string | undefined>(null);
   const initValue = useMemo(() => {
     const val = crepeRef.current ? initValueRef.current : value;
     initValueRef.current = val;

@@ -1,5 +1,5 @@
 import { type OAuth2LoginOptions, startOAuth2Login } from '@appsemble/web-utils';
-import { type ComponentProps, type JSX, type VNode } from 'preact';
+import { type ComponentProps, type TargetedMouseEvent, type VNode } from 'preact';
 import { useCallback, useState } from 'preact/hooks';
 
 import { Button } from '../index.js';
@@ -24,7 +24,7 @@ export function SSOLoginButton({
   const [loading, setLoading] = useState(false);
 
   const handleClick = useCallback(
-    (event: JSX.TargetedMouseEvent<HTMLButtonElement>) => {
+    (event: TargetedMouseEvent<HTMLButtonElement>) => {
       setLoading(true);
       onClick?.(event);
       // This returns immediately, but loading the authorization URL may take some time. The user

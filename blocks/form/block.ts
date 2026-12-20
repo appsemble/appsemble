@@ -1,5 +1,5 @@
 import { type BulmaColor, type BulmaSize, type IconReference, type Remapper } from '@appsemble/sdk';
-import { type MutableRef } from 'preact/hooks';
+import { type RefObject } from 'preact';
 
 export enum Requirement {
   Required = 'required',
@@ -1587,7 +1587,7 @@ export interface InputProps<T, F extends Field> {
   /**
    * The ref to the element used for scrolling to the field error
    */
-  readonly errorLinkRef?: MutableRef<HTMLElement>;
+  readonly errorLinkRef?: RefObject<HTMLElement>;
 }
 
 /**

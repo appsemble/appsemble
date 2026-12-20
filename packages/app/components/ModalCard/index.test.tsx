@@ -154,6 +154,36 @@ describe('modal dialog behavior', () => {
     await waitFor(() => expect(document.activeElement).toBe(opener));
   });
 
+  it('should return focus to the element that opened it when it is removed while open', async () => {
+    function RemovablePage(): VNode {
+      const [isShown, setIsShown] = useState(false);
+
+      return (
+        <>
+          <button onClick={() => setIsShown(true)} type="button">
+            Open
+          </button>
+          {isShown ? (
+            <ModalCard isActive title="Edit lamp">
+              <button onClick={() => setIsShown(false)} type="button">
+                Discard
+              </button>
+            </ModalCard>
+          ) : null}
+        </>
+      );
+    }
+
+    const user = userEvent.setup();
+    render(<RemovablePage />, { wrapper });
+    const opener = screen.getByRole('button', { name: 'Open' });
+    await user.click(opener);
+
+    await user.click(screen.getByRole('button', { name: 'Discard' }));
+
+    await waitFor(() => expect(document.activeElement).toBe(opener));
+  });
+
   it('should not close when escape is pressed if it is not closable', async () => {
     const user = userEvent.setup();
     const onClose = vi.fn();
