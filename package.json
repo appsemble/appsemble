@@ -59,7 +59,7 @@
       "uuid": "^14.0.3"
     },
     "sequelize-typescript": {
-      "glob": "^14.0.9"
+      "glob": "^15.0.9"
     },
     "third-party-web": "0.30.0",
     "vscode-languageserver-types": "3.18.6",
@@ -157,7 +157,7 @@
     "koa": "The koas packages declare a peer dependency on koa 2, also in their latest release, while the server runs on koa 3. The override in `overrides` resolves one koa 3 for both, which lets npm resolve the tree without a lock file; drop it once the koas packages accept koa 3.",
     "koas-core": "Declares `@types/koa: ^2.0.0`, also in its latest release, which installs a second copy beside the one the server uses; the `Context` of the koas packages and the one of the server then have two distinct declarations. The override in `overrides` resolves one copy; drop it once koas-core accepts the koa 3 types.",
     "sequelize": "Declares `uuid: ^8.3.2`, also in its latest 6.x release, while the fix for CVE-2026-41907 starts at uuid 11.1.1. Sequelize only calls `v1` and `v4`, which uuid 14 exports unchanged. It is ESM only, which Node.js 22.12 and later load with `require`. Drop the override in `overrides` once sequelize accepts a fixed uuid.",
-    "sequelize-typescript": "Pins `glob: 7.2.0`, also in its latest release, while the fix for CVE-2026-144291 starts at glob 14.0.6. It only calls `glob.hasMagic` and `glob.sync`, for models given as file patterns, and glob 14 still exports both to CommonJS. Drop the override in `overrides` once sequelize-typescript accepts a fixed glob.",
+    "sequelize-typescript": "Pins `glob: 7.2.0`, also in its latest release, while the fix for CVE-2026-144291 starts at glob 14.0.6. It only calls `glob.hasMagic` and `glob.sync`, for models given as file patterns, and glob 15 still exports both to CommonJS. Drop the override in `overrides` once sequelize-typescript accepts a fixed glob.",
     "yaml-language-server": "Declares `vscode-languageserver: ^10.1.2`, which installs a second copy beside the version `@appsemble/appsemble-language-server` depends on; the `Connection` and `TextDocuments` the language server hands to the language service then have two distinct declarations and tsc rejects every call. The override in `overrides` resolves one copy; drop it once yaml-language-server declares a range that includes the version in packages/appsemble-language-server/package.json."
   },
   "dependencies": {
