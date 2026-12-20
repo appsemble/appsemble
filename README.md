@@ -60,6 +60,7 @@ must be installed.
 - [Docker][]
 - [Docker Compose][]
 - [NodeJS 24][nodejs]
+- [Gitleaks][] (for commit hooks)
 
 ### Getting started
 
@@ -221,5 +222,6 @@ Please read our [security policy](./SECURITY.md).
 
 [docker]: https://docker.com
 [docker compose]: https://docs.docker.com/compose
+[gitleaks]: https://github.com/gitleaks/gitleaks#installing
 [vitest cli options]: https://vitest.dev/guide/cli.html#options
 [nodejs]: https://nodejs.org/docs/latest-v24.x/api/index.html

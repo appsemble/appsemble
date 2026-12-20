@@ -107,7 +107,8 @@ workflow:
     - git config user.email bot@appsemble.com
     - git config user.name Appsemble
     - git add .
-    - git commit --message "$MESSAGE" --cleanup whitespace --gpg-sign
+    - npx lint-staged --config package.json --relative
+    - git commit --no-verify --message "$MESSAGE" --cleanup whitespace --gpg-sign
     - git tag "$VERSION" --message "$MESSAGE" --cleanup whitespace --sign
     - RELEASE_TARGET_BRANCH="$CI_COMMIT_REF_NAME"
     - 'echo "Pushing release commit to branch: $RELEASE_TARGET_BRANCH"'
@@ -168,16 +169,26 @@ auto-merge-weblate:
 
 secret-scan-mr:
   stage: security
-  image: node:26-trixie
+  image:
+    name: ghcr.io/gitleaks/gitleaks:v8.30.1
+    entrypoint: ['']
   variables:
-    BASE_SHA: ${CI_MERGE_REQUEST_DIFF_BASE_SHA}
-    HEAD_SHA: ${CI_COMMIT_SHA}
+    GIT_DEPTH: 0
   script:
-    - npm install -g gitleaks-secret-scanner
-    - gitleaks-secret-scanner --diff-mode ci --html-report scan-report-mr.html
+    - |
+      scan_dir=$(mktemp -d)
+      trap 'rm -rf "$scan_dir"' EXIT
+      scan_base=$CI_MERGE_REQUEST_DIFF_BASE_SHA
+      case "$CI_MERGE_REQUEST_EVENT_TYPE" in
+        merged_result|merge_train) scan_base=$(git rev-parse "$CI_COMMIT_SHA^1") ;;
+      esac
+      git diff --name-only --diff-filter=ACMRT -z "$scan_base" "$CI_COMMIT_SHA" |
+        git checkout-index --stdin -z --prefix="$scan_dir/"
+      cd "$scan_dir"
+      gitleaks dir --config "$CI_PROJECT_DIR/.gitleaks.toml" --redact --report-format json --report-path "$CI_PROJECT_DIR/scan-report-mr.json" .
   artifacts:
     when: always
-    paths: [scan-report-mr.html]
+    paths: [scan-report-mr.json]
     expire_in: 1 week
   rules:
     - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'

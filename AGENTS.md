@@ -26,9 +26,6 @@ and matters for block hot-reload.
 
 ## Run it
 
-- `npm ci` can hang in the `gitleaks-secret-scanner` postinstall (seen with restricted egress), and
-  killing it rolls back `node_modules`. Install with `npm ci --ignore-scripts`, then
-  `npm rebuild bcrypt esbuild @parcel/watcher unrs-resolver @sentry/node-cpu-profiler`.
 - `docker compose up -d` — backing services (Postgres :5432, test DB :54321, Valkey :6379, SeaweedFS
   :8333), credentials `admin`/`password`.
 - `npm start` — dev server at `http://localhost:9999`; `npm run appsemble -- <cmd>` for the CLI
@@ -62,8 +59,8 @@ and matters for block hot-reload.
 
 ## Lint & pre-commit
 
-- Husky pre-commit = gitleaks + lint-staged (eslint + cspell, prettier + remark, stylelint,
-  `tsc --noEmit`).
+- Husky pre-commit requires `gitleaks` on PATH and runs lint-staged (eslint + cspell, prettier +
+  remark, stylelint, `tsc --noEmit`).
 - Two gotchas: eslint needs the custom plugin built once —
   `npm run prepack -w @appsemble/eslint-plugin`; and `tsc --incremental` throws phantom errors from
   a stale `.tsbuildinfo` — `find . -name '*.tsbuildinfo' -not -path '*/node_modules/*' -delete`.
