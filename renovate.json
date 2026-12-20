@@ -138,6 +138,16 @@
       "description": "typescript-eslint, which the ESLint config and plugin use for typed linting, accepts TypeScript >=4.8.4 <6.1.0 and does not support TypeScript 7, the native port of the compiler; cap typescript below v7 until https://github.com/typescript-eslint/typescript-eslint/issues/10940 ships a release that supports it",
       "matchPackageNames": ["typescript"],
       "allowedVersions": "<7.0.0"
+    },
+    {
+      "description": "ts-loader v10 requires TypeScript 7.1.2 or later for its native compiler API (https://github.com/TypeStrong/ts-loader/releases/tag/v10.0.0). Cap below v10 until Appsemble supports TypeScript 7.1.2 or later",
+      "matchPackageNames": ["ts-loader"],
+      "allowedVersions": "<10.0.0"
+    },
+    {
+      "description": "openapi-types v13 widens OpenAPIV3.ServerVariableObject to permit numbers, which makes the OpenAPIV3.Document returned by api incompatible with koas-core. Cap below v13 until https://gitlab.com/remcohaszing/koas/-/blob/main/packages/koas-core/package.json declares support for it",
+      "matchPackageNames": ["openapi-types"],
+      "allowedVersions": "<13.0.0"
     }
   ]
 }
