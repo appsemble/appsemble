@@ -5,6 +5,7 @@ module.exports = {
     collect: {
       chromePath: chromium.executablePath(),
       settings: {
+        configPath: 'config/lighthouse/config.json',
         chromeFlags: '--headless --no-sandbox --disable-dev-shm-usage --ignore-certificate-errors',
         // Simulated throttling misjudges scripts served by the service worker.
         throttlingMethod: 'devtools',

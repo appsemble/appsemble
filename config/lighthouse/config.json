@@ -1,0 +1,4 @@
+{
+  "extends": "lighthouse:default",
+  "artifacts": [{ "id": "RobotsTxt", "gatherer": "./robots-txt.mjs" }]
+}
