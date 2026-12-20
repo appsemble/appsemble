@@ -107,7 +107,8 @@ workflow:
     - git config user.email bot@appsemble.com
     - git config user.name Appsemble
     - git add .
-    - git commit --message "$MESSAGE" --cleanup whitespace --gpg-sign
+    - npx lint-staged --config package.json --relative
+    - git commit --no-verify --message "$MESSAGE" --cleanup whitespace --gpg-sign
     - git tag "$VERSION" --message "$MESSAGE" --cleanup whitespace --sign
     - RELEASE_TARGET_BRANCH="$CI_COMMIT_REF_NAME"
     - 'echo "Pushing release commit to branch: $RELEASE_TARGET_BRANCH"'
