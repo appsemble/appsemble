@@ -1,4 +1,4 @@
 {
-  "locationError": "",
-  "marker": ""
+  "locationError": "Det gick inte att hitta din position. Är platstjänster aktiverade?",
+  "marker": "Markör"
 }

@@ -1,7 +1,7 @@
 {
   "app": {
-    "description": "",
-    "name": "",
-    "pages.test": ""
+    "description": "En app som visar hur appens webhooks fungerar.",
+    "name": "Webhooks",
+    "pages.test": "Test"
   }
 }

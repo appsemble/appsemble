@@ -1,17 +1,17 @@
 {
   "app": {
-    "app.roles.User": "",
-    "app.roles.User.description": "",
-    "description": "",
-    "name": "",
-    "pages.notes-list": "",
-    "pages.notes-table": ""
+    "app.roles.User": "Användare",
+    "app.roles.User.description": "En användare som för egna anteckningar.",
+    "description": "Spara personliga anteckningar och visa dem i ett tydligt format",
+    "name": "Sidindelning",
+    "pages.notes-list": "Anteckningslista",
+    "pages.notes-table": "Anteckningstabell"
   },
   "messageIds": {
-    "body": "",
-    "cancel": "",
-    "configDelete": "",
-    "confirmDelete": "",
-    "title": ""
+    "body": "Innehåll",
+    "cancel": "Avbryt",
+    "configDelete": "Ta bort",
+    "confirmDelete": "Vill du verkligen ta bort följande anteckning?",
+    "title": "Titel"
   }
 }

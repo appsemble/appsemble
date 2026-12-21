@@ -1,26 +1,33 @@
 {
   "app": {
-    "description": "",
-    "name": "",
-    "pages.finished": "",
-    "pages.survey": "",
-    "pages.survey.steps.0": "",
-    "pages.survey.steps.1": "",
-    "pages.survey.steps.2": "",
-    "pages.survey.steps.3": "",
-    "pages.survey.steps.4": ""
+    "description": "En app som ber användaren besvara några frågor.",
+    "name": "Enkät",
+    "pages.finished": "Klar",
+    "pages.survey": "Enkät",
+    "pages.survey.steps.0": "Introduktion",
+    "pages.survey.steps.1": "Bekantskap",
+    "pages.survey.steps.2": "Betyg på Appsemble",
+    "pages.survey.steps.3": "Återkoppling om Appsemble",
+    "pages.survey.steps.4": "Betyg på funktioner"
+  },
+  "blocks": {
+    "@appsemble/form": {
+      "0.42.8": {
+        "submitLabel": "Nästa"
+      }
+    }
   },
   "messageIds": {
-    "anythingElse": "",
-    "appsembleRating": "",
-    "backToHome": "",
-    "betterExperience": "",
-    "finished": "",
-    "introText": "",
-    "no": "",
-    "notTriedReason": "",
-    "start": "",
-    "triedAppsemble": "",
-    "yes": ""
+    "anythingElse": "Är det något mer du vill berätta för oss?",
+    "appsembleRating": "Hur betygsätter du din upplevelse av Appsemble?",
+    "backToHome": "Tillbaka till startsidan",
+    "betterExperience": "Berätta gärna hur vi kan förbättra din upplevelse",
+    "finished": "Tack för att du svarade på enkäten. Du kan själv prova [Appsemble](https://appsemble.app) för att skapa en egen app. Den här appen kan kopieras från [vår butikssida](https://appsemble.app/apps/{appId}).",
+    "introText": "# Appsemble-enkät\nDet här är en mallapp som visar hur en enkätapp kan skapas med [Appsemble](https://appsemble.app).",
+    "no": "Nej",
+    "notTriedReason": "Berätta gärna varför du inte har provat ännu.",
+    "start": "Starta",
+    "triedAppsemble": "Har du provat att bygga en app i Appsemble ännu?",
+    "yes": "Ja"
   }
 }

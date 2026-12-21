@@ -1,12 +1,12 @@
 {
-  "barcodeType": "",
-  "empty": "",
-  "error": "",
-  "loading": "",
-  "noImage": "",
-  "patchSize": "",
-  "removeImage": "",
-  "selectedImage": "",
-  "selectImage": "",
-  "stopScanning": ""
+  "barcodeType": "Streckkodstyp",
+  "empty": "Inga data att visa",
+  "error": "Det gick inte att läsa in data.",
+  "loading": "Läser in…",
+  "noImage": "Ingen bild vald",
+  "patchSize": "Rastrets storlek",
+  "removeImage": "Ta bort bild",
+  "selectImage": "Välj en bild att skanna",
+  "selectedImage": "Vald bild",
+  "stopScanning": "Sluta skanna"
 }

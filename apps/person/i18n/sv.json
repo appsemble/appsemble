@@ -1,17 +1,17 @@
 {
   "app": {
-    "description": "",
-    "name": "",
-    "pages.person-details": "",
-    "pages.person-list": "",
-    "pages.person-registration-form": ""
+    "description": "En enkel app för formulär och datavisning som använder resurs-API:et",
+    "name": "Person",
+    "pages.person-details": "Personuppgifter",
+    "pages.person-list": "Personlista",
+    "pages.person-registration-form": "Formulär för personregistrering"
   },
   "messageIds": {
-    "addPerson": "",
-    "description": "",
-    "email": "",
-    "firstName": "",
-    "lastName": "",
-    "picture": ""
+    "addPerson": "Lägg till person",
+    "description": "Beskrivning",
+    "email": "E-post",
+    "firstName": "Förnamn",
+    "lastName": "Efternamn",
+    "picture": "Bild"
   }
 }

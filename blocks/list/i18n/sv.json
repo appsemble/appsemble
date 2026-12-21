@@ -1,12 +1,12 @@
 {
-  "closeImage": "",
-  "downloadImage": "",
-  "enlargeImage": "",
-  "error": "",
-  "loading": "",
-  "moreOptions": "",
-  "moveDown": "",
-  "moveUp": "",
-  "noData": "",
-  "toggleList": ""
+  "closeImage": "Stäng den förstorade bilden",
+  "downloadImage": "Hämta i hög upplösning",
+  "enlargeImage": "Förstora bild",
+  "error": "Ett fel uppstod när data hämtades.",
+  "loading": "Läser in",
+  "moreOptions": "Fler alternativ",
+  "moveDown": "Flytta ned",
+  "moveUp": "Flytta upp",
+  "noData": "Det finns inga tillgängliga data.",
+  "toggleList": "Visa eller dölj objekt"
 }

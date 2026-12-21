@@ -1,5 +1,5 @@
 {
-  "empty": "",
-  "error": "",
-  "loading": ""
+  "empty": "Inga data att visa",
+  "error": "Det gick inte att läsa in data.",
+  "loading": "Läser in…"
 }

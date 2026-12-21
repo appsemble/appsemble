@@ -1,12 +1,12 @@
 {
   "app": {
-    "description": "",
-    "name": "",
-    "pages.example-page-a": ""
+    "description": "Demonstration av appens styrenhet",
+    "name": "Styrenhet",
+    "pages.example-page-a": "Exempelsida A"
   },
   "messageIds": {
-    "firstNumber": "",
-    "operation": "",
-    "secondNumber": ""
+    "firstNumber": "Första talet",
+    "operation": "Operation",
+    "secondNumber": "Andra talet"
   }
 }

@@ -1,28 +1,28 @@
 {
   "app": {
-    "description": "",
-    "name": "",
-    "pages.litter-details": "",
-    "pages.litter-list": "",
-    "pages.litter-overview": "",
-    "pages.report-litter": "",
-    "routes.App-Invite": "",
-    "routes.Edit-Password": "",
-    "routes.Feedback": "",
-    "routes.Group-Invite": "",
-    "routes.Login": "",
-    "routes.Register": "",
-    "routes.Reset-Password": "",
-    "routes.Settings": "",
-    "routes.Verify": ""
+    "description": "En app där skräp kan rapporteras och visas på en interaktiv karta.",
+    "name": "Unlittered",
+    "pages.litter-details": "Skräpdetaljer",
+    "pages.litter-list": "Skräplista",
+    "pages.litter-overview": "Skräpöversikt",
+    "pages.report-litter": "Rapportera skräp",
+    "routes.App-Invite": "Inbjudan till appen",
+    "routes.Edit-Password": "Ändra lösenord",
+    "routes.Feedback": "Återkoppling",
+    "routes.Group-Invite": "Gruppinbjudan",
+    "routes.Login": "Logga in",
+    "routes.Register": "Registrera",
+    "routes.Reset-Password": "Återställ lösenord",
+    "routes.Settings": "Inställningar",
+    "routes.Verify": "Verifiera"
   },
   "messageIds": {
-    "date": "",
-    "location": "",
-    "notes": "",
-    "notesExample": "",
-    "photos": "",
-    "process": "",
-    "reportLitter": ""
+    "date": "Datum",
+    "location": "Plats",
+    "notes": "Anteckningar",
+    "notesExample": "Exempel: Det står en cykel i buskarna",
+    "photos": "Foton",
+    "process": "Bearbeta",
+    "reportLitter": "Rapportera skräp"
   }
 }

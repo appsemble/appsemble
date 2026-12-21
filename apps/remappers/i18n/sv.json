@@ -1,22 +1,22 @@
 {
   "app": {
-    "app.roles.User": "",
-    "app.roles.User.description": "",
-    "description": "",
-    "name": "",
-    "pages.arrays": "",
-    "pages.conditionals": "",
-    "pages.data": "",
-    "pages.dates": "",
-    "pages.history": "",
-    "pages.introduction": "",
-    "pages.objects": "",
-    "pages.other": "",
-    "pages.randomness": "",
-    "pages.strings": ""
+    "app.roles.User": "Användare",
+    "app.roles.User.description": "användare",
+    "description": "Den här appen innehåller alla ommappare i Appsemble från och med version 0.20.40.",
+    "name": "Ommappare",
+    "pages.arrays": "Arrayer",
+    "pages.conditionals": "Villkor",
+    "pages.data": "Data",
+    "pages.dates": "Datum",
+    "pages.history": "Historik",
+    "pages.introduction": "Introduktion",
+    "pages.objects": "Objekt",
+    "pages.other": "Övrigt",
+    "pages.randomness": "Slumpmässighet",
+    "pages.strings": "Strängar"
   },
   "messageIds": {
-    "weatherBody": "",
-    "weatherTitle": ""
+    "weatherBody": "Soligt 28 °C",
+    "weatherTitle": "Dagens väderrapport"
   }
 }

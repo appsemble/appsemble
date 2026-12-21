@@ -1,7 +1,7 @@
 {
   "app": {
-    "description": "",
-    "name": "",
-    "pages.soundboard": ""
+    "description": "Den här appen visar knappar som spelar upp ljud när du klickar på dem.",
+    "name": "Ljudpanel",
+    "pages.soundboard": "Ljudpanel"
   }
 }
