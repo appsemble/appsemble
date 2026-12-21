@@ -8,6 +8,7 @@ import { expect, authenticatedTest as test } from '../../index.js';
 import pkg from '../../package.json' with { type: 'json' };
 
 let appId: number;
+let appPath: string;
 
 function sha256(data: Buffer): string {
   return createHash('sha256').update(data).digest('hex');
@@ -17,30 +18,30 @@ test.describe('Individual app', () => {
   test.beforeAll(async ({ createApp, createOrganization, randomTestId }) => {
     const organizationId = (await createOrganization({ id: randomTestId() })).id;
 
-    appId = (
-      await createApp(
-        organizationId,
-        `
-          name: test app
-          description: test app description
-          defaultPage: Page 1
-          pages:
-            - name: Page 1
-              blocks:
-                - type: data-loader
-                  version: ${pkg.version}
-          resources:
-            document:
-              schema:
-                type: object
-                additionalProperties: false
-                properties:
-                  file:
-                    type: string
-                    format: binary
-        `,
-      )
-    ).id!;
+    const app = await createApp(
+      organizationId,
+      `
+        name: test app
+        description: test app description
+        defaultPage: Page 1
+        pages:
+          - name: Page 1
+            blocks:
+              - type: data-loader
+                version: ${pkg.version}
+        resources:
+          document:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                file:
+                  type: string
+                  format: binary
+      `,
+    );
+    appId = app.id!;
+    appPath = app.path;
   });
 
   test.afterAll(async ({ deleteApp }) => {
@@ -128,22 +129,22 @@ test.describe('Individual app', () => {
   });
 
   test('should show the app page for an unknown app page', async ({ page }) => {
-    await page.goto(`/en/apps/${appId}/test-app/unknown`);
+    await page.goto(`/en/apps/${appId}/${appPath}/unknown`);
 
-    await expect(page).toHaveURL(`/en/apps/${appId}/test-app`);
+    await expect(page).toHaveURL(`/en/apps/${appId}/${appPath}`);
   });
 
   test('should switch between the tabs of the GUI editor', async ({ page }) => {
-    await page.goto(`/en/apps/${appId}/test-app/edit/gui`);
-    await expect(page).toHaveURL(`/en/apps/${appId}/test-app/edit/gui/pages`);
+    await page.goto(`/en/apps/${appId}/${appPath}/edit/gui`);
+    await expect(page).toHaveURL(`/en/apps/${appId}/${appPath}/edit/gui/pages`);
 
     await page.getByRole('link', { name: 'Theme', exact: true }).click();
 
-    await expect(page).toHaveURL(`/en/apps/${appId}/test-app/edit/gui/theme`);
+    await expect(page).toHaveURL(`/en/apps/${appId}/${appPath}/edit/gui/theme`);
   });
 
   test('should display resource fields in the relationship diagram', async ({ page }) => {
-    await page.goto(`/en/apps/${appId}/test-app/edit/gui/resources`);
+    await page.goto(`/en/apps/${appId}/${appPath}/edit/gui/resources`);
     await page.getByRole('button', { name: 'Show relationship diagram' }).click();
 
     await expect(page.getByRole('heading', { name: 'document' })).toBeVisible();
