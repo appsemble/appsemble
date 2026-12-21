@@ -6,7 +6,7 @@
     "@lhci/cli": "0.17.0"
   },
   "overrides": {
-    "@puppeteer/browsers": "3.3.2",
+    "@puppeteer/browsers": "3.3.3",
     "basic-ftp": "6.2.6",
     "tmp": "0.2.7"
   }
