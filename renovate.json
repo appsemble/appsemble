@@ -127,6 +127,11 @@
       "allowedVersions": "<10.0.0"
     },
     {
+      "description": "ts-json-schema-generator v3 runs the native TypeScript 7.1 compiler in a child process and accepts only programs of its own TypeScript copy, so packages/cli/lib/config.ts, which builds block programs with the TypeScript 6 compiler API, cannot use it (https://github.com/vega/ts-json-schema-generator/blob/v3.0.0/skills/ts-json-schema-generator/references/migration-3.md). Cap below v3 until Appsemble supports TypeScript 7.1.2 or later",
+      "matchPackageNames": ["ts-json-schema-generator"],
+      "allowedVersions": "<3.0.0"
+    },
+    {
       "description": "openapi-types v13 widens OpenAPIV3.ServerVariableObject to permit numbers, which makes the OpenAPIV3.Document returned by api incompatible with koas-core. Cap below v13 until https://gitlab.com/remcohaszing/koas/-/blob/main/packages/koas-core/package.json declares support for it",
       "matchPackageNames": ["openapi-types"],
       "allowedVersions": "<13.0.0"
