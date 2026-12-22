@@ -74,3 +74,13 @@ export const jwtPattern = /^[\w-]+(?:\.[\w-]+){2}$/;
  * A pattern which matches an ISO 8601 datetime string.
  */
 export const ISODateTimePattern = /\d{4}(.\d{2}){2}(\s|T)(\d{2}.){2}\d{2}/;
+
+/**
+ * A pattern which matches a UUID of any version.
+ */
+export const uuidPattern = /^[\dA-Fa-f]{8}(?:-[\dA-Fa-f]{4}){3}-[\dA-Fa-f]{12}$/;
+
+/**
+ * A pattern which matches the text form of a resource ID, which is either a number or a UUID.
+ */
+export const resourceIdPattern = new RegExp(`^\\d+$|${uuidPattern.source}`);

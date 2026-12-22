@@ -2,6 +2,8 @@ export * as schemas from './schemas/index.js';
 export * from './remap.js';
 export * from './constants/index.js';
 export * from './normalize.js';
+export * from './odata.js';
+export * from './resource.js';
 export * from './authorization.js';
 export * from './blockUtils.js';
 export * from './blockRegistry.js';

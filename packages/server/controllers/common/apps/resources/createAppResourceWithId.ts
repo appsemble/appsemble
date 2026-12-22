@@ -1,4 +1,4 @@
-import { type AppDefinition } from '@appsemble/lang-sdk';
+import { type AppDefinition, uuidPattern } from '@appsemble/lang-sdk';
 import {
   assertKoaCondition,
   getResourceDefinition,
@@ -8,7 +8,6 @@ import {
   throwKoaError,
   throwResourcePreconditionFailedKoaError,
 } from '@appsemble/node-utils';
-import { uuidPattern } from '@appsemble/utils';
 import { type Context } from 'koa';
 
 import { App, getAppDB } from '../../../../models/index.js';

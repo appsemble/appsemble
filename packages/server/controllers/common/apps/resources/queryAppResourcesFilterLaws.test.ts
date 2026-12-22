@@ -183,14 +183,16 @@ describe('queryAppResources OData filter laws', () => {
     expect(await ids(`id add 1 eq ${databaseKey + 1}`)).toStrictEqual([]);
     expect(await ids("concat(id, '') eq '2'")).toStrictEqual(['2']);
     expect(await ids(`concat(id, '') eq '${uuid}'`)).toStrictEqual([uuid]);
+    expect(await ids(`(concat(id, '')) eq '${uuid}'`)).toStrictEqual([uuid]);
     expect(await ids("startswith(id, '0f8f')")).toStrictEqual([uuid]);
     const internal = [
       `id eq ${databaseKey}`,
       `(id) eq ${databaseKey}`,
       `concat(id, '') eq '${databaseKey}'`,
+      `(concat(id, '')) eq '${databaseKey}'`,
       `startswith(id, '${databaseKey}')`,
     ];
-    expect(await Promise.all(internal.map(ids))).toStrictEqual([[], [], [], []]);
+    expect(await Promise.all(internal.map(ids))).toStrictEqual([[], [], [], [], []]);
     expect(await ids(`id gt 2 or id eq '${uuid}'`)).toStrictEqual([uuid, '3', '4', '5']);
   });
 
