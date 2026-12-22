@@ -111,7 +111,7 @@ export function IndexPage({
   const advancedOptionsKey = `${app.id}.${resourceName}.advancedOptions`;
 
   const [hiddenProperties, setHiddenProperties] = useState(defaultHiddenProperties);
-  const [selectedResources, setSelectedResources] = useState<number[]>([]);
+  const [selectedResources, setSelectedResources] = useState<Resource['id'][]>([]);
   const [advancedOptions, setAdvancedOptions] = useState(defaultAdvancedOptions);
   const [createClientErrors, setCreateClientErrors] = useState<
     ReturnType<typeof normalizeResourceValidationErrors>
@@ -206,7 +206,7 @@ export function IndexPage({
   );
 
   const onDeleteResource = useCallback(
-    (resourceId: number) => {
+    (resourceId: Resource['id']) => {
       setResources((r) => r.filter((res) => res.id !== resourceId));
       updatePagination(count - 1);
     },
@@ -217,7 +217,7 @@ export function IndexPage({
     try {
       await axios.delete(resourceURL, { data: selectedResources });
       setResources((resources) =>
-        resources.filter((resource) => !selectedResources.includes(Number(resource.id))),
+        resources.filter((resource) => !selectedResources.includes(resource.id)),
       );
       updatePagination(count - selectedResources.length);
       setSelectedResources([]);
@@ -243,18 +243,11 @@ export function IndexPage({
     action: onConfirmDelete,
   });
 
-  const onCheckboxClick = useCallback(
-    (event: ChangeEvent<HTMLInputElement>, checked: boolean) => {
-      const id = event.currentTarget.name;
-
-      if (checked) {
-        setSelectedResources([...selectedResources, Number(id)]);
-      } else {
-        setSelectedResources(selectedResources.filter((a) => a !== Number(id)));
-      }
-    },
-    [selectedResources],
-  );
+  const onCheckboxClick = useCallback((id: Resource['id'], checked: boolean) => {
+    setSelectedResources((selected) =>
+      checked ? [...selected, id] : selected.filter((item) => item !== id),
+    );
+  }, []);
 
   const onSelectAll = useCallback(() => {
     setSelectedResources((selected) =>

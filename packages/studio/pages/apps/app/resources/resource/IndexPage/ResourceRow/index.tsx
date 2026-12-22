@@ -16,7 +16,7 @@ import { type NamedEvent } from '@appsemble/web-utils';
 import axios from 'axios';
 import classNames from 'classnames';
 import { type OpenAPIV3 } from 'openapi-types';
-import { type ChangeEvent, type ReactNode, useCallback, useState } from 'react';
+import { type ReactNode, useCallback, useState } from 'react';
 import { FormattedDate, FormattedMessage, useIntl } from 'react-intl';
 import { Link, useParams } from 'react-router';
 
@@ -46,7 +46,7 @@ interface ResourceRowProps {
   /**
    * The callback for when an existing resource is deleted.
    */
-  readonly onDelete: (id: number) => void;
+  readonly onDelete: (id: Resource['id']) => void;
 
   /**
    * The overloaded passed down toggle from the GUI editor.
@@ -66,7 +66,7 @@ interface ResourceRowProps {
   /**
    * A callback function that is triggered when the checkbox is changed.
    */
-  readonly onSelected: (event: ChangeEvent<HTMLInputElement>, checked: boolean) => void;
+  readonly onSelected: (id: Resource['id'], checked: boolean) => void;
 
   /**
    * The list of properties to hide.
@@ -198,7 +198,7 @@ export function ResourceRow({
           <Checkbox
             className={`px-2 py-2 is-inline-block ${styles.boolean}`}
             name={String(resource.id)}
-            onChange={onSelected}
+            onChange={(event, checked) => onSelected(resource.id, checked)}
             value={selected}
           />
           <Dropdown
