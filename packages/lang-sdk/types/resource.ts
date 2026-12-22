@@ -50,6 +50,13 @@ export type ResourceUniqueConstraint = string | [string, string, ...string[]];
 
 export interface ResourceDefinition {
   /**
+   * Whether resources of this type are stored on the device instead of on the server.
+   *
+   * @default false
+   */
+  offline?: boolean;
+
+  /**
    * A definition of how versioning should happen for instances of this resource.
    */
   history?: ResourceHistoryDefinition | boolean;

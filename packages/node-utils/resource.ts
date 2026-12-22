@@ -89,7 +89,8 @@ export function isSerializedMultipartBody(
 /**
  * Get the resource definition of an app by name.
  *
- * If there is no match, a 404 HTTP error is thrown.
+ * If there is no match, a 404 HTTP error is thrown. If the resources of an app without a security
+ * definition only exist on the device, a 403 HTTP error is thrown.
  *
  * @param appDefinition The app definition to get the resource definition of
  * @param resourceType The name of the resource definition to get.
@@ -118,6 +119,15 @@ export function getResourceDefinition(
       throw new Error(`App does not have resources called ${resourceType}`);
     } else {
       throwKoaError(ctx, 404, `App does not have resources called ${resourceType}`);
+    }
+  }
+
+  if (definition.offline && !appDefinition.security) {
+    const message = 'Offline resources only exist on the device.';
+    if (ctx === undefined || ctx.response === undefined) {
+      throw new Error(message);
+    } else {
+      throwKoaError(ctx, 403, message);
     }
   }
 
