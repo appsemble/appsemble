@@ -1,6 +1,6 @@
 import { EventEmitter } from 'events';
 
-import { type ActionDefinition, type AppDefinition } from '@appsemble/lang-sdk';
+import { type ActionDefinition, type AppDefinition, type AppMemberInfo } from '@appsemble/lang-sdk';
 import axios, { type AxiosRequestConfig } from 'axios';
 import MockAdapter from 'axios-mock-adapter';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -852,7 +852,11 @@ describe('resource change event', () => {
   async function run(
     type: string,
     data: unknown,
-    params: { appDefinition?: AppDefinition; signal?: AbortSignal } = {},
+    params: {
+      appDefinition?: AppDefinition;
+      getAppMemberInfo?: () => AppMemberInfo;
+      signal?: AbortSignal;
+    } = {},
   ): Promise<void> {
     const action = createTestAction({
       appDefinition,
@@ -897,6 +901,18 @@ describe('resource change event', () => {
     await run('resource.patch', { id: 3 }, { signal: controller.signal });
 
     expect(changes).toStrictEqual([{ resourceIds: [3], local: false }]);
+  });
+
+  it('should not notify another app member about a write from the previous member', async () => {
+    let member = { sub: 'first' } as AppMemberInfo;
+    mock.onAny(/.*/).reply(() => {
+      member = { sub: 'second' } as AppMemberInfo;
+      return [200, { id: 3 }];
+    });
+
+    await run('resource.patch', { id: 3 }, { getAppMemberInfo: () => member });
+
+    expect(changes).toStrictEqual([]);
   });
 
   it('should not be emitted for resources outside of Appsemble', async () => {

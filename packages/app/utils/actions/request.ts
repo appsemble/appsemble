@@ -36,7 +36,15 @@ function getChangedResourceIds(
     .map((resource) => resource?.id ?? resource);
 }
 
-export const request = (({ appDefinition, definition, ee, prefixIndex, remap, signal }) => {
+export const request = (({
+  appDefinition,
+  definition,
+  ee,
+  getAppMemberInfo,
+  prefixIndex,
+  remap,
+  signal,
+}) => {
   const { body, method: uncasedMethod = 'GET', proxy = true, schema, url } = definition;
   const method = uncasedMethod.toUpperCase() as HTTPMethods;
   const resourceType = 'resource' in definition ? (definition.resource as string) : undefined;
@@ -46,6 +54,7 @@ export const request = (({ appDefinition, definition, ee, prefixIndex, remap, si
     emitResourceChange(ee, { resourceIds, resourceType: resourceType! }, !signal?.aborted);
   return [
     async (data, context, uploads?: Map<Blob, string>) => {
+      const memberId = getAppMemberInfo?.()?.sub;
       const req: RawAxiosRequestConfig = proxy
         ? {
             method,
@@ -211,7 +220,8 @@ export const request = (({ appDefinition, definition, ee, prefixIndex, remap, si
         resourceType &&
         !resourceDefinition?.offline &&
         method !== 'GET' &&
-        req.url!.startsWith(resourcesUrl)
+        req.url!.startsWith(resourcesUrl) &&
+        memberId === getAppMemberInfo?.()?.sub
       ) {
         const resourceIds = getChangedResourceIds(req, responseBody);
         if (resourceIds.length) {
