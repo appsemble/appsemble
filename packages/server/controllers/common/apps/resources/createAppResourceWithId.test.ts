@@ -121,6 +121,31 @@ describe('updateAppResource with If-None-Match: *', () => {
     expect(patched.data).toMatchObject({ id: uuid, title: 'Oat milk' });
   });
 
+  it('should allow a JSON resource to reference an existing asset', async () => {
+    await app.update({
+      definition: {
+        ...definition,
+        resources: {
+          ...definition.resources,
+          attachment: {
+            schema: { type: 'object', properties: { file: { type: 'string', format: 'binary' } } },
+          },
+        },
+      },
+    });
+    await signIn();
+    const uploaded = await request.post(
+      `/api/apps/${app.id}/resources/attachment`,
+      createFormData({ resource: { file: '0' }, assets: [Buffer.from('Existing asset')] }),
+    );
+    expect(uploaded.status).toBe(201);
+
+    const response = await create('attachment', { file: uploaded.data.file });
+
+    expect(response.status).toBe(201);
+    expect(response.data).toMatchObject({ id: uuid, file: uploaded.data.file });
+  });
+
   it('should leave a later update in place when the create is repeated', async () => {
     await signIn();
     await create('note', { title: 'Milk' });
