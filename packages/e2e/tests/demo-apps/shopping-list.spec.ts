@@ -121,4 +121,24 @@ test.describe('Shopping list', () => {
     await expect(page.getByLabel('Name')).toHaveValue('Milk and cream');
     await expect(page.getByLabel('Amount')).toHaveValue('3');
   });
+
+  test('should store both fields when two tabs edit an item at the same time', async ({
+    context,
+    page,
+  }) => {
+    await addItem(page, 'Milk', '1');
+    const list = await context.newPage();
+    await list.goto(page.url());
+    await page.getByText('Milk', { exact: true }).click();
+    await expect(page.getByLabel('Name')).toHaveValue('Milk');
+    const otherTab = await openTab(context, page.url());
+
+    await Promise.all([
+      page.getByLabel('Name').fill('Oat milk'),
+      otherTab.getByLabel('Amount').fill('5 liters'),
+    ]);
+
+    await expect(list.getByText('Oat milk', { exact: true })).toBeVisible();
+    await expect(list.getByText('5 liters', { exact: true })).toBeVisible();
+  });
 });
