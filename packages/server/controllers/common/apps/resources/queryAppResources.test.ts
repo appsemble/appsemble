@@ -1499,6 +1499,26 @@ describe('queryAppResources', () => {
     },
   );
 
+  it.each([
+    ["contains(foo, '%')", ['50% off']],
+    ["contains(foo, '0_')", ['10_000']],
+    ["startswith(foo, '__')", []],
+    ["endswith(foo, '%f')", []],
+    ["contains(foo, 'a\\\\b')", ['a\\b']],
+  ])('should search for the literal text when filtering by %s', async ($filter, expected) => {
+    const { Resource } = await getAppDB(app.id);
+    await Resource.bulkCreate(
+      ['50% off', '10_000', 'a\\b', 'ab'].map((foo) => ({ type: 'testResource', data: { foo } })),
+    );
+    authorizeStudio();
+
+    const response = await request.get(`/api/apps/${app.id}/resources/testResource`, {
+      params: { $filter, $orderby: 'id' },
+    });
+
+    expect(response.data.map(({ foo }: ResourceType) => foo)).toStrictEqual(expected);
+  });
+
   it('should compare nested properties by value', async () => {
     const { Resource } = await getAppDB(app.id);
     await Resource.bulkCreate([

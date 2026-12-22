@@ -95,19 +95,27 @@ function whereFunction(op: symbol): (haystack: any, needle: any) => Where {
   return (haystack, needle) => where(haystack, { [op]: needle });
 }
 
+function likeFunction(op: symbol): (haystack: any, needle: any) => Where {
+  return (haystack, needle) =>
+    where(haystack, {
+      // Sequelize inserts the text into a `LIKE` pattern, in which these characters are special.
+      [op]: typeof needle === 'string' ? needle.replaceAll(/[%\\_]/g, String.raw`\$&`) : needle,
+    });
+}
+
 function fnFunction(name: string): (...args: any[]) => Fn {
   return (...args) => fn(name, ...args);
 }
 
 const functions: Record<string, MethodConverter> = {
   // https://docs.oasis-open.org/odata/odata/v4.01/odata-v4.01-part2-url-conventions.html#sec_concat
-  contains: [[Edm.String, Edm.String], whereFunction(Op.substring)],
+  contains: [[Edm.String, Edm.String], likeFunction(Op.substring)],
 
   // https://docs.oasis-open.org/odata/odata/v4.01/odata-v4.01-part2-url-conventions.html#sec_contains
   concat: [[Edm.String, Edm.String], fnFunction('concat')],
 
   // https://docs.oasis-open.org/odata/odata/v4.01/odata-v4.01-part2-url-conventions.html#sec_endswith
-  endswith: [[Edm.String, Edm.String], whereFunction(Op.endsWith)],
+  endswith: [[Edm.String, Edm.String], likeFunction(Op.endsWith)],
 
   indexof: [[Edm.String, Edm.String], fnFunction('strpos')],
 
@@ -115,7 +123,7 @@ const functions: Record<string, MethodConverter> = {
   length: [[Edm.String], fnFunction('length')],
 
   // https://docs.oasis-open.org/odata/odata/v4.01/odata-v4.01-part2-url-conventions.html#sec_startswith
-  startswith: [[Edm.String, Edm.String], whereFunction(Op.startsWith)],
+  startswith: [[Edm.String, Edm.String], likeFunction(Op.startsWith)],
 
   // https://docs.oasis-open.org/odata/odata/v4.01/odata-v4.01-part2-url-conventions.html#sec_substring
   substring: [[Edm.String, Edm.SByte, Edm.SByte], fnFunction('substring')],
