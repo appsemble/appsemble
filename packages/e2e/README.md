@@ -117,6 +117,17 @@ test.use({ autoCleanupResources: false });
 > `createTestResource` are tracked. Resources created using other methods like webhooks do not get
 > tracked.
 
+## Email testing
+
+Emails sent through mailpit can be interacted with through the
+[mailpit-api](https://www.npmjs.com/package/mailpit-api).
+
+This package exposes the `ephemeralEmails` fixture. Emails pushed to this array will automatically
+get deleted after the test run completes.
+
+> **Note:** For email testing to work a [mailpit](https://mailpit.axllent.org/) service needs to be
+> active. The URL can be configured by setting the `MAILPIT_URL` environment variable.
+
 ## Contributing
 
 When writing end-to-end tests, have a look at the
