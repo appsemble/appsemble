@@ -1957,6 +1957,103 @@ function validateResourceReferences(definition: AppDefinition, report: Report): 
   }
 }
 
+const offlineResourceActions = new Set([
+  'resource.count',
+  'resource.create',
+  'resource.delete',
+  'resource.get',
+  'resource.patch',
+  'resource.query',
+  'resource.update',
+]);
+
+const offlineResourceCalls = new Set([
+  'count',
+  'create',
+  'delete',
+  'get',
+  'patch',
+  'query',
+  'update',
+]);
+
+/**
+ * Report the properties of a schema that hold an asset.
+ *
+ * @param schema The schema to check.
+ * @param path The path of the schema in the app definition.
+ * @param report The function to report an asset with.
+ */
+function validateNoAssets(schema: unknown, path: Prefix, report: Report): void {
+  if (typeof schema !== 'object' || schema == null) {
+    return;
+  }
+  for (const [key, value] of Object.entries(schema)) {
+    if (key === 'format' && value === 'binary') {
+      report(value, 'is not supported for an offline resource', [...path, key]);
+    } else {
+      validateNoAssets(value, [...path, key], report);
+    }
+  }
+}
+
+function validateOfflineResources(
+  { members, resources, security }: AppDefinition,
+  report: Report,
+): void {
+  for (const [name, resource] of Object.entries(resources ?? {})) {
+    const path = ['resources', name];
+    for (const [field, reference] of Object.entries(resource.references ?? {})) {
+      if (resources?.[reference.resource]?.offline) {
+        report(reference.resource, 'is an offline resource, which can’t be referenced', [
+          ...path,
+          'references',
+          field,
+          'resource',
+        ]);
+      }
+    }
+
+    if (!resource.offline) {
+      continue;
+    }
+    if (security) {
+      report(resource.offline, 'is not supported in an app with a security definition', [
+        ...path,
+        'offline',
+      ]);
+    }
+    for (const [key, value] of Object.entries(resource)) {
+      if (offlineResourceCalls.has(key)) {
+        for (const option of Object.keys(value ?? {})) {
+          if (option !== 'query') {
+            report(value[option], 'is not supported for an offline resource', [
+              ...path,
+              key,
+              option,
+            ]);
+          }
+        }
+      } else if (key !== 'offline' && key !== 'schema' && value) {
+        report(value, 'is not supported for an offline resource', [...path, key]);
+      }
+    }
+    validateNoAssets(resource.schema, [...path, 'schema'], report);
+  }
+
+  for (const [name, { reference }] of Object.entries(members?.properties ?? {})) {
+    if (reference && resources?.[reference.resource]?.offline) {
+      report(reference.resource, 'is an offline resource, which can’t be referenced', [
+        'members',
+        'properties',
+        name,
+        'reference',
+        'resource',
+      ]);
+    }
+  }
+}
+
 function validateIcons({ icons }: AppDefinition, report: Report): void {
   if (!icons) {
     return;
@@ -2263,6 +2360,28 @@ function validateActions(definition: AppDefinition, report: Report): void {
 
         if (!resource) {
           report(action.type, 'refers to a resource that doesn’t exist', [...path, 'resource']);
+          return;
+        }
+
+        if (resource.offline) {
+          if (path[0] === 'cron' || path[0] === 'webhooks') {
+            report(
+              action.type,
+              'refers to an offline resource, which doesn’t exist on the server',
+              [...path, 'resource'],
+            );
+          } else if (!offlineResourceActions.has(action.type)) {
+            report(action.type, 'is not supported for an offline resource', [...path, 'type']);
+          }
+          for (const option of ['selectedGroupId', 'view'] as const) {
+            if (option in action) {
+              report(
+                (action as ResourceGetActionDefinition)[option],
+                'is not supported for an offline resource',
+                [...path, option],
+              );
+            }
+          }
           return;
         }
 
@@ -2785,6 +2904,7 @@ export async function validateAppDefinition(
     check(() => validateIconReferences(clonedDefinition, blockVersionMap, report));
     check(() => validateLanguage(clonedDefinition, report));
     check(() => validateResourceReferences(clonedDefinition, report));
+    check(() => validateOfflineResources(clonedDefinition, report));
     check(() => validateMembersSchema(clonedDefinition, report));
     check(() => validateNotFoundPage(clonedDefinition, report));
     check(() => validatePageParents(clonedDefinition, report));

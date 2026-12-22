@@ -38,6 +38,12 @@ export async function replaceAppSeedResources(ctx: Context): Promise<void> {
     assertKoaCondition(!visiting.has(type), ctx, 400, 'Cyclic seed resource references');
     visiting.add(type);
     const definition = getResourceDefinition(app.definition, type, ctx);
+    assertKoaCondition(
+      !definition.offline,
+      ctx,
+      403,
+      'Offline resources only exist on the device.',
+    );
     for (const { resource } of Object.values(definition.references ?? {})) {
       if (batch[resource]) {
         visit(resource);

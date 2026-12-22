@@ -1,4 +1,5 @@
 import {
+  type AppDefinition,
   type AppPermission,
   type AppRole,
   checkAppRoleAppPermissions,
@@ -111,6 +112,31 @@ async function getUserAppRoles(
   return getAppMemberScopedRoles(appMember, appId, groupId);
 }
 
+/**
+ * Refuse access to offline resources in an app without a security definition.
+ *
+ * Such an app has no permissions to check, so everything else is allowed.
+ *
+ * @param definition The definition of the app.
+ * @param requiredPermissions The permissions of the operation, which name the resource type.
+ * @param context The request context.
+ */
+function assertNoOfflineResources(
+  { resources }: AppDefinition,
+  requiredPermissions: CustomAppPermission[],
+  context: Context,
+): void {
+  assertKoaCondition(
+    !requiredPermissions.some((permission) => {
+      const [scope, name] = permission.split(':');
+      return scope === '$resource' && resources?.[name]?.offline;
+    }),
+    context,
+    403,
+    'Offline resources only exist on the device.',
+  );
+}
+
 export async function checkUnauthenticatedAppPermissions({
   appId,
   context,
@@ -121,6 +147,7 @@ export async function checkUnauthenticatedAppPermissions({
   assertKoaCondition(app != null, context, 404, 'App not found');
 
   if (!app.definition.security) {
+    assertNoOfflineResources(app.definition, requiredPermissions, context);
     return;
   }
 
@@ -148,6 +175,7 @@ export async function checkAppMemberAppPermissions({
 
   const { security } = app.definition;
   if (!security) {
+    assertNoOfflineResources(app.definition, requiredPermissions, context);
     return;
   }
 
@@ -213,6 +241,7 @@ export async function checkUserAppPermissions({
 
   const { security } = app.definition;
   if (!security) {
+    assertNoOfflineResources(app.definition, requiredPermissions, context);
     return;
   }
 
@@ -341,6 +370,7 @@ async function getAppMemberPermittedGroups({
 
   const { security } = app.definition;
   if (!security) {
+    assertNoOfflineResources(app.definition, requiredPermissions, context);
     return ids;
   }
 

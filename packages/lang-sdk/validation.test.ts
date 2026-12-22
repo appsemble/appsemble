@@ -14,6 +14,7 @@ import {
   type PageDefinition,
   type PageLayoutDefinition,
   predefinedAppRoles,
+  type ResourceDefinition,
   type Security,
   type TabsPageDefinition,
 } from './types/index.js';
@@ -5905,6 +5906,155 @@ describe('validateAppDefinition', () => {
       );
     },
   );
+
+  describe('offline resources', () => {
+    async function offlineErrors(
+      change: (app: AppDefinition, note: ResourceDefinition) => void,
+    ): Promise<[message: string, path: string][]> {
+      const app = createTestApp();
+      delete app.security;
+      const note: ResourceDefinition = {
+        offline: true,
+        schema: { type: 'object', properties: { title: { type: 'string' } } },
+      };
+      app.resources!.note = note;
+      change(app, note);
+      const { errors } = await validateAppDefinition(app, () => []);
+      return errors.map(({ message, path }) => [message, path.join('.')]);
+    }
+
+    function setAction(app: AppDefinition, action: Record<string, unknown>): void {
+      Object.assign(app.pages[0], { actions: { onLoad: action } });
+    }
+
+    it.each(['query', 'get', 'count', 'create', 'patch', 'update', 'delete'])(
+      'should allow a resource.%s action without a security definition',
+      async (action) => {
+        const errors = await offlineErrors((app) =>
+          setAction(app, { type: `resource.${action}`, resource: 'note' }),
+        );
+        expect(errors).toStrictEqual([]);
+      },
+    );
+
+    it('should allow a default query', async () => {
+      const errors = await offlineErrors((app, note) => {
+        Object.assign(note, { query: { query: { 'object.from': { $orderby: 'title' } } } });
+      });
+      expect(errors).toStrictEqual([]);
+    });
+
+    it('should not allow an app with a security definition', async () => {
+      const errors = await offlineErrors((app) => {
+        Object.assign(app, { security: createTestApp().security });
+      });
+      expect(errors).toStrictEqual([
+        ['is not supported in an app with a security definition', 'resources.note.offline'],
+      ]);
+    });
+
+    it.each<[string, Partial<ResourceDefinition>]>([
+      ['url', { url: 'https://example.com' }],
+      ['id', { id: 'key' }],
+      ['create.method', { create: { method: 'PUT' } }],
+      ['get.url', { get: { url: 'https://example.com' } }],
+      ['update.hooks', { update: { hooks: { notification: { subscribe: 'all' } } } }],
+      ['views', { views: { short: { remap: { root: null } } } }],
+      ['positioning', { positioning: true }],
+      ['history', { history: true }],
+      ['expires', { expires: '1d' }],
+      ['unique', { unique: ['title'] }],
+      ['clonable', { clonable: true }],
+    ])('should not allow %s in the definition', async (path, options) => {
+      const errors = await offlineErrors((app, note) => Object.assign(note, options));
+      expect(errors).toStrictEqual([
+        ['is not supported for an offline resource', `resources.note.${path}`],
+      ]);
+    });
+
+    it('should not allow assets, also in nested properties', async () => {
+      const errors = await offlineErrors((app, note) => {
+        Object.assign(note.schema.properties!, {
+          photos: { type: 'array', items: { type: 'string', format: 'binary' } },
+        });
+      });
+      expect(errors).toStrictEqual([
+        [
+          'is not supported for an offline resource',
+          'resources.note.schema.properties.photos.items.format',
+        ],
+      ]);
+    });
+
+    it('should not allow references in either direction', async () => {
+      const errors = await offlineErrors((app, note) => {
+        const { person } = app.resources!;
+        Object.assign(note.schema.properties!, { person: { type: 'integer' } });
+        Object.assign(note, { references: { person: { resource: 'person' } } });
+        Object.assign(person.schema.properties!, { note: { type: 'integer' } });
+        Object.assign(person, { references: { note: { resource: 'note' } } });
+        Object.assign(app, {
+          members: {
+            properties: { note: { schema: { type: 'integer' }, reference: { resource: 'note' } } },
+          },
+        });
+      });
+      expect(errors).toStrictEqual([
+        [
+          'is an offline resource, which can’t be referenced',
+          'resources.person.references.note.resource',
+        ],
+        ['is not supported for an offline resource', 'resources.note.references'],
+        [
+          'is an offline resource, which can’t be referenced',
+          'members.properties.note.reference.resource',
+        ],
+      ]);
+    });
+
+    it.each([
+      'resource.delete.all',
+      'resource.delete.bulk',
+      'resource.history.get',
+      'resource.subscription.subscribe',
+      'resource.update.group',
+      'resource.update.positions',
+    ])('should not allow a %s action', async (type) => {
+      const errors = await offlineErrors((app) => setAction(app, { type, resource: 'note' }));
+      expect(errors).toStrictEqual([
+        ['is not supported for an offline resource', 'pages.0.actions.onLoad.type'],
+      ]);
+    });
+
+    it.each(['selectedGroupId', 'view'])('should not allow an action with %s', async (option) => {
+      const errors = await offlineErrors((app) =>
+        setAction(app, { type: 'resource.query', resource: 'note', [option]: 'a' }),
+      );
+      expect(errors).toStrictEqual([
+        ['is not supported for an offline resource', `pages.0.actions.onLoad.${option}`],
+      ]);
+    });
+
+    it('should not allow actions that run on the server', async () => {
+      const action = { type: 'resource.create', resource: 'note' } as const;
+      const errors = await offlineErrors((app) => {
+        Object.assign(app, {
+          cron: { daily: { schedule: '0 0 * * *', action } },
+          webhooks: { add: { schema: { type: 'object' }, action } },
+        });
+      });
+      expect(errors).toStrictEqual([
+        [
+          'refers to an offline resource, which doesn’t exist on the server',
+          'cron.daily.action.resource',
+        ],
+        [
+          'refers to an offline resource, which doesn’t exist on the server',
+          'webhooks.add.action.resource',
+        ],
+      ]);
+    });
+  });
 
   describe('built-in page grid layouts', () => {
     function createAppWithBuiltinPages(builtinPages: BuiltinPagesLayoutDefinition): AppDefinition {

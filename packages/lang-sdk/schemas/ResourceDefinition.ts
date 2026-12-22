@@ -61,6 +61,16 @@ export const ResourceDefinition: OpenAPIV3.NonArraySchemaObject = {
   description: 'A definition of how this resource works.',
   required: ['schema'],
   properties: {
+    offline: {
+      type: 'boolean',
+      default: false,
+      description: `Whether resources of this type are stored on the device of the user instead of on
+the server.
+
+The resource actions then work without a connection and without an account. This is only supported
+in an app without a security definition.
+`,
+    },
     expires: {
       description: `When a resource expires.
 
