@@ -5,6 +5,13 @@
 Only the latest version of Appsemble is supported. Please make sure you’re using the latest version
 before reporting a vulnerability.
 
+## Software Bill of Materials
+
+Each [Appsemble release](https://gitlab.com/appsemble/appsemble/-/releases) includes CycloneDX JSON
+files listing the components of the published container image and the npm dependencies resolved in
+the source tree, including development dependencies. The container inventory includes the Node.js
+runtime, system packages and source-built native libraries.
+
 ## Reporting a Vulnerability
 
 Vulnerabilities can be reported in the Appsemble

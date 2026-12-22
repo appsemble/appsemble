@@ -1,4 +1,4 @@
-import { readdir } from 'node:fs/promises';
+import { readFile, readdir } from 'node:fs/promises';
 import { join } from 'node:path';
 
 import { logger, readData } from '@appsemble/node-utils';
@@ -10,7 +10,7 @@ import { type AssetLink, gitlab, type Release } from '../lib/gitlab.js';
 export const command = 'gitlab-release';
 export const description = 'Create a GitLab release.';
 
-const { CI_COMMIT_TAG } = process.env;
+const { CI_COMMIT_TAG, CI_JOB_TOKEN } = process.env;
 
 /**
  * Read `package.json` for all packages in the given directory.
@@ -51,6 +51,28 @@ export async function handler(): Promise<void> {
       url: `https://appsemble.app/en/blocks/${name}/${version}`,
     }))
     .sort((a, b) => b.name.localeCompare(a.name));
+  const reportLinks: AssetLink[] = [];
+  for (const [filename, name] of [
+    ['appsemble-image.cdx.json', 'SBOM (container image)'],
+    ['appsemble-dependencies.cdx.json', 'SBOM (npm dependencies)'],
+  ]) {
+    const path = `packages/generic/sbom/${CI_COMMIT_TAG}/${filename}`;
+    await gitlab.put(path, await readFile(filename), {
+      headers: {
+        authorization: null,
+        'content-type': 'application/octet-stream',
+        'job-token': CI_JOB_TOKEN,
+      },
+    });
+    reportLinks.push({
+      // eslint-disable-next-line @typescript-eslint/naming-convention
+      direct_asset_path: `/${filename}`,
+      // eslint-disable-next-line @typescript-eslint/naming-convention
+      link_type: 'package',
+      name,
+      url: gitlab.getUri({ url: path }),
+    });
+  }
   logger.info('Creating GitLab release');
   await gitlab.post('releases', {
     // eslint-disable-next-line @typescript-eslint/naming-convention
@@ -60,6 +82,7 @@ export async function handler(): Promise<void> {
       links: [
         ...packages,
         ...blocks,
+        ...reportLinks,
         {
           // eslint-disable-next-line @typescript-eslint/naming-convention
           link_type: 'image',

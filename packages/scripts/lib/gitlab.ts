@@ -9,6 +9,8 @@ export interface Environment {
 
 export interface AssetLink {
   // eslint-disable-next-line @typescript-eslint/naming-convention
+  direct_asset_path?: string;
+  // eslint-disable-next-line @typescript-eslint/naming-convention
   link_type?: 'image' | 'other' | 'package';
   name: string;
   url: string;
