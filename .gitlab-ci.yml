@@ -1306,13 +1306,50 @@ github release:
   script:
     - npm run scripts -- github-release
 
-# Create a GitLab release
+# Inventory the published image and the dependencies resolved in the source tree.
+generate sbom:
+  stage: publish
+  image:
+    name: ghcr.io/anchore/syft:v1.58.0-debug
+    entrypoint: ['']
+  needs:
+    - job: build docker image
+      artifacts: false
+  rules:
+    - if: $CI_COMMIT_TAG
+      needs:
+        - job: publish docker
+          artifacts: false
+    - if: $CI_MERGE_REQUEST_ID
+      changes:
+        - .gitlab-ci.yml
+        - Dockerfile
+        - package-lock.json
+        - '**/package.json'
+  script:
+    - export SYFT_REGISTRY_AUTH_AUTHORITY="$CI_REGISTRY"
+    - export SYFT_REGISTRY_AUTH_USERNAME="$CI_REGISTRY_USER"
+    - export SYFT_REGISTRY_AUTH_PASSWORD="$CI_REGISTRY_PASSWORD"
+    - /syft scan "registry:$CI_REGISTRY_IMAGE:${CI_COMMIT_TAG:-$CI_COMMIT_REF_SLUG}"
+      --select-catalogers +sbom-cataloger
+      -o cyclonedx-json=appsemble-image.cdx.json
+    - SYFT_JAVASCRIPT_INCLUDE_DEV_DEPENDENCIES=true /syft scan file:package-lock.json
+      -o cyclonedx-json=appsemble-dependencies.cdx.json
+  artifacts:
+    paths:
+      - appsemble-image.cdx.json
+      - appsemble-dependencies.cdx.json
+
+# Create a GitLab release with the SBOMs as permanent release assets.
 gitlab release:
   extends: .npm
   stage: publish
-  # This is new and mainly used to update nice-to-have metadata.
-  # Allow failure to prevent blocking of important jobs.
-  allow_failure: true
+  dependencies: null
+  needs:
+    - job: npm_ci
+      artifacts: true
+    - job: generate sbom
+      artifacts: true
   rules:
     - if: $CI_COMMIT_TAG
   script:

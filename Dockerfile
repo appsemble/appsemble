@@ -44,6 +44,33 @@ RUN mkdir /tmp/vips \
   && ldconfig \
   && rm -rf /tmp/vips /tmp/vips.tar.xz
 
+# Record the source-built libraries for software composition analysis.
+RUN <<EOF
+cat > /usr/local/share/appsemble-native.cdx.json <<JSON
+{
+  "bomFormat": "CycloneDX",
+  "specVersion": "1.6",
+  "version": 1,
+  "components": [
+    {
+      "type": "library",
+      "name": "libheif",
+      "version": "$LIBHEIF_VERSION",
+      "purl": "pkg:github/strukturag/libheif@v$LIBHEIF_VERSION",
+      "licenses": [{"license": {"id": "LGPL-3.0-or-later"}}]
+    },
+    {
+      "type": "library",
+      "name": "libvips",
+      "version": "$VIPS_VERSION",
+      "purl": "pkg:github/libvips/libvips@v$VIPS_VERSION",
+      "licenses": [{"license": {"id": "LGPL-2.1-or-later"}}]
+    }
+  ]
+}
+JSON
+EOF
+
 # Build production files
 FROM image-libraries AS build
 WORKDIR /app
@@ -111,6 +138,7 @@ RUN --mount=type=cache,target=/var/cache/apt,sharing=locked \
 RUN rm -r /usr/local/lib/node_modules /usr/local/bin/npm /usr/local/bin/npx
 
 COPY --from=image-libraries /usr/local/lib/libheif.so* /usr/local/lib/libvips*.so* /usr/local/lib/
+COPY --from=image-libraries /usr/local/share/appsemble-native.cdx.json /usr/local/share/
 RUN ldconfig
 
 COPY --from=prod /app /app
