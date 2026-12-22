@@ -84,7 +84,8 @@ properties of the resource, `id`, `$created` and `$updated` with a value, combin
 `and`, `or` and `not`, and use `contains`, `startswith`, `endswith`, `tolower` and `toupper`. The
 action fails if a query uses anything else, such as a nested property.
 
-Without `$orderby`, the oldest resource comes first. Text is sorted in the language of the app.
+Without `$orderby`, or when sorting by `id`, the oldest resource comes first. Text is sorted in the
+language of the app.
 
 ## Responding to changes
 
@@ -97,7 +98,9 @@ latest notes.
 
 The event has the following data:
 
-- `resourceIds`: The IDs of the changed resources.
+- `resourceIds`: The IDs of the resources the action wrote or deleted. The server may have skipped
+  some of them, or have changed others along with them, so treat the event as a sign to load the
+  data again.
 - `local`: Whether a block that is still shown on this page made the change.
 
 A form replaces everything the user typed when it receives data. If a form saves every edit, let the
