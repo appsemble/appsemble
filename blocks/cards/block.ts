@@ -180,7 +180,7 @@ export interface DropdownOption {
  * A generic interface for data with an ID field.
  */
 export interface Item {
-  id?: number;
+  id?: number | string;
 
   [key: string]: unknown;
 }

@@ -20,7 +20,7 @@ interface DropdownItemProps extends ComponentProps<'td'> {
   /**
    * The index of the row that was clicked.
    */
-  readonly index: number;
+  readonly index: number | string;
 }
 
 /**

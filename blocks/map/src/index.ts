@@ -19,7 +19,7 @@ bootstrap((params) => {
   } = params;
   const node = document.createElement('div');
   shadowRoot.append(node);
-  const fetched = new Set<number>();
+  const fetched = new Set<number | string>();
 
   const latitude = data && (remap(parameters.latitude, data) as number);
   const longitude = data && (remap(parameters.longitude, data) as number);

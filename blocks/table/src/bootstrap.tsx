@@ -9,7 +9,7 @@ import styles from './index.module.css';
 import stretchedStyles from './stretchedControl.module.css';
 
 interface Item {
-  id?: number;
+  id?: number | string;
 }
 
 export function Table({

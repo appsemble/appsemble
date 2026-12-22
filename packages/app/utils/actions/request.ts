@@ -12,9 +12,11 @@ import { apiUrl, appId, uploadChunkSize } from '../settings.js';
 
 const resourceOperations = { POST: 'create', PUT: 'update', PATCH: 'patch' } as const;
 
-export const request = (({ definition, prefixIndex, remap }) => {
+export const request = (({ appDefinition, definition, prefixIndex, remap }) => {
   const { body, method: uncasedMethod = 'GET', proxy = true, schema, url } = definition;
   const method = uncasedMethod.toUpperCase() as HTTPMethods;
+  const resourceType = 'resource' in definition ? (definition.resource as string) : undefined;
+  const resourceDefinition = resourceType ? appDefinition?.resources?.[resourceType] : undefined;
   return [
     async (data, context, uploads?: Map<Blob, string>) => {
       const req: RawAxiosRequestConfig = proxy
@@ -84,7 +86,12 @@ export const request = (({ definition, prefixIndex, remap }) => {
           }
           req.data = serializeResource(requestData);
           const resourcesUrl = `${apiUrl}/api/apps/${appId}/resources/`;
-          if (!proxy && req.data instanceof FormData && req.url!.startsWith(resourcesUrl)) {
+          if (
+            !proxy &&
+            !resourceDefinition?.offline &&
+            req.data instanceof FormData &&
+            req.url!.startsWith(resourcesUrl)
+          ) {
             await uploadLargeAssets(req.data, {
               baseURL: apiUrl,
               chunkSize: uploadChunkSize,
@@ -120,6 +127,11 @@ export const request = (({ definition, prefixIndex, remap }) => {
       ) {
         req.url = `${req.url}/${definition.query}`;
         req.params = null;
+      }
+
+      if (resourceDefinition?.offline) {
+        const { createOfflineResourceAdapter } = await import('../offlineResources/index.js');
+        req.adapter = createOfflineResourceAdapter(resourceType!, resourceDefinition);
       }
 
       // Intended behavior

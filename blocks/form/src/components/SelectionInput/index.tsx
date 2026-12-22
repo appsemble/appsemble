@@ -88,7 +88,7 @@ export function SelectionInput({
     }
   }, [events, field, utils]);
 
-  const selectOption = (id: number): void => {
+  const selectOption = (id: number | string): void => {
     /* @ts-expect-error strictNullChecks */
     onChange(name, [...selectedOptions, options.find((option) => option.id === id)]);
 
