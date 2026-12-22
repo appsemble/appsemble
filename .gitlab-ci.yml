@@ -1320,7 +1320,12 @@ generate sbom:
       needs:
         - job: publish docker
           artifacts: false
-    - when: on_success
+    - if: $CI_MERGE_REQUEST_ID
+      changes:
+        - .gitlab-ci.yml
+        - Dockerfile
+        - package-lock.json
+        - '**/package.json'
   script:
     - export SYFT_REGISTRY_AUTH_AUTHORITY="$CI_REGISTRY"
     - export SYFT_REGISTRY_AUTH_USERNAME="$CI_REGISTRY_USER"
