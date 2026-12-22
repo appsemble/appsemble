@@ -25,15 +25,18 @@ test.describe('Mail', () => {
   });
 
   test('should send an email when pressing the email button', async ({
+    ephemeralEmails,
     page,
     mailpit,
   }, testInfo) => {
+    const testStart = Date.now();
     await page.locator('[data-block="@appsemble/action-button"]').getByRole('button').click();
     await page.waitForResponse('**/actions/pages.0.blocks.0.actions.onClick');
 
     const message = await mailpit.waitForMessage({
-      query: `to:worker-${testInfo.parallelIndex}@appsemble.com from:Appsemble Mail App`,
+      query: `to:worker-${testInfo.parallelIndex}@appsemble.com from:Appsemble Mail App after:${testStart}`,
     });
+    ephemeralEmails.push(message);
 
     expect(message.Subject).toBe('Test Email');
     expect(message.From.Name).toBe('Appsemble Mail App');
