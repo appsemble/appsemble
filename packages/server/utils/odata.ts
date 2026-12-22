@@ -271,7 +271,8 @@ function processTypedComparison(
       'jsonb_path_match_tz',
       jsonb,
       jsonPath(`${left} ${operator === '=' ? '==' : operator} ${right}`),
-      JSON.stringify({ value }),
+      // PostgreSQL versions before 17 do not support `Z` as the offset.
+      JSON.stringify({ value: value.toISOString().replace('Z', '+00:00') }),
       true,
     );
   }
