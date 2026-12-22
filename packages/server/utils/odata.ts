@@ -478,10 +478,27 @@ function processToken(
         return processed;
       }
     }
+    const processOperand = (operand: Token): WhereOptions | WhereValue => {
+      const property = unwrapOperand(operand);
+      if (
+        uuidColumn &&
+        !comparisonOperators.has(token.type) &&
+        property.type === TokenType.FirstMemberExpression &&
+        rename(property.raw) === 'id'
+      ) {
+        // Only numeric public IDs participate in arithmetic.
+        const query = getDB().getQueryInterface();
+        const table = query.quoteIdentifier(tableName);
+        return literal(
+          `CASE WHEN ${table}.${query.quoteIdentifier(uuidColumn)} IS NULL THEN ${table}.${query.quoteIdentifier('id')} END`,
+        );
+      }
+      return processToken(operand, tableName, rename, jsonbColumns, negated, uuidColumn);
+    };
     return where(
-      processToken(token.value.left, tableName, rename, jsonbColumns, negated, uuidColumn),
+      processOperand(token.value.left),
       operators.get(token.type)!,
-      processToken(token.value.right, tableName, rename, jsonbColumns, negated, uuidColumn),
+      processOperand(token.value.right),
     );
   }
 
