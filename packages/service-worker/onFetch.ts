@@ -7,6 +7,7 @@ import {
   cacheFirstIfImmutable,
   handleModifyAndInvalidateCache,
   requestFirst,
+  resourceFirst,
   tryCached,
 } from './utils.js';
 
@@ -46,7 +47,7 @@ export function onFetch(event: FetchEvent): void {
 
   // Resource data should prefer fresh responses and only fall back to cache offline.
   if (/^\/api\/apps\/\d+\/resources\/[^/?]+/.test(pathname)) {
-    event.respondWith(requestFirst(request));
+    event.respondWith(resourceFirst(request));
     return;
   }
 

@@ -51,6 +51,26 @@ describe('service worker install', () => {
     expect(addAll).toHaveBeenCalledWith(['/_/main.js', '/core.css']);
   });
 
+  it('should delete private responses stored for all visitors when it activates', async () => {
+    const cache = await caches.open('appsemble');
+    for (const path of ['resources/note', 'assets/photo', 'messages/en']) {
+      await cache.put(
+        new Request(`https://studio.example/api/apps/2/${path}`),
+        new Response('Stored'),
+      );
+    }
+
+    await import('./index.js');
+    await serviceWorkerGlobal.trigger('activate');
+
+    await vi.waitFor(async () => {
+      const requests = await cache.keys();
+      expect(requests.map(({ url }) => url)).toStrictEqual([
+        'https://studio.example/api/apps/2/messages/en',
+      ]);
+    });
+  });
+
   it('should notify open clients when a push notification is received', async () => {
     const showNotification = vi.fn(() => Promise.resolve());
     const postMessage = vi.fn();

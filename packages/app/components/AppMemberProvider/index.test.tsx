@@ -6,6 +6,7 @@ import {
   type InternalAxiosRequestConfig,
 } from 'axios';
 import { type VNode } from 'preact';
+import makeServiceWorkerEnv from 'service-worker-mock';
 import { Route } from 'wouter-preact';
 import { afterEach, beforeEach, describe, expect, it, type Mock, vi } from 'vitest';
 
@@ -54,16 +55,19 @@ vi.mock('@sentry/browser', () => ({
   setUser: setSentryUser,
 }));
 
-vi.mock('../AppDefinitionProvider/index.js', () => ({
-  useAppDefinition: () => ({
-    definition: {
-      name: 'Test App',
-      defaultPage: 'Test Page',
-      pages: [],
-      security: definitionSecurity.value,
+vi.mock('../AppDefinitionProvider/index.js', () => {
+  const definition = {
+    name: 'Test App',
+    defaultPage: 'Test Page',
+    pages: [],
+    get security() {
+      return definitionSecurity.value;
     },
-  }),
-}));
+  };
+  return { useAppDefinition: () => ({ definition }) };
+});
+
+const [[addCredentials]] = requestUse.mock.calls;
 
 let appMember: ReturnType<typeof useAppMember> | undefined;
 let requestInterceptor:
@@ -463,6 +467,321 @@ describe('AppMemberProvider', () => {
       expect(ended).toHaveBeenCalledWith(expect.any(ActionOwnerAbortError), expect.any(Boolean)),
     );
     expect(appMember?.isLoggedIn).toBe(true);
+  });
+
+  describe('session shared by all tabs', () => {
+    const memberCache = 'appsemble-member-member';
+    let acceptsCookies: boolean;
+    let cookie: string | null;
+    let refreshTokens: Map<string, string>;
+    let outage: { status?: number } | null;
+
+    function createSession(sub: string): { access_token: string; refresh_token: string } {
+      const refreshToken = `${sub}-${refreshTokens.size}-${Math.random()}`;
+      refreshTokens.set(refreshToken, sub);
+      cookie = acceptsCookies ? refreshToken : null;
+      return {
+        access_token: createToken({ exp: Math.floor(Date.now() / 1000) + 3600, sub }),
+        refresh_token: refreshToken,
+      };
+    }
+
+    /**
+     * Handle a token request like the server, where every refresh token can be used once.
+     *
+     * @param params The parameters of the request.
+     * @param credentials Whether the browser sends and stores the cookie.
+     * @returns The response body.
+     */
+    function handleTokenRequest(params: URLSearchParams, credentials = true): object {
+      if (params.get('grant_type') === 'password') {
+        return createSession(params.get('username')!);
+      }
+      const token = params.get('refresh_token') ?? (credentials ? cookie : null);
+      const sub = token && refreshTokens.get(token);
+      if (outage || (params.get('grant_type') === 'refresh_token' && !sub)) {
+        const status = outage ? outage.status : 400;
+        throw new AxiosError(
+          'Request failed',
+          undefined,
+          undefined,
+          undefined,
+          status ? ({ status, data: {} } as AxiosResponse) : undefined,
+        );
+      }
+      refreshTokens.delete(token!);
+      if (params.get('grant_type') === 'refresh_token') {
+        return createSession(sub!);
+      }
+      if (credentials) {
+        cookie = null;
+      }
+      return {};
+    }
+
+    function refreshInOtherTab(): void {
+      handleTokenRequest(new URLSearchParams({ grant_type: 'refresh_token' }));
+    }
+
+    async function openApp(): Promise<void> {
+      renderProvider();
+      await waitFor(() => expect(appMember?.isLoggedIn).toBe(true));
+    }
+
+    async function waitForTokenRefresh(): Promise<void> {
+      // Tokens are refreshed 5 minutes before they expire.
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(3300 * 1000);
+      });
+    }
+
+    beforeEach(() => {
+      vi.useFakeTimers({ shouldAdvanceTime: true });
+      const env = makeServiceWorkerEnv() as unknown as typeof globalThis;
+      vi.stubGlobal('Request', env.Request);
+      vi.stubGlobal('Response', env.Response);
+      vi.stubGlobal('caches', env.caches);
+      definitionSecurity.value = {};
+      acceptsCookies = true;
+      refreshTokens = new Map();
+      outage = null;
+      createSession('member');
+      axiosPost.mockImplementation(
+        async (url: string, params: URLSearchParams, config?: { withCredentials?: boolean }) => ({
+          data: await Promise.resolve().then(() =>
+            handleTokenRequest(params, addCredentials({ url, ...config }).withCredentials),
+          ),
+        }),
+      );
+      axiosGet.mockImplementation(
+        (url: string, { headers }: { headers: { authorization: string } }) =>
+          Promise.resolve({
+            data: url.endsWith('/groups')
+              ? []
+              : { sub: JSON.parse(atob(headers.authorization.split('.')[1])).sub, roles: [] },
+          }),
+      );
+    });
+
+    afterEach(() => {
+      vi.unstubAllGlobals();
+    });
+
+    it('should delete the responses of the app member before showing the app to a guest on logout', async () => {
+      await openApp();
+      expect(await caches.has(memberCache)).toBe(true);
+      const deleteCache = caches.delete.bind(caches);
+      let shownUntilDeleted = false;
+      vi.spyOn(caches, 'delete').mockImplementation(async (name) => {
+        // Give the app the time to show another state.
+        await vi.advanceTimersByTimeAsync(100);
+        if (name === memberCache) {
+          shownUntilDeleted = appMember!.isLoggedIn;
+        }
+        return deleteCache(name);
+      });
+
+      await appMember!.logout();
+
+      await waitFor(() => expect(appMember?.isLoggedIn).toBe(false));
+      expect(await caches.has(memberCache)).toBe(false);
+      expect(shownUntilDeleted).toBe(true);
+    });
+
+    it('should delete the responses of the previous app member before showing the next session', async () => {
+      await caches.open('appsemble-member-previous');
+
+      await openApp();
+
+      expect(await caches.has('appsemble-member-previous')).toBe(false);
+    });
+
+    it.each([
+      ['delete', 'refuses', 400, false],
+      ['keep', 'cannot process', 503, true],
+      ['keep', 'cannot be reached to resume', undefined, true],
+    ])(
+      'should %s the stored responses if the server %s the session on startup',
+      async (verb, reason, status, kept) => {
+        await caches.open(memberCache);
+        outage = { status };
+        renderProvider();
+
+        await waitFor(() => expect(appMember?.isLoggedIn).toBe(false));
+
+        expect(await caches.has(memberCache)).toBe(kept);
+      },
+    );
+
+    it.each([
+      ['delete', 'refuses', 400, false],
+      ['keep', 'cannot be reached for', undefined, true],
+    ])(
+      'should %s the stored responses if the server %s a token refresh',
+      async (verb, reason, status, kept) => {
+        await openApp();
+        outage = { status };
+
+        await waitForTokenRefresh();
+
+        expect(appMember?.isLoggedIn).toBe(false);
+        expect(await caches.has(memberCache)).toBe(kept);
+      },
+    );
+
+    it('should continue the session after another tab refreshed it', async () => {
+      await openApp();
+      refreshInOtherTab();
+
+      await waitForTokenRefresh();
+
+      expect(appMember?.isLoggedIn).toBe(true);
+      expect(await caches.has(memberCache)).toBe(true);
+    });
+
+    it('should continue the session if the browser rejects the cookie', async () => {
+      await openApp();
+      acceptsCookies = false;
+      cookie = null;
+
+      await waitForTokenRefresh();
+      await waitForTokenRefresh();
+
+      expect(appMember?.isLoggedIn).toBe(true);
+    });
+
+    it('should show the session of another app member who signed in in another tab', async () => {
+      await openApp();
+      createSession('other');
+
+      await waitForTokenRefresh();
+
+      await waitFor(() => expect(appMember?.appMemberInfo?.sub).toBe('other'));
+      expect(await caches.has(memberCache)).toBe(false);
+    });
+
+    it('should keep a newer login if a token refresh fails afterwards', async () => {
+      await openApp();
+      let failRefresh: () => void;
+      axiosPost.mockReturnValueOnce(
+        new Promise((resolve, reject) => {
+          failRefresh = () => reject(new AxiosError('Network Error'));
+        }),
+      );
+      await waitForTokenRefresh();
+      await act(() => appMember!.passwordLogin({ username: 'other', password: 'password' }));
+
+      await act(async () => {
+        failRefresh();
+        await vi.advanceTimersByTimeAsync(100);
+      });
+
+      expect(appMember?.isLoggedIn).toBe(true);
+    });
+
+    it('should discard a login which is ended while the cache of the app member is created', async () => {
+      refreshTokens.clear();
+      renderProvider();
+      await waitFor(() => expect(appMember?.isLoggedIn).toBe(false));
+      let continueLogin: () => void;
+      const open = caches.open.bind(caches);
+      vi.spyOn(caches, 'open').mockImplementationOnce(async (name) => {
+        await new Promise<void>((resolve) => {
+          continueLogin = resolve;
+        });
+        return open(name);
+      });
+      const login = appMember!
+        .passwordLogin({ username: 'member', password: 'password' })
+        .catch((error: unknown) => error);
+      await waitFor(() => expect(continueLogin).toBeDefined());
+
+      await act(() => appMember!.logout());
+      await act(async () => {
+        continueLogin();
+        await login;
+      });
+
+      expect(appMember?.isLoggedIn).toBe(false);
+      expect(await caches.keys()).toStrictEqual([]);
+    });
+
+    describe('with another tab', () => {
+      let otherTab: BroadcastChannel;
+      let notify: Mock;
+
+      beforeEach(async () => {
+        await openApp();
+        otherTab = new BroadcastChannel('appsemble-session');
+        notify = vi.fn();
+        otherTab.addEventListener('message', notify);
+      });
+
+      afterEach(() => otherTab.close());
+
+      it('should end the session when the app member signs out in the other tab', async () => {
+        refreshTokens.clear();
+        // eslint-disable-next-line unicorn/require-post-message-target-origin
+        otherTab.postMessage(null);
+
+        await waitFor(() => expect(appMember?.isLoggedIn).toBe(false));
+      });
+
+      it('should show the app member who signs in in the other tab', async () => {
+        createSession('other');
+        // eslint-disable-next-line unicorn/require-post-message-target-origin
+        otherTab.postMessage(null);
+
+        await waitFor(() => expect(appMember?.appMemberInfo?.sub).toBe('other'));
+      });
+
+      it('should notify the other tab once the session is revoked', async () => {
+        let revoked = false;
+        notify.mockImplementation(() => {
+          revoked = !refreshTokens.size;
+        });
+
+        await act(() => appMember!.logout());
+
+        await waitFor(() => expect(notify).toHaveBeenCalledTimes(1));
+        expect(revoked).toBe(true);
+      });
+
+      it('should notify the other tab of a new app member', async () => {
+        await act(() => appMember!.passwordLogin({ username: 'other', password: 'password' }));
+
+        await waitFor(() => expect(notify).toHaveBeenCalledTimes(1));
+      });
+    });
+
+    it('should revoke the session on logout after another tab refreshed it', async () => {
+      await openApp();
+      refreshInOtherTab();
+
+      await act(() => appMember!.logout());
+
+      expect([...refreshTokens.values()]).toStrictEqual([]);
+    });
+
+    it('should revoke the session on logout if the browser rejects the cookie', async () => {
+      await openApp();
+      acceptsCookies = false;
+      cookie = null;
+
+      await act(() => appMember!.logout());
+
+      expect([...refreshTokens.values()]).toStrictEqual([]);
+    });
+
+    it('should leave the session of another app member who signed in in another tab on logout', async () => {
+      await openApp();
+      createSession('other');
+
+      await act(() => appMember!.logout());
+
+      expect([...refreshTokens.values()]).toStrictEqual(['other']);
+      expect(refreshTokens.get(cookie!)).toBe('other');
+    });
   });
 
   it('should ignore malformed request URLs in the authorization interceptor', async () => {

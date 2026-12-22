@@ -125,6 +125,7 @@ it.each([
 it('serves a previously loaded opaque app image offline', async () => {
   const request = new Request('https://studio.example/api/apps/2/assets/lamp');
   Object.defineProperty(request, 'destination', { value: 'image' });
+  await (await caches.open('appsemble')).put(request, new Response('Declared lamp'));
   networkResponse = new Response(null, { status: 0 });
   expect((await browserFetch(request)).type).toBe('opaque');
 

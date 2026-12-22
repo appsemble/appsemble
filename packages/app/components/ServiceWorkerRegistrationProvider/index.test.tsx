@@ -42,6 +42,11 @@ vi.mock('@sentry/browser', () => ({
   captureMessage: vi.fn(),
 }));
 
+vi.mock('../../utils/settings.js', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../../utils/settings.js')>();
+  return { ...actual, assetIds: { logo: '0e1b2c3d' } };
+});
+
 vi.mock('../AppDefinitionProvider/index.js', () => {
   const app = {
     definition: { name: 'Offline app', defaultPage: 'Home', pages: [] },
@@ -118,7 +123,7 @@ beforeEach(() => {
     configurable: true,
     value: {
       delete: vi.fn().mockResolvedValue(true),
-      keys: vi.fn().mockResolvedValue(['appsemble']),
+      keys: vi.fn().mockResolvedValue(['appsemble', 'appsemble-member', 'appsemble-member-1']),
     },
   });
 
@@ -273,7 +278,8 @@ describe('ServiceWorkerRegistrationProvider', () => {
 
     expect(axiosHead).toHaveBeenCalledTimes(1);
     expect(caches.keys).toHaveBeenCalledTimes(1);
-    expect(caches.delete).toHaveBeenCalledWith('appsemble');
+    // The cache of the signed in app member lasts as long as their session.
+    expect(caches.delete).toHaveBeenCalledExactlyOnceWith('appsemble');
     expect(waiting.postMessage).toHaveBeenCalledWith({ type: 'SKIP_WAITING' });
   });
 
@@ -460,6 +466,31 @@ describe('ServiceWorkerRegistrationProvider', () => {
     });
 
     expect(reloadSpy).toHaveBeenCalledTimes(1);
+  });
+
+  it('should precache the icons and logo of the app by the id it requests them with', async () => {
+    const { active } = await navigator.serviceWorker.ready;
+    window.history.replaceState(null, '', '/en/home');
+
+    render(
+      <Route path="/:lang/*?">
+        <IntlProvider locale="en" messages={{}}>
+          <ServiceWorkerRegistrationProvider
+            serviceWorkerRegistrationPromise={Promise.resolve(createRegistration())}
+          >
+            <Consumer />
+          </ServiceWorkerRegistrationProvider>
+        </IntlProvider>
+      </Route>,
+    );
+
+    await waitFor(() =>
+      expect(active!.postMessage).toHaveBeenCalledWith(
+        expect.objectContaining({
+          urls: expect.arrayContaining(['https://appsemble.app/api/apps/42/assets/0e1b2c3d']),
+        }),
+      ),
+    );
   });
 
   it('should precache only the messages of a language when the app opens its root', async () => {

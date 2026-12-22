@@ -1,19 +1,37 @@
+import { jwtDecode } from 'jwt-decode';
 import { type Promisable } from 'type-fest';
+
+import { getMemberCacheName, getSignedInMemberId } from './memberCache.js';
+
+/**
+ * The cache for everything that is the same for every visitor.
+ */
+const publicCacheName = 'appsemble';
+
+const guestCacheName = 'appsemble-guest';
+
+/**
+ * The cache to use for a request. Without a cache, only the network is used.
+ */
+type RequestCacheSource = Promisable<Cache | null>;
 
 const cacheWrites = new Set<Promise<unknown>>();
 
-async function put(
+function put(
   request: Request,
   response: Response,
   fallback: () => Promisable<Response>,
+  cache: Cache | null,
   cacheRequest: Request = request,
-): Promise<Response> {
+): Promisable<Response> {
   if (response.status === 401 || response.status === 403) {
     return response;
   }
   // Cache successful responses and opaque image responses.
   if (response.ok || (response.type === 'opaque' && request.destination === 'image')) {
-    const cache = await caches.open('appsemble');
+    if (!cache) {
+      return response;
+    }
     // The response streams to the page while it is stored. A failed write, for example when the
     // storage quota is exceeded, keeps the response usable.
     const write = cache.put(cacheRequest, response.clone()).catch((): null => null);
@@ -34,9 +52,11 @@ export async function finishCacheWrites(): Promise<void> {
 export async function tryCached(
   request: Request,
   fallback: () => Promisable<Response>,
+  cacheSource: RequestCacheSource = caches.open(publicCacheName),
 ): Promise<Response> {
+  const cache = await cacheSource;
   if (request.method === 'HEAD') {
-    const cached = await caches.match(new Request(request.url, { method: 'GET' }));
+    const cached = await cache?.match(new Request(request.url, { method: 'GET' }));
     if (cached) {
       return new Response(null, {
         status: cached.status || 200,
@@ -46,7 +66,7 @@ export async function tryCached(
     return fallback();
   }
 
-  const cached = await caches.match(request);
+  const cached = await cache?.match(request);
   if (cached) {
     return cached;
   }
@@ -64,7 +84,7 @@ export async function tryCached(
 export function cacheFirst(request: Request): Promise<Response> {
   return tryCached(request, async () => {
     const response = await fetch(request);
-    return put(request, response, () => response);
+    return put(request, response, () => response, await caches.open(publicCacheName));
   });
 }
 
@@ -75,12 +95,17 @@ export function cacheFirst(request: Request): Promise<Response> {
  *
  * @param request The request for which to get a response.
  * @param cacheRequest The request used to identify the cached response.
+ * @param cacheSource The cache to use. By default this is the public cache.
  * @returns The fetch response object.
  */
 export async function requestFirst(
   request: Request,
   cacheRequest: Request = request,
+  cacheSource: RequestCacheSource = caches.open(publicCacheName),
 ): Promise<Response> {
+  // Opened before the request is made. If the cache is deleted in the meantime, a response is
+  // stored in the deleted cache instead of a new one.
+  const cache = await cacheSource;
   let response: Response;
   try {
     // Not SSRF: a service worker fetches from the visitor's browser.
@@ -88,11 +113,56 @@ export async function requestFirst(
     response = await fetch(request);
   } catch (error: unknown) {
     // This might happen if the API could not be reached.
-    return tryCached(cacheRequest, () => {
-      throw error;
-    });
+    return tryCached(
+      cacheRequest,
+      () => {
+        throw error;
+      },
+      cache,
+    );
   }
-  return put(cacheRequest, response, () => tryCached(cacheRequest, () => response));
+  return put(cacheRequest, response, () => tryCached(cacheRequest, () => response, cache), cache);
+}
+
+/**
+ * Get the id of the app member who makes a request.
+ *
+ * @param request The request to check.
+ * @returns The id of the app member, or undefined if the request holds no readable access token.
+ */
+function getRequestMemberId(request: Request): string | undefined {
+  try {
+    return jwtDecode(request.headers.get('Authorization')!).sub;
+  } catch {
+    // The token is not one of an app member.
+  }
+}
+
+/**
+ * Open the cache that holds the resource responses of whoever makes a request.
+ *
+ * @param request The resource request.
+ * @returns The cache, or null if the session of the app member who makes the request has ended.
+ */
+async function openResourceCache(request: Request): Promise<Cache | null> {
+  if (!request.headers.has('Authorization')) {
+    return caches.open(guestCacheName);
+  }
+  const memberId = getRequestMemberId(request);
+  const cacheName = memberId && getMemberCacheName(memberId);
+  // A cache is only created when a session starts, so a tab that still uses an ended session
+  // doesn't store anything.
+  return cacheName && (await caches.has(cacheName)) ? caches.open(cacheName) : null;
+}
+
+/**
+ * Request a resource first, falling back to a response cached for the same app member or guest.
+ *
+ * @param request The resource request.
+ * @returns The fetch response object.
+ */
+export function resourceFirst(request: Request): Promise<Response> {
+  return requestFirst(request, request, openResourceCache(request));
 }
 
 /**
@@ -106,7 +176,8 @@ export async function requestFirst(
  * @returns The fetch response object.
  */
 export async function appStylesheetFirst(request: Request): Promise<Response> {
-  const cached = await caches.match(request);
+  const cache = await caches.open(publicCacheName);
+  const cached = await cache.match(request);
   if (!cached) {
     return cacheFirst(request);
   }
@@ -127,13 +198,16 @@ export async function appStylesheetFirst(request: Request): Promise<Response> {
  *
  * @param request The request for which to get a response.
  * @param cacheRequest The request used to identify the cached response.
+ * @param cacheSource The cache to use. By default this is the public cache.
  * @returns The fetch response object.
  */
 export async function cacheFirstIfImmutable(
   request: Request,
   cacheRequest: Request = request,
+  cacheSource: Promisable<Cache> = caches.open(publicCacheName),
 ): Promise<Response> {
-  const cached = await caches.match(cacheRequest);
+  const cache = await cacheSource;
+  const cached = await cache.match(cacheRequest);
   if (cached?.headers.get('Cache-Control')?.includes('immutable')) {
     return cached;
   }
@@ -151,13 +225,16 @@ export async function cacheFirstIfImmutable(
         ])
       : fetching);
   } catch (error: unknown) {
-    return tryCached(cacheRequest, () => {
-      throw error;
-    });
+    return tryCached(
+      cacheRequest,
+      () => {
+        throw error;
+      },
+      cache,
+    );
   }
 
   if (response.status === 404) {
-    const cache = await caches.open('appsemble');
     const { origin, pathname } = new URL(request.url);
     const cacheKeys = await cache.keys();
     for (const key of cacheKeys) {
@@ -169,12 +246,21 @@ export async function cacheFirstIfImmutable(
     return response;
   }
 
-  return put(request, response, () => tryCached(cacheRequest, () => response), cacheRequest);
+  return put(
+    request,
+    response,
+    () => tryCached(cacheRequest, () => response, cache),
+    cache,
+    cacheRequest,
+  );
 }
 
 /**
  * Serve an app asset, matching SVG images independently of raster resize parameters and stored
  * assets independently of the password token.
+ *
+ * The files an app declares are stored in the public cache when the app loads. Other assets belong
+ * to whoever is signed in, as the request of an image or video element doesn't name an app member.
  *
  * @param request The asset request.
  * @returns The requested asset response.
@@ -184,15 +270,25 @@ export async function assetFirst(request: Request): Promise<Response> {
   // the same for everyone who may see it.
   const url = new URL(request.url);
   url.searchParams.delete('passwordToken');
+  let assetRequest = request;
+  let cache = await caches.open(publicCacheName);
+  if (!(await cache.match(`${url.origin}${url.pathname}`))) {
+    const memberId = await getSignedInMemberId();
+    cache = await caches.open(memberId ? getMemberCacheName(memberId) : guestCacheName);
+    // The HTTP cache of the browser is shared by everyone who uses the app, so it is bypassed. The
+    // CORS mode preserves the range a media element requests, which other modes drop when a request
+    // is changed.
+    assetRequest = new Request(request, { cache: 'no-store', mode: 'cors' });
+  }
   try {
-    return await cacheFirstIfImmutable(request, new Request(url));
+    return await cacheFirstIfImmutable(assetRequest, new Request(url), cache);
   } catch (error) {
     if (!url.searchParams.has('width') && !url.searchParams.has('height')) {
       throw error;
     }
     url.searchParams.delete('width');
     url.searchParams.delete('height');
-    const cached = await caches.match(new Request(url));
+    const cached = await cache.match(new Request(url));
     if (cached?.headers.get('content-type')?.split(';', 1)[0].trim() === 'image/svg+xml') {
       return cached;
     }
@@ -216,7 +312,9 @@ export async function staleWhileRevalidate(request: Request): Promise<Response> 
 
   // Fetch fresh data in the background and update cache.
   const fetchPromise = fetch(request)
-    .then((response) => put(request, response, () => response))
+    .then(async (response) =>
+      put(request, response, () => response, await caches.open(publicCacheName)),
+    )
     // Ignore errors, use cached response instead
     .catch((): null => null);
 
@@ -238,13 +336,13 @@ export async function staleWhileRevalidate(request: Request): Promise<Response> 
  */
 export async function handleModifyAndInvalidateCache(request: Request): Promise<Response> {
   const clonedRequest = request.clone();
+  const cache = await openResourceCache(request);
   const response = await fetch(request);
 
-  if (!response.ok) {
+  if (!response.ok || !cache) {
     return response;
   }
 
-  const cache = await caches.open('appsemble');
   const resourceUrl = new URL(clonedRequest.url);
 
   const resourceListPrefix = resourceUrl.pathname.replace(/\/[^/]+$/, '');
@@ -264,4 +362,20 @@ export async function handleModifyAndInvalidateCache(request: Request): Promise<
   }
 
   return response;
+}
+
+/**
+ * Delete the resource and asset responses from the public cache.
+ *
+ * Service workers up to version 0.42.8 store these there for all visitors. The page stores the files
+ * the app declares again when it loads.
+ */
+export async function deleteSharedPrivateResponses(): Promise<void> {
+  const cache = await caches.open(publicCacheName);
+  const requests = await cache.keys();
+  await Promise.all(
+    requests
+      .filter(({ url }) => /^\/api\/apps\/\d+\/(assets|resources)\//.test(new URL(url).pathname))
+      .map((request) => cache.delete(request)),
+  );
 }

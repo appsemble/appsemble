@@ -1,6 +1,6 @@
 import { onFetch } from './onFetch.js';
 import { precache } from './precache.js';
-import { finishCacheWrites, requestFirst } from './utils.js';
+import { deleteSharedPrivateResponses, finishCacheWrites, requestFirst } from './utils.js';
 
 declare const self: ServiceWorkerGlobalScope;
 declare const appAssets: { url: string }[];
@@ -65,7 +65,7 @@ self.addEventListener('install', (event) =>
 );
 
 self.addEventListener('activate', (event) => {
-  event.waitUntil(self.clients.claim());
+  event.waitUntil(deleteSharedPrivateResponses().then(() => self.clients.claim()));
 });
 
 self.addEventListener('message', (event) => {

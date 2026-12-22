@@ -201,7 +201,7 @@ export function AppDebug(): VNode {
   }, []);
 
   const cleanState = async (): Promise<void> => {
-    logout();
+    await logout();
 
     localStorage.clear();
     sessionStorage.clear();
