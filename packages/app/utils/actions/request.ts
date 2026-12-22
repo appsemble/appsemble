@@ -1,4 +1,4 @@
-import { type HTTPMethods } from '@appsemble/lang-sdk';
+import { type HTTPMethods, uuidPattern } from '@appsemble/lang-sdk';
 import {
   formatRequestAction,
   serializeResource,
@@ -27,13 +27,17 @@ function getChangedResourceIds(
   responseBody: any,
 ): (number | string)[] {
   const [, id] = url!.slice(resourcesUrl.length).split('/');
-  if (id) {
-    return [/^\d+$/.test(id) ? Number(id) : id];
-  }
   // A request to delete several resources holds their IDs. Other writes respond with the resources.
-  return [method === 'DELETE' ? data : responseBody]
-    .flat()
-    .map((resource) => resource?.id ?? resource);
+  const ids = id
+    ? [/^\d+$/.test(id) ? Number(id) : id]
+    : [method === 'DELETE' ? data : responseBody]
+        .flat()
+        .map((resource) => resource?.id ?? resource);
+  return ids.map((resourceId) =>
+    typeof resourceId === 'string' && uuidPattern.test(resourceId)
+      ? resourceId.toLowerCase()
+      : resourceId,
+  );
 }
 
 export const request = (({

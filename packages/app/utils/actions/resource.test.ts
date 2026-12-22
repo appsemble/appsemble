@@ -875,6 +875,18 @@ describe('resource change event', () => {
     ['resource.delete', { id: 3 }, undefined, [3]],
     ['resource.delete.bulk', [3, 4], undefined, [3, 4]],
     ['resource.update.positions', { id: 3 }, { Position: 1 }, [3]],
+    [
+      'resource.patch',
+      { id: '0F8FAD5B-D9CB-469F-A165-70867728950E' },
+      { id: '0f8fad5b-d9cb-469f-a165-70867728950e' },
+      ['0f8fad5b-d9cb-469f-a165-70867728950e'],
+    ],
+    [
+      'resource.delete.bulk',
+      ['0F8FAD5B-D9CB-469F-A165-70867728950E', 3],
+      undefined,
+      ['0f8fad5b-d9cb-469f-a165-70867728950e', 3],
+    ],
   ])('should be emitted once after %s', async (type, data, response, resourceIds) => {
     mock.onAny(/.*/).reply(200, response);
 
