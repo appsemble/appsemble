@@ -84,6 +84,30 @@ describe('offline resources of an app without a security definition', () => {
     expect((await Resource.findAll()).map(({ data }) => data)).toStrictEqual([{ title: 'Old' }]);
   });
 
+  it.each([false, true])('should refuse conditional creation (studio: %s)', async (studio) => {
+    if (studio) {
+      authorizeStudio(user);
+    }
+    const response = await request.put(
+      `${url}/note/0f8fad5b-d9cb-469f-a165-70867728950e`,
+      { title: 'New' },
+      { headers: { 'If-None-Match': '*' } },
+    );
+    expect(response).toMatchObject({
+      status: 403,
+      data: { message: 'Offline resources only exist on the device.' },
+    });
+    const { Resource } = await getAppDB(app.id);
+    expect((await Resource.findAll()).map(({ data }) => data)).toStrictEqual([{ title: 'Old' }]);
+  });
+
+  it('should refuse their bulk deletion', async () => {
+    const response = await request.delete(`${url}/note`, { data: [1] });
+    expect(response.status).toBe(403);
+    const { Resource } = await getAppDB(app.id);
+    expect((await Resource.findAll()).map(({ data }) => data)).toStrictEqual([{ title: 'Old' }]);
+  });
+
   it('should refuse them to the organization in Studio', async () => {
     authorizeStudio(user);
 

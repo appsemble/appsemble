@@ -49,8 +49,8 @@ export async function createAppResourceWithId(ctx: Context): Promise<void> {
 
   const app = await App.findByPk(appId, { attributes: ['definition', 'demoMode', 'id'] });
   assertKoaCondition(app != null, ctx, 404, 'App not found');
-  assertKoaCondition(ctx.user != null, ctx, 401, 'User is not authenticated');
   const definition = getResourceDefinition(app.definition, resourceType, ctx);
+  assertKoaCondition(ctx.user != null, ctx, 401, 'User is not authenticated');
   await checkAppPermissions({
     context: ctx,
     appId,
