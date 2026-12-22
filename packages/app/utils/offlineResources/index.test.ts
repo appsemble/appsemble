@@ -240,15 +240,39 @@ describe('offline resources', () => {
     ).toStrictEqual(created);
   });
 
-  it('should compare the ID with a number like the server', async () => {
+  it('should compare IDs like the server', async () => {
     const { id } = await run('create', { name: 'a' });
     const count = (filter: string): Promise<number> =>
       run('count', {}, { query: { static: { $filter: filter } } });
 
     expect(await count(`id eq '${id}'`)).toBe(1);
+    expect(await count(`id eq '${id.toUpperCase()}'`)).toBe(1);
+    expect(await count(`id eq ${id}`)).toBe(1);
+    expect(await count(`(id) eq ('${id}')`)).toBe(1);
+    expect(await count("id gt '00000000-0000-0000-0000-000000000000'")).toBe(1);
+    expect(await count("id lt 'ffffffff-ffff-ffff-ffff-ffffffffffff'")).toBe(1);
     expect(await count('id eq 2')).toBe(0);
     expect(await count('id ne 2')).toBe(1);
     expect(await count('not (id eq 2)')).toBe(1);
+    expect(await count("id eq '2'")).toBe(0);
+    expect(await count("id ne '2'")).toBe(1);
+    expect(await count("id gt '2'")).toBe(0);
+    expect(await count("not (id gt '2')")).toBe(1);
+    expect(await count("id eq 'unknown'")).toBe(0);
+    expect(await count("id ne 'unknown'")).toBe(1);
+    expect(await count("id gt 'unknown'")).toBe(0);
+    expect(await count('id eq null')).toBe(0);
+    expect(await count('id ne null')).toBe(1);
+    expect(await count('id gt null')).toBe(0);
+  });
+
+  it('should recognize different forms of the same UUID in writes and reads', async () => {
+    const { id } = await run('create', { name: 'a' });
+    const uppercase = id.toUpperCase();
+    expect(await run('get', { id: uppercase })).toMatchObject({ id });
+    expect(await run('patch', { id: uppercase, name: 'b' })).toMatchObject({ id, name: 'b' });
+    await run('delete', { id: uppercase });
+    expect(await query()).toStrictEqual([]);
   });
 
   it('should leave the $etag out of a query, like the server', async () => {

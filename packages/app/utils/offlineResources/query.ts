@@ -1,4 +1,10 @@
-import { Edm, parseOrderby, parseResourceFilter, processLiteral } from '@appsemble/lang-sdk';
+import {
+  Edm,
+  parseOrderby,
+  parseResourceFilter,
+  processLiteral,
+  uuidPattern,
+} from '@appsemble/lang-sdk';
 import { type Token, TokenType } from '@odata/parser';
 
 import { type OfflineResource } from './store.js';
@@ -57,7 +63,7 @@ function getProperty(name: string): (resource: OfflineResource) => unknown {
       if (name.includes('/') || /^__\w+__$/.test(name)) {
         unsupported(name.replace(/^__(\w+)__$/, '$$$1'));
       }
-      return ({ data }) => data[name];
+      return ({ data }) => (Object.hasOwn(data, name) ? data[name] : undefined);
   }
 }
 
@@ -75,13 +81,16 @@ function toText(value: unknown): string | null {
  * @returns The time in milliseconds, or null if the value is not an existing date.
  */
 function toTime(value: unknown): number | null {
-  const [, day, offset] = isoDatePattern.exec(String(value)) ?? [];
+  if (typeof value !== 'string') {
+    return null;
+  }
+  const [, day, offset] = isoDatePattern.exec(value) ?? [];
   const start = new Date(day);
   // The Date constructor accepts days past the end of a month.
   if (Number.isNaN(start.getTime()) || !start.toISOString().startsWith(day)) {
     return null;
   }
-  const time = Date.parse(value === day || offset ? String(value) : `${value}Z`);
+  const time = Date.parse(value === day || offset ? value : `${value}Z`);
   return Number.isNaN(time) ? null : time;
 }
 
@@ -104,9 +113,18 @@ function compileText(token: Token): Text {
   return unsupported(token.raw);
 }
 
+function unwrapParentheses(token: Token): Token {
+  let operand = token;
+  while (operand.type === TokenType.ParenExpression) {
+    operand = operand.value;
+  }
+  return operand;
+}
+
 function compileComparison(token: Token, collator: Intl.Collator): Condition {
   const matches = comparisons.get(token.type)!;
-  const { left, right } = token.value as { left: Token; right: Token };
+  const left = unwrapParentheses(token.value.left);
+  const right = unwrapParentheses(token.value.right);
   const swapped = left.type === TokenType.Literal;
   const [operand, literalToken] = swapped ? [right, left] : [left, right];
   if (literalToken.type !== TokenType.Literal) {
@@ -125,6 +143,17 @@ function compileComparison(token: Token, collator: Intl.Collator): Condition {
     };
 
   const literal = processLiteral(literalToken);
+  if (operand.type === TokenType.FirstMemberExpression && operand.raw === 'id') {
+    if (typeof literal === 'string' && uuidPattern.test(literal)) {
+      const uuid = literal.toLowerCase();
+      // UUIDs compare by their byte values on the server.
+      return compile(
+        ({ id }) => id,
+        (id) => (id === uuid ? 0 : id < uuid ? -1 : 1),
+      );
+    }
+    return () => token.type === TokenType.NotEqualsExpression;
+  }
   if (typeof literal === 'string' && !/^__\w+__$/.test(operand.raw)) {
     return compile(compileText(operand), (text) =>
       text === literal ? 0 : collator.compare(text, literal) || 1,
@@ -143,10 +172,6 @@ function compileComparison(token: Token, collator: Intl.Collator): Condition {
       return (resource) => read(resource) != null;
     }
     return () => null;
-  }
-  if (operand.raw === 'id') {
-    // Another resource may have a number as its ID, which is known to differ from this UUID.
-    return () => token.type === TokenType.NotEqualsExpression;
   }
   if (typeof literal === 'number' || typeof literal === 'boolean') {
     return compile(

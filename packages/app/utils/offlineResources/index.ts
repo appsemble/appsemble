@@ -107,7 +107,7 @@ async function handleRequest(
   if (!match || (!match[1] && method !== 'GET' && method !== 'POST')) {
     throw new OfflineResourceError(400, 'This action is not supported for offline resources');
   }
-  const [, id] = match;
+  const id = match[1]?.toLowerCase();
   for (const name of searchParams.keys()) {
     if (!supportedParams.has(name)) {
       throw new OfflineResourceError(400, `${name} is not supported for offline resources`);

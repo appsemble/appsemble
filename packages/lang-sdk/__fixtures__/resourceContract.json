@@ -45,7 +45,8 @@
       "amount": 5,
       "rank": 2,
       "done": true,
-      "due": "2020-01-02"
+      "due": "2020-01-02",
+      "tags": ["2020-01-02"]
     },
     {
       "name": "banana",
@@ -105,6 +106,10 @@
       "names": ["banana"]
     },
     {
+      "filter": "(amount) gt (5)",
+      "names": ["banana"]
+    },
+    {
       "filter": "not (amount eq 5)",
       "names": ["banana", "date"]
     },
@@ -139,6 +144,10 @@
     {
       "filter": "due eq 2020-01-02",
       "names": ["apple"]
+    },
+    {
+      "filter": "tags eq 2020-01-02",
+      "names": []
     },
     {
       "filter": "due ne 2020-01-02",
@@ -239,6 +248,10 @@
     {
       "filter": "missing eq 'value'",
       "names": []
+    },
+    {
+      "filter": "constructor eq null",
+      "names": ["apple", "banana", "cherry", "date", "elderberry"]
     },
     {
       "filter": "done eq true and amount gt 0",
