@@ -58,6 +58,11 @@ import { useServiceWorkerRegistration } from '../ServiceWorkerRegistrationProvid
 import { TabsPage } from '../TabsPage/index.js';
 import { AppBar } from '../TitleBar/index.js';
 
+interface PageVisit {
+  pageDefinition: PageDefinition | null | undefined;
+  paramsKey: string;
+}
+
 export function Page(): VNode {
   const redirect = useLocationString();
   const { definition: appDefinition } = useAppDefinition();
@@ -85,8 +90,8 @@ export function Page(): VNode {
   const { refetchDemoAppMembers } = useDemoAppMembers();
   const showMessage = useMessages();
 
-  const [data, setData] = useState<unknown>({});
-  const [loadedPage, setLoadedPage] = useState<PageDefinition | null>();
+  const [pageData, setPageData] = useState<{ visit: PageVisit; value: unknown }>();
+  const [loadedVisit, setLoadedVisit] = useState<PageVisit>();
 
   const [dialog, setDialog] = useState<ShowDialogParams | undefined>();
   const stepRef = useRef<unknown>(null);
@@ -158,11 +163,6 @@ export function Page(): VNode {
       : undefined
     : foundPage;
 
-  useEffect(() => {
-    setData({});
-    setLoadedPage(undefined);
-  }, [pageDefinition]);
-
   // The path is rebuilt from its segments (`/:lang/:pageId/...rest`), because replacing the text
   // of the page segment could also replace part of the language segment.
   const replacePageSegment = (segment: string): string => {
@@ -187,10 +187,23 @@ export function Page(): VNode {
     [paramsKey],
   );
 
+  const visit = useMemo(() => ({ pageDefinition, paramsKey }), [pageDefinition, paramsKey]);
+  const currentVisit = useRef(visit);
+  currentVisit.current = visit;
+  const data = useMemo(() => (pageData?.visit === visit ? pageData.value : {}), [pageData, visit]);
+  const setData = useCallback(
+    (value: unknown) => {
+      if (currentVisit.current === visit) {
+        setPageData({ visit, value });
+      }
+    },
+    [visit],
+  );
+
   // Aborted when the user navigates to another page, so in-flight action chains of the previous
   // page stop instead of causing side effects on the newly shown page.
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  const abortController = useMemo(() => new AbortController(), [pageDefinition]);
+  const abortController = useMemo(() => new AbortController(), [pageDefinition, paramsKey]);
   useLayoutEffect(() => () => abortController.abort(), [abortController]);
 
   const remapWithContext = useCallback<PageRemap>(
@@ -320,7 +333,7 @@ export function Page(): VNode {
 
   // Blocks read the page data once, when they are initialized, so they wait until the onLoad
   // action of the page has settled. Later runs of the action leave them mounted.
-  const dataReady = actions.onLoad.type === 'noop' || loadedPage === pageDefinition;
+  const dataReady = actions.onLoad.type === 'noop' || loadedVisit === visit;
 
   useEffect(() => {
     if (!pageDefinition) {
@@ -368,7 +381,7 @@ export function Page(): VNode {
         })
         .finally(() => {
           if (active) {
-            setLoadedPage(pageDefinition);
+            setLoadedVisit(visit);
           }
         })
         .catch((error: unknown) => {
@@ -380,7 +393,7 @@ export function Page(): VNode {
     return () => {
       active = false;
     };
-  }, [setData, actions, pageDefinition]);
+  }, [setData, actions, visit]);
 
   const checkPagePermissionsCallback = useCallback(
     (pd: PageDefinition): boolean =>
@@ -489,7 +502,7 @@ export function Page(): VNode {
             data={data}
             dataReady={dataReady}
             ee={ee.current}
-            key={prefix}
+            key={`${prefix}.${paramsKey}`}
             pageDefinition={pageDefinition}
             // @ts-expect-error 2322 null is not assignable to type (strictNullChecks)
             prefix={prefix}
@@ -516,7 +529,7 @@ export function Page(): VNode {
                   data={data}
                   dataReady={dataReady}
                   ee={ee.current}
-                  key={prefix}
+                  key={`${prefix}.${paramsKey}`}
                   pageDefinition={pageDefinition}
                   // @ts-expect-error 2322 null is not assignable to type (strictNullChecks)
                   prefix={prefix}
@@ -548,7 +561,7 @@ export function Page(): VNode {
                   data={data}
                   dataReady={dataReady}
                   ee={ee.current}
-                  key={prefix}
+                  key={`${prefix}.${paramsKey}`}
                   pageDefinition={pageDefinition}
                   pageLayout={pageDefinition.layout}
                   prefix={`${prefix}.blocks`}

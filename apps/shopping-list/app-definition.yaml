@@ -120,42 +120,35 @@ pages:
         onItemEdited: itemEdited
         onItemChanged: resource:item:changed
     actions:
-      # The form saves every edit, as long as the item has a name. Only the edited field is stored,
-      # because the other fields in the form can be older than the item.
+      # Save each edited field, and keep the last valid name while the name field is empty.
       onItemEdited:
         type: condition
-        if: { and: [{ prop: lastChanged }, { prop: [values, name] }] }
+        if:
+          or:
+            - equals: [{ prop: lastChanged }, amount]
+            - and:
+                - equals: [{ prop: lastChanged }, name]
+                - prop: [values, name]
         then:
           type: resource.patch
           resource: item
           id: { prop: [values, id] }
+          remapAfter:
+            object.from:
+              savedField: [{ history: 0 }, { prop: lastChanged }]
           body:
             match:
               - case: { equals: [{ prop: lastChanged }, name] }
                 value: { object.from: { name: { prop: [values, name] } } }
               - case: { equals: [{ prop: lastChanged }, amount] }
                 value: { object.from: { amount: { prop: [values, amount] } } }
-      # Refreshing the form replaces what it contains, so that only happens for changes made in
-      # another tab.
       onItemChanged:
         type: condition
         if: { not: [{ prop: local }] }
         then:
           type: event
           event: refreshItem
-          remapBefore: null
     blocks:
-      - type: data-loader
-        version: 0.42.8
-        actions:
-          onLoad:
-            type: resource.get
-            resource: item
-        events:
-          listen:
-            refresh: refreshItem
-          emit:
-            data: item
       - type: form
         version: 0.42.8
         parameters:
@@ -171,9 +164,13 @@ pages:
             - name: amount
               type: string
               label: { translate: amount }
+        actions:
+          onLoad:
+            type: resource.get
+            resource: item
         events:
           listen:
-            data: item
+            refresh: refreshItem
           emit:
             change: itemEdited
       - type: button-list
@@ -183,6 +180,7 @@ pages:
             - label: { translate: removeItem }
               icon: trash
               color: danger
+              disable: { not: [[{ prop: values }, { prop: id }]] }
               onClick: onRemove
         actions:
           onRemove:
@@ -191,10 +189,10 @@ pages:
             # Without the `$etag` of the loaded item, the edits made since then don't matter.
             remapBefore:
               object.from:
-                id: { prop: id }
+                id: { prop: [values, id] }
             onSuccess:
               type: link
               to: Shopping list
         events:
           listen:
-            data: item
+            data: itemEdited

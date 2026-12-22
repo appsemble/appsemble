@@ -10,6 +10,7 @@ import {
 import {
   type BlockUtils,
   type BootstrapParams,
+  type EventEmitOptions,
   type Events,
   type Messages,
   type Theme,
@@ -104,7 +105,7 @@ export function getDefaultBootstrapParams(): Pick<
   };
 }
 
-type EmitHandler = (data: unknown, error?: string) => Promise<boolean>;
+type EmitHandler = (data: unknown, error?: string, options?: EventEmitOptions) => Promise<boolean>;
 type ListenHandler = <T>(callback: (data: T, error?: string) => void) => boolean;
 
 /**
@@ -152,11 +153,17 @@ export function createEvents(
 
   const emit = createProxy<'emit', 'emit', EmitHandler>('emit', (implemented, key) =>
     implemented
-      ? async (data, error) => {
+      ? async (data, error, options) => {
           await ready;
-          const name = definition?.emit?.[key];
-          // @ts-expect-error strictNullChecks not assignable to type
-          ee.emit(name, data, error === '' ? 'Error' : error);
+          const name = definition!.emit![key];
+          const message = error === '' ? 'Error' : error;
+          if (options?.onActionsComplete) {
+            const completions: Promise<unknown>[] = [];
+            ee.emit(name, data, message, completions);
+            options.onActionsComplete(await Promise.all(completions));
+          } else {
+            ee.emit(name, data, message);
+          }
           return true;
         }
       : // eslint-disable-next-line require-await

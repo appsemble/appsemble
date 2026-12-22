@@ -7,10 +7,10 @@ import { join } from 'node:path';
 import { createEvents, getDefaultBootstrapParams } from '@appsemble/block-interaction-tests';
 import { type BootstrapParams } from '@appsemble/sdk';
 import { noop } from '@appsemble/utils';
-import { within } from '@testing-library/preact';
+import { fireEvent, within } from '@testing-library/preact';
 import { userEvent } from '@testing-library/user-event';
 import { render } from 'preact';
-import { afterEach, expect, it, onTestFinished, vi } from 'vitest';
+import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 
 import { type Field, type Values } from '../block.js';
 import messages from '../i18n/en.json' with { type: 'json' };
@@ -232,6 +232,171 @@ it('should emit an edit made right before the user leaves the page', async () =>
   });
 
   expect(changes.at(-1)).toStrictEqual({ values: { name: 'Bedroom' }, lastChanged: 'name' });
+});
+
+describe('refreshing an autosaving form', () => {
+  async function mountAutosaveForm(): Promise<{
+    amount: HTMLInputElement;
+    container: HTMLElement;
+    emitter: EventEmitter;
+    loads: PromiseWithResolvers<Values>[];
+    name: HTMLInputElement;
+    saves: PromiseWithResolvers<unknown>[];
+  }> {
+    const container = document.createElement('div');
+    document.body.append(container);
+    containers.add(container);
+    // eslint-disable-next-line unicorn/prefer-event-target
+    const emitter = new EventEmitter();
+    const loads: PromiseWithResolvers<Values>[] = [];
+    const saves: PromiseWithResolvers<unknown>[] = [];
+    const onLoad = vi
+      .fn(() => {
+        const load = Promise.withResolvers<Values>();
+        loads.push(load);
+        return load.promise;
+      })
+      .mockResolvedValueOnce({ name: 'Milk', amount: '1' });
+    emitter.on('changed', (edit, error, completions: Promise<unknown>[] | undefined) => {
+      if (edit.lastChanged && completions) {
+        const save = Promise.withResolvers<unknown>();
+        saves.push(save);
+        completions.push(save.promise);
+      }
+    });
+    emitter.on('changed', (edit, error, completions: Promise<unknown>[] | undefined) => {
+      if (edit.lastChanged && completions) {
+        completions.push(Promise.resolve(true));
+      }
+    });
+    await mount({
+      ...getDefaultBootstrapParams(),
+      actions: { onLoad: Object.assign(onLoad, { type: 'resource.get' }) },
+      events: createEvents(
+        emitter,
+        Promise.resolve(),
+        { emit: { change: {} }, listen: { data: {}, fields: {}, refresh: {}, submit: {} } },
+        { emit: { change: 'changed' }, listen: { refresh: 'refresh' } },
+      ),
+      parameters: {
+        fields: [
+          { label: 'Name', name: 'name', type: 'string' },
+          { label: 'Amount', name: 'amount', type: 'string' },
+        ],
+        hideSubmitButton: true,
+      },
+      shadowRoot: container,
+    } as unknown as BootstrapParams);
+
+    const name = getInputByLabel(container, 'Name');
+    const amount = getInputByLabel(container, 'Amount');
+    await waitFor(() => expect(name.value).toBe('Milk'));
+    return { amount, container, emitter, loads, name, saves };
+  }
+
+  function change(input: HTMLInputElement, value: string): void {
+    // Use the input event a user triggers when editing the field.
+    fireEvent.input(input, { target: { value } });
+  }
+
+  it('should show remote fields without discarding input that is still being saved', async () => {
+    const { amount, emitter, loads, name, saves } = await mountAutosaveForm();
+    change(name, 'Oat');
+    change(name, 'Oat milk');
+    await waitFor(() => expect(saves).toHaveLength(2));
+    saves[0].resolve({ savedField: 'name' });
+    await new Promise((resolve) => {
+      setTimeout(resolve, 0);
+    });
+
+    emitter.emit('refresh');
+    await waitFor(() => expect(loads).toHaveLength(1));
+    loads[0].resolve({ name: 'Oat', amount: '5' });
+    await waitFor(() => expect(amount.value).toBe('5'));
+    expect(name.value).toBe('Oat milk');
+
+    saves[1].resolve({ savedField: 'name' });
+    await waitFor(() => expect(loads).toHaveLength(2));
+    loads[1].resolve({ name: 'Oat milk', amount: '6' });
+    await waitFor(() => expect(amount.value).toBe('6'));
+    expect(name.value).toBe('Oat milk');
+  });
+
+  it('should keep an edit that finishes while a read is pending, and ignore older reads', async () => {
+    const { amount, emitter, loads, name, saves } = await mountAutosaveForm();
+    emitter.emit('refresh');
+    await waitFor(() => expect(loads).toHaveLength(1));
+    change(name, 'Oat milk');
+    await waitFor(() => expect(saves).toHaveLength(1));
+    saves[0].resolve({ savedField: 'name' });
+    await new Promise((resolve) => {
+      setTimeout(resolve, 0);
+    });
+    loads[0].resolve({ name: 'Milk', amount: '2' });
+
+    await waitFor(() => expect(amount.value).toBe('2'));
+    expect(name.value).toBe('Oat milk');
+    await waitFor(() => expect(loads).toHaveLength(2));
+    emitter.emit('refresh');
+    await waitFor(() => expect(loads).toHaveLength(3));
+    loads[2].resolve({ name: 'Oat milk', amount: '4' });
+    await waitFor(() => expect(amount.value).toBe('4'));
+    loads[1].resolve({ name: 'Oat milk', amount: '3' });
+    await new Promise((resolve) => {
+      setTimeout(resolve, 0);
+    });
+    expect(amount.value).toBe('4');
+  });
+
+  it.each(['rejected', 'unacknowledged'])(
+    'should preserve input after a save that is %s',
+    async (failure) => {
+      const { amount, container, emitter, loads, name, saves } = await mountAutosaveForm();
+      change(name, 'Oat milk');
+      await waitFor(() => expect(saves).toHaveLength(1));
+      if (failure === 'rejected') {
+        saves[0].reject(new Error('Save failed'));
+      } else {
+        saves[0].resolve(null);
+      }
+      await new Promise((resolve) => {
+        setTimeout(resolve, 0);
+      });
+      await waitFor(() =>
+        expect(
+          Array.from(
+            container.querySelectorAll('[role="alert"]'),
+            (alert) => alert.textContent,
+          ).includes('submitError'),
+        ).toBe(failure === 'rejected'),
+      );
+
+      emitter.emit('refresh');
+      await waitFor(() => expect(loads).toHaveLength(1));
+      loads[0].resolve({ name: 'Milk', amount: '3' });
+      await waitFor(() => expect(amount.value).toBe('3'));
+      expect(name.value).toBe('Oat milk');
+
+      change(name, 'Oat milk and cream');
+      await waitFor(() => expect(saves).toHaveLength(2));
+      saves[1].resolve({ savedField: 'name' });
+      await waitFor(() => expect(loads).toHaveLength(2));
+      loads[1].resolve({ name: 'Oat milk and cream', amount: '4' });
+      await waitFor(() => expect(amount.value).toBe('4'));
+      expect(name.value).toBe('Oat milk and cream');
+    },
+  );
+
+  it('should preserve an edit without a saving action', async () => {
+    const { amount, emitter, loads, name } = await mountAutosaveForm();
+    emitter.removeAllListeners('changed');
+    change(name, 'Oat milk');
+    emitter.emit('refresh');
+    await waitFor(() => expect(loads).toHaveLength(1));
+    loads[0].resolve({ name: 'Milk', amount: '3' });
+    await waitFor(() => expect(amount.value).toBe('3'));
+    expect(name.value).toBe('Oat milk');
+  });
 });
 
 it.each(['data', 'fields'] as const)(

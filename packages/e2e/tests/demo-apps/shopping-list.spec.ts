@@ -16,12 +16,18 @@ let organizationId: string;
 async function install(page: Page): Promise<void> {
   await page.addInitScript(() => {
     const { postMessage } = ServiceWorker.prototype;
-    ServiceWorker.prototype.postMessage = function send(message) {
-      sessionStorage.setItem('precache', JSON.stringify([message.documentUrl, ...message.urls]));
-      postMessage.call(this, message);
+    ServiceWorker.prototype.postMessage = function send(
+      message,
+      ...options: [(StructuredSerializeOptions | Transferable[])?]
+    ) {
+      if (message.type === 'appsemble.precache') {
+        sessionStorage.setItem('precache', JSON.stringify([message.documentUrl, ...message.urls]));
+      }
+      Reflect.apply(postMessage, this, [message, ...options]);
     };
   });
   await page.reload();
+  await page.waitForFunction(() => navigator.serviceWorker.controller != null);
   await expect
     .poll(() =>
       page.evaluate(async () => {
@@ -86,6 +92,7 @@ test.describe('Shopping list', () => {
       }
     });
     await install(page);
+    await expect(page.getByRole('link', { name: 'Add item' }).last()).toBeVisible();
     await context.setOffline(true);
 
     await addItem(page, 'Milk', '2 bottles');
@@ -125,9 +132,15 @@ test.describe('Shopping list', () => {
     await otherTab.getByLabel('Amount').fill('3');
     await expect(page.getByLabel('Amount')).toHaveValue('3');
 
+    await page.getByLabel('Name').fill('');
+    await page.getByLabel('Amount').fill('7');
+    await expect(otherTab.getByLabel('Amount')).toHaveValue('7');
+    await expect(page.getByLabel('Name')).toHaveValue('');
+    await page.getByLabel('Name').fill('Milk and cream');
+
     await page.reload();
     await expect(page.getByLabel('Name')).toHaveValue('Milk and cream');
-    await expect(page.getByLabel('Amount')).toHaveValue('3');
+    await expect(page.getByLabel('Amount')).toHaveValue('7');
   });
 
   test('should store both fields when two tabs edit an item at the same time', async ({
@@ -141,12 +154,58 @@ test.describe('Shopping list', () => {
     await expect(page.getByLabel('Name')).toHaveValue('Milk');
     const otherTab = await openTab(context, page.url());
 
-    await Promise.all([
-      page.getByLabel('Name').fill('Oat milk'),
-      otherTab.getByLabel('Amount').fill('5 liters'),
-    ]);
+    // Hold the acknowledgement of one committed write so the next edit stays queued while the
+    // other tab saves and the form reloads the record.
+    await page.evaluate(() => {
+      const { addEventListener } = IDBTransaction.prototype;
+      IDBTransaction.prototype.addEventListener = function addListener(
+        type: string,
+        listener: EventListenerOrEventListenerObject,
+        options?: AddEventListenerOptions | boolean,
+      ): void {
+        if (
+          type === 'complete' &&
+          this.mode === 'readwrite' &&
+          this.objectStoreNames.contains('resources')
+        ) {
+          IDBTransaction.prototype.addEventListener = addEventListener;
+          addEventListener.call(
+            this,
+            type,
+            (event: Event) => {
+              document.documentElement.dataset.saveHeld = 'true';
+              window.addEventListener(
+                'releaseSave',
+                () => {
+                  if (typeof listener === 'function') {
+                    listener.call(this, event);
+                  } else {
+                    listener.handleEvent(event);
+                  }
+                },
+                { once: true },
+              );
+            },
+            options,
+          );
+        } else {
+          addEventListener.call(this, type, listener, options);
+        }
+      };
+    });
+    await page.getByLabel('Name').fill('Oat');
+    await page.waitForFunction(() => document.documentElement.dataset.saveHeld === 'true');
+    await page.getByLabel('Name').fill('Oat milk');
+    await otherTab.getByLabel('Amount').fill('5 liters');
+    await expect(page.getByLabel('Amount')).toHaveValue('5 liters');
+    await expect(page.getByLabel('Name')).toHaveValue('Oat milk');
+    await page.evaluate(() => window.dispatchEvent(new Event('releaseSave')));
 
     await expect(list.getByText('Oat milk', { exact: true })).toBeVisible();
     await expect(list.getByText('5 liters', { exact: true })).toBeVisible();
+    await expect(page.getByLabel('Name')).toHaveValue('Oat milk');
+    await expect(page.getByLabel('Amount')).toHaveValue('5 liters');
+    await expect(otherTab.getByLabel('Name')).toHaveValue('Oat milk');
+    await expect(otherTab.getByLabel('Amount')).toHaveValue('5 liters');
   });
 });

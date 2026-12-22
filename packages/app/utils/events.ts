@@ -79,19 +79,25 @@ export function createEvents(
 
   const emit = createProxy<'emit', 'emit'>('emit', (implemented, key) =>
     implemented
-      ? async (data, error) => {
+      ? async (data, error, options) => {
           await ready;
           if (destroyed) {
             return false;
           }
-          const name = definition?.emit?.[key];
-          // @ts-expect-error 2345 argument of type is not assignable to parameter of type
-          // (strictNullChecks)
-          ee.emit(name, data, error === '' ? 'Error' : error);
+          const name = definition!.emit![key];
+          const message = error === '' ? 'Error' : error;
+          if (options?.onActionsComplete) {
+            const completions: Promise<unknown>[] = [];
+            ee.emit(name, data, message, completions);
+            const results = await Promise.all(completions);
+            if (!destroyed) {
+              options.onActionsComplete(results);
+            }
+          } else {
+            ee.emit(name, data, message);
+          }
           addBreadcrumb({
             category: 'appsemble.event',
-            // @ts-expect-error 2345 argument of type is not assignable to parameter of type
-            // (strictNullChecks)
             data: { name, listeners: String(ee.listenerCount(name)) },
           });
           return true;
@@ -108,7 +114,7 @@ export function createEvents(
           }
           const name = definition?.listen?.[key];
           const listener = (...args: any[]): void => {
-            (callback as (...listenerArgs: any[]) => void)(...args);
+            (callback as (...listenerArgs: any[]) => void)(...args.slice(0, 2));
           };
           // @ts-expect-error 2345 argument of type is not assignable to parameter of type
           // (strictNullChecks)

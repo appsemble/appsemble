@@ -103,10 +103,11 @@ The event has the following data:
   data again.
 - `local`: Whether a block that is still shown on this page made the change.
 
-A form replaces everything the user typed when it receives data. If a form saves every edit, let the
-page [listen](./events.md#page-listeners) for changes, and refresh the form only when `local` is
-false. Store only the field the user edited, because the other fields in the form can be older than
-the stored resource.
+For a form that saves every edit, let the page [listen](./events.md#page-listeners) to the form's
+`change` event. Save only `lastChanged`, the field the user edited, and return
+`{ savedField: fieldName }` after saving it. Use the form's `onLoad` action to load the record and
+its `refresh` event to reload it when `local` is false. The form preserves edited fields until their
+saves complete successfully.
 
 ```yaml copy
 pages:
@@ -114,15 +115,43 @@ pages:
     parameters: [id]
     events:
       listen:
+        onNoteEdited: noteEdited
         onNoteChanged: resource:note:changed
     actions:
+      onNoteEdited:
+        type: condition
+        if: { equals: [{ prop: lastChanged }, title] }
+        then:
+          type: resource.patch
+          resource: note
+          id: { prop: [values, id] }
+          body: { object.from: { title: { prop: [values, title] } } }
+          remapAfter: { object.from: { savedField: title } }
       onNoteChanged:
         type: condition
         if: { not: [{ prop: local }] }
         then:
           type: event
           event: refreshNote
-          remapBefore: null
+    blocks:
+      - type: form
+        version: 0.42.8
+        parameters:
+          hideSubmitButton: true
+          fields:
+            - name: id
+              type: hidden
+            - name: title
+              type: string
+        actions:
+          onLoad:
+            type: resource.get
+            resource: note
+        events:
+          listen:
+            refresh: refreshNote
+          emit:
+            change: noteEdited
 ```
 
 The [Shopping list](https://gitlab.com/appsemble/appsemble/-/tree/main/apps/shopping-list) app is a
