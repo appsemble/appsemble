@@ -1,10 +1,4 @@
-import {
-  Edm,
-  parseOrderby,
-  parseResourceFilter,
-  processLiteral,
-  type ResourceDefinition,
-} from '@appsemble/lang-sdk';
+import { Edm, parseOrderby, parseResourceFilter, processLiteral } from '@appsemble/lang-sdk';
 import { type Token, TokenType } from '@odata/parser';
 
 import { type OfflineResource } from './store.js';
@@ -225,7 +219,7 @@ function compileFilter(token: Token, collator: Intl.Collator): Condition {
 }
 
 /**
- * Get the place of a type of value in the order PostgreSQL uses. Missing values come last.
+ * Get the place of a type of value in the order PostgreSQL uses, from `null` to a missing value.
  *
  * @param value The value to get the place of.
  * @returns The place of the type.
@@ -250,18 +244,12 @@ function compareValues(a: unknown, b: unknown, collator: Intl.Collator): number 
 function compileOrder(
   orderby: string | null,
   collator: Intl.Collator,
-  { schema }: ResourceDefinition,
 ): (a: OfflineResource, b: OfflineResource) => number {
-  const orders = parseOrderby(orderby).map(({ direction, name }) => {
+  const orders = parseOrderby(orderby).map(({ direction, name }) => ({
     // The server numbers resources in the order they are created.
-    const read = getProperty(name === 'id' ? '__created__' : name);
-    const { type } = (schema.properties?.[name] ?? {}) as { type?: string };
-    return {
-      // The server sorts text properties without a value last, but `null` in other properties first.
-      read: type === 'string' ? (resource: OfflineResource) => read(resource) ?? undefined : read,
-      sign: direction === 'DESC' ? -1 : 1,
-    };
-  });
+    read: getProperty(name === 'id' ? '__created__' : name),
+    sign: direction === 'DESC' ? -1 : 1,
+  }));
   return (a, b) => {
     for (const { read, sign } of orders) {
       const order = compareValues(read(a), read(b), collator);
@@ -310,17 +298,15 @@ export function filterResources(
  * @param resources The resources to query.
  * @param params The query parameters. `$filter`, `$orderby`, `$skip` and `$top` are used.
  * @param language The language that determines the order of text.
- * @param definition The definition of the resource type.
  * @returns The matching resources in the requested order.
  */
 export function queryResources(
   resources: OfflineResource[],
   params: URLSearchParams,
   language: string,
-  definition: ResourceDefinition,
 ): OfflineResource[] {
   const skip = parseCount(params.get('$skip'), '$skip') ?? 0;
   const top = parseCount(params.get('$top'), '$top') ?? Number.POSITIVE_INFINITY;
-  const order = compileOrder(params.get('$orderby'), new Intl.Collator(language), definition);
+  const order = compileOrder(params.get('$orderby'), new Intl.Collator(language));
   return [...filterResources(resources, params, language)].sort(order).slice(skip, skip + top);
 }

@@ -121,9 +121,7 @@ async function handleRequest(
       .get('$select')
       ?.split(',')
       .map((name) => name.trim());
-    const data = parseQuery(() =>
-      queryResources(resources, searchParams, language, definition),
-    ).map(toJSON);
+    const data = parseQuery(() => queryResources(resources, searchParams, language)).map(toJSON);
     return {
       data: names
         ? data.map((resource) =>
