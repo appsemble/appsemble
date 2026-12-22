@@ -1,6 +1,6 @@
 {
   "name": "@appsemble/list",
-  "version": "0.42.8",
+  "version": "0.42.9",
   "private": true,
   "description": "A block that can be used to display a vertically oriented list of data.",
   "homepage": "https://appsemble.app",
@@ -17,15 +17,15 @@
     "test": "vitest"
   },
   "dependencies": {
-    "@appsemble/preact": "0.42.8",
-    "@appsemble/preact-components": "0.42.8",
-    "@appsemble/sdk": "0.42.8",
-    "@appsemble/utils": "0.42.8",
+    "@appsemble/preact": "0.42.9",
+    "@appsemble/preact-components": "0.42.9",
+    "@appsemble/sdk": "0.42.9",
+    "@appsemble/utils": "0.42.9",
     "classnames": "^2.0.0",
     "preact": "^11.3.0"
   },
   "devDependencies": {
-    "@appsemble/block-interaction-tests": "0.42.8",
+    "@appsemble/block-interaction-tests": "0.42.9",
     "@testing-library/preact": "3.2.6",
     "@testing-library/user-event": "14.6.15",
     "vitest": "5.1.2"

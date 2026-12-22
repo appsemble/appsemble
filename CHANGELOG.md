@@ -2,6 +2,115 @@
 
 All notable changes to this project will be documented in this file.
 
+## \[[0.42.9](https://gitlab.com/appsemble/appsemble/-/releases/0.42.9)] - 2026-12-22
+
+### Added
+
+- App: Emit `resource:<name>:changed` after a resource action changes resources.
+- App: Store offline resources on the device, and answer their resource actions from there.
+- Cli: Support `.appsemblerc` configuration files in TypeScript and ES module format.
+- E2e: Adds `ephemeralEmails` array fixture. Tests can push emails to this fixture to get deleted
+  automatically once the test completes.
+- Lang-sdk: Add `events.listen` to pages to run page actions for the events of their blocks.
+- Lang-sdk: Add an `offline` option to resource definitions, to store resources on the device.
+- Lang-sdk: Allow a resource schema to declare `id` as a `string`.
+- Lang-sdk: Allow listening to `resource:<name>:changed` events, which the app emits when resources
+  change.
+- Preact: Support Preact 11.
+- Server: Publish software bills of materials for each Appsemble release.
+- Server: Refuse requests for offline resources of apps without a security definition.
+- Server: Support creating a resource under a client-generated UUID using `PUT` and
+  `If-None-Match: *`.
+- Studio: Move a zoomed in photo in the photo editor of an app collection with the arrow keys.
+
+### Changed
+
+- Block(`chart`): Adjust automatic vertical axis scaling for equal non-zero values.
+- App: Name the icon font for custom app styles `Font Awesome 7 Free` and `Font Awesome 7 Brands`.
+- App: Update Font Awesome to v7, which redraws icons and has no free `vector-square` icon.
+- Cli: Check block types with TypeScript 6, which needs `moduleResolution: bundler` instead of
+  `node`.
+- Cli: Create Preact blocks with Preact 11.
+- Create-appsemble: Update the project template to ESLint 10 with a flat config.
+- Lang-sdk: Reject cron schedules that list the same value twice, such as `*/5,*/7 * * * *`, or that
+  never run.
+- Server: Accept a SAML response once, for the login request it answers, within its validity times.
+- Server: Leave request cookies out of the errors that the server reports to Sentry.
+- Server: Limit image uploads to AVIF, GIF, HEIC, JPEG, PNG, SVG, TIFF, and WebP.
+- Server: Name JPEG assets without a filename `.jpg` instead of `.jpeg` when they are downloaded or
+  emailed.
+- Server: Offer only the payment methods that are turned on in Stripe in an app checkout.
+- Server: Replace the Bulma checkradio, switch and slider add-ons with form controls in the theme
+  color.
+- Server: Report errors of the server, Studio and apps with Sentry SDK 11, which needs self-hosted
+  Sentry 26.4.2 or later.
+- Server: Run cron jobs daily if the schedule lists all days next to a weekday, such as
+  `0 0 1-31 * 1`.
+- Server: Run the Docker image on Node.js 26.
+- Server: Serve the default icons of apps, blocks, organizations and app members faster.
+- Server: Sign the Helm chart with Cosign 3: verify it with Cosign 3 or later.
+- Server: Update the bundled Valkey chart to version 1, which renames several of its values.
+- Server: Use longer secret keys for new two-factor authentication enrollments.
+- Types: Allow the `id` of a resource to be a UUID.
+- Webpack-config: Accept TypeScript 6 as peer dependency.
+- Webpack-config: Keep the `viewBox` and `title` of SVG files in block builds.
+
+### Removed
+
+- E2e: `mailpit` fixture no longer tries to delete all emails sent to worker at the end of a test
+  run.
+
+### Fixed
+
+- Block(`form`): Emit `change` for an edit made right before the user leaves the page.
+- Block(`form`): Name the file type icon of a selected file for screen readers.
+- Block(`form`): Show no pointer cursor over the file type icon of a selected file.
+- Block(`list`): Render images with `openPreview: false` as plain images, not as buttons.
+- App: Keep page listener actions bound to their active member and flow step.
+- Cli: Fix 401 when publishing or updating an app with assets or resources after one without them.
+- Cli: Report an error if the system keyring refuses to delete credentials on `appsemble logout`.
+- Cli: Wrap `--help` output between words.
+- Create-appsemble: Create projects whose blocks type-check with TypeScript 6.
+- Create-appsemble: Fix type checking of blocks in generated projects.
+- Lang-sdk: Reject invalid numeric and date resource filters.
+- Preact-components: Render `ImageComponent` without a button when `openPreview` is false.
+- Server: Apply theme variables set on a block inside that block.
+- Server: Compare number, boolean and date properties of resources by value in `$filter`.
+- Server: Detect the MIME type of imported assets from their content.
+- Server: Fix the server error when a guest deletes a resource.
+- Server: List each SCIM user once when paging through users.
+- Server: Match `%` and `_` as plain text in the `contains`, `startswith` and `endswith` functions
+  of `$filter`.
+- Server: Prevent moving expired resources and seed resources of demo apps to another group.
+- Server: Prevent repositioning expired resources and seed resources of demo apps.
+- Server: Read a SCIM `startIndex` below 1 as 1 and a negative `count` as 0.
+- Server: Read the user of a SAML login from the signed part of the response.
+- Server: Refuse icons, profile pictures and app collection images that are not supported images.
+- Server: Resolve app asset URLs in `@import` rules with a `layer()` or `supports()` condition.
+- Server: Return 400 instead of 500 for a file sent in place of a text field, such as `yaml`.
+- Server: Return 422 instead of 500 for an image asset with unreadable content.
+- Server: Serve and store AVIF and HEIC images with their correct MIME types.
+- Server: Serve recompiled theme CSS when its stylesheet sources change.
+- Studio: Correct the spelling of the system fields description in the resources tab of the GUI
+  editor.
+- Studio: Open the app or organization page for an unknown subpage or an organization id in
+  capitals.
+- Studio: Show the name of a deleted app collection in the confirmation message.
+- Utils: Describe the SCIM user list as a list response with a `filter` parameter in the API
+  specification.
+- Web-utils: Render newer Font Awesome brand icons such as `x-twitter` and `bluesky`.
+- Webpack-core: Stop the Studio service worker from downloading source maps and license files.
+
+### Security
+
+- Server: Refuse theme stylesheet requests with invalid colors or font sources and keep font names
+  as text.
+- Server: Remove npm and development tools from the Docker image and install Debian security
+  updates.
+- Server: Remove webpack and ESLint from the Docker image and update mail, XML and network packages.
+- Server: Sandbox raw SVG icon and profile picture responses.
+- Server: Use Debian packages for HEIC decoding and security updates.
+
 ## \[[0.42.8](https://gitlab.com/appsemble/appsemble/-/releases/0.42.8)] - 2026-12-11
 
 ### Added

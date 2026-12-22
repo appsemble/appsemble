@@ -24,7 +24,7 @@ In an app definition this can be defined as follows, taking the `data-loader` bl
 ```yaml copy validate blocks-snippet
 blocks:
   - type: data-loader
-    version: 0.42.8
+    version: 0.42.9
     actions:
       onLoad: # load some form of data from somewhere
         type: resource.query
@@ -79,7 +79,7 @@ For example, let’s say we want an `action-button` to trigger the `data-loader`
 ```yaml copy validate blocks-snippet
 blocks:
   - type: data-loader
-    version: 0.42.8
+    version: 0.42.9
     actions:
       onLoad: # load some form of data from somewhere
         type: resource.query
@@ -90,7 +90,7 @@ blocks:
       listen:
         refresh: refreshPeople
   - type: action-button
-    version: 0.42.8
+    version: 0.42.9
     parameters:
       icon: sync
     actions:
@@ -98,7 +98,7 @@ blocks:
         type: event
         event: refreshPeople
   - type: table
-    version: 0.42.8
+    version: 0.42.9
     events:
       listen:
         data: people
@@ -167,7 +167,7 @@ pages:
                 value: { object.from: { room: { prop: [values, room] } } }
     blocks:
       - type: form
-        version: 0.42.8
+        version: 0.42.9
         parameters:
           hideSubmitButton: true
           fields:

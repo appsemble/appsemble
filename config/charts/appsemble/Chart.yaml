@@ -1,7 +1,7 @@
 apiVersion: v2
 name: appsemble
-version: 0.42.8
-appVersion: 0.42.8
+version: 0.42.9
+appVersion: 0.42.9
 kubeVersion: '>=1.21.0'
 type: application
 description: The open source low-code app building platform
@@ -33,130 +33,210 @@ dependencies:
 annotations:
   artifacthub.io/changes: >
     - kind: added
-      description: "Lang-sdk: Add expires.after and expires.from to let a resource
-        expire a set time after one of its dates."
+      description: "App: Emit resource:<name>:changed after a resource action changes
+        resources."
     - kind: added
-      description: "Lang-sdk: Add filter to resource views, which every resource
-        returned through the view matches."
+      description: "App: Store offline resources on the device, and answer their
+        resource actions from there."
     - kind: added
-      description: "Server: Count the expiry of a resource from the date property
-        named in expires.from."
+      description: "Cli: Support .appsemblerc configuration files in TypeScript and ES
+        module format."
     - kind: added
-      description: "Server: Report the S3 connection in /health/ready without letting
-        it decide readiness."
+      description: "E2e: Adds ephemeralEmails array fixture. Tests can push emails to
+        this fixture to get deleted automatically once the test completes."
     - kind: added
-      description: "Server: Turn off the other login methods of apps whose login
-        provider is locked."
+      description: "Lang-sdk: Add events.listen to pages to run page actions for the
+        events of their blocks."
+    - kind: added
+      description: "Lang-sdk: Add an offline option to resource definitions, to store
+        resources on the device."
+    - kind: added
+      description: "Lang-sdk: Allow a resource schema to declare id as a string."
+    - kind: added
+      description: "Lang-sdk: Allow listening to resource:<name>:changed events, which
+        the app emits when resources change."
+    - kind: added
+      description: "Preact: Support Preact 11."
+    - kind: added
+      description: "Server: Publish software bills of materials for each Appsemble release."
+    - kind: added
+      description: "Server: Refuse requests for offline resources of apps without a
+        security definition."
+    - kind: added
+      description: "Server: Support creating a resource under a client-generated UUID
+        using PUT and If-None-Match: *."
+    - kind: added
+      description: "Studio: Move a zoomed in photo in the photo editor of an app
+        collection with the arrow keys."
     - kind: changed
-      description: "App: Show every enabled login method on the login page of invite-only apps."
+      description: "Block(chart): Adjust automatic vertical axis scaling for equal
+        non-zero values."
     - kind: changed
-      description: "Server: Apply the app security policy only to users who become app
-        members through SAML or Appsemble OAuth2."
+      description: "App: Name the icon font for custom app styles Font Awesome 7 Free
+        and Font Awesome 7 Brands."
     - kind: changed
-      description: "Server: Turn off IMAP and Stripe by default in the Helm chart:
-        name their Secrets to keep using them."
+      description: "App: Update Font Awesome to v7, which redraws icons and has no
+        free vector-square icon."
+    - kind: changed
+      description: "Cli: Check block types with TypeScript 6, which needs
+        moduleResolution: bundler instead of node."
+    - kind: changed
+      description: "Cli: Create Preact blocks with Preact 11."
+    - kind: changed
+      description: "Create-appsemble: Update the project template to ESLint 10 with a
+        flat config."
+    - kind: changed
+      description: "Lang-sdk: Reject cron schedules that list the same value twice,
+        such as */5,*/7 * * * *, or that never run."
+    - kind: changed
+      description: "Server: Accept a SAML response once, for the login request it
+        answers, within its validity times."
+    - kind: changed
+      description: "Server: Leave request cookies out of the errors that the server
+        reports to Sentry."
+    - kind: changed
+      description: "Server: Limit image uploads to AVIF, GIF, HEIC, JPEG, PNG, SVG,
+        TIFF, and WebP."
+    - kind: changed
+      description: "Server: Name JPEG assets without a filename .jpg instead of .jpeg
+        when they are downloaded or emailed."
+    - kind: changed
+      description: "Server: Offer only the payment methods that are turned on in
+        Stripe in an app checkout."
+    - kind: changed
+      description: "Server: Replace the Bulma checkradio, switch and slider add-ons
+        with form controls in the theme color."
+    - kind: changed
+      description: "Server: Report errors of the server, Studio and apps with Sentry
+        SDK 11, which needs self-hosted Sentry 26.4.2 or later."
+    - kind: changed
+      description: "Server: Run cron jobs daily if the schedule lists all days next to
+        a weekday, such as 0 0 1-31 * 1."
+    - kind: changed
+      description: "Server: Run the Docker image on Node.js 26."
+    - kind: changed
+      description: "Server: Serve the default icons of apps, blocks, organizations and
+        app members faster."
+    - kind: changed
+      description: "Server: Sign the Helm chart with Cosign 3: verify it with Cosign 3
+        or later."
+    - kind: changed
+      description: "Server: Update the bundled Valkey chart to version 1, which
+        renames several of its values."
+    - kind: changed
+      description: "Server: Use longer secret keys for new two-factor authentication
+        enrollments."
+    - kind: changed
+      description: "Types: Allow the id of a resource to be a UUID."
+    - kind: changed
+      description: "Webpack-config: Accept TypeScript 6 as peer dependency."
+    - kind: changed
+      description: "Webpack-config: Keep the viewBox and title of SVG files in block builds."
+    - kind: removed
+      description: "E2e: mailpit fixture no longer tries to delete all emails sent to
+        worker at the end of a test run."
     - kind: fixed
-      description: 'Block(detail-viewer): Give image buttons without alt text the name
-        "Enlarge image" for screen readers.'
+      description: "Block(form): Emit change for an edit made right before the user
+        leaves the page."
     - kind: fixed
-      description: "Block(detail-viewer): Name the image buttons after their image for
-        screen readers in Chromium."
+      description: "Block(form): Name the file type icon of a selected file for screen readers."
     - kind: fixed
-      description: 'Block(feed): Give image buttons without alt text the name "Enlarge
-        image" for screen readers.'
+      description: "Block(form): Show no pointer cursor over the file type icon of a
+        selected file."
     - kind: fixed
-      description: "Block(feed): Name the image and avatar buttons for screen readers
-        in Chromium."
+      description: "Block(list): Render images with openPreview: false as plain
+        images, not as buttons."
     - kind: fixed
-      description: 'Block(form): Give image buttons without alt text the name "Enlarge
-        image" for screen readers.'
+      description: "App: Keep page listener actions bound to their active member and flow step."
     - kind: fixed
-      description: "Block(form): Keep a selected file when its file type icon is clicked."
+      description: "Cli: Fix 401 when publishing or updating an app with assets or
+        resources after one without them."
     - kind: fixed
-      description: "Block(form): Name the preview button of a file after its image for
-        screen readers."
+      description: "Cli: Report an error if the system keyring refuses to delete
+        credentials on appsemble logout."
     - kind: fixed
-      description: 'Block(list): Give image buttons without alt text the name "Enlarge
-        image" for screen readers.'
+      description: "Cli: Wrap --help output between words."
     - kind: fixed
-      description: "Block(table): Name the image buttons after their image for screen
-        readers in Chromium."
+      description: "Create-appsemble: Create projects whose blocks type-check with
+        TypeScript 6."
     - kind: fixed
-      description: "App: Show a loader instead of crashing while app messages are not loaded."
+      description: "Create-appsemble: Fix type checking of blocks in generated projects."
     - kind: fixed
-      description: "Preact-components: Name image buttons after their image for screen
-        readers in Chromium."
+      description: "Lang-sdk: Reject invalid numeric and date resource filters."
     - kind: fixed
-      description: "Preact-components: Name the preview button of an image without alt
-        text with the new enlargeLabel of ImageComponent."
+      description: "Preact-components: Render ImageComponent without a button when
+        openPreview is false."
     - kind: fixed
-      description: "Server: Accept the SCIM manager as a complex value in patches."
+      description: "Server: Apply theme variables set on a block inside that block."
     - kind: fixed
-      description: "Server: Accept the files uploaded by a resource update in later
-        patches of a grouped resource."
+      description: "Server: Compare number, boolean and date properties of resources
+        by value in $filter."
     - kind: fixed
-      description: "Server: Answer a failed upload with its own error when the storage
-        cannot delete the uploaded files."
+      description: "Server: Detect the MIME type of imported assets from their content."
     - kind: fixed
-      description: "Server: Apply the app security policy to new members who log in
-        through the app's OAuth2 secrets."
+      description: "Server: Fix the server error when a guest deletes a resource."
     - kind: fixed
-      description: "Server: Apply the delete triggers of references when a resource expires."
+      description: "Server: List each SCIM user once when paging through users."
     - kind: fixed
-      description: "Server: Count each SCIM user once in the total number of results."
+      description: "Server: Match % and _ as plain text in the contains, startswith
+        and endswith functions of $filter."
     - kind: fixed
-      description: "Server: Delete asset files in cleanup, including those of deleted
-        resources and image copies."
+      description: "Server: Prevent moving expired resources and seed resources of
+        demo apps to another group."
     - kind: fixed
-      description: "Server: Delete expired resources permanently, with their history
-        and asset files."
+      description: "Server: Prevent repositioning expired resources and seed resources
+        of demo apps."
     - kind: fixed
-      description: "Server: Find SCIM users by an externalId with uppercase letters."
+      description: "Server: Read a SCIM startIndex below 1 as 1 and a negative count as 0."
     - kind: fixed
-      description: "Server: Find the manager of a new SCIM user by id."
+      description: "Server: Read the user of a SAML login from the signed part of the response."
     - kind: fixed
-      description: "Server: Ignore the letter case of the email address which the
-        inherited login provider returns."
+      description: "Server: Refuse icons, profile pictures and app collection images
+        that are not supported images."
     - kind: fixed
-      description: "Server: Keep the files of a resource moved to another group when
-        its old group is deleted."
+      description: "Server: Resolve app asset URLs in @import rules with a layer() or
+        supports() condition."
     - kind: fixed
-      description: "Server: Link a login to an app member only when it is unlinked and
-        has the email address of the member."
+      description: "Server: Return 400 instead of 500 for a file sent in place of a
+        text field, such as yaml."
     - kind: fixed
-      description: "Server: Move SCIM users out of the group of their previous manager."
+      description: "Server: Return 422 instead of 500 for an image asset with
+        unreadable content."
     - kind: fixed
-      description: "Server: Prevent deleting seed assets of demo apps through the
-        single asset endpoint."
+      description: "Server: Serve and store AVIF and HEIC images with their correct MIME types."
     - kind: fixed
-      description: "Server: Refuse the Appsemble login methods which the app settings turn off."
+      description: "Server: Serve recompiled theme CSS when its stylesheet sources change."
     - kind: fixed
-      description: "Server: Send SCIM errors as application/scim+json."
+      description: "Studio: Correct the spelling of the system fields description in
+        the resources tab of the GUI editor."
     - kind: fixed
-      description: "Server: Stop reporting SCIM managers as their own manager."
+      description: "Studio: Open the app or organization page for an unknown subpage
+        or an organization id in capitals."
     - kind: fixed
-      description: "Server: Support SCIM user filters that combine comparisons with and."
+      description: "Studio: Show the name of a deleted app collection in the
+        confirmation message."
     - kind: fixed
-      description: "Server: Support remove operations in SCIM patches."
+      description: "Utils: Describe the SCIM user list as a list response with a
+        filter parameter in the API specification."
+    - kind: fixed
+      description: "Web-utils: Render newer Font Awesome brand icons such as x-twitter
+        and bluesky."
+    - kind: fixed
+      description: "Webpack-core: Stop the Studio service worker from downloading
+        source maps and license files."
     - kind: security
-      description: "Node-utils: Ignore $select in queries through a resource view,
-        which could change what the view hides."
+      description: "Server: Refuse theme stylesheet requests with invalid colors or
+        font sources and keep font names as text."
     - kind: security
-      description: "Server: Apply the app security policy to new members who log in
-        through the app's OAuth2 secrets."
+      description: "Server: Remove npm and development tools from the Docker image and
+        install Debian security updates."
     - kind: security
-      description: "Server: Check the permissions to reorder a resource, and to query
-        its type for a filter, before filtering."
+      description: "Server: Remove webpack and ESLint from the Docker image and update
+        mail, XML and network packages."
     - kind: security
-      description: "Server: Keep webhook request bodies out of the server log."
+      description: "Server: Sandbox raw SVG icon and profile picture responses."
     - kind: security
-      description: "Server: Link a login to an app member only when it is unlinked and
-        has the email address of the member."
-    - kind: security
-      description: "Server: Queries through a resource view only filter and sort on
-        the properties the view returns."
-    - kind: security
-      description: "Server: Refuse the Appsemble login methods which the app settings turn off."
+      description: "Server: Use Debian packages for HEIC decoding and security updates."
   artifacthub.io/license: LGPL-3.0-only
   artifacthub.io/links: |
     - name: Appsemble Studio

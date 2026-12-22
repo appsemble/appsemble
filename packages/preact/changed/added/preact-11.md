@@ -1,1 +1,0 @@
-Support Preact 11

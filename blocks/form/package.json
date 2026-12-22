@@ -1,6 +1,6 @@
 {
   "name": "@appsemble/form",
-  "version": "0.42.8",
+  "version": "0.42.9",
   "sideEffects": [
     "*.css"
   ],
@@ -20,12 +20,12 @@
     "test": "vitest"
   },
   "dependencies": {
-    "@appsemble/preact": "0.42.8",
-    "@appsemble/preact-components": "0.42.8",
-    "@appsemble/sdk": "0.42.8",
-    "@appsemble/utils": "0.42.8",
-    "@appsemble/types": "0.42.8",
-    "@appsemble/lang-sdk": "0.42.8",
+    "@appsemble/preact": "0.42.9",
+    "@appsemble/preact-components": "0.42.9",
+    "@appsemble/sdk": "0.42.9",
+    "@appsemble/utils": "0.42.9",
+    "@appsemble/types": "0.42.9",
+    "@appsemble/lang-sdk": "0.42.9",
     "@fortawesome/fontawesome-svg-core": "^7.0.0",
     "@fortawesome/free-solid-svg-icons": "^7.0.0",
     "@milkdown/crepe": "^7.22.2",
@@ -47,7 +47,7 @@
     "unist-util-visit": "^5.0.0"
   },
   "devDependencies": {
-    "@appsemble/block-interaction-tests": "0.42.8",
+    "@appsemble/block-interaction-tests": "0.42.9",
     "@testing-library/preact": "3.2.6",
     "@testing-library/user-event": "14.6.15",
     "intl-messageformat": "12.2.2",

@@ -76,7 +76,7 @@ Content-Disposition: form-data; name="app"
       "blocks": [
         {
           "type": "action-button",
-          "version": "0.42.8",
+          "version": "0.42.9",
           "parameters": {
             "icon": "plus"
           },

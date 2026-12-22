@@ -139,7 +139,7 @@ pages:
       primaryColor: '#FF0000' # Red
     blocks:
       - type: action-button
-        version: 0.42.8
+        version: 0.42.9
         parameters:
           icon: plus
         theme:
