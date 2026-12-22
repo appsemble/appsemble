@@ -1,13 +1,13 @@
+import { noop } from '@appsemble/utils';
+
 /**
- * The cache that records which app member is signed in.
- *
- * Service workers restart at any time, so they read the signed in app member from here.
+ * The cache that holds the resources and assets requested by guests.
  */
-const memberSessionCacheName = 'appsemble-member';
+export const guestCacheName = 'appsemble-guest';
 
-const memberSessionUrl = '/member';
+const memberCachePrefix = 'appsemble-member-';
 
-const memberCachePrefix = `${memberSessionCacheName}-`;
+let releaseCache = noop;
 
 /**
  * Check whether a cache belongs to the session of an app member.
@@ -15,8 +15,8 @@ const memberCachePrefix = `${memberSessionCacheName}-`;
  * @param name The name of the cache.
  * @returns Whether the cache lasts as long as the session.
  */
-export function isMemberSessionCache(name: string): boolean {
-  return name === memberSessionCacheName || name.startsWith(memberCachePrefix);
+export function isMemberCache(name: string): boolean {
+  return name.startsWith(memberCachePrefix);
 }
 
 /**
@@ -30,55 +30,63 @@ export function getMemberCacheName(memberId: string): string {
 }
 
 /**
- * Get the id of the app member who is signed in to this app in this browser.
+ * Declare which cache belongs to whoever this tab shows the app to.
  *
- * @returns The id of the app member, or null for a guest.
+ * The tab holds a shared lock with the name of the cache, which the browser releases when the tab
+ * closes. This way the service worker knows what all open tabs show, also after it restarts.
+ *
+ * @param name The name of the cache.
  */
-export async function getSignedInMemberId(): Promise<string | null> {
-  const response = await caches.match(memberSessionUrl, { cacheName: memberSessionCacheName });
-  return response ? response.text() : null;
+export function holdCache(name: string): Promise<void> {
+  return new Promise((resolve, reject) => {
+    navigator.locks
+      .request(name, { mode: 'shared' }, () => {
+        releaseCache();
+        resolve();
+        return new Promise<void>((release) => {
+          releaseCache = release;
+        });
+      })
+      .catch(reject);
+  });
+}
+
+/**
+ * Get the name of the cache that belongs to whoever all open tabs show the app to.
+ *
+ * @returns The name of the cache, or undefined if the tabs show the app to different people.
+ */
+export async function getHeldCacheName(): Promise<string | undefined> {
+  const { held = [] } = await navigator.locks.query();
+  const names = new Set(
+    held.map(({ name }) => name!).filter((name) => name === guestCacheName || isMemberCache(name)),
+  );
+  return names.size === 1 ? [...names][0] : undefined;
 }
 
 /**
  * Give an app member who signed in their own cache, and delete those of all other app members.
  *
  * @param memberId The id of the app member who signed in.
- * @returns Whether someone else, or nobody, was signed in before.
  */
-export async function startMemberSession(memberId: string): Promise<boolean> {
-  const previousMemberId = await getSignedInMemberId();
-  const session = await caches.open(memberSessionCacheName);
-  await session.put(memberSessionUrl, new Response(memberId));
-  await caches.open(getMemberCacheName(memberId));
+export async function startMemberCache(memberId: string): Promise<void> {
+  const memberCacheName = getMemberCacheName(memberId);
+  await caches.open(memberCacheName);
   const names = await caches.keys();
   await Promise.all(
     names
-      .filter((name) => name.startsWith(memberCachePrefix) && name !== getMemberCacheName(memberId))
+      .filter((name) => isMemberCache(name) && name !== memberCacheName)
       .map((name) => caches.delete(name)),
   );
-  return previousMemberId !== memberId;
+  await holdCache(memberCacheName);
 }
 
 /**
- * Make the private API responses of an app member unavailable.
+ * Delete the private API responses of an app member whose session ended.
  *
- * @param memberId The id of the app member whose session ended. By default the sessions of all app
- *   members end.
- * @param keepResponses Whether to keep the responses for when the same app member signs in again.
+ * @param memberId The id of the app member. By default the responses of all app members are deleted.
  */
-export async function endMemberSession(memberId?: string, keepResponses = false): Promise<void> {
-  if (!memberId || (await getSignedInMemberId()) === memberId) {
-    await caches.delete(memberSessionCacheName);
-  }
-  if (keepResponses) {
-    return;
-  }
-  const names = await caches.keys();
-  await Promise.all(
-    names
-      .filter((name) =>
-        memberId ? name === getMemberCacheName(memberId) : name.startsWith(memberCachePrefix),
-      )
-      .map((name) => caches.delete(name)),
-  );
+export async function deleteMemberCache(memberId?: string): Promise<void> {
+  const names = memberId ? [getMemberCacheName(memberId)] : await caches.keys();
+  await Promise.all(names.filter(isMemberCache).map((name) => caches.delete(name)));
 }

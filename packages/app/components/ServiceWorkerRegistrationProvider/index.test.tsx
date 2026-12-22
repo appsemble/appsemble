@@ -123,7 +123,7 @@ beforeEach(() => {
     configurable: true,
     value: {
       delete: vi.fn().mockResolvedValue(true),
-      keys: vi.fn().mockResolvedValue(['appsemble', 'appsemble-member', 'appsemble-member-1']),
+      keys: vi.fn().mockResolvedValue(['appsemble', 'appsemble-member-1']),
     },
   });
 

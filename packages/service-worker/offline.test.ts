@@ -1,3 +1,5 @@
+import { locks } from 'node:worker_threads';
+
 import { noop } from '@appsemble/utils';
 import makeServiceWorkerEnv from 'service-worker-mock';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
@@ -17,6 +19,7 @@ beforeEach(() => {
   for (const [name, value] of Object.entries(env)) {
     vi.stubGlobal(name, value);
   }
+  vi.stubGlobal('navigator', { locks });
   // @ts-expect-error The mock environment uses the service worker fetch event.
   env.addEventListener('fetch', onFetch);
   online = true;

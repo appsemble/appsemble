@@ -1,7 +1,9 @@
+import { locks } from 'node:worker_threads';
+
 import makeServiceWorkerEnv from 'service-worker-mock';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { endMemberSession, startMemberSession } from './memberCache.js';
+import { guestCacheName } from './memberCache.js';
 import { onFetch } from './onFetch.js';
 import { precache } from './precache.js';
 import { finishCacheWrites } from './utils.js';
@@ -10,7 +12,28 @@ const notesUrl = 'https://studio.example/api/apps/2/resources/note';
 const photoUrl = 'https://studio.example/api/apps/2/assets/photo';
 const logoUrl = 'https://studio.example/api/apps/2/assets/logo';
 
+type Tab = typeof import('./memberCache.js');
+
 let respond: () => Promise<Response> | Response;
+let tab: Tab;
+let tabs: Tab[];
+
+/**
+ * Open the app in a new tab, which has its own copy of the module.
+ *
+ * @returns The functions the app calls in that tab.
+ */
+async function openTab(): Promise<Tab> {
+  vi.resetModules();
+  const newTab = await import('./memberCache.js');
+  tabs.push(newTab);
+  return newTab;
+}
+
+async function signOut(memberId: string): Promise<void> {
+  await tab.deleteMemberCache(memberId);
+  await tab.holdCache(guestCacheName);
+}
 
 function goOffline(): void {
   respond = () => {
@@ -46,21 +69,24 @@ async function load(url: string, memberId?: string): Promise<string> {
   }
 }
 
-beforeEach(() => {
+beforeEach(async () => {
   const env = makeServiceWorkerEnv();
   for (const [name, value] of Object.entries(env)) {
     vi.stubGlobal(name, value);
   }
-  // A cache returns a new response for every match.
-  const match: (...args: Parameters<CacheStorage['match']>) => Promise<Response | undefined> =
-    caches.match.bind(caches);
-  vi.spyOn(caches, 'match').mockImplementation(async (...args) => (await match(...args))?.clone());
+  vi.stubGlobal('navigator', { locks });
   // @ts-expect-error The mock environment uses the service worker fetch event.
   env.addEventListener('fetch', onFetch);
   vi.stubGlobal('fetch', () => Promise.resolve().then(respond));
+  tabs = [];
+  tab = await openTab();
 });
 
-afterEach(() => vi.unstubAllGlobals());
+afterEach(async () => {
+  // Release the locks of all tabs.
+  await Promise.all(tabs.map(({ holdCache }) => holdCache('closed')));
+  vi.unstubAllGlobals();
+});
 
 describe.each([
   ['offline', goOffline, 'Network unavailable'],
@@ -68,35 +94,43 @@ describe.each([
   ['on a missing resource', () => respondWith('Not found', 404), 'Not found'],
 ])('%s', (name, fail, failure) => {
   beforeEach(async () => {
-    await startMemberSession('alice');
+    await tab.startMemberCache('alice');
     respondWith('Private to Alice');
     await load(notesUrl, 'alice');
     await load(photoUrl);
   });
 
   it('should not serve the responses of an app member who signed out to a guest', async () => {
-    await endMemberSession('alice');
+    await signOut('alice');
     fail();
 
     expect([await load(notesUrl), await load(photoUrl)]).toStrictEqual([failure, failure]);
   });
 
   it('should not serve the responses of the previous app member to the next one', async () => {
-    await startMemberSession('bob');
+    await tab.startMemberCache('bob');
     fail();
 
     expect([await load(notesUrl, 'bob'), await load(photoUrl)]).toStrictEqual([failure, failure]);
   });
 
   it('should not serve them to a second tab that still uses the ended session', async () => {
-    await endMemberSession('alice');
+    await signOut('alice');
     fail();
 
     expect(await load(notesUrl, 'alice')).toBe(failure);
   });
 
+  it('should not serve them to a guest in another tab', async () => {
+    const guestTab = await openTab();
+    await guestTab.holdCache(guestCacheName);
+    fail();
+
+    expect([await load(notesUrl), await load(photoUrl)]).toStrictEqual([failure, failure]);
+  });
+
   it('should not serve them to a guest while the session is unavailable', async () => {
-    await endMemberSession('alice', true);
+    await tab.holdCache(guestCacheName);
     fail();
 
     expect([await load(notesUrl), await load(photoUrl)]).toStrictEqual([failure, failure]);
@@ -104,7 +138,7 @@ describe.each([
 });
 
 it('should serve an app member their own responses offline', async () => {
-  await startMemberSession('alice');
+  await tab.startMemberCache('alice');
   respondWith('Private to Alice');
   await load(notesUrl, 'alice');
   await load(photoUrl);
@@ -117,18 +151,18 @@ it('should serve an app member their own responses offline', async () => {
 });
 
 it('should keep the responses of an app member whose session was temporarily unavailable', async () => {
-  await startMemberSession('alice');
+  await tab.startMemberCache('alice');
   respondWith('Private to Alice');
   await load(notesUrl, 'alice');
-  await endMemberSession('alice', true);
-  await startMemberSession('alice');
+  await tab.holdCache(guestCacheName);
+  await tab.startMemberCache('alice');
   goOffline();
 
   expect(await load(notesUrl, 'alice')).toBe('Private to Alice');
 });
 
 it('should not store a response that arrives after its app member signed out', async () => {
-  await startMemberSession('alice');
+  await tab.startMemberCache('alice');
   let resolve: (response: Response) => void;
   const requested = new Promise<void>((onRequest) => {
     respond = () => {
@@ -140,20 +174,20 @@ it('should not store a response that arrives after its app member signed out', a
   });
   const pending = load(photoUrl);
   await requested;
-  await startMemberSession('bob');
+  await tab.startMemberCache('bob');
   resolve!(new Response('Private to Alice'));
   await pending;
   goOffline();
 
   expect(await load(photoUrl)).toBe('Network unavailable');
   // Not even for Alice, whose responses are gone from this device.
-  await startMemberSession('alice');
+  await tab.startMemberCache('alice');
   expect(await load(photoUrl)).toBe('Network unavailable');
 });
 
 it('should not store the responses of a tab that still uses an ended session', async () => {
-  await startMemberSession('alice');
-  await endMemberSession('alice');
+  await tab.startMemberCache('alice');
+  await signOut('alice');
   respondWith('Private to Alice');
   await load(notesUrl, 'alice');
   goOffline();
@@ -162,11 +196,11 @@ it('should not store the responses of a tab that still uses an ended session', a
 });
 
 it('should not let a stale tab end the session of the next app member', async () => {
-  await startMemberSession('bob');
+  await tab.startMemberCache('bob');
   respondWith('Private to Bob');
   await load(notesUrl, 'bob');
   await load(photoUrl);
-  await endMemberSession('alice');
+  await tab.deleteMemberCache('alice');
   goOffline();
 
   expect([await load(notesUrl, 'bob'), await load(photoUrl)]).toStrictEqual([
@@ -176,18 +210,18 @@ it('should not let a stale tab end the session of the next app member', async ()
 });
 
 it('should delete the responses of every app member when a session of unknown origin is refused', async () => {
-  await startMemberSession('alice');
+  await tab.startMemberCache('alice');
   respondWith('Private to Alice');
   await load(notesUrl, 'alice');
-  await endMemberSession();
-  await startMemberSession('alice');
+  await tab.deleteMemberCache();
+  await tab.startMemberCache('alice');
   goOffline();
 
   expect(await load(notesUrl, 'alice')).toBe('Network unavailable');
 });
 
 it('should not serve an app member their own responses from before a change', async () => {
-  await startMemberSession('alice');
+  await tab.startMemberCache('alice');
   respondWith('Old note');
   await load(notesUrl, 'alice');
   respondWith('Saved');
@@ -203,6 +237,39 @@ it('should not serve an app member their own responses from before a change', as
   expect(await load(notesUrl, 'alice')).toBe('Network unavailable');
 });
 
+it('should not store assets while the tabs show the app to different people', async () => {
+  const guestTab = await openTab();
+  await guestTab.holdCache(guestCacheName);
+  await tab.startMemberCache('alice');
+  respondWith('Private to Alice');
+  await load(photoUrl);
+  await signOut('alice');
+  goOffline();
+
+  expect(await load(photoUrl)).toBe('Network unavailable');
+});
+
+it('should serve all tabs of an app member the same assets offline', async () => {
+  const otherTab = await openTab();
+  await tab.startMemberCache('alice');
+  await otherTab.startMemberCache('alice');
+  respondWith('Private to Alice');
+  await load(photoUrl);
+  goOffline();
+
+  expect(await load(photoUrl)).toBe('Private to Alice');
+});
+
+it('should serve the headers of a cached resource offline', async () => {
+  respondWith('Public notes');
+  await load(notesUrl);
+  goOffline();
+
+  const response = await trigger('fetch', new Request(notesUrl, { method: 'HEAD' }));
+
+  expect(response).toMatchObject({ status: 200, body: null });
+});
+
 it('should serve guests the resources they loaded before offline', async () => {
   respondWith('Public notes');
   await load(notesUrl);
@@ -212,13 +279,13 @@ it('should serve guests the resources they loaded before offline', async () => {
 });
 
 it('should keep the files of the app available offline after signing out', async () => {
-  await startMemberSession('alice');
+  await tab.startMemberCache('alice');
   respondWith('Logo');
   // The page requests the logo before the service worker stores the files of the app.
   await load(logoUrl);
   await precache([logoUrl]);
   await finishCacheWrites();
-  await endMemberSession('alice');
+  await signOut('alice');
   goOffline();
 
   expect(await load(logoUrl)).toBe('Logo');
@@ -249,10 +316,10 @@ it('should not serve an asset from the HTTP cache of the browser after its app m
     }
     return response;
   });
-  await startMemberSession('alice');
+  await tab.startMemberCache('alice');
   respondWith('Private to Alice');
   await load(photoUrl);
-  await startMemberSession('bob');
+  await tab.startMemberCache('bob');
   goOffline();
 
   expect(await load(photoUrl)).toBe('Network unavailable');

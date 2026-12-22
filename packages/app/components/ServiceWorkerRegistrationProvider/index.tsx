@@ -1,4 +1,4 @@
-import { isMemberSessionCache } from '@appsemble/service-worker/memberCache.js';
+import { isMemberCache } from '@appsemble/service-worker/memberCache.js';
 import { type ResourceSubscribableAction } from '@appsemble/types';
 import { urlB64ToUint8Array } from '@appsemble/web-utils';
 import { addBreadcrumb, captureException, captureMessage } from '@sentry/browser';
@@ -255,7 +255,7 @@ export function ServiceWorkerRegistrationProvider({
 
     const cacheKeys = await caches.keys();
     await Promise.all(
-      cacheKeys.filter((key) => !isMemberSessionCache(key)).map((key) => caches.delete(key)),
+      cacheKeys.filter((key) => !isMemberCache(key)).map((key) => caches.delete(key)),
     );
   }, []);
 

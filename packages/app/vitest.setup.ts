@@ -1,9 +1,13 @@
 import { noop } from '@appsemble/utils';
 // eslint-disable-next-line import-x/no-extraneous-dependencies
 import 'fake-indexeddb/auto';
+import { locks } from 'node:worker_threads';
 
 URL.createObjectURL = () => '';
 URL.revokeObjectURL = noop;
+
+// Happy DOM doesn't implement the Web Locks API, but Node.js does.
+Object.defineProperty(navigator, 'locks', { configurable: true, value: locks });
 
 window.settings = {
   apiUrl: 'https://appsemble.app',

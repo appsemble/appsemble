@@ -1,5 +1,10 @@
 import { type AppRole, getRouteSegment } from '@appsemble/lang-sdk';
-import { endMemberSession, startMemberSession } from '@appsemble/service-worker/memberCache.js';
+import {
+  deleteMemberCache,
+  guestCacheName,
+  holdCache,
+  startMemberCache,
+} from '@appsemble/service-worker/memberCache.js';
 import { type AppMemberGroup, type AppMemberInfo } from '@appsemble/types';
 import { setUser as setSentryUser } from '@sentry/browser';
 import axios, { type InternalAxiosRequestConfig } from 'axios';
@@ -46,21 +51,20 @@ const initialState: LoginState = {
 };
 const apiOrigin = new URL(apiUrl).origin;
 
-// Tells other tabs that an app member signed in or out.
+// Tells other tabs the id of the app member who signed in, or null if they signed out.
 const sessionChannel = new BroadcastChannel('appsemble-session');
 
 /**
  * Update the cache of the app member. A failure doesn't affect the session.
  *
  * @param update The update to run.
- * @returns The result of the update, if any.
  */
-async function updateMemberCache<T>(update: () => Promise<T>): Promise<T | undefined> {
+async function updateMemberCache(update: () => Promise<void>): Promise<void> {
   if (!('caches' in window)) {
     return;
   }
   try {
-    return await update();
+    await update();
   } catch {
     // Browsers that refuse access to the cache storage don't cache any responses either.
   }
@@ -109,15 +113,15 @@ interface TotpPendingState {
   redirect?: string;
 
   /**
-   * The auth request this TOTP step belongs to. Once a newer request replaces it, such as a logout
-   * or another login, the step may no longer result in a session.
-   */
-  requestId: number;
-
-  /**
    * Settle the login waiting for this TOTP step. Only the first call has an effect.
    */
   settle: (completed: boolean) => void;
+
+  /**
+   * The signal of the auth request this TOTP step belongs to. Once a newer request replaces it, such
+   * as a logout or another login, the step may no longer result in a session.
+   */
+  signal: AbortSignal;
   totpEnabled: boolean;
 
   /**
@@ -173,11 +177,13 @@ interface TokenResponse {
  *
  * @param grantType The grant type to authenticate with
  * @param params Additional parameters, which depend on the grant type.
+ * @param signal The signal to abort the request with.
  * @returns The tokens.
  */
 async function requestToken(
   grantType: string,
   params: Record<string, string>,
+  signal?: AbortSignal,
 ): Promise<TokenResponse> {
   const { data } = await axios.post<TokenResponse>(
     `${apiUrl}/apps/${appId}/auth/oauth2/token`,
@@ -187,6 +193,7 @@ async function requestToken(
       scope: oauth2Scope,
       ...params,
     }),
+    { signal },
   );
   return data;
 }
@@ -210,22 +217,41 @@ function getTokenMemberId({ access_token: accessToken }: TokenResponse): string 
 }
 
 /**
+ * Make a change to the session all tabs share, one at a time.
+ *
+ * Every change replaces the cookie of the session, and most spend the refresh token it holds. Without
+ * HTTPS there are no locks, but there is no shared session either, as the browser rejects the cookie.
+ *
+ * @param change The change to make. It may not wait for another change.
+ * @returns The result of the change.
+ */
+function withSessionLock<T>(change: () => Promise<T>): Promise<T> {
+  return 'locks' in navigator
+    ? (navigator.locks.request('appsemble-session', change) as Promise<T>)
+    : change();
+}
+
+/**
  * Refresh the session all tabs share.
  *
  * Every refresh replaces the refresh token, so the one this tab holds is outdated once another tab
  * refreshed the session. The cookie always holds the latest one.
  *
  * @param refreshToken The refresh token this tab holds, for browsers that reject the cookie.
+ * @param signal The signal to abort the requests with.
  * @returns The new tokens. They belong to someone else if another app member signed in meanwhile.
  */
-async function refreshSession(refreshToken?: string): Promise<TokenResponse> {
+async function refreshSession(
+  refreshToken: string | undefined,
+  signal: AbortSignal,
+): Promise<TokenResponse> {
   try {
-    return await requestToken('refresh_token', {});
+    return await requestToken('refresh_token', {}, signal);
   } catch (error: unknown) {
     if (!refreshToken || !isSessionRefused(error)) {
       throw error;
     }
-    return requestToken('refresh_token', { refresh_token: refreshToken });
+    return requestToken('refresh_token', { refresh_token: refreshToken }, signal);
   }
 }
 
@@ -255,19 +281,20 @@ export function AppMemberProvider({ children }: AppMemberProviderProps): VNode {
   const [authorization, setAuthorization] = useState<string | null>(null);
 
   const appMemberInfoRef = useRef(appMemberInfo);
-  const authRequestRef = useRef(0);
+  const authControllerRef = useRef(new AbortController());
   const refreshTokenRef = useRef<string | undefined>(undefined);
   appMemberInfoRef.current = appMemberInfo;
 
-  const invalidateAuthRequests = useCallback(() => {
-    authRequestRef.current += 1;
-    return authRequestRef.current;
+  /**
+   * Abort the current auth request, so a new one can replace it.
+   *
+   * @returns The signal of the new auth request.
+   */
+  const replaceAuthRequest = useCallback(() => {
+    authControllerRef.current.abort();
+    authControllerRef.current = new AbortController();
+    return authControllerRef.current.signal;
   }, []);
-
-  const isLatestAuthRequest = useCallback(
-    (requestId: number) => authRequestRef.current === requestId,
-    [],
-  );
 
   /**
    * Reset everything to its initial state for a logged out user.
@@ -292,108 +319,91 @@ export function AppMemberProvider({ children }: AppMemberProviderProps): VNode {
    * @param refreshToken The refresh token of the session. By default the cookie determines it.
    * @param memberId The app member the session belongs to, if other tabs may have refreshed it.
    */
-  const revokeSession = useCallback(async (refreshToken?: string, memberId?: string) => {
-    let latestRefreshToken = refreshToken;
-    let withCredentials = true;
-    if (memberId) {
-      try {
-        const tokens = await requestToken('refresh_token', {});
-        if (getTokenMemberId(tokens) === memberId) {
-          latestRefreshToken = tokens.refresh_token;
-        } else {
-          // Another app member signed in in another tab. They keep their cookie.
-          withCredentials = false;
+  const revokeSession = useCallback(
+    (refreshToken?: string, memberId?: string) =>
+      withSessionLock(async () => {
+        let latestRefreshToken = refreshToken;
+        let withCredentials = true;
+        if (memberId) {
+          try {
+            const tokens = await requestToken('refresh_token', {});
+            if (getTokenMemberId(tokens) === memberId) {
+              latestRefreshToken = tokens.refresh_token;
+            } else {
+              // Another app member signed in in another tab. They keep their cookie.
+              withCredentials = false;
+            }
+          } catch {
+            // Without a cookie, no other tab can have refreshed the session of this tab.
+          }
         }
-      } catch {
-        // Without a cookie, no other tab can have refreshed the session of this tab.
-      }
-    }
-    try {
-      await axios.post(
-        `${apiUrl}/apps/${appId}/auth/oauth2/token`,
-        new URLSearchParams({
-          client_id: `app:${appId}`,
-          grant_type: 'revoke_token',
-          ...(latestRefreshToken ? { refresh_token: latestRefreshToken } : {}),
-        }),
-        { withCredentials },
-      );
-    } catch {
-      // Do nothing
-    }
-  }, []);
+        try {
+          await axios.post(
+            `${apiUrl}/apps/${appId}/auth/oauth2/token`,
+            new URLSearchParams({
+              client_id: `app:${appId}`,
+              grant_type: 'revoke_token',
+              ...(latestRefreshToken ? { refresh_token: latestRefreshToken } : {}),
+            }),
+            { withCredentials },
+          );
+        } catch {
+          // Do nothing
+        }
+      }),
+    [],
+  );
 
   /**
    * Clear the current app member session from both client state and server cookies.
-   *
-   * @param keepResponses Whether the responses cached for the app member stay stored until the next
-   *   session starts.
    */
-  const endSession = useCallback(
-    async (keepResponses: boolean) => {
-      const refreshToken = refreshTokenRef.current;
-      const memberId = appMemberInfoRef.current?.sub;
-      const requestId = invalidateAuthRequests();
-      // The responses of the app member are gone before the app is shown to a guest.
-      await updateMemberCache(() => endMemberSession(memberId, keepResponses));
-      if (isLatestAuthRequest(requestId)) {
-        resetSessionState();
-      }
-      await revokeSession(refreshToken, memberId);
-      if (!keepResponses) {
-        // eslint-disable-next-line unicorn/require-post-message-target-origin
-        sessionChannel.postMessage(null);
-      }
-    },
-    [invalidateAuthRequests, isLatestAuthRequest, resetSessionState, revokeSession],
-  );
-
-  const logout = useCallback(() => endSession(false), [endSession]);
-
-  const applyTokenExpiration = useCallback(
-    (accessToken: string, requestId: number) => {
-      if (!isLatestAuthRequest(requestId)) {
-        return;
-      }
-
-      const payload = jwtDecode<JwtPayload>(accessToken);
-      // @ts-expect-error 2345 argument of type is not assignable to parameter of type
-      // (strictNullChecks)
-      setExp(payload.exp);
-    },
-    [isLatestAuthRequest],
-  );
+  const logout = useCallback(async () => {
+    const refreshToken = refreshTokenRef.current;
+    const memberId = appMemberInfoRef.current?.sub;
+    const signal = replaceAuthRequest();
+    // This is queued first, so it can't revoke the session of a login that starts later.
+    const revoked = revokeSession(refreshToken, memberId);
+    // The responses of the app member are gone before the app is shown to a guest. This doesn't wait
+    // for changes to the session, as those depend on the network.
+    await updateMemberCache(() => deleteMemberCache(memberId));
+    if (!signal.aborted) {
+      resetSessionState();
+    }
+    await revoked;
+    if (memberId) {
+      // eslint-disable-next-line unicorn/require-post-message-target-origin
+      sessionChannel.postMessage(null);
+    }
+  }, [replaceAuthRequest, resetSessionState, revokeSession]);
 
   /**
    * Use tokens for the requests of this tab.
    *
    * @param tokens The tokens to use.
-   * @param requestId The auth request that resulted in the tokens.
    * @returns The authorization header.
    */
   const acceptTokens = useCallback(
-    (
-      { access_token: accessToken, refresh_token: refreshToken }: TokenResponse,
-      requestId: number,
-    ) => {
+    ({ access_token: accessToken, refresh_token: refreshToken }: TokenResponse) => {
       const auth = `Bearer ${accessToken}`;
       setAuthorization(auth);
       if (refreshToken) {
         refreshTokenRef.current = refreshToken;
       }
-      applyTokenExpiration(accessToken, requestId);
+      // @ts-expect-error 2345 argument of type is not assignable to parameter of type
+      // (strictNullChecks)
+      setExp(jwtDecode<JwtPayload>(accessToken).exp);
       return auth;
     },
-    [applyTokenExpiration],
+    [],
   );
 
   const hydrateAuthenticatedState = useCallback(
     async (
-      requestId: number,
+      signal: AbortSignal,
       auth: string,
       { redirect, settle }: Partial<Pick<TotpPendingState, 'redirect' | 'settle'>>,
     ) => {
-      const config = { headers: { authorization: auth } };
+      const config = { headers: { authorization: auth }, signal };
       const linking = loadAccountLinkingState();
       if (linking) {
         await axios.post(
@@ -407,18 +417,10 @@ export function AppMemberProvider({ children }: AppMemberProviderProps): VNode {
         );
       }
 
-      if (!isLatestAuthRequest(requestId)) {
-        return false;
-      }
-
       const { data: appMember } = await axios.get<AppMemberInfo>(
         `${apiUrl}/api/apps/${appId}/members/current`,
         config,
       );
-
-      if (!isLatestAuthRequest(requestId)) {
-        return false;
-      }
 
       let appMemberGroups: AppMemberGroup[] = [];
       try {
@@ -431,15 +433,14 @@ export function AppMemberProvider({ children }: AppMemberProviderProps): VNode {
         // Do nothing
       }
 
-      if (!isLatestAuthRequest(requestId)) {
-        return false;
-      }
-
       // The responses of a previous app member are gone before the app shows this session.
-      const isNewMember = await updateMemberCache(() => startMemberSession(appMember.sub));
+      await updateMemberCache(() => startMemberCache(appMember.sub));
 
-      if (!isLatestAuthRequest(requestId)) {
-        await updateMemberCache(() => endMemberSession(appMember.sub));
+      if (signal.aborted) {
+        await updateMemberCache(async () => {
+          await deleteMemberCache(appMember.sub);
+          await holdCache(guestCacheName);
+        });
         return false;
       }
 
@@ -451,10 +452,8 @@ export function AppMemberProvider({ children }: AppMemberProviderProps): VNode {
         appMemberGroups,
         totpPending: null,
       });
-      if (isNewMember) {
-        // eslint-disable-next-line unicorn/require-post-message-target-origin
-        sessionChannel.postMessage(null);
-      }
+      // eslint-disable-next-line unicorn/require-post-message-target-origin
+      sessionChannel.postMessage(appMember.sub);
       // The state update is queued first, so whatever waits for this login sees the session.
       settle?.(true);
       clearAccountLinkingState();
@@ -464,7 +463,7 @@ export function AppMemberProvider({ children }: AppMemberProviderProps): VNode {
       }
       return true;
     },
-    [isLatestAuthRequest, navigate],
+    [navigate],
   );
 
   /**
@@ -472,28 +471,24 @@ export function AppMemberProvider({ children }: AppMemberProviderProps): VNode {
    *
    * @param grantType The grant type to authenticate with
    * @param params Additional parameters, which depend on the grant type.
-   * @returns The authorization header for the session. If TOTP is required, this resolves once that
-   *   step has settled, with whether it was completed. A request replaced by a newer one results in
-   *   false.
+   * @param signal The signal of the auth request.
+   * @returns The authorization header for the session, or if TOTP is required, a promise for whether
+   *   that step is completed.
    */
   const fetchToken = useCallback(
-    async (grantType: string, params: Record<string, string>, requestId: number) => {
-      let data: TokenResponse;
+    async (grantType: string, params: Record<string, string>, signal: AbortSignal) => {
       try {
-        data = await requestToken(grantType, params);
+        return acceptTokens(await requestToken(grantType, params, signal));
       } catch (error: unknown) {
         const challenge = getGrantTotpChallenge(error);
         if (!challenge) {
           throw error;
         }
-        if (!isLatestAuthRequest(requestId)) {
-          return false;
-        }
         // The lifetime is added to the local time, because the clocks of the server and the client
         // may differ.
         const { exp: tokenExp, iat } = jwtDecode<JwtPayload>(challenge.totpToken);
         const expires = Date.now() + (tokenExp - iat) * 1000;
-        return new Promise<boolean>((settle) => {
+        const completed = new Promise<boolean>((settle) => {
           // The credentials check out, but no session exists yet. The pending token is what proves
           // that first step to the TOTP endpoints. The redirect is carried along, so completing the
           // second factor still lands on the page the login was started from.
@@ -502,22 +497,17 @@ export function AppMemberProvider({ children }: AppMemberProviderProps): VNode {
             totpPending: {
               expires,
               redirect: params.redirect,
-              requestId,
               settle,
+              signal,
               totpEnabled: challenge.totpEnabled,
               totpToken: challenge.totpToken,
             },
           }));
         });
+        return { completed };
       }
-
-      if (!isLatestAuthRequest(requestId)) {
-        return false;
-      }
-
-      return acceptTokens(data, requestId);
     },
-    [acceptTokens, isLatestAuthRequest],
+    [acceptTokens],
   );
 
   /**
@@ -530,17 +520,29 @@ export function AppMemberProvider({ children }: AppMemberProviderProps): VNode {
   const login = useCallback(
     // eslint-disable-next-line @typescript-eslint/no-empty-object-type
     async <P extends {}>(grantType: string, params: P) => {
-      const requestId = invalidateAuthRequests();
+      const signal = replaceAuthRequest();
 
       try {
-        const auth = await fetchToken(grantType, params as Record<string, string>, requestId);
-
-        return typeof auth === 'string'
-          ? await hydrateAuthenticatedState(requestId, auth, params)
-          : auth;
+        const result = await withSessionLock(async () => {
+          const auth = await fetchToken(grantType, params as Record<string, string>, signal);
+          return typeof auth === 'string' ? hydrateAuthenticatedState(signal, auth, params) : auth;
+        });
+        // Other tabs don't wait for the app member to complete the TOTP step.
+        return typeof result === 'boolean' ? result : await result.completed;
       } catch (error: unknown) {
-        if (isLatestAuthRequest(requestId)) {
-          await endSession(!isSessionRefused(error));
+        if (signal.aborted) {
+          return false;
+        }
+        if (isSessionRefused(error)) {
+          await logout();
+          throw error;
+        }
+        const refreshToken = refreshTokenRef.current;
+        resetSessionState();
+        // A session that can't be resumed at the moment is resumed later, but a login that fails
+        // halfway isn't.
+        if (refreshToken && grantType !== 'refresh_token') {
+          await revokeSession(refreshToken);
         }
         throw error;
       }
@@ -548,9 +550,10 @@ export function AppMemberProvider({ children }: AppMemberProviderProps): VNode {
     [
       fetchToken,
       hydrateAuthenticatedState,
-      invalidateAuthRequests,
-      isLatestAuthRequest,
-      endSession,
+      logout,
+      replaceAuthRequest,
+      resetSessionState,
+      revokeSession,
     ],
   );
 
@@ -624,34 +627,26 @@ export function AppMemberProvider({ children }: AppMemberProviderProps): VNode {
   const completeTotpLogin = useCallback(
     async (data: TokenResponse) => {
       // The server already created a session for a step which ended while it was being verified.
-      if (!state.totpPending || !isLatestAuthRequest(state.totpPending.requestId)) {
+      const { totpPending } = state;
+      if (!totpPending || totpPending.signal.aborted) {
         await revokeSession(data.refresh_token);
         return;
       }
 
-      const { requestId } = state.totpPending;
-      refreshTokenRef.current = data.refresh_token;
-      const auth = `Bearer ${data.access_token}`;
-      setAuthorization(auth);
-      applyTokenExpiration(data.access_token, requestId);
+      const { signal } = totpPending;
+      const auth = acceptTokens(data);
       try {
-        await hydrateAuthenticatedState(requestId, auth, state.totpPending);
+        await withSessionLock(() => hydrateAuthenticatedState(signal, auth, totpPending));
       } catch (error: unknown) {
-        // The code and the pending token are spent, so the step can't be retried.
-        if (isLatestAuthRequest(requestId)) {
-          cancelTotpLogin();
+        if (signal.aborted) {
+          return;
         }
+        // The code and the pending token are spent, so the step can't be retried.
+        cancelTotpLogin();
         throw error;
       }
     },
-    [
-      applyTokenExpiration,
-      cancelTotpLogin,
-      hydrateAuthenticatedState,
-      isLatestAuthRequest,
-      revokeSession,
-      state.totpPending,
-    ],
+    [acceptTokens, cancelTotpLogin, hydrateAuthenticatedState, revokeSession, state],
   );
 
   const totpLogin = useCallback(
@@ -724,29 +719,32 @@ export function AppMemberProvider({ children }: AppMemberProviderProps): VNode {
   }, [definition, isLoading, isOAuth2Callback, login]);
 
   /**
-   * Refresh the session, following a change made to it in another tab.
+   * Refresh the session, or follow it if someone else signed in or out in another tab.
    */
   const refresh = useCallback(async () => {
-    const requestId = invalidateAuthRequests();
+    const signal = replaceAuthRequest();
     try {
-      const tokens = await refreshSession(refreshTokenRef.current);
-      if (!isLatestAuthRequest(requestId)) {
-        return;
-      }
+      const tokens = await withSessionLock(() => refreshSession(refreshTokenRef.current, signal));
       if (getTokenMemberId(tokens) === appMemberInfoRef.current?.sub) {
-        acceptTokens(tokens, requestId);
+        acceptTokens(tokens);
         return;
       }
       // Another app member signed in in another tab. Load their session as if the app is opened.
       resetSessionState();
       setIsLoading(true);
     } catch (error: unknown) {
-      // If refreshing the session fails for any reason, log out the user.
-      if (isLatestAuthRequest(requestId)) {
-        endSession(!isSessionRefused(error));
+      if (signal.aborted || !appMemberInfoRef.current) {
+        return;
+      }
+      // If refreshing the session fails for any reason, log out the user. The session itself only
+      // ends if the server refused it.
+      if (isSessionRefused(error)) {
+        logout();
+      } else {
+        resetSessionState();
       }
     }
-  }, [acceptTokens, endSession, invalidateAuthRequests, isLatestAuthRequest, resetSessionState]);
+  }, [acceptTokens, logout, replaceAuthRequest, resetSessionState]);
 
   // Handle refreshing access tokens
   useEffect(() => {
@@ -770,13 +768,28 @@ export function AppMemberProvider({ children }: AppMemberProviderProps): VNode {
     };
   }, [exp, refresh]);
 
+  // All tabs show the app to whoever signed in last.
   useEffect(() => {
-    if (!state.isLoggedIn) {
+    // The OAuth2 callback starts a session of its own.
+    if (!definition.security || isOAuth2Callback) {
       return;
     }
-    sessionChannel.addEventListener('message', refresh);
-    return () => sessionChannel.removeEventListener('message', refresh);
-  }, [refresh, state.isLoggedIn]);
+    const onMessage = ({ data: memberId }: MessageEvent<string | null>): void => {
+      if (memberId !== (appMemberInfoRef.current?.sub ?? null)) {
+        refresh();
+      }
+    };
+    sessionChannel.addEventListener('message', onMessage);
+    return () => sessionChannel.removeEventListener('message', onMessage);
+  }, [definition, isOAuth2Callback, refresh]);
+
+  // A signed in app member holds their own cache before the app shows their session. A guest only
+  // holds theirs once the app shows nothing of an app member.
+  useEffect(() => {
+    if (!isLoading && !appMemberInfo) {
+      updateMemberCache(() => holdCache(guestCacheName));
+    }
+  }, [appMemberInfo, isLoading]);
 
   useEffect(() => {
     if (!authorization) {

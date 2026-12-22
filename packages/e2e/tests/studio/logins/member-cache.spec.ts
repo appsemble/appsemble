@@ -200,4 +200,24 @@ test.describe('App member cache', () => {
 
     expect(await loadPhoto()).toBe(false);
   });
+
+  test('should show the app to the same app member in all tabs', async ({
+    loginAppAppsembleLogin,
+    page,
+    visitApp,
+  }) => {
+    const url = await visitApp(appId);
+    const otherPage = await page.context().newPage();
+    await otherPage.goto(url);
+    await expect(otherPage.getByTestId('login')).toBeVisible();
+
+    await loginAppAppsembleLogin(alice, password);
+    await expect(otherPage.getByRole('button', { name: 'Sign out' })).toBeVisible();
+
+    await otherPage.getByRole('button', { name: 'Sign out' }).click();
+    await expect(page.getByTestId('login')).toBeVisible();
+
+    await page.reload();
+    await expect(page.getByTestId('login')).toBeVisible();
+  });
 });
