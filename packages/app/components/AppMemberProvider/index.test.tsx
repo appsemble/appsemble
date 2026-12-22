@@ -957,6 +957,61 @@ describe('AppMemberProvider', () => {
         await waitFor(() => expect(appMember?.isLoggedIn).toBe(true));
       });
 
+      it.each(['token', 'member'] as const)(
+        'should clear the prior member on peer signout while the replacement %s request waits',
+        async (phase) => {
+          await openApp();
+          let finish: () => void;
+          let started: () => void;
+          const waiting = new Promise<void>((resolve) => {
+            started = resolve;
+          });
+          if (phase === 'token') {
+            axiosPost.mockImplementationOnce(
+              () =>
+                new Promise((resolve) => {
+                  finish = () => resolve({ data: createSession('other') });
+                  started();
+                }),
+            );
+          } else {
+            const handle = axiosGet.getMockImplementation()!;
+            axiosGet.mockImplementationOnce(
+              (...args) =>
+                new Promise((resolve) => {
+                  finish = () => resolve(handle(...args));
+                  started();
+                }),
+            );
+          }
+          const login = appMember!.passwordLogin({ username: 'other', password: 'password' });
+          await waiting;
+          signOutFromOtherTab('member');
+          await waitFor(() => expect(appMember?.isLoggedIn).toBe(false));
+          expect(appMember?.appMemberInfo).toBeNull();
+          const config = await requestInterceptor!({
+            headers: new AxiosHeaders(),
+            url: 'https://appsemble.app/api/apps/42/resources/note',
+          } as InternalAxiosRequestConfig);
+          const authorization = config.headers.get('authorization');
+          const authorizedMember =
+            typeof authorization === 'string'
+              ? JSON.parse(atob(authorization.split('.')[1])).sub
+              : undefined;
+          expect(authorizedMember).toBe(phase === 'member' ? 'other' : undefined);
+
+          await act(async () => {
+            finish!();
+            await login;
+          });
+          await waitFor(() => expect(appMember?.appMemberInfo?.sub).toBe('other'));
+          const initialCookie = cookie;
+          await waitForTokenRefresh();
+          await waitFor(() => expect(cookie).not.toBe(initialCookie));
+          expect(refreshTokens.get(cookie!)).toBe('other');
+        },
+      );
+
       it('should preserve a newer member session when a stale member signs out', async () => {
         await openApp();
         createSession('other');

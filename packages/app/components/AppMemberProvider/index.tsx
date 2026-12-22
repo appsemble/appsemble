@@ -335,13 +335,17 @@ export function AppMemberProvider({ children }: AppMemberProviderProps): VNode {
 
   const [exp, setExp] = useState(null);
   const [refreshRetry, setRefreshRetry] = useState(0);
-  const [authorization, setAuthorization] = useState<string | null>(null);
+  const authorizationRef = useRef<string | null>(null);
 
   const appMemberInfoRef = useRef(appMemberInfo);
   const authControllerRef = useRef(new AbortController());
   const refreshTokenRef = useRef<string | undefined>(undefined);
   const tokenMemberIdRef = useRef<string | undefined>(undefined);
-  const loginPendingRef = useRef<AbortSignal | null>(null);
+  const loginPendingRef = useRef<{
+    signal: AbortSignal;
+    explicit: boolean;
+    hasTokens: boolean;
+  } | null>(null);
   const pendingSessionChangeRef = useRef<'login' | 'logout' | undefined>(undefined);
   const endedMemberRef = useRef<{ memberId: string | null } | undefined>(undefined);
   const refreshDeferredRef = useRef(false);
@@ -366,14 +370,20 @@ export function AppMemberProvider({ children }: AppMemberProviderProps): VNode {
 
   /**
    * Reset everything to its initial state for a logged out user.
+   *
+   * @param preserveLogin Whether to keep the tokens and challenge of a pending explicit login.
    */
-  const resetSessionState = useCallback(() => {
+  const resetSessionState = useCallback((preserveLogin = false) => {
     setSentryUser(null);
-    setExp(null);
-    setAuthorization(null);
-    refreshTokenRef.current = undefined;
-    tokenMemberIdRef.current = undefined;
-    setState(initialState);
+    if (!preserveLogin || !loginPendingRef.current?.hasTokens) {
+      setExp(null);
+      authorizationRef.current = null;
+      refreshTokenRef.current = undefined;
+      tokenMemberIdRef.current = undefined;
+    }
+    setState((prev) =>
+      preserveLogin ? { ...initialState, totpPending: prev.totpPending } : initialState,
+    );
     // @ts-expect-error 2345 argument of type is not assignable to parameter of type
     // (strictNullChecks)
     setAppMemberInfo(null);
@@ -427,14 +437,21 @@ export function AppMemberProvider({ children }: AppMemberProviderProps): VNode {
    * Use tokens for the requests of this tab.
    *
    * @param tokens The tokens to use.
+   * @param signal The auth request that received the tokens.
    * @returns The authorization header.
    */
   const acceptTokens = useCallback(
-    ({ access_token: accessToken, refresh_token: refreshToken }: TokenResponse) => {
+    (
+      { access_token: accessToken, refresh_token: refreshToken }: TokenResponse,
+      signal: AbortSignal,
+    ) => {
+      if (loginPendingRef.current?.signal === signal) {
+        loginPendingRef.current.hasTokens = true;
+      }
       const auth = `Bearer ${accessToken}`;
       const payload = jwtDecode<JwtPayload>(accessToken);
       tokenMemberIdRef.current = payload.sub;
-      setAuthorization(auth);
+      authorizationRef.current = auth;
       if (refreshToken) {
         refreshTokenRef.current = refreshToken;
       }
@@ -535,11 +552,14 @@ export function AppMemberProvider({ children }: AppMemberProviderProps): VNode {
     async (grantType: string, params: Record<string, string>, signal: AbortSignal) => {
       try {
         const tokens = await requestToken(grantType, params, signal);
+        if (signal.aborted) {
+          return false;
+        }
         if (grantType === 'refresh_token' && isEndedMember(getTokenMemberId(tokens))) {
           resetSessionState();
           return false;
         }
-        return acceptTokens(tokens);
+        return acceptTokens(tokens, signal);
       } catch (error: unknown) {
         const challenge = getGrantTotpChallenge(error);
         if (!challenge) {
@@ -582,7 +602,11 @@ export function AppMemberProvider({ children }: AppMemberProviderProps): VNode {
     // eslint-disable-next-line @typescript-eslint/no-empty-object-type
     async <P extends {}>(grantType: string, params: P) => {
       const signal = replaceAuthRequest();
-      loginPendingRef.current = signal;
+      loginPendingRef.current = {
+        signal,
+        explicit: grantType !== 'refresh_token',
+        hasTokens: false,
+      };
       let issuedTokens = false;
       let completed = false;
 
@@ -621,7 +645,7 @@ export function AppMemberProvider({ children }: AppMemberProviderProps): VNode {
         }
         throw error;
       } finally {
-        if (loginPendingRef.current === signal) {
+        if (loginPendingRef.current?.signal === signal) {
           loginPendingRef.current = null;
           if (!completed) {
             if (pendingSessionChangeRef.current === 'logout') {
@@ -735,7 +759,7 @@ export function AppMemberProvider({ children }: AppMemberProviderProps): VNode {
           await revokeSession(data.refresh_token);
           return;
         }
-        const auth = acceptTokens(data);
+        const auth = acceptTokens(data, signal);
         try {
           await hydrateAuthenticatedState(signal, auth, totpPending, true);
         } catch (error: unknown) {
@@ -805,7 +829,7 @@ export function AppMemberProvider({ children }: AppMemberProviderProps): VNode {
    * Refresh the session, or follow it if someone else signed in or out in another tab.
    */
   const refresh = useCallback(async () => {
-    if (loginPendingRef.current && !loginPendingRef.current.aborted) {
+    if (loginPendingRef.current && !loginPendingRef.current.signal.aborted) {
       refreshDeferredRef.current = true;
       return;
     }
@@ -821,7 +845,7 @@ export function AppMemberProvider({ children }: AppMemberProviderProps): VNode {
         return;
       }
       if (memberId === appMemberInfoRef.current?.sub) {
-        acceptTokens(tokens);
+        acceptTokens(tokens, signal);
         return;
       }
       // Another app member signed in in another tab. Load their session as if the app is opened.
@@ -871,14 +895,15 @@ export function AppMemberProvider({ children }: AppMemberProviderProps): VNode {
     }
     const onMessage = ({ data }: MessageEvent<SessionChange>): void => {
       const currentMember = appMemberInfoRef.current?.sub ?? tokenMemberIdRef.current;
-      const loginPending = loginPendingRef.current && !loginPendingRef.current.aborted;
+      const loginPending = loginPendingRef.current && !loginPendingRef.current.signal.aborted;
       if (data.action === 'logout') {
         if (data.memberId && currentMember && data.memberId !== currentMember) {
           return;
         }
         endedMemberRef.current = { memberId: data.memberId };
-        if (loginPending) {
+        if (loginPending && loginPendingRef.current?.explicit) {
           pendingSessionChangeRef.current = 'logout';
+          resetSessionState(true);
         } else {
           replaceAuthRequest();
           resetSessionState();
@@ -947,19 +972,16 @@ export function AppMemberProvider({ children }: AppMemberProviderProps): VNode {
   }, [appMemberInfo, isLoading]);
 
   useEffect(() => {
-    if (!authorization) {
-      return;
-    }
-
     const interceptor = axios.interceptors.request.use((config) => {
+      const authorization = authorizationRef.current;
       // Only assign the authorization header to requests made to the Appsemble API.
-      if (isApiRequest(config) && !config.headers.has('authorization')) {
+      if (authorization && isApiRequest(config) && !config.headers.has('authorization')) {
         Object.assign(config.headers, { authorization });
       }
       return config;
     });
     return () => axios.interceptors.request.eject(interceptor);
-  }, [authorization]);
+  }, []);
 
   // The value is memoized to prevent unnecessary rerenders.
   const value = useMemo(
