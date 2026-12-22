@@ -475,7 +475,7 @@ describe('makeActions', () => {
       const actions = makeActions({
         ...testDefaults,
         ee,
-        signal: controller.signal,
+        getSignal: () => controller.signal,
         actions: { onClick: {} },
         context: {
           actions: {
@@ -495,7 +495,7 @@ describe('makeActions', () => {
       const actions = makeActions({
         ...testDefaults,
         ee,
-        signal: controller.signal,
+        getSignal: () => controller.signal,
         actions: { onClick: {} },
         context: {
           actions: {
@@ -532,7 +532,7 @@ describe('makeActions', () => {
       const actions = makeActions({
         ...testDefaults,
         ee,
-        signal: controller.signal,
+        getSignal: () => controller.signal,
         actions: { onClick: {} },
         context: {
           actions: {
@@ -566,7 +566,7 @@ describe('makeActions', () => {
       const actions = makeActions({
         ...testDefaults,
         ee,
-        signal: controller.signal,
+        getSignal: () => controller.signal,
         actions: { onClick: {} },
         context: {
           actions: {
@@ -602,7 +602,7 @@ describe('makeActions', () => {
       const actions = makeActions({
         ...testDefaults,
         ee,
-        signal: controller.signal,
+        getSignal: () => controller.signal,
         actions: { onClick: {} },
         context: {
           actions: { onClick: { type: 'event', event: 'foo', waitFor: 'bar' } },

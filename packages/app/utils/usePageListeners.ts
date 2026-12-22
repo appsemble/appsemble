@@ -58,15 +58,8 @@ const interactiveActions: ActionTypes = new Set([
   'share',
 ]);
 
-const sessionActions: ActionTypes = new Set([
-  'app.member.login',
-  'app.member.logout',
-  'app.member.register',
-]);
-
 // A chain that takes the user elsewhere itself goes on from there.
 const movingActions: ActionTypes = new Set([
-  ...sessionActions,
   'flow.back',
   'flow.next',
   'flow.to',
@@ -97,24 +90,20 @@ export function usePageListeners({
   step,
   stepRef,
 }: PageListenersParams): void {
-  const { appMemberInfoRef } = useAppMember();
+  const { appMemberInfoRef, logout, passwordLogin } = useAppMember();
 
-  // Aborted when the user leaves the page or opens it for other parameters.
+  // Aborted when the user leaves the page or step, or opens the page for other parameters.
+  // Coming back to a step is a new visit.
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  const controller = useMemo(() => new AbortController(), [pageDefinition, params]);
-  useLayoutEffect(() => () => controller.abort(), [controller]);
-
-  // Identifies one visit to the page and step, so coming back to a step is a new visit.
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  const visit = useMemo(() => Symbol('visit'), [controller, step]);
+  const visit = useMemo(() => new AbortController(), [pageDefinition, params, step]);
+  useLayoutEffect(() => () => visit.abort(), [visit]);
 
   const latest = useRef<{
     createActions: PageListenersParams['createActions'];
     remap: PageRemap;
-    signal: AbortSignal;
-    visit?: symbol;
+    visit?: AbortController;
   }>(null);
-  latest.current = { createActions, remap, signal: controller.signal, visit };
+  latest.current = { createActions, remap, visit };
   useLayoutEffect(
     () => () => {
       delete latest.current!.visit;
@@ -138,7 +127,7 @@ export function usePageListeners({
           stepRef: { current: stepRef.current },
           url: window.location.href,
         };
-        let memberId = appMemberInfoRef.current?.sub;
+        let memberId: string | undefined = appMemberInfoRef.current?.sub;
         let expectedVisit = received.visit;
         let previous: ActionDefinition['type'] | undefined;
 
@@ -146,12 +135,19 @@ export function usePageListeners({
           actions: { [name]: {} },
           remap: (remapper, input, context) =>
             received.remap(remapper, input, context, receivedContext),
+          async passwordLogin(credentials) {
+            await passwordLogin(credentials);
+            memberId = appMemberInfoRef.current?.sub;
+            expectedVisit = latest.current!.visit;
+          },
+          async passwordLogout() {
+            await logout();
+            memberId = undefined;
+            expectedVisit = latest.current!.visit;
+          },
           shouldDispatch(type) {
             const { visit: currentVisit } = latest.current!;
             const currentMemberId = appMemberInfoRef.current?.sub;
-            if (previous && sessionActions.has(previous)) {
-              memberId = currentMemberId;
-            }
             if (previous && movingActions.has(previous)) {
               expectedVisit = currentVisit;
             }
@@ -166,7 +162,7 @@ export function usePageListeners({
             previous = type;
             return true;
           },
-          signal: received.signal,
+          getSignal: () => expectedVisit?.signal,
         });
 
         const queue = queues.get(ee) ?? new Map<string, Promise<unknown>>();
@@ -190,5 +186,5 @@ export function usePageListeners({
         cleanup();
       }
     };
-  }, [appMemberInfoRef, ee, pageDefinition, stepRef]);
+  }, [appMemberInfoRef, ee, logout, pageDefinition, passwordLogin, stepRef]);
 }

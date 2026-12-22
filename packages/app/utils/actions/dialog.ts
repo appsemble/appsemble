@@ -5,7 +5,7 @@ export const dialog: ActionCreator<'dialog'> = ({
   prefix,
   prefixIndex,
   showDialog,
-  signal,
+  getSignal,
 }) => [
   (data) =>
     new Promise((resolve, reject) => {
@@ -37,7 +37,7 @@ export const dialog: ActionCreator<'dialog'> = ({
         fullscreen,
         prefix,
         prefixIndex,
-        signal,
+        signal: getSignal?.(),
         title,
       });
     }),

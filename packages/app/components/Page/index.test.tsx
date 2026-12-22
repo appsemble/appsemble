@@ -1108,6 +1108,73 @@ describe('page listeners', () => {
     expect(getSaved()[1]).toStrictEqual([`${lampsUrl}/5`, { name: 'Kitchen' }]);
   });
 
+  it('should stop a listener if another member signs in while its login action finishes', async () => {
+    mock.onPatch().reply(200, {});
+    appMemberInfoRef.current = undefined;
+    let finishRefetch: (() => void) | undefined;
+    vi.spyOn(demoAppMembersProvider, 'useDemoAppMembers').mockReturnValue({
+      refetchDemoAppMembers: () =>
+        new Promise<void>((resolve) => {
+          finishRefetch = resolve;
+        }),
+    } as never);
+    await renderHome({
+      ...saveLamp,
+      actions: {
+        onLampChanged: {
+          type: 'app.member.login',
+          email: 'ada@example.com',
+          password: 'password',
+          onSuccess: patchLamp,
+        },
+      },
+      blocks: [emitChange],
+    });
+
+    await blocks[0].events.emit.change(change(3, 'Mine'));
+    await waitFor(() => expect(finishRefetch).toBeDefined());
+    appMemberInfoRef.current = { sub: 'member-c' };
+    finishRefetch!();
+    await blocks[0].events.emit.change(change(4, 'Theirs'));
+
+    await waitFor(() => expect(getSaved()).toContainEqual([`${lampsUrl}/4`, { name: 'Theirs' }]));
+    expect(getSaved()).toStrictEqual([[`${lampsUrl}/4`, { name: 'Theirs' }]]);
+  });
+
+  it('should stop a listener if another member signs in while its logout action finishes', async () => {
+    mock.onPatch().reply(200, {});
+    let finishLogout: (() => void) | undefined;
+    mockMember({
+      logout() {
+        appMemberInfoRef.current = undefined;
+        return new Promise<void>((resolve) => {
+          finishLogout = resolve;
+        });
+      },
+    });
+    await renderHome({
+      ...saveLamp,
+      actions: {
+        onLampChanged: {
+          type: 'condition',
+          if: { prop: 'logout' },
+          then: { type: 'app.member.logout', onSuccess: { ...patchLamp, id: 3 } },
+          else: patchLamp,
+        },
+      },
+      blocks: [emitChange],
+    });
+
+    await blocks[0].events.emit.change({ logout: true });
+    await waitFor(() => expect(finishLogout).toBeDefined());
+    appMemberInfoRef.current = { sub: 'member-c' };
+    finishLogout!();
+    await blocks[0].events.emit.change(change(4, 'Theirs'));
+
+    await waitFor(() => expect(getSaved()).toContainEqual([`${lampsUrl}/4`, { name: 'Theirs' }]));
+    expect(getSaved()).toStrictEqual([[`${lampsUrl}/4`, { name: 'Theirs' }]]);
+  });
+
   it('should run the other listeners and the error handler when an action fails', async () => {
     mock.onPatch().reply(200, {});
     await renderHome({
@@ -1309,6 +1376,91 @@ describe('page listeners', () => {
 
       expect(window.location.pathname).toBe('/en/home');
       expect(blocks.at(-1)?.path).toBe(`pages.home.steps.${current}.blocks.0`);
+    });
+
+    it('should not emit into a new step from a listener of a previous step', async () => {
+      const answer = holdWrites();
+      await renderHome({
+        ...flow,
+        events: { listen: { onSave: 'lampChanged', onSaved: 'saved' } },
+        actions: {
+          onSave: {
+            ...patchLamp,
+            onSuccess: {
+              type: 'event',
+              event: 'saved',
+              onSuccess: { ...patchLamp, id: 4, body: { 'object.from': {} } },
+            },
+          },
+          onSaved: { type: 'link', to: 'Other' },
+        },
+      });
+
+      await blocks[0].events.emit.change(change(3, 'Bedroom'));
+      await blocks[0].actions.onNext({});
+      await waitFor(() => expect(blocks).toHaveLength(2));
+      await answer();
+      await answer();
+      await act(() => Promise.resolve());
+
+      expect(window.location.pathname).toBe('/en/home');
+      expect(getSaved().map(([url]) => url)).toStrictEqual([`${lampsUrl}/3`, `${lampsUrl}/4`]);
+    });
+
+    it('should stop waiting for a response event after the user leaves the step', async () => {
+      mock.onPatch().reply(200, {});
+      await renderHome({
+        ...flow,
+        steps: [
+          {
+            name: 'One',
+            blocks: [{ ...step, events: { ...step.events, listen: { request: 'requested' } } }],
+          },
+          { name: 'Two', blocks: [step] },
+        ],
+        ...saveLamp,
+        actions: {
+          onLampChanged: {
+            type: 'condition',
+            if: { prop: 'wait' },
+            then: { type: 'event', event: 'requested', waitFor: 'response' },
+            else: patchLamp,
+          },
+        },
+      });
+
+      let requested = false;
+      blocks[0].events.on.request(() => {
+        requested = true;
+      });
+      await blocks[0].events.emit.change({ wait: true });
+      await waitFor(() => expect(requested).toBe(true));
+      await blocks[0].actions.onNext({});
+      await waitFor(() => expect(blocks).toHaveLength(2));
+      await blocks[1].events.emit.change(change(4, 'Kitchen'));
+
+      await waitFor(() =>
+        expect(getSaved()).toStrictEqual([[`${lampsUrl}/4`, { name: 'Kitchen' }]]),
+      );
+    });
+
+    it('should emit into a step the listener moves the user to itself', async () => {
+      mock.onPatch().reply(200, {});
+      await renderHome({
+        ...flow,
+        events: { listen: { onNext: 'lampChanged', onSaved: 'saved' } },
+        actions: {
+          onNext: { type: 'flow.next', onSuccess: { type: 'event', event: 'saved' } },
+          onSaved: patchLamp,
+        },
+      });
+
+      await blocks[0].events.emit.change(change(4, 'Kitchen'));
+
+      await waitFor(() =>
+        expect(getSaved()).toStrictEqual([[`${lampsUrl}/4`, { name: 'Kitchen' }]]),
+      );
+      expect(blocks).toHaveLength(2);
     });
 
     it('should continue a chain that moves the user to another step itself', async () => {

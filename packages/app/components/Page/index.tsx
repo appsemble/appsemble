@@ -259,7 +259,7 @@ export function Page(): VNode {
         showShareDialog,
         // @ts-expect-error 2322 null is not assignable to type (strictNullChecks)
         ee: ee.current,
-        signal: abortController.signal,
+        getSignal: () => abortController.signal,
         // @ts-expect-error 2322 null is not assignable to type (strictNullChecks)
         pageReady: null,
         // @ts-expect-error 2322 null is not assignable to type (strictNullChecks)

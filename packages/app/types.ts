@@ -174,12 +174,12 @@ export interface MakeActionParameters<D extends ActionDefinition> {
   ee: EventEmitter;
 
   /**
-   * A signal that is aborted when the owner of the actions (a block or page) is unmounted.
+   * Get the signal of the action owner (a block or page visit).
    *
-   * Aborting stops action chains between steps, so unmounted owners no longer cause side effects
-   * such as emitting events into blocks that are mounted afterwards.
+   * The signal is aborted when that owner is unmounted, so its actions can no longer emit events
+   * into blocks that are mounted afterwards.
    */
-  signal?: AbortSignal;
+  getSignal?: () => AbortSignal | undefined;
 
   /**
    * Called before each action of a chain.
