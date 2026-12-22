@@ -235,7 +235,15 @@ describe('createAppResource', () => {
                     "type": "string",
                   },
                   "id": {
-                    "type": "integer",
+                    "anyOf": [
+                      {
+                        "type": "integer",
+                      },
+                      {
+                        "pattern": "^\\d+$|^[\\dA-Fa-f]{8}(?:-[\\dA-Fa-f]{4}){3}-[\\dA-Fa-f]{12}$",
+                        "type": "string",
+                      },
+                    ],
                   },
                   "integer": {
                     "type": "integer",
@@ -1172,6 +1180,20 @@ describe('createAppResource', () => {
         },
       ]
     `);
+  });
+
+  it('should assign new IDs to resources in a CSV file that holds IDs', async () => {
+    authorizeStudio();
+    const response = await request.post(
+      `/api/apps/${app.id}/resources/testResourceNone`,
+      'id,bar\n7,a\n0f8fad5b-d9cb-469f-a165-70867728950e,b\n',
+      { headers: { 'content-type': 'text/csv' } },
+    );
+
+    expect(response.data).toMatchObject([
+      { id: 1, bar: 'a' },
+      { id: 2, bar: 'b' },
+    ]);
   });
 
   it('should support custom delimiter for text/csv', async () => {

@@ -1,12 +1,21 @@
 import { type GetAppSubEntityParams } from '@appsemble/node-utils';
 import { type Asset as AssetType } from '@appsemble/types';
+import { Op } from 'sequelize';
 
 import { getAppDB } from '../models/index.js';
 
 export async function getAppAssets({ app }: GetAppSubEntityParams): Promise<AssetType[]> {
-  const { Asset } = await getAppDB(app.id!);
+  const { Asset, Resource } = await getAppDB(app.id!);
   const assets = await Asset.findAll({
-    attributes: ['id', 'name', 'ResourceId'],
+    attributes: ['id', 'name', 'ResourceId', 'ResourceType'],
+    include: [
+      {
+        model: Resource,
+        attributes: ['id', 'uuid'],
+        where: { uuid: { [Op.not]: null } },
+        required: false,
+      },
+    ],
     where: {
       ...(app.demoMode ? { seed: false, ephemeral: true } : {}),
     },
@@ -16,6 +25,7 @@ export async function getAppAssets({ app }: GetAppSubEntityParams): Promise<Asse
     id: asset.id,
     name: asset.name,
     mime: asset.mime,
-    resourceId: asset.ResourceId,
+    resourceId: asset.Resource?.publicId ?? asset.ResourceId,
+    resourceType: asset.ResourceType,
   }));
 }

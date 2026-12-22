@@ -1,5 +1,6 @@
 import { type ResourceDefinition } from '@appsemble/lang-sdk';
 import { type App } from '@appsemble/types';
+import { uuidPattern } from '@appsemble/utils';
 import { type Context } from 'koa';
 
 import { throwKoaError } from '../../koa.js';
@@ -43,6 +44,29 @@ export function getGroupIdWhere(selectedGroupId: number[] = []): WhereOptions[st
   }
 
   return includeUngrouped ? { or: [{ in: groupIds }, null] } : { in: groupIds };
+}
+
+/**
+ * Parse the ID of a resource in a request path.
+ *
+ * @param id The ID as it occurs in the path.
+ * @returns The number the server assigned, or the UUID the client created the resource with.
+ */
+export function parseResourceId(id: string): number | string {
+  return uuidPattern.test(id) ? id.toLowerCase() : Number(id);
+}
+
+/**
+ * Build a filter that matches a resource by its public ID.
+ *
+ * A resource with a UUID also has a numeric database key. That key is internal, so a numeric ID
+ * only matches resources without a UUID.
+ *
+ * @param id The public ID of the resource.
+ * @returns The where clause entries that match the resource.
+ */
+export function getResourceIdWhere(id: unknown): WhereOptions {
+  return typeof id === 'string' && uuidPattern.test(id) ? { uuid: id } : { id, uuid: null };
 }
 
 export function generateResourceQuery(

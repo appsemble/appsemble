@@ -1438,6 +1438,9 @@ describe('queryAppResources', () => {
   it.each([
     ['number ne 9', ['ten']],
     ['number gt 9', ['ten']],
+    ['(number) gt 9', ['ten']],
+    ['number gt (9)', ['ten']],
+    ['(10) gt (number)', ['nine']],
     ['number ge 9', ['nine', 'ten']],
     ['number lt 10', ['nine']],
     ['number le 9.5', ['nine']],

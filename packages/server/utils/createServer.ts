@@ -5,6 +5,7 @@ import {
   frontend,
   loggerMiddleware,
   parameters,
+  parseResourceId,
   security,
   serializer,
   throwKoaError,
@@ -13,7 +14,7 @@ import {
 import { api } from '@appsemble/utils';
 import cors from '@koa/cors';
 import { startSpan } from '@sentry/node';
-import Koa, { type Context, type Middleware } from 'koa';
+import Koa, { type Context, type Middleware, type Next } from 'koa';
 import compose from 'koa-compose';
 import compress from 'koa-compress';
 import range from 'koa-range';
@@ -48,6 +49,22 @@ interface CreateServerOptions {
    * Webpack configurations to serve using Webpack dev server middleware.
    */
   webpackConfigs?: Configuration[];
+}
+
+/**
+ * Convert the resource ID in the request path to the type the API returns it as.
+ *
+ * The parameters plugin converts a parameter by its only type, but a resource ID has two.
+ *
+ * @param ctx The Koa context.
+ * @param next Call the next middleware.
+ * @returns The result of the next middleware.
+ */
+function resourceIdParameter(ctx: Context, next: Next): Promise<unknown> {
+  if (ctx.pathParams?.resourceId != null) {
+    ctx.pathParams.resourceId = parseResourceId(String(ctx.pathParams.resourceId));
+  }
+  return next();
 }
 
 export async function createServer({
@@ -161,6 +178,7 @@ export async function createServer({
           swaggerUI({ url: '/api-explorer' }),
           security(authentication()),
           parameters(),
+          () => resourceIdParameter,
           appPasswordProtection(),
           bodyParser({ resolveUpload }),
           serializer(),

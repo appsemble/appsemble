@@ -22,12 +22,12 @@ export interface Asset {
   /**
    * The ID of the resource the asset is linked to.
    */
-  resourceId?: number;
+  resourceId?: number | string;
 
   /**
    * The type of the resource the asset is linked to.
    */
-  resourceType?: number;
+  resourceType?: string;
 
   /**
    * Whether the asset is a seed asset.

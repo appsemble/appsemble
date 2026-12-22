@@ -61,7 +61,7 @@ interface PublishResourceParams {
   /**
    * An array of property name to value maps of referenced resources.
    */
-  publishedResourcesIds?: Record<string, number[]>;
+  publishedResourcesIds?: Record<string, Resource['id'][]>;
 }
 
 export interface ResourceToPublish {
@@ -90,7 +90,7 @@ interface PublishResourcesRecursivelyParams {
   /**
    * Already published resources.
    */
-  publishedResourcesIds: Record<string, number[]>;
+  publishedResourcesIds: Record<string, Resource['id'][]>;
 }
 
 export async function publishResource({
@@ -101,7 +101,7 @@ export async function publishResource({
   remote,
   seed,
   type,
-}: PublishResourceParams): Promise<number[]> {
+}: PublishResourceParams): Promise<Resource['id'][]> {
   const csv = path.endsWith('.csv');
   let resources: Buffer | Resource[];
 
@@ -158,7 +158,7 @@ export async function publishResource({
     throw error;
   }
 
-  const ids: number[] = ([] as Resource[]).concat(data).map((d: Resource) => d.id);
+  const ids = ([] as Resource[]).concat(data).map((d: Resource) => d.id);
   const url = new URL(`/apps/${appId}/resources/${type}/`, remote);
   logger.info(
     `Successfully published ${ids.length} resource${resources.length === 1 ? '' : 's'} at: \n${ids
@@ -173,8 +173,8 @@ export async function publishResourcesRecursively({
   remote,
   resourcesToPublish,
   seed,
-}: PublishResourcesRecursivelyParams): Promise<Record<string, number[]>> {
-  let updatedPublishedResourcesIds: Record<string, number[]> = { ...publishedResourcesIds };
+}: PublishResourcesRecursivelyParams): Promise<Record<string, Resource['id'][]>> {
+  let updatedPublishedResourcesIds: Record<string, Resource['id'][]> = { ...publishedResourcesIds };
   for (const resourceToPublish of resourcesToPublish) {
     const resourceReferences = resourceToPublish.definition.references;
 

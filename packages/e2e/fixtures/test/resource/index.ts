@@ -5,7 +5,7 @@ import { expect } from '../../expect/index.js';
 
 export interface TrackedResource {
   appId: number;
-  id: number;
+  id: Resource['id'];
   type: string;
 }
 
@@ -43,7 +43,7 @@ export interface ResourceFixtures {
    * @param resourceType Type of the resource to delete.
    * @param id Id of the resource to delete.
    */
-  deleteResource: (appId: number, resourceType: string, id: number) => Promise<void>;
+  deleteResource: (appId: number, resourceType: string, id: Resource['id']) => Promise<void>;
 
   /**
    * Creates a resource for the given app.

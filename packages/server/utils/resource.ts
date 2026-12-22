@@ -174,7 +174,7 @@ async function runHooks(
 
     const r = {
       ...resource.data,
-      id: resource.id,
+      id: resource.publicId,
       $created: resource.created,
       $updated: resource.updated,
     };
@@ -190,7 +190,7 @@ async function runHooks(
     const content = (
       data?.content
         ? remap(data.content, r, remapperContext)
-        : `${action.charAt(0).toUpperCase()}${action.slice(1)}d ${resource.id}`
+        : `${action.charAt(0).toUpperCase()}${action.slice(1)}d ${resource.publicId}`
     ) as string;
     const link = data?.link ? remap(data.link, r, remapperContext) : undefined;
 
@@ -459,6 +459,7 @@ export function parseQuery({
       tableName,
       rename,
       ['data'],
+      'uuid',
     );
   const requestFilter =
     $filter &&

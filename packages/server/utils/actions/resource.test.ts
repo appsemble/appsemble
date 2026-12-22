@@ -2,7 +2,7 @@ import { type ActionDefinition } from '@appsemble/lang-sdk';
 import { uuid4Pattern } from '@appsemble/utils';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { create, get, patch, query, remove, update } from './resource.js';
+import { create, get, patch, query, remove, removeBulk, update } from './resource.js';
 import { App, getAppDB, Organization } from '../../models/index.js';
 import { options } from '../../options/options.js';
 import { handleAction } from '../action.js';
@@ -150,6 +150,61 @@ describe('resource', () => {
 
   afterAll(() => {
     vi.useRealTimers();
+  });
+
+  it('should address a resource that has a UUID by its UUID', async () => {
+    const id = '0f8fad5b-d9cb-469f-a165-70867728950e';
+    const app = await exampleApp('testorg', { type: 'noop' });
+    const { Resource } = await getAppDB(app.id);
+    await Resource.create({
+      type: 'person',
+      uuid: id,
+      data: { firstName: 'Spongebob', lastName: 'Squarepants' },
+    });
+    const run = (handler: any, type: string, data: unknown): Promise<unknown> =>
+      handleAction(handler, {
+        app,
+        action: { type, resource: 'person' } as any,
+        mailer,
+        data,
+        options,
+        context: {} as any,
+      });
+
+    expect(await run(get, 'resource.get', { id })).toMatchObject({ id, firstName: 'Spongebob' });
+    expect(
+      await run(update, 'resource.update', { id, firstName: 'Patrick', lastName: 'Star' }),
+    ).toMatchObject({ id, firstName: 'Patrick' });
+    expect(await run(patch, 'resource.patch', { id, firstName: 'Sandy' })).toMatchObject({
+      id,
+      firstName: 'Sandy',
+      lastName: 'Star',
+    });
+    await run(removeBulk, 'resource.delete.bulk', [id]);
+    expect(await Resource.count()).toBe(0);
+  });
+
+  it.each([
+    ['resource.update', update],
+    ['resource.patch', patch],
+  ])('should keep the assets of another type with the same UUID on %s', async (type, handler) => {
+    const uuid = '0f8fad5b-d9cb-469f-a165-70867728950e';
+    const app = await exampleApp('testorg', { type: 'noop' });
+    const { Asset, Resource } = await getAppDB(app.id);
+    await Resource.create({ type: 'testResourceB', uuid, data: {} });
+    const other = await Resource.create({ type: 'testExpirableResource', uuid, data: {} });
+    await Asset.create({ ResourceId: other.id, ResourceType: other.type });
+
+    await handleAction(handler as any, {
+      app,
+      action: { type, resource: 'testResourceB' } as any,
+      mailer,
+      data: { id: uuid, test: 'Changed' },
+      options,
+      context: {} as any,
+    });
+
+    expect(await Asset.count()).toBe(1);
   });
 
   describe('resource.query', () => {

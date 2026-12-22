@@ -1,4 +1,4 @@
-import { type DeleteAppResourceParams } from '@appsemble/node-utils';
+import { type DeleteAppResourceParams, getResourceIdWhere } from '@appsemble/node-utils';
 
 import { App, getAppDB } from '../models/index.js';
 import { lockResourceWithIfMatch } from '../utils/optimisticResourceLock.js';
@@ -22,7 +22,9 @@ export async function deleteAppResource({
   const { Resource, sequelize } = await getAppDB(app.id!);
   const persistedApp = (await App.findOne({ where: { id: app.id } }))!;
 
-  const mappedLockWhere = lockWhere ? mapKeysRecursively(lockWhere) : { id, type, ...whereOptions };
+  const mappedLockWhere = lockWhere
+    ? mapKeysRecursively(lockWhere)
+    : { ...getResourceIdWhere(id), type, ...whereOptions };
 
   await sequelize.transaction(async (transaction) => {
     const locked = await lockResourceWithIfMatch({

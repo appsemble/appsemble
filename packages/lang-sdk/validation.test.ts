@@ -1454,16 +1454,26 @@ describe('validateAppDefinition', () => {
     ]);
   });
 
+  it.each(['integer', 'number', 'string'] as const)(
+    'should allow a resource id of type %s',
+    async (type) => {
+      const app = createTestApp();
+      app.resources!.person.schema = { type: 'object', properties: { id: { type } } };
+      const result = await validateAppDefinition(app, () => []);
+      expect(result.valid).toBe(true);
+    },
+  );
+
   it('should validate the resource id schema is correct', async () => {
     const app = createTestApp();
     app.resources!.person.schema = {
       type: 'object',
-      properties: { id: { type: 'string', description: '', title: '', format: 'email' } },
+      properties: { id: { type: 'boolean', description: '', title: '', format: 'email' } },
     };
     const result = await validateAppDefinition(app, () => []);
     expect(result.valid).toBe(false);
     expect(result.errors).toStrictEqual([
-      new ValidationError('must be integer', 'string', undefined, [
+      new ValidationError('must be integer, number or string', 'boolean', undefined, [
         'resources',
         'person',
         'schema',

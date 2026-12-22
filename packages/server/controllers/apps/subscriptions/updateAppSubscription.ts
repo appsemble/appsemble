@@ -1,4 +1,4 @@
-import { assertKoaCondition } from '@appsemble/node-utils';
+import { assertKoaCondition, getResourceIdWhere } from '@appsemble/node-utils';
 import { type Context } from 'koa';
 
 import { App, getAppDB } from '../../../models/index.js';
@@ -15,7 +15,15 @@ export async function updateAppSubscription(ctx: Context): Promise<void> {
   const app = await App.findByPk(appId, { attributes: ['id'] });
   assertKoaCondition(app != null, ctx, 404, 'App not found');
 
-  const { AppSubscription, ResourceSubscription } = await getAppDB(appId);
+  const { AppSubscription, Resource, ResourceSubscription } = await getAppDB(appId);
+  const target =
+    resourceId == null
+      ? null
+      : await Resource.findOne({
+          attributes: ['id'],
+          where: { ...getResourceIdWhere(resourceId), type: resource },
+          paranoid: false,
+        });
   const appSubscriptions = await AppSubscription.findAll({
     attributes: ['id', 'AppMemberId'],
     include: [
@@ -24,7 +32,7 @@ export async function updateAppSubscription(ctx: Context): Promise<void> {
         where: {
           type: resource,
           action,
-          ResourceId: resourceId === undefined ? null : resourceId,
+          ResourceId: target?.id ?? null,
         },
         required: false,
       },
@@ -34,6 +42,7 @@ export async function updateAppSubscription(ctx: Context): Promise<void> {
 
   const [appSubscription] = appSubscriptions;
   assertKoaCondition(appSubscription != null, ctx, 404, 'Subscription not found');
+  assertKoaCondition(resourceId == null || target != null, ctx, 404, 'Resource not found');
 
   if (appMember?.id && !appSubscription.AppMemberId) {
     await appSubscription.update({ AppMemberId: appMember.id });
@@ -61,7 +70,7 @@ export async function updateAppSubscription(ctx: Context): Promise<void> {
       AppSubscriptionId: appSubscription.id,
       type: resource,
       action,
-      ...(resourceId && { ResourceId: resourceId }),
+      ResourceId: target?.id,
     });
     return;
   }
@@ -73,6 +82,6 @@ export async function updateAppSubscription(ctx: Context): Promise<void> {
         AppSubscriptionId: appSubscription.id,
         type: resource,
         action,
-        ...(resourceId && { ResourceId: resourceId }),
+        ResourceId: target?.id,
       }));
 }

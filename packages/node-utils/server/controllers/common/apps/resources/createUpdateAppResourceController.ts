@@ -2,6 +2,7 @@ import {
   assertKoaCondition,
   type FindOptions,
   getResourceDefinition,
+  getResourceIdWhere,
   getSingleGroupId,
   type Options,
   processResourceBody,
@@ -38,7 +39,7 @@ export function createUpdateAppResourceController(options: Options): Middleware 
 
     const findOptions: FindOptions = {
       where: {
-        id: resourceId,
+        ...getResourceIdWhere(resourceId),
         type: resourceType,
         GroupId: groupId,
         expires: { or: [{ gt: new Date() }, null] },
@@ -75,7 +76,9 @@ export function createUpdateAppResourceController(options: Options): Middleware 
     const [processedBody, preparedAssets, deletedAssetIds] = await processResourceBody(
       ctx,
       resourceDefinition,
-      appAssets.filter((asset) => asset.resourceId === resourceId).map((asset) => asset.id),
+      appAssets
+        .filter((asset) => asset.resourceId === resourceId && asset.resourceType === resourceType)
+        .map((asset) => asset.id),
       oldResource.expires as Date,
       appAssets.map((asset) => ({ id: asset.id, name: asset.name })),
     );

@@ -86,7 +86,7 @@ declare module 'koas-parameters' {
     organizationId: string;
     organizationSubscriptionId: number;
     path: string;
-    resourceId: number;
+    resourceId: number | string;
     resourceType: string;
     resourceTypeId: string;
     schemaId: string;

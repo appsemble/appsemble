@@ -583,7 +583,15 @@ describe('updateAppResource', () => {
                     "type": "string",
                   },
                   "id": {
-                    "type": "integer",
+                    "anyOf": [
+                      {
+                        "type": "integer",
+                      },
+                      {
+                        "pattern": "^\\d+$|^[\\dA-Fa-f]{8}(?:-[\\dA-Fa-f]{4}){3}-[\\dA-Fa-f]{12}$",
+                        "type": "string",
+                      },
+                    ],
                   },
                   "integer": {
                     "type": "integer",
@@ -1207,6 +1215,7 @@ describe('updateAppResource', () => {
     const resource = await Resource.create({ type: 'testAssets', data: {} });
     const asset = await Asset.create({
       ResourceId: resource.id,
+      ResourceType: 'testAssets',
       data: Buffer.alloc(0),
     });
     authorizeStudio();
@@ -1245,6 +1254,7 @@ describe('updateAppResource', () => {
     const asset = await Asset.create({
       id: 'test-asset',
       ResourceId: resource.id,
+      ResourceType: 'testAssets',
     });
     vi.useRealTimers();
     authorizeStudio();

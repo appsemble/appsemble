@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 
 import { type AppDefinition, type ResourceDefinition } from '@appsemble/lang-sdk';
 import { type App, type Resource as ResourceType } from '@appsemble/types';
-import { mapValues } from '@appsemble/utils';
+import { mapValues, resourceIdPattern } from '@appsemble/utils';
 import { addMilliseconds, isPast, parseISO } from 'date-fns';
 import { type PreValidatePropertyFunction, ValidationError, Validator } from 'jsonschema';
 import {
@@ -337,7 +337,8 @@ export async function processResourceBody(
     required: isPatchRequest ? [] : definition.schema.required,
     properties: {
       ...definition.schema.properties,
-      id: { type: 'integer' },
+      // A CSV file holds a numeric ID as text.
+      id: { anyOf: [{ type: 'integer' }, { type: 'string', pattern: resourceIdPattern.source }] },
       $expires: {
         anyOf: [
           { type: 'string', format: 'date-time' },
