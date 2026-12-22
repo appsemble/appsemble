@@ -1,0 +1,17 @@
+{
+  "app": {
+    "description": "Keep a shopping list on your device, without an account",
+    "name": "Shopping list",
+    "pages.add-item": "Add item",
+    "pages.item": "Item",
+    "pages.shopping-list": "Shopping list"
+  },
+  "messageIds": {
+    "addItem": "Add item",
+    "amount": "Amount",
+    "markAsDone": "Mark as done",
+    "name": "Name",
+    "putBack": "Put back",
+    "removeItem": "Remove"
+  }
+}

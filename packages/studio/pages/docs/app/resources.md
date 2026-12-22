@@ -356,6 +356,7 @@ The same happens when a resource is managed using Appsemble Studio.
 - [Expiring resources](../guides/expiring-resources.md)
 - [External resources](../guides/external-resources.md)
 - [Filtering queries](../guides/filtering-queries.md)
+- [Offline resources](../guides/offline-resources.md)
 - [Resource referencing](../guides/resource-referencing.md)
 - [Resource views](../guides/resource-views.md)
 - [Sharing resources](../guides/sharing-resources.md)

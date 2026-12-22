@@ -29,6 +29,7 @@ continue on this basic app to add more advanced features.
 - [Filtering queries](filtering-queries.md)
 - [Notifications](notifications.md)
 - [OAuth2](oauth2.md)
+- [Offline resources](offline-resources.md)
 - [Page types](page-types.md)
 - [Password protection](password-protection.md)
 - [Generating PDF documents](pdf-generation.md)

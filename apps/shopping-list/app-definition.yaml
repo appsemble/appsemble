@@ -1,0 +1,198 @@
+name: Shopping list
+description: Keep a shopping list on your device, without an account
+defaultPage: Shopping list
+layout:
+  enabledSettings:
+    - languages
+
+resources:
+  item:
+    offline: true
+    schema:
+      type: object
+      additionalProperties: false
+      required:
+        - name
+      properties:
+        name:
+          type: string
+        amount:
+          type: string
+        done:
+          type: boolean
+          default: false
+
+pages:
+  - name: Shopping list
+    icon: cart-shopping
+    blocks:
+      - type: data-loader
+        version: 0.42.8
+        actions:
+          onLoad:
+            type: resource.query
+            resource: item
+            query:
+              object.from:
+                $orderby: done
+        events:
+          listen:
+            refresh: resource:item:changed
+          emit:
+            data: items
+      - type: list
+        version: 0.42.8
+        parameters:
+          item:
+            header:
+              title: { prop: name }
+              subtitle: { prop: amount }
+              toggleButton:
+                value: { prop: done }
+                trueButton:
+                  icon: rotate-left
+                  color: info
+                  title: { translate: putBack }
+                  onClick: onPutBack
+                falseButton:
+                  icon: check
+                  color: success
+                  title: { translate: markAsDone }
+                  onClick: onDone
+        events:
+          listen:
+            data: items
+        actions:
+          onClick:
+            type: link
+            to: Item
+          onDone:
+            type: resource.patch
+            resource: item
+            body:
+              object.from:
+                done: true
+          onPutBack:
+            type: resource.patch
+            resource: item
+            body:
+              object.from:
+                done: false
+      - type: action-button
+        version: 0.42.8
+        parameters:
+          icon: plus
+          title: { translate: addItem }
+        actions:
+          onClick:
+            type: link
+            to: Add item
+
+  - name: Add item
+    icon: plus
+    blocks:
+      - type: form
+        version: 0.42.8
+        parameters:
+          fields:
+            - name: name
+              type: string
+              label: { translate: name }
+              requirements:
+                - required: true
+            - name: amount
+              type: string
+              label: { translate: amount }
+        actions:
+          onSubmit:
+            type: resource.create
+            resource: item
+            onSuccess:
+              type: link
+              to: Shopping list
+
+  - name: Item
+    hideNavTitle: true
+    parameters:
+      - id
+    events:
+      listen:
+        onItemEdited: itemEdited
+        onItemChanged: resource:item:changed
+    actions:
+      # The form saves every edit. Only the edited field is stored, because the other fields in the
+      # form can be older than the item.
+      onItemEdited:
+        type: condition
+        if: { prop: lastChanged }
+        then:
+          type: resource.patch
+          resource: item
+          id: { prop: [values, id] }
+          body:
+            match:
+              - case: { equals: [{ prop: lastChanged }, name] }
+                value: { object.from: { name: { prop: [values, name] } } }
+              - case: { equals: [{ prop: lastChanged }, amount] }
+                value: { object.from: { amount: { prop: [values, amount] } } }
+      # Refreshing the form replaces what it contains, so that only happens for changes made in
+      # another tab.
+      onItemChanged:
+        type: condition
+        if: { not: [{ prop: local }] }
+        then:
+          type: event
+          event: refreshItem
+          remapBefore: null
+    blocks:
+      - type: data-loader
+        version: 0.42.8
+        actions:
+          onLoad:
+            type: resource.get
+            resource: item
+        events:
+          listen:
+            refresh: refreshItem
+          emit:
+            data: item
+      - type: form
+        version: 0.42.8
+        parameters:
+          hideSubmitButton: true
+          fields:
+            - name: id
+              type: hidden
+            - name: name
+              type: string
+              label: { translate: name }
+            - name: amount
+              type: string
+              label: { translate: amount }
+        events:
+          listen:
+            data: item
+          emit:
+            change: itemEdited
+      - type: button-list
+        version: 0.42.8
+        parameters:
+          buttons:
+            - label: { translate: removeItem }
+              icon: trash
+              color: danger
+              onClick: onRemove
+        actions:
+          onRemove:
+            type: resource.delete
+            resource: item
+            # Without the `$etag` of the loaded item, the edits made since then don't matter.
+            remapBefore:
+              object.from:
+                id: { prop: id }
+            onSuccess:
+              type: link
+              to: Shopping list
+        events:
+          listen:
+            data: item

@@ -1,0 +1,12 @@
+context:
+  development:
+    organization: appsemble
+    remote: http://localhost:9999
+    visibility: public
+  review:
+    organization: appsemble
+    visibility: public
+    supportedLanguages: ['en', 'nl']
+  e2e:
+    organization: appsemble
+    visibility: public
