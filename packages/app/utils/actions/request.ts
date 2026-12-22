@@ -43,18 +43,19 @@ export const request = (({
   getAppMemberInfo,
   prefixIndex,
   remap,
-  signal,
+  getSignal,
 }) => {
   const { body, method: uncasedMethod = 'GET', proxy = true, schema, url } = definition;
   const method = uncasedMethod.toUpperCase() as HTTPMethods;
   const resourceType = 'resource' in definition ? (definition.resource as string) : undefined;
   const resourceDefinition = resourceType ? appDefinition?.resources?.[resourceType] : undefined;
-  // Once the block that made the change is gone, the change is new to what the page shows.
-  const emitChange = (resourceIds: (number | string)[]): void =>
-    emitResourceChange(ee, { resourceIds, resourceType: resourceType! }, !signal?.aborted);
   return [
     async (data, context, uploads?: Map<Blob, string>) => {
       const memberId = getAppMemberInfo?.()?.sub;
+      const signal = getSignal?.();
+      // Once the block that made the change is gone, the change is new to what the page shows.
+      const emitChange = (resourceIds: (number | string)[]): void =>
+        emitResourceChange(ee, { resourceIds, resourceType: resourceType! }, !signal?.aborted);
       const req: RawAxiosRequestConfig = proxy
         ? {
             method,

@@ -855,7 +855,7 @@ describe('resource change event', () => {
     params: {
       appDefinition?: AppDefinition;
       getAppMemberInfo?: () => AppMemberInfo;
-      signal?: AbortSignal;
+      getSignal?: () => AbortSignal;
     } = {},
   ): Promise<void> {
     const action = createTestAction({
@@ -894,11 +894,15 @@ describe('resource change event', () => {
   });
 
   it('should not be local if the block that made the change is gone', async () => {
-    mock.onAny(/.*/).reply(200, { id: 3 });
     const controller = new AbortController();
-    controller.abort();
+    let { signal } = controller;
+    mock.onAny(/.*/).reply(() => {
+      controller.abort();
+      signal = new AbortController().signal;
+      return [200, { id: 3 }];
+    });
 
-    await run('resource.patch', { id: 3 }, { signal: controller.signal });
+    await run('resource.patch', { id: 3 }, { getSignal: () => signal });
 
     expect(changes).toStrictEqual([{ resourceIds: [3], local: false }]);
   });
