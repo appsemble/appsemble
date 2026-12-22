@@ -45,11 +45,17 @@ export function emitResourceChange(
 /**
  * Tell the other tabs that resources on the device changed.
  *
+ * The change is already stored, so if this fails, the action does not.
+ *
  * @param change The resources that changed.
  */
 export function broadcastResourceChange(change: ResourceChange): void {
-  // eslint-disable-next-line unicorn/require-post-message-target-origin -- This is not a window.
-  getChannel().postMessage(change);
+  try {
+    // eslint-disable-next-line unicorn/require-post-message-target-origin -- This is not a window.
+    getChannel().postMessage(change);
+  } catch (error: unknown) {
+    captureException(error);
+  }
 }
 
 /**

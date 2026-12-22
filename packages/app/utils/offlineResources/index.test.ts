@@ -384,6 +384,16 @@ describe('offline resources', () => {
     expect(listener).not.toHaveBeenCalled();
   });
 
+  it('should create a resource once when other tabs can not be told', async () => {
+    vi.spyOn(BroadcastChannel.prototype, 'postMessage').mockImplementation(() => {
+      throw new DOMException('The channel is closed.', 'InvalidStateError');
+    });
+
+    await run('create', { name: 'a' });
+
+    expect(await query()).toHaveLength(1);
+  });
+
   it('should tell other tabs about a change, and emit theirs', async () => {
     const otherTab = new BroadcastChannel('appsemble-42-resources');
     const received = new Promise((resolve) => {
