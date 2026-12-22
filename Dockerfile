@@ -1,5 +1,5 @@
 # syntax=docker/dockerfile:1.28-labs
-# Build the image libraries with HEVC decoding support.
+# Build libvips with HEVC decoding support.
 FROM node:26-trixie-slim AS image-libraries
 
 RUN --mount=type=cache,target=/var/cache/apt,sharing=locked \
@@ -7,26 +7,11 @@ RUN --mount=type=cache,target=/var/cache/apt,sharing=locked \
   rm -f /etc/apt/apt.conf.d/docker-clean \
   && apt-get update \
   && apt-get install --yes --no-install-recommends \
-    build-essential cmake meson ninja-build pkg-config python3 \
-    libaom-dev libarchive-dev libcgif-dev libde265-dev libexif-dev libexpat1-dev \
-    libfontconfig-dev libglib2.0-dev libhwy-dev libimagequant-dev libjpeg62-turbo-dev \
+    build-essential meson ninja-build pkg-config python3 \
+    libarchive-dev libcgif-dev libexif-dev libexpat1-dev \
+    libfontconfig-dev libglib2.0-dev libheif-dev libhwy-dev libimagequant-dev libjpeg62-turbo-dev \
     liblcms2-dev libpango1.0-dev libpng-dev librsvg2-dev libtiff-dev \
     libwebp-dev zlib1g-dev
-
-ARG LIBHEIF_VERSION=1.23.4
-ADD --checksum=sha256:d0c02b4b0e978f34a1974b6f3eea7975a537bf7a9195ffeea38e7242ff316fdd \
-  https://github.com/strukturag/libheif/releases/download/v${LIBHEIF_VERSION}/libheif-${LIBHEIF_VERSION}.tar.gz /tmp/libheif.tar.gz
-RUN mkdir /tmp/libheif \
-  && tar -xf /tmp/libheif.tar.gz -C /tmp/libheif --strip-components=1 \
-  && cmake -S /tmp/libheif -B /tmp/libheif/build \
-    -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_LIBDIR=lib \
-    -DBUILD_TESTING=OFF -DBUILD_DOCUMENTATION=OFF -DWITH_EXAMPLES=OFF \
-    -DWITH_GDK_PIXBUF=OFF -DENABLE_PLUGIN_LOADING=OFF \
-    -DWITH_LIBDE265=ON -DWITH_X265=OFF -DWITH_X264=OFF -DWITH_OpenH264_DECODER=OFF \
-    -DWITH_AOM_DECODER=ON -DWITH_AOM_ENCODER=ON \
-  && cmake --build /tmp/libheif/build --parallel "$(nproc)" \
-  && cmake --install /tmp/libheif/build \
-  && rm -rf /tmp/libheif /tmp/libheif.tar.gz
 
 ARG VIPS_VERSION=8.18.8
 ADD --checksum=sha256:7871fc98498d90879d866b7de46cb52209dc859de7662dd6f596e7b0ff95014b \
@@ -44,7 +29,7 @@ RUN mkdir /tmp/vips \
   && ldconfig \
   && rm -rf /tmp/vips /tmp/vips.tar.xz
 
-# Record the source-built libraries for software composition analysis.
+# Record the source-built library for software composition analysis.
 RUN <<EOF
 cat > /usr/local/share/appsemble-native.cdx.json <<JSON
 {
@@ -52,13 +37,6 @@ cat > /usr/local/share/appsemble-native.cdx.json <<JSON
   "specVersion": "1.6",
   "version": 1,
   "components": [
-    {
-      "type": "library",
-      "name": "libheif",
-      "version": "$LIBHEIF_VERSION",
-      "purl": "pkg:github/strukturag/libheif@v$LIBHEIF_VERSION",
-      "licenses": [{"license": {"id": "LGPL-3.0-or-later"}}]
-    },
     {
       "type": "library",
       "name": "libvips",
@@ -129,15 +107,16 @@ RUN --mount=type=cache,target=/var/cache/apt,sharing=locked \
   && /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y \
   && apt-get update \
   && apt-get install --yes --no-install-recommends postgresql-client-18=18.7-1.pgdg13+5 \
-    libaom3 libarchive13t64 libcgif0 libde265-0 libexif12 libexpat1 libfontconfig1 \
-    libglib2.0-0t64 libhwy1t64 libimagequant0 libjpeg62-turbo liblcms2-2 \
+    libarchive13t64 libcgif0 libexif12 libexpat1 libfontconfig1 libglib2.0-0t64 \
+    libheif1 libheif-plugin-aomdec libheif-plugin-aomenc libheif-plugin-libde265 \
+    libhwy1t64 libimagequant0 libjpeg62-turbo liblcms2-2 \
     libpango-1.0-0 libpangocairo-1.0-0 libpng16-16t64 librsvg2-2 \
     libtiff6 libwebp7 libwebpdemux2 libwebpmux3 zlib1g
 
 # The server runs on Node.js alone; the package managers are only needed to build it.
 RUN rm -r /usr/local/lib/node_modules /usr/local/bin/npm /usr/local/bin/npx
 
-COPY --from=image-libraries /usr/local/lib/libheif.so* /usr/local/lib/libvips*.so* /usr/local/lib/
+COPY --from=image-libraries /usr/local/lib/libvips*.so* /usr/local/lib/
 COPY --from=image-libraries /usr/local/share/appsemble-native.cdx.json /usr/local/share/
 RUN ldconfig
 
