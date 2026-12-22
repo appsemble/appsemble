@@ -92,3 +92,32 @@ Content-Disposition: form-data; name="OrganizationId"
 appsemble
 --serighfcjqwopeh
 ```
+
+## Creating a resource that is safe to repeat
+
+A client that sends `POST /api/apps/{appId}/resources/{resourceType}` again, because it didn’t
+receive the response, creates a second resource. To prevent this, generate a UUID and create the
+resource under that ID:
+
+```http
+PUT /api/apps/1/resources/note/0f8fad5b-d9cb-469f-a165-70867728950e HTTP/1.1
+Authorization: Bearer your.access.token
+Content-Type: application/json
+If-None-Match: *
+
+{ "title": "Buy milk" }
+```
+
+The UUID is the `id` of the resource from then on. Use it in the same places as a numeric ID, for
+example in the filter `id eq '0f8fad5b-d9cb-469f-a165-70867728950e'`.
+
+| Status | Meaning                                                                                           |
+| ------ | ------------------------------------------------------------------------------------------------- |
+| `201`  | The resource was created. The response contains the resource and its `ETag`.                      |
+| `412`  | The ID is in use, with the code `RESOURCE_ALREADY_EXISTS`. An earlier request created it.         |
+| `410`  | The resource was created earlier and has been deleted. This applies until 90 days after deletion. |
+
+The request requires an authenticated client with the permission to create resources of this type,
+and creates a single resource from a JSON body. A demo app forgets deleted resources immediately, so
+their IDs can be used again. Resource types that have [references](./resource-referencing.md), or
+that other resource types or app member properties refer to, only support numeric IDs.

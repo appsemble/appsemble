@@ -25,6 +25,15 @@ const ifMatchParameter: OpenAPIV3.ParameterObject = {
   schema: { type: 'string' },
 };
 
+const ifNoneMatchParameter: OpenAPIV3.ParameterObject = {
+  name: 'If-None-Match',
+  in: 'header',
+  required: false,
+  description:
+    'Use `*` to create the resource under the UUID in the path instead of updating it. This requires the permission to create resources and only supports a JSON body.',
+  schema: { type: 'string' },
+};
+
 const preconditionFailedResponse: OpenAPIV3.ResponseObject = {
   description:
     'The `If-Match` header did not match the current ETag of the resource. The caller should fetch the latest version and retry.',
@@ -62,9 +71,10 @@ export const pathItems: OpenAPIV3.PathItemObject = {
   },
   put: {
     tags: ['common', 'app', 'resource'],
-    description: 'Update an existing app resource.',
+    description:
+      'Update an existing app resource, or create one under a client-generated UUID using `If-None-Match: *`.',
     operationId: 'updateAppResource',
-    parameters: [ifMatchParameter],
+    parameters: [ifMatchParameter, ifNoneMatchParameter],
     requestBody: {
       required: true,
       $ref: '#/components/requestBodies/resource',
@@ -75,7 +85,21 @@ export const pathItems: OpenAPIV3.PathItemObject = {
         content: resourceContent,
         headers: etagResponseHeader,
       },
-      412: preconditionFailedResponse,
+      // The status code plugin supports one success status per operation, but ignores ranges.
+      '2XX': {
+        description:
+          'The resource created using `If-None-Match: *`, with status 201 and always as JSON.',
+        content: { 'application/json': resourceContent['application/json'] },
+        headers: etagResponseHeader,
+      },
+      410: {
+        description:
+          'The request used `If-None-Match: *` for the UUID of a resource that has been deleted.',
+      },
+      412: {
+        description:
+          'The `If-Match` header did not match the current ETag of the resource, or the request used `If-None-Match: *` for a UUID that is in use. The code in the response is `RESOURCE_PRECONDITION_FAILED` or `RESOURCE_ALREADY_EXISTS`.',
+      },
     },
     security: [{ studio: [] }, { app: ['resources:manage'] }, { cli: ['resources:write'] }, {}],
   },
