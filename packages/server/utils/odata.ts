@@ -1,5 +1,4 @@
-import { type ResourceDefinition } from '@appsemble/lang-sdk';
-import { Edm, processLiteral } from '@appsemble/node-utils';
+import { Edm, parseOrderby, processLiteral, type ResourceDefinition } from '@appsemble/lang-sdk';
 import { has, uuidPattern } from '@appsemble/utils';
 import { defaultParser, type Token, TokenType } from '@odata/parser';
 import { OpenAPIV3 } from 'openapi-types';
@@ -630,29 +629,12 @@ export function odataFilterToSequelize(
   return processLogicalExpression(ast, tableName, rename, jsonbColumns, false, uuidColumn);
 }
 
-/**
- * A property name or a slash-separated path of property names.
- */
-const orderbyNamePattern = /^[\p{L}\p{N}_-]+(?:\/[\p{L}\p{N}_-]+)*$/u;
-
 export function odataOrderbyToSequelize(
   value: string,
   rename: RenameWithCasting = defaultRenameWithCasting,
   resourceDefinition?: ResourceDefinition,
 ): Order {
-  if (!value) {
-    return [];
-  }
-  const lines = value
-    .split(/,/g)
-    .map((line) => line.trim())
-    .filter(Boolean);
-  return lines.map((line) => {
-    const [name, direction] = line.split(' ');
-    if (!orderbyNamePattern.test(name)) {
-      throw new Error(`Invalid $orderby property: ${name}`);
-    }
-
+  return parseOrderby(value).map(({ direction, name }) => {
     const resourceDefinitionProperty = resourceDefinition?.schema?.properties?.[
       name
     ] as SchemaObject;
@@ -674,6 +656,6 @@ export function odataOrderbyToSequelize(
       type = 'string';
     }
 
-    return [rename(name, type as FieldType), direction?.toUpperCase() === 'DESC' ? 'DESC' : 'ASC'];
+    return [rename(name, type as FieldType), direction];
   });
 }

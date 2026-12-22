@@ -4,6 +4,7 @@ import {
   getAppInheritedRoles,
   getAppRoles,
   type NotificationDefinition,
+  parseResourceFilter,
   remap,
   type ResourceDefinition,
   type ResourceReferenceActionTrigger,
@@ -436,9 +437,7 @@ export function parseQuery({
   };
   const order = $orderby
     ? odataOrderbyToSequelize(
-        $orderby
-          .replaceAll(/(^|\B)\$created(\b|$)/g, '__created__')
-          .replaceAll(/(^|\B)\$updated(\b|$)/g, '__updated__'),
+        $orderby,
         (name, type) => {
           assertViewReturns(name);
           return renameODataWithCasting(name, type);
@@ -447,20 +446,7 @@ export function parseQuery({
       )
     : undefined;
   const filterToSequelize = (filter: string, rename: (name: string) => string): WhereOptions =>
-    odataFilterToSequelize(
-      filter
-        .replaceAll(/(^|\B)\$created(\b|$)/g, '__created__')
-        .replaceAll(/(^|\B)\$updated(\b|$)/g, '__updated__')
-        .replaceAll(/(^|\B)\$author\/id(\b|$)/g, '__author__')
-        .replaceAll(/(^|\B)\$group\/id(\b|$)/g, '__group__')
-        .replaceAll(/(^|\B)\$clonable(\b|$)/g, '__clonable__')
-        .replaceAll(/(^|\B)\$seed(\b|$)/g, '__seed__')
-        .replaceAll(/(^|\B)\$ephemeral(\b|$)/g, '__ephemeral__'),
-      tableName,
-      rename,
-      ['data'],
-      'uuid',
-    );
+    odataFilterToSequelize(parseResourceFilter(filter), tableName, rename, ['data'], 'uuid');
   const requestFilter =
     $filter &&
     filterToSequelize($filter, (name) => {

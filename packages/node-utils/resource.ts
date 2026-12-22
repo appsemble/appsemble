@@ -1,8 +1,13 @@
 import { randomUUID } from 'node:crypto';
 
-import { type AppDefinition, type ResourceDefinition } from '@appsemble/lang-sdk';
+import {
+  type AppDefinition,
+  type ResourceDefinition,
+  stripResource,
+  validateResource,
+} from '@appsemble/lang-sdk';
 import { type App, type Resource as ResourceType } from '@appsemble/types';
-import { mapValues, resourceIdPattern } from '@appsemble/utils';
+import { mapValues } from '@appsemble/utils';
 import { addMilliseconds, isPast, parseISO } from 'date-fns';
 import { type PreValidatePropertyFunction, ValidationError, Validator } from 'jsonschema';
 import {
@@ -25,20 +30,6 @@ import {
 } from './index.js';
 import { throwKoaError } from './koa.js';
 import { AssetUploadValidationError, validateUploadedFile } from './uploadValidation.js';
-
-export function stripResource({
-  $author,
-  $created,
-  $editor,
-  $ephemeral,
-  $etag,
-  $group,
-  $seed,
-  $updated,
-  ...data
-}: ResourceType): Record<string, unknown> {
-  return data;
-}
 
 /**
  * Works on a resource, which has been processed on the server by the multipart parser
@@ -332,167 +323,103 @@ export async function processResourceBody(
 
   const isPatchRequest = ctx.request?.method === 'PATCH' || isPatch;
 
-  const patchedSchema = {
-    ...definition.schema,
-    required: isPatchRequest ? [] : definition.schema.required,
-    properties: {
-      ...definition.schema.properties,
-      // A CSV file holds a numeric ID as text.
-      id: { anyOf: [{ type: 'integer' }, { type: 'string', pattern: resourceIdPattern.source }] },
-      $expires: {
-        anyOf: [
-          { type: 'string', format: 'date-time' },
-          {
-            type: 'string',
-            pattern:
-              // TODO: This pattern is duplicated at least 5 times across the codebase
-              /^(\d+(y|yr|years))?\s*(\d+months)?\s*(\d+(w|wk|weeks))?\s*(\d+(d|days))?\s*(\d+(h|hr|hours))?\s*(\d+(m|min|minutes))?\s*(\d+(s|sec|seconds))?$/
-                .source,
-          },
-        ],
-      },
-      $clonable: { type: 'boolean' },
-      $thumbnails: {
-        type: 'array',
-        items: { type: 'string', format: 'binary' },
-      },
-      ...Object.fromEntries(
-        Object.values(definition.references ?? {}).map((reference) => [
-          `$${reference.resource}`,
-          { type: 'integer' },
-        ]),
-      ),
-    },
-  };
-  if (isPatchRequest) {
-    // A patch with null clears an optional property. If its schema does not allow null, the value
-    // becomes undefined, which validation treats as absent and storing the merged data drops.
-    for (const item of [resource].flat()) {
-      for (const [name, propertySchema] of Object.entries(definition.schema.properties ?? {})) {
-        if (
-          Object.hasOwn(item, name) &&
-          item[name] == null &&
-          !definition.schema.required?.includes(name) &&
-          !validator.validate(null, propertySchema).valid
-        ) {
-          item[name] = undefined;
-        }
-      }
-    }
-  }
-
   const { expires } = definition;
   const expiresDuration = expires
     ? parseDuration(typeof expires === 'string' ? expires : expires.after)
     : undefined;
-  const result = validator.validate(
-    resource,
-    Array.isArray(resource) ? { type: 'array', items: patchedSchema } : patchedSchema,
-    {
-      base: '#',
-      preValidateProperty,
-      nestedErrors: true,
-      rewrite(value, propertySchema, options, { path }) {
-        const { format, oneOf } = propertySchema;
-        let propertyName;
-        if (Array.isArray(resource) && path.length === 2 && typeof path[0] === 'number') {
-          propertyName = path[1];
-        } else if (path.length === 1) {
-          propertyName = path[0];
-        }
+  const result = validateResource(resource, definition, {
+    isPatch: isPatchRequest,
+    preValidateProperty,
+    rewrite(value, propertySchema, options, { path }) {
+      const { format, oneOf } = propertySchema;
+      let propertyName;
+      if (Array.isArray(resource) && path.length === 2 && typeof path[0] === 'number') {
+        propertyName = path[1];
+      } else if (path.length === 1) {
+        propertyName = path[0];
+      }
 
-        if (propertyName === '$thumbnails') {
-          return;
-        }
+      if (propertyName === '$thumbnails') {
+        return;
+      }
 
-        if (propertyName === '$expires') {
-          // The date decides the expiry, also over an `$expires` in the body: clients send back the
-          // `$expires` they read, which would keep an expiry the date no longer gives.
-          if (typeof expires === 'object') {
-            const item = Array.isArray(resource) ? resource[path[0] as number] : resource;
-            // A patch that leaves the date out keeps it, and with it the expiry.
-            if (isPatchRequest && !Object.hasOwn(item, expires.from)) {
-              return knownExpires;
-            }
-            const from = item[expires.from];
-            if (typeof from !== 'string') {
-              return null;
-            }
-            const date = new Date(from);
-            if (Number.isNaN(date.getTime())) {
-              customErrors.push(
-                new ValidationError('is not a valid date', from, undefined, [
-                  ...path.slice(0, -1),
-                  expires.from,
-                ]),
-              );
-              return;
-            }
-            return addMilliseconds(date, expiresDuration!);
-          }
-          if (value !== undefined) {
-            const date = parseISO(String(value));
-
-            if (Number.isNaN(date.getTime())) {
-              return addMilliseconds(new Date(), parseDuration(value) ?? Number.NaN);
-            }
-
-            if (
-              isPast(date) &&
-              !customErrors.some(
-                (error) => error.message === 'has already passed' && error.path === path,
-              )
-            ) {
-              customErrors.push(new ValidationError('has already passed', value, undefined, path));
-            }
-            return date;
-          }
-          if (knownExpires) {
+      if (propertyName === '$expires') {
+        // The date decides the expiry, also over an `$expires` in the body: clients send back the
+        // `$expires` they read, which would keep an expiry the date no longer gives.
+        if (typeof expires === 'object') {
+          const item = Array.isArray(resource) ? resource[path[0] as number] : resource;
+          // A patch that leaves the date out keeps it, and with it the expiry.
+          if (isPatchRequest && !Object.hasOwn(item, expires.from)) {
             return knownExpires;
           }
-          if (expiresDuration) {
-            return addMilliseconds(new Date(), expiresDuration);
+          const from = item[expires.from];
+          if (typeof from !== 'string') {
+            return null;
           }
+          const date = new Date(from);
+          if (Number.isNaN(date.getTime())) {
+            customErrors.push(
+              new ValidationError('is not a valid date', from, undefined, [
+                ...path.slice(0, -1),
+                expires.from,
+              ]),
+            );
+            return;
+          }
+          return addMilliseconds(date, expiresDuration!);
         }
+        if (value !== undefined) {
+          const date = parseISO(String(value));
 
-        if (value === undefined) {
-          if (propertyName === '$clonable') {
-            return definition.clonable;
+          if (Number.isNaN(date.getTime())) {
+            return addMilliseconds(new Date(), parseDuration(value) ?? Number.NaN);
           }
-          // Materialize schema property defaults for missing values. Patch requests skip this,
-          // because a missing property there means the stored value is kept.
-          const defaultValue = (propertySchema as { default?: unknown }).default;
-          if (!isPatchRequest && defaultValue !== undefined) {
-            return typeof defaultValue === 'object' && defaultValue != null
-              ? structuredClone(defaultValue)
-              : defaultValue;
+
+          if (
+            isPast(date) &&
+            !customErrors.some(
+              (error) => error.message === 'has already passed' && error.path === path,
+            )
+          ) {
+            customErrors.push(new ValidationError('has already passed', value, undefined, path));
           }
-          return;
+          return date;
         }
-        if (format !== 'binary' && !oneOf?.some((s) => s.format === 'binary')) {
-          return value;
+        if (knownExpires) {
+          return knownExpires;
         }
-        if (knownAssetIds.includes(value)) {
-          return value;
+        if (expiresDuration) {
+          return addMilliseconds(new Date(), expiresDuration);
         }
-        if (value == null) {
-          return value;
-        }
-        const num = Number(value);
-        if (!assetIndexIdMap.has(num)) {
-          return value;
-        }
-        const uuid = assetIndexIdMap.get(num);
-        const currentResource = Array.isArray(resource) ? resource[path[0] as number] : resource;
-        const preparedAsset = preparedAssets.find((asset) => asset.id === uuid);
-        if (preparedAsset) {
-          preparedAsset.resource = currentResource;
-        }
-        usedAssetIndices.add(num);
-        return uuid;
-      },
+      }
+
+      if (value === undefined) {
+        return propertyName === '$clonable' ? definition.clonable : undefined;
+      }
+      if (format !== 'binary' && !oneOf?.some((s) => s.format === 'binary')) {
+        return value;
+      }
+      if (knownAssetIds.includes(value)) {
+        return value;
+      }
+      if (value == null) {
+        return value;
+      }
+      const num = Number(value);
+      if (!assetIndexIdMap.has(num)) {
+        return value;
+      }
+      const uuid = assetIndexIdMap.get(num);
+      const currentResource = Array.isArray(resource) ? resource[path[0] as number] : resource;
+      const preparedAsset = preparedAssets.find((asset) => asset.id === uuid);
+      if (preparedAsset) {
+        preparedAsset.resource = currentResource;
+      }
+      usedAssetIndices.add(num);
+      return uuid;
     },
-  );
+    validator,
+  });
 
   result.errors.push(...customErrors);
 
