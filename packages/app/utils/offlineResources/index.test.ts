@@ -1,3 +1,4 @@
+import { EventEmitter } from 'events';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
@@ -8,6 +9,7 @@ import { deleteDB, openDB } from 'idb';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { createTestAction } from '../makeActions.js';
+import { listenToOtherTabs } from '../resourceChanges.js';
 
 const contract = JSON.parse(
   readFileSync(
@@ -26,8 +28,13 @@ const appDefinition = {
 // Without handlers, it answers any request that leaves the device with 404 and an empty body.
 let server: MockAdapter;
 
+// The event emitter of the page that runs the actions.
+let ee: EventEmitter;
+
 beforeEach(async () => {
   document.documentElement.lang = 'en';
+  // eslint-disable-next-line unicorn/prefer-event-target
+  ee = new EventEmitter();
   server = new MockAdapter(axios as ConstructorParameters<typeof MockAdapter>[0]);
   await deleteDB('appsemble-42-resources');
 });
@@ -44,6 +51,7 @@ function run(
 ): Promise<any> {
   const action = createTestAction({
     appDefinition,
+    ee,
     definition: { type: `resource.${type}`, resource: 'item', ...options } as ActionDefinition,
   });
   return (action as (input?: unknown) => Promise<any>)(data);
@@ -338,6 +346,75 @@ describe('offline resources', () => {
     const error = await getError(action());
     expect(error?.status).toBe(400);
     expect(await query()).toStrictEqual([]);
+  });
+
+  it('should emit an event after each change', async () => {
+    const changes: unknown[] = [];
+    ee.on('resource:item:changed', async (change) => {
+      const stored = await query();
+      changes.push([change, stored.map(({ name }) => name)]);
+    });
+
+    const { id } = await run('create', { name: 'a' });
+    await vi.waitFor(() => expect(changes).toHaveLength(1));
+    await run('patch', { id, name: 'b' });
+    await vi.waitFor(() => expect(changes).toHaveLength(2));
+    await run('delete', { id });
+    await vi.waitFor(() => expect(changes).toHaveLength(3));
+
+    const change = { resourceIds: [id], local: true };
+    expect(changes).toStrictEqual([
+      [change, ['a']],
+      [change, ['b']],
+      [change, []],
+    ]);
+  });
+
+  it('should not emit an event if nothing changes', async () => {
+    const { id } = await run('create', { name: 'a' });
+    const listener = vi.fn();
+    ee.on('resource:item:changed', listener);
+
+    await run('patch', { id, name: 'a' });
+    await getError(run('patch', { id, name: 1 }));
+    await getError(run('delete', { id: 'unknown' }));
+    await run('get', { id });
+    await query();
+
+    expect(listener).not.toHaveBeenCalled();
+  });
+
+  it('should create a resource once when other tabs can not be told', async () => {
+    vi.spyOn(BroadcastChannel.prototype, 'postMessage').mockImplementation(() => {
+      throw new DOMException('The channel is closed.', 'InvalidStateError');
+    });
+
+    await run('create', { name: 'a' });
+
+    expect(await query()).toHaveLength(1);
+  });
+
+  it('should tell other tabs about a change, and emit theirs', async () => {
+    const otherTab = new BroadcastChannel('appsemble-42-resources');
+    const received = new Promise((resolve) => {
+      otherTab.addEventListener('message', ({ data }) => resolve(data), { once: true });
+    });
+    const events: unknown[] = [];
+    ee.on('resource:item:changed', (change) => events.push(change));
+    const stop = listenToOtherTabs(ee);
+
+    const { id } = await run('create', { name: 'a' });
+    const message = await received;
+    // eslint-disable-next-line unicorn/require-post-message-target-origin
+    otherTab.postMessage(message);
+    await vi.waitFor(() => expect(events).toHaveLength(2));
+    stop();
+    otherTab.close();
+
+    expect(events).toStrictEqual([
+      { resourceIds: [id], local: true },
+      { resourceIds: [id], local: false },
+    ]);
   });
 
   it('should keep the stored data and report an error when the device is full', async () => {

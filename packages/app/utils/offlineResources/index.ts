@@ -9,6 +9,7 @@ import {
   readResource,
   readResources,
 } from './store.js';
+import { broadcastResourceChange } from '../resourceChanges.js';
 
 const supportedParams = new Set(['$filter', '$orderby', '$own', '$select', '$skip', '$top']);
 
@@ -100,6 +101,7 @@ async function handleRequest(
   config: InternalAxiosRequestConfig,
   type: string,
   definition: ResourceDefinition,
+  onChange: (id: string) => void,
 ): Promise<Result> {
   const { pathname, searchParams } = new URL(axios.getUri(config));
   const match = /\/resources\/[^/]+(?:\/([^/]+))?$/.exec(pathname);
@@ -140,6 +142,7 @@ async function handleRequest(
 
   if (method === 'POST' && !id) {
     const resource = await createResource(type, parseBody(config.data, definition));
+    onChange(resource.id);
     // The browser may otherwise delete the data when the device runs out of space. Whether it
     // agrees does not affect the resource.
     navigator.storage?.persist?.().catch(() => false);
@@ -151,7 +154,9 @@ async function handleRequest(
     resource = await readResource(type, id);
   } else {
     const ifMatch = config.headers.get('If-Match');
+    let before: OfflineResource | undefined;
     resource = await changeResource(type, id, (stored) => {
+      before = stored;
       const change =
         method === 'DELETE' ? null : parseBody(config.data, definition, method === 'PATCH');
       if (ifMatch && ifMatch !== getEtag(stored)) {
@@ -169,6 +174,9 @@ async function handleRequest(
           )
         : change;
     });
+    if (before?.revision !== resource?.revision) {
+      onChange(id);
+    }
   }
   if (resource === undefined) {
     throw new OfflineResourceError(404, 'Resource not found');
@@ -181,11 +189,13 @@ async function handleRequest(
  *
  * @param type The name of the resource type.
  * @param definition The definition of the resource type.
+ * @param onChange Called with the ID of a resource after its change is stored.
  * @returns The Axios adapter.
  */
 export function createOfflineResourceAdapter(
   type: string,
   definition: ResourceDefinition,
+  onChange: (id: string) => void,
 ): AxiosAdapter {
   return async (config) => {
     try {
@@ -193,7 +203,10 @@ export function createOfflineResourceAdapter(
         config,
         headers: {},
         statusText: '',
-        ...(await handleRequest(config, type, definition)),
+        ...(await handleRequest(config, type, definition, (id) => {
+          onChange(id);
+          broadcastResourceChange({ resourceIds: [id], resourceType: type });
+        })),
       };
     } catch (error: unknown) {
       const { data, message, status } =

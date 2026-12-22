@@ -5,6 +5,7 @@ import { AppValidator } from './BasicValidator.js';
 import {
   type AppDefinition,
   type BasicPageDefinition,
+  type BlockDefinition,
   type BlockManifest,
   type BuiltinPagesLayoutDefinition,
   type CustomAppGuestPermission,
@@ -5906,6 +5907,47 @@ describe('validateAppDefinition', () => {
       );
     },
   );
+
+  describe('resource change events', () => {
+    async function eventErrors(
+      events: BlockDefinition['events'],
+    ): Promise<[message: string, path: string][]> {
+      const app = createTestApp();
+      (app.pages[0] as BasicPageDefinition).blocks.push({ type: 'test', version: '1.2.3', events });
+      const { errors } = await validateAppDefinition(app, () => [
+        {
+          name: '@appsemble/test',
+          version: '1.2.3',
+          files: [],
+          languages: [],
+          events: { emit: { $any: {} }, listen: { $any: {} } },
+        },
+      ]);
+      return errors.map(({ message, path }) => [message, path.join('.')]);
+    }
+
+    it('should allow to listen without an emitter', async () => {
+      const errors = await eventErrors({ listen: { refresh: 'resource:person:changed' } });
+      expect(errors).toStrictEqual([]);
+    });
+
+    it('should not allow to listen for an unknown resource', async () => {
+      const errors = await eventErrors({ listen: { refresh: 'resource:animal:changed' } });
+      expect(errors).toStrictEqual([
+        ['refers to a resource that doesn’t exist', 'pages.0.blocks.0.events.listen.refresh'],
+      ]);
+    });
+
+    it('should not allow a block to emit the event', async () => {
+      const errors = await eventErrors({ emit: { data: 'resource:person:changed' } });
+      expect(errors).toStrictEqual([
+        [
+          'is emitted by the app itself, and can’t be emitted by a block',
+          'pages.0.blocks.0.events.emit.data',
+        ],
+      ]);
+    });
+  });
 
   describe('offline resources', () => {
     async function offlineErrors(
