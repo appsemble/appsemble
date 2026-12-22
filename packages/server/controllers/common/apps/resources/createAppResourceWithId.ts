@@ -6,6 +6,7 @@ import {
   processResourceBody,
   setResourceEtagHeader,
   throwKoaError,
+  throwResourcePreconditionFailedKoaError,
 } from '@appsemble/node-utils';
 import { uuidPattern } from '@appsemble/utils';
 import { type Context } from 'koa';
@@ -94,7 +95,9 @@ export async function createAppResourceWithId(ctx: Context): Promise<void> {
   await assertIdIsFree();
 
   // `If-Match` requires a current version, which a free ID does not have.
-  assertKoaCondition(!ctx.get('If-Match'), ctx, 412, 'There is no resource with this ID to match');
+  if (ctx.get('If-Match')) {
+    throwResourcePreconditionFailedKoaError(ctx, resourceType, resourceId);
+  }
   assertKoaCondition(
     !hasReferences(app.definition, resourceType),
     ctx,

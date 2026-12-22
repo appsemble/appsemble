@@ -5,6 +5,7 @@ import { request, setTestApp } from 'axios-test-instance';
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { sendNotification } from 'web-push';
 
+import { cleanupSoftDeletedRecords } from '../../../../commands/cleanupSoftDeletedRecords.js';
 import { App, dropAndCloseAllAppDBs, getAppDB, Organization } from '../../../../models/index.js';
 import { setArgv } from '../../../../utils/argv.js';
 import { createServer } from '../../../../utils/createServer.js';
@@ -170,7 +171,7 @@ describe('updateAppResource with If-None-Match: *', () => {
     });
   });
 
-  it('should not create a deleted resource again', async () => {
+  it('should only allow reusing a deleted resource ID after cleanup', async () => {
     await signIn();
     await create('note', { title: 'Milk' });
     const { Resource } = await getAppDB(app.id);
@@ -183,6 +184,16 @@ describe('updateAppResource with If-None-Match: *', () => {
       data: { message: 'This resource has been deleted' },
     });
     expect(await readTitles('note')).toStrictEqual([]);
+
+    await Resource.update(
+      { deleted: new Date(Date.now() - 91 * 24 * 60 * 60 * 1000) },
+      { where: { uuid }, paranoid: false },
+    );
+    await cleanupSoftDeletedRecords();
+    await getAppDB(app.id, undefined, undefined, true);
+
+    expect((await create('note', { title: 'Bread' })).status).toBe(201);
+    expect(await readTitles('note')).toStrictEqual(['Bread']);
   });
 
   it('should not reveal or change a resource of another member', async () => {
@@ -229,7 +240,12 @@ describe('updateAppResource with If-None-Match: *', () => {
 
     const response = await create('note', { title: 'Milk' }, { headers: { 'If-Match': '*' } });
 
-    expect(response.status).toBe(412);
+    expect(response).toMatchObject({
+      status: 412,
+      data: {
+        data: { code: 'RESOURCE_PRECONDITION_FAILED', resourceId: uuid, resourceType: 'note' },
+      },
+    });
     expect(await readTitles('note')).toStrictEqual([]);
   });
 
