@@ -1339,7 +1339,7 @@ generate sbom:
 gitlab release:
   extends: .npm
   stage: publish
-  dependencies: [npm_ci, generate sbom]
+  dependencies: null
   needs:
     - job: npm_ci
       artifacts: true
