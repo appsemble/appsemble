@@ -48,7 +48,7 @@
     "@formatjs/fast-memoize": "^3.0.0",
     "@fortawesome/fontawesome-free": "^7.0.0",
     "@inquirer/prompts": "^8.0.0",
-    "@kubernetes/client-node": "2.0.2",
+    "@kubernetes/client-node": "2.0.3",
     "@napi-rs/keyring": "^2.0.0",
     "@odata/parser": "^0.2.0",
     "@types/koa": "^3.0.0",
