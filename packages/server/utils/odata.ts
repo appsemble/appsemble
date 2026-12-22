@@ -15,7 +15,14 @@ import {
   type WhereOptions,
   type WhereValue,
 } from 'sequelize';
-import { type Cast, type Col, type Fn, type Json, type Literal, type Where } from 'sequelize/types/utils';
+import {
+  type Cast,
+  type Col,
+  type Fn,
+  type Json,
+  type Literal,
+  type Where,
+} from 'sequelize/types/utils';
 
 import { getDB } from '../models/index.js';
 
