@@ -2645,6 +2645,17 @@ function validateEvents(
   >();
 
   function collect(prefix: Prefix, name: string, isEmitter: boolean): void {
+    // The app itself emits this event when resources change.
+    const [, changedResource] = /^resource:(.*):changed$/.exec(name) ?? [];
+    if (changedResource != null) {
+      if (isEmitter) {
+        report(name, 'is emitted by the app itself, and can’t be emitted by a block', prefix);
+      } else if (!has(definition.resources, changedResource)) {
+        report(name, 'refers to a resource that doesn’t exist', prefix);
+      }
+      return;
+    }
+
     const [firstKey, pageIndex] = prefix;
 
     let mapAtKey;

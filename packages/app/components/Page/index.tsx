@@ -39,6 +39,7 @@ import {
   makeActions,
   type MakeActionsParams,
 } from '../../utils/makeActions.js';
+import { listenToOtherTabs } from '../../utils/resourceChanges.js';
 import { apiUrl, appId, bulmaVersion } from '../../utils/settings.js';
 import { AppStorage } from '../../utils/storage.js';
 import { useAppDefinition } from '../AppDefinitionProvider/index.js';
@@ -333,6 +334,8 @@ export function Page(): VNode {
       bulmaVersion,
     );
   }, [appDefinition, pageDefinition]);
+
+  useEffect(() => listenToOtherTabs(ee.current!), []);
 
   // Remove the listeners from any previous pages
   useEffect(

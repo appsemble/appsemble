@@ -8,15 +8,42 @@ import {
 import axios, { type RawAxiosRequestConfig } from 'axios';
 
 import { type ActionCreator } from './index.js';
+import { emitResourceChange } from '../resourceChanges.js';
 import { apiUrl, appId, uploadChunkSize } from '../settings.js';
 
 const resourceOperations = { POST: 'create', PUT: 'update', PATCH: 'patch' } as const;
 
-export const request = (({ appDefinition, definition, prefixIndex, remap }) => {
+const resourcesUrl = `${apiUrl}/api/apps/${appId}/resources/`;
+
+/**
+ * Get the IDs of the resources that a successful write to the resource API changed.
+ *
+ * @param req The request that was made.
+ * @param responseBody The response to the request.
+ * @returns The resource IDs.
+ */
+function getChangedResourceIds(
+  { data, method, url }: RawAxiosRequestConfig,
+  responseBody: any,
+): (number | string)[] {
+  const [, id] = url!.slice(resourcesUrl.length).split('/');
+  if (id) {
+    return [/^\d+$/.test(id) ? Number(id) : id];
+  }
+  // A request to delete several resources holds their IDs. Other writes respond with the resources.
+  return [method === 'DELETE' ? data : responseBody]
+    .flat()
+    .map((resource) => resource?.id ?? resource);
+}
+
+export const request = (({ appDefinition, definition, ee, prefixIndex, remap, signal }) => {
   const { body, method: uncasedMethod = 'GET', proxy = true, schema, url } = definition;
   const method = uncasedMethod.toUpperCase() as HTTPMethods;
   const resourceType = 'resource' in definition ? (definition.resource as string) : undefined;
   const resourceDefinition = resourceType ? appDefinition?.resources?.[resourceType] : undefined;
+  // Once the block that made the change is gone, the change is new to what the page shows.
+  const emitChange = (resourceIds: (number | string)[]): void =>
+    emitResourceChange(ee, { resourceIds, resourceType: resourceType! }, !signal?.aborted);
   return [
     async (data, context, uploads?: Map<Blob, string>) => {
       const req: RawAxiosRequestConfig = proxy
@@ -85,7 +112,6 @@ export const request = (({ appDefinition, definition, prefixIndex, remap }) => {
             };
           }
           req.data = serializeResource(requestData);
-          const resourcesUrl = `${apiUrl}/api/apps/${appId}/resources/`;
           if (
             !proxy &&
             !resourceDefinition?.offline &&
@@ -131,7 +157,9 @@ export const request = (({ appDefinition, definition, prefixIndex, remap }) => {
 
       if (resourceDefinition?.offline) {
         const { createOfflineResourceAdapter } = await import('../offlineResources/index.js');
-        req.adapter = createOfflineResourceAdapter(resourceType!, resourceDefinition);
+        req.adapter = createOfflineResourceAdapter(resourceType!, resourceDefinition, (id) =>
+          emitChange([id]),
+        );
       }
 
       // Intended behavior
@@ -177,6 +205,18 @@ export const request = (({ appDefinition, definition, prefixIndex, remap }) => {
         // @ts-expect-error 2345 argument of type is not assignable to parameter of type
         // (strictNullChecks)
         responseBody = xmlToJson(responseBody, schema, new DOMParser());
+      }
+
+      if (
+        resourceType &&
+        !resourceDefinition?.offline &&
+        method !== 'GET' &&
+        req.url!.startsWith(resourcesUrl)
+      ) {
+        const resourceIds = getChangedResourceIds(req, responseBody);
+        if (resourceIds.length) {
+          emitChange(resourceIds);
+        }
       }
 
       if (

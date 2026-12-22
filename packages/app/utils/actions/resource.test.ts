@@ -1,4 +1,6 @@
-import { type AppDefinition } from '@appsemble/lang-sdk';
+import { EventEmitter } from 'events';
+
+import { type ActionDefinition, type AppDefinition } from '@appsemble/lang-sdk';
 import axios, { type AxiosRequestConfig } from 'axios';
 import MockAdapter from 'axios-mock-adapter';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -833,5 +835,95 @@ describe('resource.delete.bulk', () => {
     expect(request.params).toBeNull();
     expect(request.data).toBe('[63]');
     expect(result).toBeNull();
+  });
+});
+
+describe('resource change event', () => {
+  let ee: EventEmitter;
+  let changes: unknown[];
+
+  beforeEach(() => {
+    // eslint-disable-next-line unicorn/prefer-event-target
+    ee = new EventEmitter();
+    changes = [];
+    ee.on('resource:pet:changed', (change) => changes.push(change));
+  });
+
+  async function run(
+    type: string,
+    data: unknown,
+    params: { appDefinition?: AppDefinition; signal?: AbortSignal } = {},
+  ): Promise<void> {
+    const action = createTestAction({
+      appDefinition,
+      ee,
+      definition: { type, resource: 'pet' } as ActionDefinition,
+      ...params,
+    });
+    await (action as (input: unknown) => Promise<unknown>)(data);
+  }
+
+  it.each<[type: string, data: unknown, response: unknown, resourceIds: unknown[]]>([
+    ['resource.create', { name: 'Cat' }, { id: 3, name: 'Cat' }, [3]],
+    ['resource.create', [{ name: 'Cat' }, { name: 'Dog' }], [{ id: 3 }, { id: 4 }], [3, 4]],
+    ['resource.update', { id: 3, name: 'Cat' }, { id: 3, name: 'Cat' }, [3]],
+    ['resource.patch', { id: 3, name: 'Cat' }, { id: 3, name: 'Cat' }, [3]],
+    ['resource.delete', { id: 3 }, undefined, [3]],
+    ['resource.delete.bulk', [3, 4], undefined, [3, 4]],
+    ['resource.update.positions', { id: 3 }, { Position: 1 }, [3]],
+  ])('should be emitted once after %s', async (type, data, response, resourceIds) => {
+    mock.onAny(/.*/).reply(200, response);
+
+    await run(type, data);
+
+    expect(changes).toStrictEqual([{ resourceIds, local: true }]);
+  });
+
+  it('should not be emitted when reading or after a failed write', async () => {
+    mock.onGet(/.*/).reply(200, { id: 3 });
+    mock.onAny(/.*/).reply(400);
+
+    await run('resource.get', { id: 3 });
+    await run('resource.patch', { id: 3 }).catch(() => null);
+
+    expect(changes).toStrictEqual([]);
+  });
+
+  it('should not be local if the block that made the change is gone', async () => {
+    mock.onAny(/.*/).reply(200, { id: 3 });
+    const controller = new AbortController();
+    controller.abort();
+
+    await run('resource.patch', { id: 3 }, { signal: controller.signal });
+
+    expect(changes).toStrictEqual([{ resourceIds: [3], local: false }]);
+  });
+
+  it('should not be emitted for resources outside of Appsemble', async () => {
+    mock.onAny(/.*/).reply(200, { id: 3 });
+
+    await run(
+      'resource.patch',
+      { id: 3 },
+      {
+        appDefinition: {
+          ...appDefinition,
+          resources: { pet: { schema: { type: 'object' }, url: 'https://example.com/pets' } },
+        },
+      },
+    );
+
+    expect(changes).toStrictEqual([]);
+  });
+
+  it('should not let a listener make the write fail', async () => {
+    mock.onAny(/.*/).reply(200, { id: 3 });
+    ee.on('resource:pet:changed', () => {
+      throw new Error('The listener failed');
+    });
+
+    await run('resource.patch', { id: 3 });
+
+    expect(changes).toHaveLength(1);
   });
 });

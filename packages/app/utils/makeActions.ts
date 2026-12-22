@@ -1,3 +1,5 @@
+import { EventEmitter } from 'events';
+
 import {
   type Action,
   type ActionDefinition,
@@ -318,8 +320,8 @@ export function createTestAction<T extends ActionDefinition['type']>(
     appDefinition: null,
     // @ts-expect-error 2322 null is not assignable to type (strictNullChecks)
     definition: null,
-    // @ts-expect-error 2322 null is not assignable to type (strictNullChecks)
-    ee: null,
+    // eslint-disable-next-line unicorn/prefer-event-target
+    ee: new EventEmitter(),
     // @ts-expect-error 2322 null is not assignable to type (strictNullChecks)
     extraCreators: null,
     // @ts-expect-error 2322 null is not assignable to type (strictNullChecks)
