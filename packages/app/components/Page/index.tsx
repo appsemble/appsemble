@@ -234,58 +234,66 @@ export function Page(): VNode {
     };
   }, []);
 
-  const actionParams = useMemo(
-    (): Omit<MakeActionsParams, 'actions' | 'context'> => ({
-      // @ts-expect-error 2322 null is not assignable to type (strictNullChecks)
-      addAppMemberGroup,
-      // @ts-expect-error 2322 null is not assignable to type (strictNullChecks)
-      appStorage: appStorage.current,
-      appMemberGroups,
-      getAppMessage,
-      getAppVariable: getVariable,
-      appDefinition,
-      navigate,
-      extraCreators: {},
-      // @ts-expect-error 2322 null is not assignable to type (strictNullChecks)
-      prefix,
-      // @ts-expect-error 2322 null is not assignable to type (strictNullChecks)
-      prefixIndex,
-      pushNotifications,
-      showDialog,
-      showShareDialog,
-      // @ts-expect-error 2322 null is not assignable to type (strictNullChecks)
-      ee: ee.current,
-      signal: abortController.signal,
-      // @ts-expect-error 2322 null is not assignable to type (strictNullChecks)
-      pageReady: null,
-      // @ts-expect-error 2322 null is not assignable to type (strictNullChecks)
-      remap,
-      params,
-      showMessage,
-      setAppMemberSelectedGroup(groupId) {
-        const selectedGroup =
-          groupId == null ? null : (appMemberGroups.find((group) => group.id === groupId) ?? null);
-        // @ts-expect-error 2345 argument of type is not assignable to parameter of type (strictNullChecks)
-        setAppMemberSelectedGroup(selectedGroup);
-        sessionStorage.setItem(
-          `appsemble-group-${appId}-appMemberSelectedGroup`,
-          JSON.stringify(selectedGroup),
-        );
-        return selectedGroup;
-      },
-      getAppMemberSelectedGroup: () => appMemberSelectedGroup,
-      getAppMemberInfo: () => appMemberInfoRef.current,
-      passwordLogin,
-      passwordLogout: logout,
-      setAppMemberInfo,
-      refetchDemoAppMembers,
-    }),
+  const createActions = useCallback(
+    (overrides?: Partial<MakeActionsParams>) =>
+      makeActions({
+        // @ts-expect-error 2322 null is not assignable to type (strictNullChecks)
+        addAppMemberGroup,
+        // @ts-expect-error 2322 null is not assignable to type (strictNullChecks)
+        appStorage: appStorage.current,
+        appMemberGroups,
+        getAppMessage,
+        getAppVariable: getVariable,
+        actions: { onLoad: {} },
+        appDefinition,
+        // @ts-expect-error 2322 null is not assignable to type (strictNullChecks)
+        context: pageDefinition,
+        navigate,
+        extraCreators: {},
+        // @ts-expect-error 2322 null is not assignable to type (strictNullChecks)
+        prefix,
+        // @ts-expect-error 2322 null is not assignable to type (strictNullChecks)
+        prefixIndex,
+        pushNotifications,
+        showDialog,
+        showShareDialog,
+        // @ts-expect-error 2322 null is not assignable to type (strictNullChecks)
+        ee: ee.current,
+        signal: abortController.signal,
+        // @ts-expect-error 2322 null is not assignable to type (strictNullChecks)
+        pageReady: null,
+        // @ts-expect-error 2322 null is not assignable to type (strictNullChecks)
+        remap,
+        params,
+        showMessage,
+        setAppMemberSelectedGroup(groupId) {
+          const selectedGroup =
+            groupId == null
+              ? null
+              : (appMemberGroups.find((group) => group.id === groupId) ?? null);
+          // @ts-expect-error 2345 argument of type is not assignable to parameter of type (strictNullChecks)
+          setAppMemberSelectedGroup(selectedGroup);
+          sessionStorage.setItem(
+            `appsemble-group-${appId}-appMemberSelectedGroup`,
+            JSON.stringify(selectedGroup),
+          );
+          return selectedGroup;
+        },
+        getAppMemberSelectedGroup: () => appMemberSelectedGroup,
+        getAppMemberInfo: () => appMemberInfoRef.current,
+        passwordLogin,
+        passwordLogout: logout,
+        setAppMemberInfo,
+        refetchDemoAppMembers,
+        ...overrides,
+      }),
     [
       abortController,
       appStorage,
       getAppMessage,
       getVariable,
       appDefinition,
+      pageDefinition,
       navigate,
       showDialog,
       showShareDialog,
@@ -307,16 +315,7 @@ export function Page(): VNode {
     ],
   );
 
-  const actions = useMemo(
-    () =>
-      makeActions({
-        ...actionParams,
-        actions: { onLoad: {} },
-        // @ts-expect-error 2322 null is not assignable to type (strictNullChecks)
-        context: pageDefinition,
-      }),
-    [actionParams, pageDefinition],
-  );
+  const actions = useMemo(() => createActions(), [createActions]);
 
   // Blocks read the page data once, when they are initialized, so they wait until the onLoad
   // action of the page has settled. Later runs of the action leave them mounted.
@@ -343,12 +342,16 @@ export function Page(): VNode {
     [pageDefinition],
   );
 
-  // A flow page adds its own listeners, because their actions can control the flow.
-  usePageListeners(
-    ee.current,
-    pageDefinition?.type === 'flow' || pageDefinition?.type === 'loop' ? undefined : pageDefinition,
-    { ...actionParams, remap: remapWithContext, stepRef },
-  );
+  usePageListeners({
+    createActions,
+    ee: ee.current,
+    // A flow page adds its own listeners, because their actions can control the flow.
+    pageDefinition:
+      pageDefinition?.type === 'flow' || pageDefinition?.type === 'loop' ? null : pageDefinition,
+    params,
+    remap: remapWithContext,
+    stepRef,
+  });
 
   useEffect(() => {
     let active = true;
