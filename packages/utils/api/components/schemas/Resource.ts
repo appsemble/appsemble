@@ -1,6 +1,5 @@
+import { uuidPattern } from '@appsemble/lang-sdk';
 import { type OpenAPIV3 } from 'openapi-types';
-
-import { uuidPattern } from '../../../constants/index.js';
 
 export const Resource: OpenAPIV3.NonArraySchemaObject = {
   type: 'object',

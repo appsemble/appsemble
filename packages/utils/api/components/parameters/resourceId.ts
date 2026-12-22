@@ -1,6 +1,5 @@
+import { resourceIdPattern } from '@appsemble/lang-sdk';
 import { type OpenAPIV3 } from 'openapi-types';
-
-import { resourceIdPattern } from '../../../constants/index.js';
 
 export const resourceId: OpenAPIV3.ParameterObject = {
   name: 'resourceId',

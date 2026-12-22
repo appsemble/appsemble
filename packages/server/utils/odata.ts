@@ -1,5 +1,11 @@
-import { Edm, parseOrderby, processLiteral, type ResourceDefinition } from '@appsemble/lang-sdk';
-import { has, uuidPattern } from '@appsemble/utils';
+import {
+  Edm,
+  parseOrderby,
+  processLiteral,
+  type ResourceDefinition,
+  uuidPattern,
+} from '@appsemble/lang-sdk';
+import { has } from '@appsemble/utils';
 import { defaultParser, type Token, TokenType } from '@odata/parser';
 import { OpenAPIV3 } from 'openapi-types';
 import {

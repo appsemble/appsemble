@@ -1,4 +1,3 @@
-import { resourceIdPattern } from '@appsemble/utils';
 import {
   type Options,
   type RewriteFunction,
@@ -7,6 +6,7 @@ import {
   type ValidatorResult,
 } from 'jsonschema';
 
+import { resourceIdPattern } from './constants/patterns.js';
 import { type ResourceDefinition } from './types/index.js';
 
 /**

@@ -45,16 +45,6 @@ export const googleAnalyticsIDPattern = /^(|UA-[0-9]{4,10}-[0-9]{1,4}|G-[0-9A-Z]
 export const uuid4Pattern = /^[\d[a-f]{8}-[\da-f]{4}-4[\da-f]{3}-[\da-f]{4}-[\d[a-f]{12}$/;
 
 /**
- * A pattern which matches a UUID of any version.
- */
-export const uuidPattern = /^[\dA-Fa-f]{8}(?:-[\dA-Fa-f]{4}){3}-[\dA-Fa-f]{12}$/;
-
-/**
- * A pattern which matches the text form of a resource ID, which is either a number or a UUID.
- */
-export const resourceIdPattern = new RegExp(`^\\d+$|${uuidPattern.source}`);
-
-/**
  * A pattern which matches a JSON web token.
  */
 export const jwtPattern = /^[\w-]+(?:\.[\w-]+){2}$/;

@@ -1,6 +1,5 @@
-import { type ResourceDefinition } from '@appsemble/lang-sdk';
+import { type ResourceDefinition, uuidPattern } from '@appsemble/lang-sdk';
 import { type App } from '@appsemble/types';
-import { uuidPattern } from '@appsemble/utils';
 import { type Context } from 'koa';
 
 import { throwKoaError } from '../../koa.js';
