@@ -10,12 +10,12 @@ import { test as appCollectionFixtures } from './app-collection/index.js';
 import { test as demoAppFixtures } from './demo-app/index.js';
 import { test as groupFixtures } from './group/index.js';
 import { test as liveAppFixtures } from './live-app/index.js';
+import { test as mailFixtures } from './mail/index.js';
 import { test as organizationFixtures } from './organization/index.js';
 import { test as resourceFixtures } from './resource/index.js';
 import { test as studioFixtures } from './studio/index.js';
 import { test as testUtilsFixtures } from './test-utils/index.js';
 import { test as trainingFixtures } from './training/index.js';
-import { MailpitClient } from 'mailpit-api';
 
 /**
  * Base test object with all utility fixtures
@@ -27,14 +27,13 @@ export const baseTest = mergeTests(
   demoAppFixtures,
   groupFixtures,
   liveAppFixtures,
+  mailFixtures,
   organizationFixtures,
   resourceFixtures,
   studioFixtures,
   testUtilsFixtures,
   trainingFixtures,
 );
-
-const mailpitURL = process.env.MAILPIT_URL ?? 'http://localhost:8025';
 
 /**
  * Test object with the worker's storage state saved
@@ -43,7 +42,7 @@ const mailpitURL = process.env.MAILPIT_URL ?? 'http://localhost:8025';
  */
 export const authenticatedTest = baseTest.extend<
   object,
-  { workerStorageState: string; mailpit: MailpitClient }
+  { workerStorageState: string; }
 >({
   // Use the same storage state for all tests in this worker.
   storageState: ({ workerStorageState }, use) => use(workerStorageState),
@@ -91,20 +90,4 @@ export const authenticatedTest = baseTest.extend<
     await use(newRequest);
     await newRequest.dispose();
   },
-
-  mailpit: [
-    async ({}, use, testInfo) => {
-      const mailpit = new MailpitClient(mailpitURL);
-      const queryEmailsToThisWorker = `to:worker-${testInfo.parallelIndex}@appsemble.com`;
-
-      await mailpit.deleteMessagesBySearch({ query: queryEmailsToThisWorker });
-
-      try {
-        await use(mailpit);
-      } finally {
-        await mailpit.deleteMessagesBySearch({ query: queryEmailsToThisWorker });
-      }
-    },
-    { scope: 'worker' },
-  ],
 });
