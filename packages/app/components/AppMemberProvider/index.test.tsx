@@ -6,7 +6,11 @@ import {
   CanceledError,
   type InternalAxiosRequestConfig,
 } from 'axios';
-import { getHeldCacheName, guestCacheName } from '@appsemble/service-worker/memberCache.js';
+import {
+  getHeldCacheName,
+  guestCacheName,
+  identifyCacheClient,
+} from '@appsemble/service-worker/memberCache.js';
 import { type VNode } from 'preact';
 import makeServiceWorkerEnv from 'service-worker-mock';
 import { Route } from 'wouter-preact';
@@ -99,6 +103,10 @@ function renderProvider(initialEntry = '/en/Home'): void {
     </Route>,
     { wrapper: IconTestWrapper },
   );
+}
+
+function currentCacheName(): Promise<string | undefined> {
+  return getHeldCacheName('app-provider');
 }
 
 function createToken(payload: object): string {
@@ -209,6 +217,30 @@ afterEach(() => {
 });
 
 describe('AppMemberProvider', () => {
+  it('should complete an OAuth2 callback with all member roles when Web Locks are unavailable', async () => {
+    vi.stubGlobal('navigator', { ...navigator, locks: undefined });
+    try {
+      definitionSecurity.value = {};
+      axiosGet.mockImplementation((url: string) =>
+        Promise.resolve({
+          data: url.endsWith('/groups') ? [] : { sub: 'member', roles: ['Manager', 'Editor'] },
+        }),
+      );
+      renderProvider('/en/Callback');
+      await waitFor(() => expect(appMember).toBeTruthy());
+      await act(() =>
+        appMember!.authorizationCodeLogin({
+          code: 'code',
+          redirect_uri: 'http://app.test/Callback',
+        }),
+      );
+      expect(appMember?.isLoggedIn).toBe(true);
+      expect(appMember?.appMemberRoles).toStrictEqual(['Manager', 'Editor']);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
   it('should remain logged out while the server revokes the session', async () => {
     definitionSecurity.value = {};
     let resolveLogout: () => void;
@@ -244,7 +276,8 @@ describe('AppMemberProvider', () => {
     expect(window.location.pathname).toBe('/en/login');
     expect(ended).not.toHaveBeenCalled();
 
-    await act(() => appMember!.completeTotpLogin({ access_token: accessToken } as never));
+    axiosPost.mockResolvedValueOnce({ data: { access_token: accessToken } });
+    await act(() => appMember!.totpLogin('123456'));
 
     await waitFor(() => expect(ended).toHaveBeenCalledWith('success', true));
   });
@@ -335,7 +368,8 @@ describe('AppMemberProvider', () => {
     });
     await waitFor(() => expect(appMember?.totpPending).toBeTruthy());
 
-    await act(() => appMember!.completeTotpLogin({ access_token: accessToken } as never));
+    axiosPost.mockResolvedValueOnce({ data: { access_token: accessToken } });
+    await act(() => appMember!.totpLogin('123456'));
     await login;
 
     expect(window.location.pathname).toBe('/en/Secret');
@@ -384,6 +418,12 @@ describe('AppMemberProvider', () => {
 
     await act(async () => {
       const completed = appMember!.totpLogin('123456');
+      await vi.waitFor(() =>
+        expect(axiosPost).toHaveBeenLastCalledWith(
+          expect.stringContaining('/auth/totp/verify'),
+          expect.anything(),
+        ),
+      );
       appMember!.cancelTotpLogin();
       respond!({ data: { access_token: accessToken, refresh_token: 'cancelled' } });
       await completed;
@@ -410,9 +450,8 @@ describe('AppMemberProvider', () => {
     );
 
     await act(async () => {
-      const completed = appMember!.completeTotpLogin({
-        access_token: accessToken,
-      } as never);
+      axiosPost.mockResolvedValueOnce({ data: { access_token: accessToken } });
+      const completed = appMember!.totpLogin('123456');
       await vi.waitFor(() => expect(axiosGet).toHaveBeenCalledTimes(1));
       appMember!.cancelTotpLogin();
       respond!({ data: { sub: 'member', roles: ['Staff'] } });
@@ -459,7 +498,8 @@ describe('AppMemberProvider', () => {
     );
 
     await act(async () => {
-      const completed = appMember!.completeTotpLogin({ access_token: accessToken });
+      axiosPost.mockResolvedValueOnce({ data: { access_token: accessToken } });
+      const completed = appMember!.totpLogin('123456');
       await vi.waitFor(() => expect(axiosGet).toHaveBeenCalledTimes(1));
       appMember!.cancelTotpLogin();
       axiosPost.mockResolvedValue({ data: { access_token: accessToken } });
@@ -539,12 +579,13 @@ describe('AppMemberProvider', () => {
       });
     }
 
-    beforeEach(() => {
+    beforeEach(async () => {
       vi.useFakeTimers({ shouldAdvanceTime: true });
       const env = makeServiceWorkerEnv() as unknown as typeof globalThis;
       vi.stubGlobal('Request', env.Request);
       vi.stubGlobal('Response', env.Response);
       vi.stubGlobal('caches', env.caches);
+      await identifyCacheClient('app-provider');
       definitionSecurity.value = {};
       acceptsCookies = true;
       refreshTokens = new Map();
@@ -590,7 +631,7 @@ describe('AppMemberProvider', () => {
       await waitFor(() => expect(appMember?.isLoggedIn).toBe(false));
       expect(await caches.has(memberCache)).toBe(false);
       expect(shownUntilDeleted).toBe(true);
-      await waitFor(async () => expect(await getHeldCacheName()).toBe(guestCacheName));
+      await waitFor(async () => expect(await currentCacheName()).toBe(guestCacheName));
     });
 
     it('should delete the responses of the previous app member before showing the next session', async () => {
@@ -599,7 +640,7 @@ describe('AppMemberProvider', () => {
       await openApp();
 
       expect(await caches.has('appsemble-member-previous')).toBe(false);
-      expect(await getHeldCacheName()).toBe(memberCache);
+      expect(await currentCacheName()).toBe(memberCache);
     });
 
     it.each([
@@ -766,9 +807,10 @@ describe('AppMemberProvider', () => {
 
       await act(async () => {
         const logout = appMember!.logout();
-        await appMember!.passwordLogin({ username: 'other', password: 'password' });
+        await vi.waitFor(() => expect(continueLogout).toBeDefined());
+        const login = appMember!.passwordLogin({ username: 'other', password: 'password' });
         continueLogout();
-        await logout;
+        await Promise.all([logout, login]);
       });
 
       expect(appMember?.appMemberInfo?.sub).toBe('other');
@@ -790,9 +832,10 @@ describe('AppMemberProvider', () => {
 
       await act(async () => {
         const logout = appMember!.logout();
-        await appMember!.passwordLogin({ username: 'other', password: 'password' });
+        await vi.waitFor(() => expect(continueLogout).toBeDefined());
+        const login = appMember!.passwordLogin({ username: 'other', password: 'password' });
         continueLogout();
-        await logout;
+        await Promise.all([logout, login]);
       });
 
       expect(refreshTokens.get(cookie!)).toBe('other');
@@ -823,7 +866,7 @@ describe('AppMemberProvider', () => {
 
       expect(appMember?.isLoggedIn).toBe(false);
       expect(await caches.keys()).toStrictEqual([]);
-      expect(await getHeldCacheName()).toBe(guestCacheName);
+      expect(await currentCacheName()).toBe(guestCacheName);
     });
 
     describe('with another tab', () => {
@@ -862,6 +905,16 @@ describe('AppMemberProvider', () => {
       it('should end the session when the app member signs out in the other tab', async () => {
         await openApp();
         refreshTokens.clear();
+        sendFromOtherTab(null);
+
+        await waitFor(() => expect(appMember?.isLoggedIn).toBe(false));
+      });
+
+      it('should not revive an earlier session after another tab signs out', async () => {
+        await openApp();
+        createSession('other');
+        refreshTokens.delete(cookie!);
+        cookie = null;
         sendFromOtherTab(null);
 
         await waitFor(() => expect(appMember?.isLoggedIn).toBe(false));
@@ -976,24 +1029,77 @@ describe('AppMemberProvider', () => {
         await waitFor(() => expect(appMember?.isLoggedIn).toBe(true));
       });
 
-      it('should wait with a completed TOTP step until the other tab has changed the session', async () => {
+      it.each([false, true])(
+        'should serialize TOTP verification (setup: %s) with another tab',
+        async (setup) => {
+          refreshTokens.clear();
+          renderProvider();
+          await waitFor(() => expect(appMember?.isLoggedIn).toBe(false));
+          axiosPost.mockRejectedValueOnce(createTotpChallenge());
+          const login = appMember!.passwordLogin({ username: 'member', password: 'password' });
+          await waitFor(() => expect(appMember?.totpPending).toBeTruthy());
+          await startChangeInOtherTab();
+          const previousCookie = cookie;
+          axiosPost.mockImplementationOnce(() =>
+            Promise.resolve({ data: createSession('member') }),
+          );
+          const completed = appMember!.totpLogin('123456', setup);
+          await act(async () => {
+            await vi.advanceTimersByTimeAsync(100);
+          });
+          expect(cookie).toBe(previousCookie);
+          expect(appMember?.isLoggedIn).toBe(false);
+
+          finishChange();
+          await Promise.all([login, completed]);
+
+          await waitFor(() => expect(appMember?.isLoggedIn).toBe(true));
+          expect(refreshTokens.get(cookie!)).toBe('member');
+        },
+      );
+
+      it('should not replace a queued login with the announcement of an earlier login', async () => {
         refreshTokens.clear();
         renderProvider();
         await waitFor(() => expect(appMember?.isLoggedIn).toBe(false));
-        axiosPost.mockRejectedValueOnce(createTotpChallenge());
-        const login = appMember!.passwordLogin({ username: 'member', password: 'password' });
-        await waitFor(() => expect(appMember?.totpPending).toBeTruthy());
         await startChangeInOtherTab();
-        const completed = appMember!.completeTotpLogin(createSession('member'));
+        const login = appMember!.passwordLogin({ username: 'other', password: 'password' });
+        createSession('member');
+        sendFromOtherTab('member');
         await act(async () => {
           await vi.advanceTimersByTimeAsync(100);
         });
-        expect(appMember?.isLoggedIn).toBe(false);
 
         finishChange();
-        await Promise.all([login, completed]);
+        await login;
 
-        await waitFor(() => expect(appMember?.isLoggedIn).toBe(true));
+        await waitFor(() => expect(appMember?.appMemberInfo?.sub).toBe('other'));
+        expect(refreshTokens.get(cookie!)).toBe('other');
+      });
+
+      it('should preserve and follow an earlier login when the queued credentials are refused', async () => {
+        refreshTokens.clear();
+        renderProvider();
+        await waitFor(() => expect(appMember?.isLoggedIn).toBe(false));
+        await startChangeInOtherTab();
+        const refused = new AxiosError('Invalid credentials', undefined, undefined, undefined, {
+          status: 400,
+        } as AxiosResponse);
+        axiosPost.mockRejectedValueOnce(refused);
+        const login = appMember!
+          .passwordLogin({ username: 'other', password: 'wrong' })
+          .catch((error: unknown) => error);
+        createSession('member');
+        sendFromOtherTab('member');
+        await act(async () => {
+          await vi.advanceTimersByTimeAsync(100);
+        });
+
+        finishChange();
+        expect(await login).toBe(refused);
+
+        await waitFor(() => expect(appMember?.appMemberInfo?.sub).toBe('member'));
+        expect(refreshTokens.get(cookie!)).toBe('member');
       });
 
       it('should wait with a token refresh until the other tab has changed the session', async () => {
@@ -1029,6 +1135,16 @@ describe('AppMemberProvider', () => {
       expect([...refreshTokens.values()]).toStrictEqual([]);
     });
 
+    it('should keep another member cookie if checking its owner fails during logout', async () => {
+      await openApp();
+      createSession('other');
+      axiosPost.mockRejectedValueOnce(new AxiosError('Network Error'));
+
+      await act(() => appMember!.logout());
+
+      expect(refreshTokens.get(cookie!)).toBe('other');
+    });
+
     it('should leave the session of another app member who signed in in another tab on logout', async () => {
       await openApp();
       createSession('other');
@@ -1056,10 +1172,17 @@ describe('AppMemberProvider', () => {
     expect(emptyUrlConfig.headers).toStrictEqual({});
 
     const apiConfig = {
-      headers: {},
+      headers: new AxiosHeaders(),
       url: 'https://appsemble.app/api/apps/42/resources/course/3772',
     } as InternalAxiosRequestConfig;
     expect(requestInterceptor?.(apiConfig)).toBe(apiConfig);
-    expect(apiConfig.headers).toStrictEqual({ authorization: `Bearer ${accessToken}` });
+    expect(apiConfig.headers.get('authorization')).toBe(`Bearer ${accessToken}`);
+
+    const explicitConfig = {
+      headers: new AxiosHeaders({ Authorization: 'Bearer another-token' }),
+      url: 'https://appsemble.app/api/apps/42/members/current',
+    } as InternalAxiosRequestConfig;
+    expect(requestInterceptor?.(explicitConfig)).toBe(explicitConfig);
+    expect(explicitConfig.headers.get('authorization')).toBe('Bearer another-token');
   });
 });

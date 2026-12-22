@@ -28,8 +28,8 @@ stored until the same app member signs in again.
 
 A resource request holds the access token of an app member, but the request of an image does not.
 Every tab therefore holds a shared
-[web lock](https://developer.mozilla.org/docs/Web/API/Web_Locks_API) with the name of the cache it
-uses. Assets are only stored and served from a cache while all tabs hold the same one.
+[web lock](https://developer.mozilla.org/docs/Web/API/Web_Locks_API) with its cache name and service
+worker client id. Assets use the cache of the requesting tab.
 
 ## License
 

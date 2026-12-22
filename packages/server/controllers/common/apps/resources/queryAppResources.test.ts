@@ -319,6 +319,7 @@ describe('queryAppResources', () => {
     });
 
     const response = await request.get(`/api/apps/${app.id}/resources/testResourceNone`);
+    expect(response.headers['cache-control']).toBe('private,no-store');
     expect(response).toMatchInlineSnapshot(
       `
         HTTP/1.1 200 OK
@@ -370,6 +371,7 @@ describe('queryAppResources', () => {
       `/api/apps/${app.id}/resources/testResourceAuthorOnly?$own=true`,
     );
 
+    expect(response.headers['cache-control']).toBe('private,no-store');
     expect(response).toMatchInlineSnapshot(
       { data: [{ $author: { id: expect.any(String) } }] },
       `

@@ -12,7 +12,7 @@ const notesUrl = 'https://studio.example/api/apps/2/resources/note';
 const photoUrl = 'https://studio.example/api/apps/2/assets/photo';
 const logoUrl = 'https://studio.example/api/apps/2/assets/logo';
 
-type Tab = typeof import('./memberCache.js');
+type Tab = typeof import('./memberCache.js') & { clientId: string };
 
 let respond: () => Promise<Response> | Response;
 let tab: Tab;
@@ -25,7 +25,8 @@ let tabs: Tab[];
  */
 async function openTab(): Promise<Tab> {
   vi.resetModules();
-  const newTab = await import('./memberCache.js');
+  const newTab = { ...(await import('./memberCache.js')), clientId: `tab-${tabs.length}` };
+  await newTab.identifyCacheClient(newTab.clientId);
   tabs.push(newTab);
   return newTab;
 }
@@ -54,13 +55,17 @@ function createAuthorization(memberId: string): string {
  *
  * @param url The URL to request.
  * @param memberId The app member whose access token the page holds, if any.
+ * @param clientId The id of the client that made the request.
  * @returns The response text, or the message of the network error.
  */
-async function load(url: string, memberId?: string): Promise<string> {
+async function load(url: string, memberId?: string, clientId?: string): Promise<string> {
   const headers = memberId ? { Authorization: createAuthorization(memberId) } : undefined;
   try {
     const request = new Request(url, { headers });
-    const response = (await trigger('fetch', request)) ?? (await fetch(request));
+    const client = clientId ?? tab.clientId;
+    const response =
+      // @ts-expect-error The mock accepts fetch event options as well as a Request.
+      (await trigger('fetch', { request, clientId: client })) ?? (await fetch(request));
     const text = await response.clone().text();
     await finishCacheWrites();
     return text;
@@ -115,10 +120,12 @@ describe.each([
   });
 
   it('should not serve them to a second tab that still uses the ended session', async () => {
+    const otherTab = await openTab();
+    await otherTab.startMemberCache('alice');
     await signOut('alice');
     fail();
 
-    expect(await load(notesUrl, 'alice')).toBe(failure);
+    expect(await load(notesUrl, 'alice', otherTab.clientId)).toBe(failure);
   });
 
   it('should not serve them to a guest in another tab', async () => {
@@ -126,7 +133,10 @@ describe.each([
     await guestTab.holdCache(guestCacheName);
     fail();
 
-    expect([await load(notesUrl), await load(photoUrl)]).toStrictEqual([failure, failure]);
+    expect([
+      await load(notesUrl),
+      await load(photoUrl, undefined, guestTab.clientId),
+    ]).toStrictEqual([failure, failure]);
   });
 
   it('should not serve them to a guest while the session is unavailable', async () => {
@@ -135,6 +145,19 @@ describe.each([
 
     expect([await load(notesUrl), await load(photoUrl)]).toStrictEqual([failure, failure]);
   });
+});
+
+it('should not serve a private resource cache to a client without its ownership lock', async () => {
+  await tab.startMemberCache('alice');
+  respondWith('Private to Alice');
+  await load(notesUrl, 'alice');
+  goOffline();
+  expect(await load(notesUrl, 'alice', 'unregistered')).toBe('Network unavailable');
+
+  const guest = await openTab();
+  await guest.holdCache(guestCacheName);
+  expect(await load(notesUrl, 'alice', guest.clientId)).toBe('Network unavailable');
+  expect(await load(notesUrl, 'alice')).toBe('Private to Alice');
 });
 
 it('should serve an app member their own responses offline', async () => {
@@ -150,6 +173,38 @@ it('should serve an app member their own responses offline', async () => {
   ]);
 });
 
+it('should store private no-store API responses in the member cache for offline use', async () => {
+  await tab.startMemberCache('alice');
+  respond = () =>
+    new Response('Private to Alice', { headers: { 'Cache-Control': 'private,no-store' } });
+  await load(notesUrl, 'alice');
+  await load(photoUrl);
+  goOffline();
+  expect(await load(notesUrl, 'alice')).toBe('Private to Alice');
+  expect(await load(photoUrl)).toBe('Private to Alice');
+});
+
+it('should not store a private asset during public precaching', async () => {
+  respond = () =>
+    new Response('Private', { headers: { 'Cache-Control': 'private,no-store,immutable' } });
+  await precache([photoUrl]);
+  await finishCacheWrites();
+  goOffline();
+
+  expect(await load(photoUrl, undefined, 'unregistered')).toBe('Network unavailable');
+});
+
+it('should not store a response to a name that points to a private asset in the public cache', async () => {
+  respondWith('Public asset');
+  await precache([logoUrl]);
+  await finishCacheWrites();
+  respond = () => new Response('Private', { headers: { 'Cache-Control': 'private,no-store' } });
+  expect(await load(logoUrl)).toBe('Private');
+  goOffline();
+
+  expect(await load(logoUrl, undefined, 'unregistered')).toBe('Network unavailable');
+});
+
 it('should keep the responses of an app member whose session was temporarily unavailable', async () => {
   await tab.startMemberCache('alice');
   respondWith('Private to Alice');
@@ -161,28 +216,74 @@ it('should keep the responses of an app member whose session was temporarily una
   expect(await load(notesUrl, 'alice')).toBe('Private to Alice');
 });
 
-it('should not store a response that arrives after its app member signed out', async () => {
-  await tab.startMemberCache('alice');
-  let resolve: (response: Response) => void;
-  const requested = new Promise<void>((onRequest) => {
-    respond = () => {
-      onRequest();
-      return new Promise((r) => {
-        resolve = r;
-      });
-    };
-  });
-  const pending = load(photoUrl);
-  await requested;
-  await tab.startMemberCache('bob');
-  resolve!(new Response('Private to Alice'));
-  await pending;
-  goOffline();
+it.each([
+  [photoUrl, undefined],
+  [notesUrl, 'alice'],
+] as const)(
+  'should not return or store a late response to %s after its app member signed out',
+  async (url, memberId) => {
+    await tab.startMemberCache('alice');
+    let resolve: (response: Response) => void;
+    const requested = new Promise<void>((onRequest) => {
+      respond = () => {
+        onRequest();
+        return new Promise((r) => {
+          resolve = r;
+        });
+      };
+    });
+    const pending = load(url, memberId);
+    await requested;
+    await tab.startMemberCache('bob');
+    resolve!(new Response('Private to Alice'));
+    expect(await pending).toBe('The app member session changed');
+    goOffline();
 
-  expect(await load(photoUrl)).toBe('Network unavailable');
-  // Not even for Alice, whose responses are gone from this device.
+    expect(await load(url, memberId && 'bob')).toBe('Network unavailable');
+    // Not even for Alice, whose responses are gone from this device.
+    await tab.startMemberCache('alice');
+    expect(await load(url, memberId)).toBe('Network unavailable');
+  },
+);
+
+it('should not recreate a cache deleted while an old request opens it', async () => {
   await tab.startMemberCache('alice');
-  expect(await load(photoUrl)).toBe('Network unavailable');
+  let finishLookup: () => void;
+  let startedLookup: () => void;
+  const started = new Promise<void>((resolve) => {
+    startedLookup = resolve;
+  });
+  const has = caches.has.bind(caches);
+  vi.spyOn(caches, 'has').mockImplementationOnce(async (name) => {
+    const exists = await has(name);
+    startedLookup();
+    await new Promise<void>((resolve) => {
+      finishLookup = resolve;
+    });
+    return exists;
+  });
+  respondWith('Private to Alice');
+  const oldRequest = load(notesUrl, 'alice');
+  await started;
+
+  const logout = signOut('alice');
+  finishLookup!();
+  await Promise.all([oldRequest, logout]);
+
+  expect(await caches.has('appsemble-member-alice')).toBe(false);
+});
+
+it('should serve private assets only to the client holding that cache', async () => {
+  await tab.startMemberCache('alice');
+  respondWith('Private to Alice');
+  await load(photoUrl);
+  goOffline();
+  expect(await load(photoUrl, undefined, 'unregistered')).toBe('Network unavailable');
+
+  const guest = await openTab();
+  await guest.holdCache(guestCacheName);
+  expect(await load(photoUrl)).toBe('Private to Alice');
+  expect(await load(photoUrl, undefined, guest.clientId)).toBe('Network unavailable');
 });
 
 it('should not store the responses of a tab that still uses an ended session', async () => {
@@ -193,6 +294,14 @@ it('should not store the responses of a tab that still uses an ended session', a
   goOffline();
 
   expect(await load(notesUrl, 'alice')).toBe('Network unavailable');
+});
+
+it('should reject a fresh response to a resource request with the previous member token', async () => {
+  await tab.startMemberCache('alice');
+  await tab.startMemberCache('bob');
+  respondWith('Private to Alice');
+
+  expect(await load(notesUrl, 'alice')).toBe('The app member session changed');
 });
 
 it('should not let a stale tab end the session of the next app member', async () => {
@@ -237,16 +346,16 @@ it('should not serve an app member their own responses from before a change', as
   expect(await load(notesUrl, 'alice')).toBe('Network unavailable');
 });
 
-it('should not store assets while the tabs show the app to different people', async () => {
+it('should cache assets for the requesting member while a guest remains in another tab', async () => {
   const guestTab = await openTab();
   await guestTab.holdCache(guestCacheName);
   await tab.startMemberCache('alice');
   respondWith('Private to Alice');
   await load(photoUrl);
-  await signOut('alice');
   goOffline();
 
-  expect(await load(photoUrl)).toBe('Network unavailable');
+  expect(await load(photoUrl)).toBe('Private to Alice');
+  expect(await load(photoUrl, undefined, guestTab.clientId)).toBe('Network unavailable');
 });
 
 it('should serve all tabs of an app member the same assets offline', async () => {
@@ -257,7 +366,7 @@ it('should serve all tabs of an app member the same assets offline', async () =>
   await load(photoUrl);
   goOffline();
 
-  expect(await load(photoUrl)).toBe('Private to Alice');
+  expect(await load(photoUrl, undefined, otherTab.clientId)).toBe('Private to Alice');
 });
 
 it('should serve the headers of a cached resource offline', async () => {
@@ -270,12 +379,12 @@ it('should serve the headers of a cached resource offline', async () => {
   expect(response).toMatchObject({ status: 200, body: null });
 });
 
-it('should serve guests the resources they loaded before offline', async () => {
+it('should serve a guest resource offline after reloading before either client registers', async () => {
   respondWith('Public notes');
-  await load(notesUrl);
+  await load(notesUrl, undefined, 'first-visit');
   goOffline();
 
-  expect(await load(notesUrl)).toBe('Public notes');
+  expect(await load(notesUrl, undefined, 'reloaded')).toBe('Public notes');
 });
 
 it('should keep the files of the app available offline after signing out', async () => {
@@ -291,36 +400,47 @@ it('should keep the files of the app available offline after signing out', async
   expect(await load(logoUrl)).toBe('Logo');
 });
 
-it('should not serve an asset from the HTTP cache of the browser after its app member signed out', async () => {
-  const httpCache = new Map<string, Response>();
-  // The mock environment doesn't implement the cache mode of a request.
-  vi.stubGlobal(
-    'Request',
-    class extends Request {
-      cache: RequestCache;
+it.each([
+  [photoUrl, false],
+  [notesUrl, true],
+] as const)(
+  'should not serve %s from the shared HTTP cache after its app member signed out',
+  async (url, resource) => {
+    const httpCache = new Map<string, Response>();
+    // The mock environment doesn't implement the cache mode of a request.
+    vi.stubGlobal(
+      'Request',
+      class extends Request {
+        cache: RequestCache;
 
-      constructor(input: Request | string, init: RequestInit = {}) {
-        super(input, init);
-        this.cache = init.cache ?? (input instanceof Request ? input.cache : 'default');
+        constructor(input: Request | string, init: RequestInit = {}) {
+          super(input, init);
+          this.cache = init.cache ?? (input instanceof Request ? input.cache : 'default');
+        }
+      },
+    );
+    vi.stubGlobal('fetch', async (request: Request) => {
+      const stored = httpCache.get(request.url);
+      if (stored && request.cache !== 'no-store') {
+        return stored.clone();
       }
-    },
-  );
-  vi.stubGlobal('fetch', async (request: Request) => {
-    const stored = httpCache.get(request.url);
-    if (stored && request.cache !== 'no-store') {
-      return stored.clone();
-    }
-    const response = await respond();
-    if (request.cache !== 'no-store') {
-      httpCache.set(request.url, response.clone());
-    }
-    return response;
-  });
-  await tab.startMemberCache('alice');
-  respondWith('Private to Alice');
-  await load(photoUrl);
-  await tab.startMemberCache('bob');
-  goOffline();
+      const response = await respond();
+      if (request.cache !== 'no-store') {
+        httpCache.set(request.url, response.clone());
+      }
+      return response;
+    });
+    await tab.startMemberCache('alice');
+    respondWith('Private to Alice');
+    await load(url, resource ? 'alice' : undefined);
+    await tab.startMemberCache('bob');
+    goOffline();
 
-  expect(await load(photoUrl)).toBe('Network unavailable');
-});
+    expect(await load(url, resource ? 'bob' : undefined)).toBe('Network unavailable');
+    httpCache.set(url, new Response('Private metadata'));
+    const request = new Request(url, { method: 'HEAD' });
+    await expect(
+      trigger('fetch', request).then((response) => response ?? fetch(request)),
+    ).rejects.toThrow('Network unavailable');
+  },
+);

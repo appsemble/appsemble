@@ -3,7 +3,7 @@ import { locks } from 'node:worker_threads';
 import makeServiceWorkerEnv from 'service-worker-mock';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { guestCacheName, holdCache } from './memberCache.js';
+import { guestCacheName, holdCache, identifyCacheClient } from './memberCache.js';
 import {
   appStylesheetFirst,
   assetFirst,
@@ -212,11 +212,13 @@ describe('assetFirst', () => {
           : new Response('Unauthorized', { status: 401 }),
       ),
     );
+    const clientId = 'test-client';
+    await identifyCacheClient(clientId);
     await holdCache(guestCacheName);
-    await assetFirst(new Request(`${assetUrl}?passwordToken=first`));
+    await assetFirst(new Request(`${assetUrl}?passwordToken=first`), clientId);
     await finishCacheWrites();
 
-    const response = await assetFirst(new Request(`${assetUrl}?passwordToken=second`));
+    const response = await assetFirst(new Request(`${assetUrl}?passwordToken=second`), clientId);
 
     expect(await response.text()).toBe('stored');
   });

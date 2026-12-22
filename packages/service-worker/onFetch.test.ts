@@ -80,7 +80,7 @@ describe('onFetch', () => {
   it('should try to request app resources first', async () => {
     const request = new Request('/api/apps/123/resources/feedback');
     await trigger('fetch', request);
-    expect(utils.resourceFirst).toHaveBeenCalledWith(request);
+    expect(utils.resourceFirst).toHaveBeenCalledWith(request, null);
     expect(utils.cacheFirst).not.toHaveBeenCalled();
   });
 

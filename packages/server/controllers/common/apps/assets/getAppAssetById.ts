@@ -19,6 +19,7 @@ import { ForeignKeyConstraintError, Op, UniqueConstraintError } from 'sequelize'
 import sharp from 'sharp';
 
 import { App, getAppDB } from '../../../../models/index.js';
+import { isPublicAppAsset } from '../../../../utils/assets.js';
 
 // Longest edge for the no-bounds ("full") derivative. Viewers are overwhelmingly mobile, so
 // re-encoding 12+ MP originals at native resolution is wasted CPU and a memory risk; cap it.
@@ -72,6 +73,7 @@ async function serveCachedDerivedAsset(
   sourceAsset: { id: string; filename?: string | null },
   cachedAsset: { id: string; mime?: string | null; destroy: () => Promise<unknown> },
   immutable: boolean,
+  cacheable: boolean,
 ): Promise<boolean> {
   try {
     const { bucket, key } = getAppAssetLocation(app, cachedAsset.id);
@@ -81,6 +83,7 @@ async function serveCachedDerivedAsset(
       mime,
       filename: getDerivedFilename(sourceAsset.id, sourceAsset.filename, mime),
       immutable,
+      cacheable,
       ...assetValidators(stats),
     });
     // Koa only reports a request as fresh for a 2xx or 304 status.
@@ -107,7 +110,7 @@ export async function getAppAssetById(ctx: Context): Promise<void> {
     queryParams: { height, width },
   } = ctx;
   const app = await App.findByPk(appId, {
-    attributes: ['id', 'OrganizationId', 'demoMode', 's3Bucket'],
+    attributes: ['id', 'OrganizationId', 'definition', 'demoMode', 's3Bucket'],
   });
   assertKoaCondition(app != null, ctx, 404, 'App not found');
   const { Asset } = await getAppDB(appId);
@@ -123,13 +126,14 @@ export async function getAppAssetById(ctx: Context): Promise<void> {
       [Op.or]: [{ id: assetId }, { name: assetId }],
       ...(app.demoMode ? { seed: false, ephemeral: true } : {}),
     },
-    attributes: ['id', 'mime', 'filename', 'name'],
+    attributes: ['id', 'mime', 'filename', 'name', 'seed', 'AppMemberId', 'GroupId', 'ResourceId'],
   });
   assertKoaCondition(sourceAsset != null, ctx, 404, 'Asset not found');
 
   // Both the asset id and the asset name resolve here. Only the id keeps addressing these bytes
   // after the name is pointed at a different asset.
   const immutable = assetId === sourceAsset.id;
+  const cacheable = isPublicAppAsset(app.definition, sourceAsset);
 
   // SVG is vector XML, not a raster source; a rasterized copy discards the vector, so serve it
   // unmodified below. Match the media type exactly, ignoring any parameter and case.
@@ -149,7 +153,7 @@ export async function getAppAssetById(ctx: Context): Promise<void> {
 
       if (
         cachedAsset &&
-        (await serveCachedDerivedAsset(ctx, app, sourceAsset, cachedAsset, immutable))
+        (await serveCachedDerivedAsset(ctx, app, sourceAsset, cachedAsset, immutable, cacheable))
       ) {
         return;
       }
@@ -164,7 +168,7 @@ export async function getAppAssetById(ctx: Context): Promise<void> {
 
       if (
         cachedAsset &&
-        (await serveCachedDerivedAsset(ctx, app, sourceAsset, cachedAsset, immutable))
+        (await serveCachedDerivedAsset(ctx, app, sourceAsset, cachedAsset, immutable, cacheable))
       ) {
         return;
       }
@@ -199,7 +203,7 @@ export async function getAppAssetById(ctx: Context): Promise<void> {
 
       if (
         cachedAsset &&
-        (await serveCachedDerivedAsset(ctx, app, sourceAsset, cachedAsset, immutable))
+        (await serveCachedDerivedAsset(ctx, app, sourceAsset, cachedAsset, immutable, cacheable))
       ) {
         return;
       }
@@ -246,6 +250,7 @@ export async function getAppAssetById(ctx: Context): Promise<void> {
       mime: derivedMime,
       filename: getDerivedFilename(sourceAsset.id, sourceAsset.filename, derivedMime),
       immutable,
+      cacheable,
     });
     ctx.body = derivedImage;
     return;
@@ -259,6 +264,7 @@ export async function getAppAssetById(ctx: Context): Promise<void> {
     mime: sourceAsset.mime ?? 'application/octet-stream',
     filename: sourceFilename,
     immutable,
+    cacheable,
     ...assetValidators(stats),
   });
 

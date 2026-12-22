@@ -69,6 +69,10 @@ self.addEventListener('activate', (event) => {
 });
 
 self.addEventListener('message', (event) => {
+  if (event.data?.type === 'appsemble.cache-client' && event.source && 'id' in event.source) {
+    // eslint-disable-next-line unicorn/require-post-message-target-origin
+    event.ports[0]?.postMessage(event.source.id);
+  }
   if (event.data?.type === 'appsemble.precache') {
     event.waitUntil(
       Promise.all([

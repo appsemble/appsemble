@@ -18,29 +18,17 @@ import { useMessages } from '../MessagesProvider/index.js';
 import { QRCode } from '../QRCode/index.js';
 import { Title } from '../Title/index.js';
 import { apiUrl, appId } from '../../utils/settings.js';
-import { useAppMember } from '../AppMemberProvider/index.js';
 
 interface SetupResponse {
   secret: string;
   otpauthUrl: string;
 }
 
-/**
- * The tokens returned when enrollment completes a pending login.
- */
-export interface TotpSetupTokenResponse {
-  access_token: string;
-  refresh_token?: string;
-}
-
 interface TotpSetupProps {
   /**
-   * Called when TOTP setup is complete.
-   *
-   * Receives the tokens completing the login when enrollment was part of a login flow, or `null`
-   * when the app member was already logged in.
+   * Verify the enrollment code and complete the pending login.
    */
-  readonly onComplete: (tokens: TotpSetupTokenResponse | null) => Promise<void>;
+  readonly onComplete: (token: string) => Promise<void>;
   readonly onCancel: () => void;
   readonly isRequired?: boolean;
 
@@ -59,7 +47,6 @@ export function TotpSetup({
   totpToken,
 }: TotpSetupProps): VNode {
   const { formatMessage } = useIntl();
-  const { appMemberInfo, setAppMemberInfo } = useAppMember();
   const push = useMessages();
   const [setupData, setSetupData] = useState<SetupResponse | null>(null);
   const [isLoading, setIsLoading] = useState(true);
@@ -85,33 +72,10 @@ export function TotpSetup({
 
   const onVerifySetup = useCallback(
     async (values: { token: string }) => {
-      let tokens: TotpSetupTokenResponse | null = null;
-      try {
-        // On the login flow this completes the login and returns tokens, so the code doesn’t have
-        // to be submitted a second time.
-        const { data, status } = await axios.post<TotpSetupTokenResponse | ''>(
-          `${apiUrl}/api/apps/${appId}/auth/totp/verify-setup`,
-          {
-            token: values.token,
-            ...(totpToken ? { totpToken } : {}),
-          },
-        );
-        tokens = status === 200 && data ? data : null;
-        // Only update appMemberInfo if the user is already logged in
-        if (appMemberInfo) {
-          setAppMemberInfo({
-            ...appMemberInfo,
-            totpEnabled: true,
-          });
-        }
-      } catch (err) {
-        push({ body: formatMessage(messages.invalidCode), color: 'danger' });
-        throw new Error(formatMessage(messages.invalidCode), { cause: err });
-      }
-      await onComplete(tokens);
+      await onComplete(values.token);
       push({ body: formatMessage(messages.setupSuccess), color: 'success' });
     },
-    [appMemberInfo, formatMessage, onComplete, push, setAppMemberInfo, totpToken],
+    [formatMessage, onComplete, push],
   );
 
   if (isLoading) {

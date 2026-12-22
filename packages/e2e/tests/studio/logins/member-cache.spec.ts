@@ -176,8 +176,8 @@ test.describe('App member cache', () => {
     });
     const { id } = await upload.json();
     const photoUrl = new URL(`/api/apps/${appId}/assets/${id}`, upload.url()).href;
-    const loadPhoto = (): Promise<boolean> =>
-      page.evaluate(
+    const loadPhoto = (target: typeof page = page): Promise<boolean> =>
+      target.evaluate(
         (url) =>
           fetch(url).then(
             ({ ok }) => ok,
@@ -190,10 +190,22 @@ test.describe('App member cache', () => {
     await loginAppAppsembleLogin(alice, password);
     await page.waitForFunction(() => navigator.serviceWorker.controller != null);
     await page.getByRole('button', { name: 'Sign out' }).waitFor();
-    expect(await loadPhoto()).toBe(true);
+    await expect
+      .poll(async () => {
+        await loadPhoto();
+        return page.evaluate(async (url) => Boolean(await caches.match(url)), photoUrl);
+      })
+      .toBe(true);
     // From here on only a copy stored by the browser can be loaded.
     await expect(await request.delete(`/api/apps/${appId}/assets/${id}`)).toBeOK();
     expect(await loadPhoto()).toBe(true);
+
+    // A controlled document without the app JavaScript has no registered member session.
+    const unregistered = await page.context().newPage();
+    await unregistered.goto(new URL('/manifest.json', page.url()).href);
+    await unregistered.waitForFunction(() => navigator.serviceWorker.controller != null);
+    expect(await loadPhoto(unregistered)).toBe(false);
+    await unregistered.close();
 
     await page.getByRole('button', { name: 'Sign out' }).click();
     await page.getByTestId('login').waitFor();

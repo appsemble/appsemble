@@ -171,6 +171,15 @@ export async function createServer({
             ctx.status = 200;
           },
         ),
+        conditional(
+          (ctx) =>
+            ['GET', 'HEAD'].includes(ctx.method) &&
+            /^\/api\/apps\/\d+\/(?:resources(?:\/|$)|assets$)/.test(ctx.path),
+          async (ctx, next) => {
+            ctx.set('Cache-Control', 'private,no-store');
+            await next();
+          },
+        ),
         conditional((ctx) => ctx.path === '/api/payments/accept-payment', stripeMiddleware()),
         conditional((ctx) => /\/apps\/\d+\/accept-payment$/.test(ctx.path), stripeMiddleware()),
         koas(api(version, argv), [

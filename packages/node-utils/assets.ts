@@ -21,6 +21,11 @@ export interface AssetValidators {
 }
 
 export interface AssetHeaderOptions extends AssetValidators {
+  /**
+   * Whether the asset may be shared in the browser HTTP cache.
+   */
+  cacheable: boolean;
+
   filename?: string | null;
 
   /**
@@ -43,7 +48,7 @@ export function assetValidators(stats: S3FileStats): AssetValidators {
 
 export function setAssetHeaders(
   ctx: Context,
-  { etag, filename, immutable, lastModified, mime, size }: AssetHeaderOptions,
+  { cacheable, etag, filename, immutable, lastModified, mime, size }: AssetHeaderOptions,
 ): void {
   ctx.set('content-type', mime || 'application/octet-stream');
   if (filename) {
@@ -72,7 +77,18 @@ export function setAssetHeaders(
     'Access-Control-Expose-Headers',
     exposedHeaders ? `${exposedHeaders}, Content-Disposition` : 'Content-Disposition',
   );
-  ctx.set('Cache-Control', immutable ? IMMUTABLE_CACHE_CONTROL : MUTABLE_CACHE_CONTROL);
+  // Cache Storage partitions private assets by member and uses the immutable directive to
+  // identify fixed bytes. The browser's shared HTTP cache must not store these responses.
+  ctx.set(
+    'Cache-Control',
+    cacheable
+      ? immutable
+        ? IMMUTABLE_CACHE_CONTROL
+        : MUTABLE_CACHE_CONTROL
+      : immutable
+        ? 'private,no-store,immutable'
+        : 'private,no-store',
+  );
 }
 
 interface FileMeta {

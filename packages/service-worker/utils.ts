@@ -6,6 +6,7 @@ import {
   getMemberCacheName,
   guestCacheName,
   isMemberCache,
+  openPrivateCache,
 } from './memberCache.js';
 
 /**
@@ -26,6 +27,7 @@ function put(
   fallback: () => Promisable<Response>,
   cache: Cache | null,
   cacheRequest: Request = request,
+  privateCache = false,
 ): Promisable<Response> {
   if (response.status === 401 || response.status === 403) {
     return response;
@@ -34,6 +36,17 @@ function put(
   if (response.ok || (response.type === 'opaque' && request.destination === 'image')) {
     if (!cache) {
       return response;
+    }
+    // A private API response may only be stored in a cache owned by the requesting member or guest.
+    if (
+      !privateCache &&
+      response.headers.get('Cache-Control')?.includes('no-store') &&
+      /^\/api\/apps\/\d+\/(?:assets|resources)(?:\/|$)/.test(new URL(request.url).pathname)
+    ) {
+      return cache.delete(cacheRequest).then(
+        () => response,
+        () => response,
+      );
     }
     // The response streams to the page while it is stored. A failed write, for example when the
     // storage quota is exceeded, keeps the response usable.
@@ -99,12 +112,14 @@ export function cacheFirst(request: Request): Promise<Response> {
  * @param request The request for which to get a response.
  * @param cacheRequest The request used to identify the cached response.
  * @param cacheSource The cache to use. By default this is the public cache.
+ * @param privateCache Whether the cache belongs to a member or guest.
  * @returns The fetch response object.
  */
 export async function requestFirst(
   request: Request,
   cacheRequest: Request = request,
   cacheSource: RequestCacheSource = caches.open(publicCacheName),
+  privateCache = false,
 ): Promise<Response> {
   // Opened before the request is made. If the cache is deleted in the meantime, a response is
   // stored in the deleted cache instead of a new one.
@@ -124,7 +139,14 @@ export async function requestFirst(
       cache,
     );
   }
-  return put(cacheRequest, response, () => tryCached(cacheRequest, () => response, cache), cache);
+  return put(
+    cacheRequest,
+    response,
+    () => tryCached(cacheRequest, () => response, cache),
+    cache,
+    cacheRequest,
+    privateCache,
+  );
 }
 
 /**
@@ -142,40 +164,45 @@ function getRequestMemberId(request: Request): string | undefined {
 }
 
 /**
- * Open the cache of a guest or an app member.
- *
- * The cache of an app member is only created when their session starts, so a tab that still uses an
- * ended session doesn't store anything.
- *
- * @param name The name of the cache, if known.
- * @returns The cache, or null if there is none to use.
- */
-async function openPrivateCache(name?: string): Promise<Cache | null> {
-  return name && (!isMemberCache(name) || (await caches.has(name))) ? caches.open(name) : null;
-}
-
-/**
- * Open the cache that holds the resource responses of whoever makes a request.
+ * Determine the cache that holds the resource responses of whoever makes a request.
  *
  * @param request The resource request.
- * @returns The cache, or null if the session of the app member who makes the request has ended.
+ * @returns The name of the cache, if the resource request identifies an app member or guest.
  */
-function openResourceCache(request: Request): Promise<Cache | null> {
+function getResourceCacheName(request: Request): string | undefined {
   if (!request.headers.has('Authorization')) {
-    return openPrivateCache(guestCacheName);
+    return guestCacheName;
   }
   const memberId = getRequestMemberId(request);
-  return openPrivateCache(memberId && getMemberCacheName(memberId));
+  return memberId && getMemberCacheName(memberId);
 }
 
 /**
  * Request a resource first, falling back to a response cached for the same app member or guest.
  *
  * @param request The resource request.
+ * @param clientId The client that made the request.
  * @returns The fetch response object.
  */
-export function resourceFirst(request: Request): Promise<Response> {
-  return requestFirst(request, request, openResourceCache(request));
+export async function resourceFirst(request: Request, clientId: string): Promise<Response> {
+  const name = getResourceCacheName(request);
+  const heldName = await getHeldCacheName(clientId);
+  const cache = await openPrivateCache(
+    name && (!isMemberCache(name) || name === heldName) ? name : undefined,
+  );
+  const response = await requestFirst(
+    new Request(request, { cache: 'no-store' }),
+    request,
+    cache,
+    true,
+  );
+  if (name && isMemberCache(name)) {
+    const currentName = await getHeldCacheName(clientId);
+    if ((currentName && currentName !== name) || (cache && !(await caches.has(name)))) {
+      throw new TypeError('The app member session changed');
+    }
+  }
+  return response;
 }
 
 /**
@@ -212,12 +239,14 @@ export async function appStylesheetFirst(request: Request): Promise<Response> {
  * @param request The request for which to get a response.
  * @param cacheRequest The request used to identify the cached response.
  * @param cacheSource The cache to use. By default this is the public cache.
+ * @param privateCache Whether the cache belongs to a member or guest.
  * @returns The fetch response object.
  */
 export async function cacheFirstIfImmutable(
   request: Request,
   cacheRequest: Request = request,
   cacheSource: RequestCacheSource = caches.open(publicCacheName),
+  privateCache = false,
 ): Promise<Response> {
   const cache = await cacheSource;
   const cached = await cache?.match(cacheRequest);
@@ -265,6 +294,7 @@ export async function cacheFirstIfImmutable(
     () => tryCached(cacheRequest, () => response, cache),
     cache,
     cacheRequest,
+    privateCache,
   );
 }
 
@@ -273,28 +303,35 @@ export async function cacheFirstIfImmutable(
  * assets independently of the password token.
  *
  * The files an app declares are stored in the public cache when the app loads. Other assets belong
- * to a guest or an app member. The request of an image or video element doesn't tell which one, so
- * those are only stored and served from a cache while all open tabs show the app to the same one.
+ * to the guest or app member shown by the client making the request.
  *
  * @param request The asset request.
+ * @param clientId The client that made the request.
  * @returns The requested asset response.
  */
-export async function assetFirst(request: Request): Promise<Response> {
+export async function assetFirst(request: Request, clientId: string): Promise<Response> {
   // The password token of a protected app changes with every password entry, while the asset is
   // the same for everyone who may see it.
   const url = new URL(request.url);
   url.searchParams.delete('passwordToken');
   let assetRequest = request;
   let cache: Cache | null = await caches.open(publicCacheName);
-  if (!(await cache.match(`${url.origin}${url.pathname}`))) {
-    cache = await openPrivateCache(await getHeldCacheName());
+  const publicAsset = Boolean(await cache.match(`${url.origin}${url.pathname}`));
+  const name = publicAsset ? undefined : await getHeldCacheName(clientId);
+  if (!publicAsset) {
+    const memberId = getRequestMemberId(request);
+    if (memberId && name && name !== getMemberCacheName(memberId)) {
+      throw new TypeError('The app member session changed');
+    }
+    cache = await openPrivateCache(name);
     // The HTTP cache of the browser is shared by everyone who uses the app, so it is bypassed. The
     // CORS mode preserves the range a media element requests, which other modes drop when a request
     // is changed.
     assetRequest = new Request(request, { cache: 'no-store', mode: 'cors' });
   }
+  let response: Response;
   try {
-    return await cacheFirstIfImmutable(assetRequest, new Request(url), cache);
+    response = await cacheFirstIfImmutable(assetRequest, new Request(url), cache, !publicAsset);
   } catch (error) {
     if (!url.searchParams.has('width') && !url.searchParams.has('height')) {
       throw error;
@@ -303,10 +340,20 @@ export async function assetFirst(request: Request): Promise<Response> {
     url.searchParams.delete('height');
     const cached = await cache?.match(new Request(url));
     if (cached?.headers.get('content-type')?.split(';', 1)[0].trim() === 'image/svg+xml') {
-      return cached;
+      response = cached;
+    } else {
+      throw error;
     }
-    throw error;
   }
+  if (
+    !publicAsset &&
+    name &&
+    (name !== (await getHeldCacheName(clientId)) ||
+      (isMemberCache(name) && cache && !(await caches.has(name))))
+  ) {
+    throw new TypeError('The app member session changed');
+  }
+  return response;
 }
 
 /**
@@ -324,7 +371,7 @@ export async function assetFirst(request: Request): Promise<Response> {
  */
 export async function handleModifyAndInvalidateCache(request: Request): Promise<Response> {
   const clonedRequest = request.clone();
-  const cache = await openResourceCache(request);
+  const cache = await openPrivateCache(getResourceCacheName(request));
   const response = await fetch(request);
 
   if (!response.ok || !cache) {

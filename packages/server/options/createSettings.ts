@@ -13,6 +13,7 @@ import { App, AppBuildSnapshot, AppSnapshot, getAppDB, transactional } from '../
 import { getAppPasswordToken } from '../utils/app.js';
 import { resolveAppSetting } from '../utils/appSettings.js';
 import { argv } from '../utils/argv.js';
+import { getAppShellAssetNames } from '../utils/assets.js';
 import {
   createAppBuildManifest,
   getMissingBlockManifestIdentifiers,
@@ -222,16 +223,15 @@ export async function createSettings({
   // The assets the app shell addresses by name are also offered by id, which addresses fixed bytes
   // the browser may cache for good. Names resolve to the asset the asset endpoint serves for them,
   // limited to app-level assets because the icon registry and the logo apply to the whole app.
-  const namedAssets = Object.values(persistedApp.definition.icons ?? {}).map(({ asset }) => asset);
-  if (persistedApp.definition.layout?.logo?.position === 'navbar') {
-    namedAssets.push(persistedApp.definition.layout.logo.asset || 'logo');
-  }
+  const namedAssets = getAppShellAssetNames(persistedApp.definition);
   const assets = namedAssets.length
     ? await Asset.findAll({
         attributes: ['id', 'name'],
         where: {
           name: namedAssets,
           GroupId: null,
+          AppMemberId: null,
+          ResourceId: null,
           ...(persistedApp.demoMode ? { seed: false, ephemeral: true } : {}),
         },
       })
