@@ -10,8 +10,6 @@ import { type LaunchOptions } from '@playwright/test';
  * ignores HTTPS errors. Use this as the `launchOptions` of tests that need a service worker.
  *
  * @param fixtures The Playwright fixtures.
- * @param fixtures.browserName The name of the browser.
- * @param fixtures.launchOptions The launch options to extend.
  * @param use A function to provide the launch options.
  */
 export async function trustCertificate(
