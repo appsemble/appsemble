@@ -21,6 +21,9 @@ export const FlowPageDefinition = extendJSONSchema(BasePageDefinition, {
     actions: {
       $ref: '#/components/schemas/FlowPageActionsDefinition',
     },
+    events: {
+      $ref: '#/components/schemas/PageEventsDefinition',
+    },
     progress: {
       description: 'The method that should be used to display the status of flow pages.',
       enum: ['corner-dots', 'hidden'],

@@ -1,0 +1,10 @@
+name: Lamp
+type: loop
+actions:
+  onLampChanged:
+    type: noop
+foreach:
+  name: Lamp
+  blocks:
+    - type: form
+      version: 1.2.3

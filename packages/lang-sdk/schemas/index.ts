@@ -113,6 +113,7 @@ export * from './NotificationHookDefinition.js';
 export * from './ObjectRemapperDefinition.js';
 export * from './PageActionsDefinition.js';
 export * from './PageDefinition.js';
+export * from './PageEventsDefinition.js';
 export * from './RemapperDefinition.js';
 export * from './ResourceHistoryDefinition.js';
 export * from './ResourceViewDefinition.js';

@@ -1,0 +1,20 @@
+# yaml-language-server: $schema=https://appsemble.app/api.json#/components/schemas/FlowPageDefinition
+name: Lamp
+type: flow
+events:
+  listen:
+    onLampChanged: lampChanged
+actions:
+  onLoad:
+    type: noop
+  onLampChanged:
+    type: noop
+steps:
+  - name: One
+    blocks:
+      - type: form
+        version: 1.2.3
+  - name: Two
+    blocks:
+      - type: form
+        version: 1.2.3

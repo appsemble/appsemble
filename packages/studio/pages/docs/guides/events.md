@@ -4,6 +4,7 @@
 
 - [Introduction](#introduction)
 - [Event action](#event-action)
+- [Page listeners](#page-listeners)
 
 ## Introduction
 
@@ -118,3 +119,82 @@ Triggering the `onClick` action on `action-button` will cause it to emit an even
 
 The `data-loader` also emits an event called people, so we need to have a block that will listen for
 it - the `table` block.
+
+## Page listeners
+
+A page can listen to events and run its own actions. The key in `events.listen` is the name of an
+action in the `actions` of the page, and the value is the name of an event that is emitted on the
+page. The action receives the data of the event.
+
+For example, take an app with lamps that have a name and a room:
+
+```yaml copy validate resources-snippet
+resources:
+  lamp:
+    schema:
+      type: object
+      additionalProperties: false
+      properties:
+        name:
+          type: string
+        room:
+          type: string
+```
+
+This page saves a lamp whenever the user edits a field of the form:
+
+```yaml copy validate pages-snippet
+pages:
+  - name: Edit lamp
+    parameters:
+      - id
+    events:
+      listen:
+        onLampChanged: lampChanged
+    actions:
+      onLampChanged:
+        type: condition
+        if: { prop: lastChanged }
+        then:
+          type: resource.patch
+          resource: lamp
+          id: { prop: [values, id] }
+          body:
+            match:
+              - case: { equals: [{ prop: lastChanged }, name] }
+                value: { object.from: { name: { prop: [values, name] } } }
+              - case: { equals: [{ prop: lastChanged }, room] }
+                value: { object.from: { room: { prop: [values, room] } } }
+    blocks:
+      - type: form
+        version: 0.42.8
+        parameters:
+          hideSubmitButton: true
+          fields:
+            - name: id
+              type: hidden
+            - name: name
+              type: string
+              label: Name
+            - name: room
+              type: string
+              label: Room
+        actions:
+          onLoad:
+            type: resource.get
+            resource: lamp
+        events:
+          emit:
+            change: lampChanged
+```
+
+The form also emits `change` when it loads its data. `lastChanged` is empty in that case, so the
+condition only saves what the user changes. The action stores the edited field and leaves the other
+fields as they are, because someone else may have changed them in the meantime.
+
+The action handles its events one at a time, in the order they were emitted, so the last edit is
+stored last. When the user leaves the page, it finishes the events it already received without
+opening another page or a dialog. It stops when another user logs in.
+
+The action does not run for an event that carries an error, for example because a `data-loader`
+failed to load its data.

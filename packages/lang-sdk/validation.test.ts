@@ -1,4 +1,4 @@
-import { ValidationError } from 'jsonschema';
+import { ValidationError, type ValidatorResult } from 'jsonschema';
 import { describe, expect, it } from 'vitest';
 
 import { AppValidator } from './BasicValidator.js';
@@ -11,6 +11,7 @@ import {
   type CustomAppPermission,
   type FlowPageDefinition,
   type NavbarLayoutDefinition,
+  type PageDefinition,
   type PageLayoutDefinition,
   predefinedAppRoles,
   type Security,
@@ -955,6 +956,119 @@ describe('validateAppDefinition', () => {
         'foo',
       ]),
     ]);
+  });
+
+  describe('page event listeners', () => {
+    const blocks = [{ type: 'test', version: '1.2.3', events: { emit: { change: 'changed' } } }];
+
+    function validatePage(page: object): Promise<ValidatorResult> {
+      const app = createTestApp();
+      app.pages.push({ name: 'Listener', ...page } as PageDefinition);
+      return validateAppDefinition(app, () => [
+        {
+          name: '@appsemble/test',
+          version: '1.2.3',
+          files: [],
+          languages: [],
+          events: { emit: { $any: {} } },
+        },
+      ]);
+    }
+
+    it.each([
+      ['basic', { blocks }],
+      ['tabs', { type: 'tabs', tabs: [{ name: 'Tab', blocks }] }],
+      ['flow', { type: 'flow', steps: [{ name: 'Step', blocks }] }],
+      ['loop', { type: 'loop', foreach: { name: 'Step', blocks } }],
+    ])('should accept an action for an event on a %s page', async (type, page) => {
+      const result = await validatePage({
+        ...page,
+        events: { listen: { onChanged: 'changed' } },
+        actions: { onLoad: { type: 'noop' }, onChanged: { type: 'noop' } },
+      });
+
+      expect(result.errors).toStrictEqual([]);
+    });
+
+    it('should accept an event that is emitted from a dialog', async () => {
+      const result = await validatePage({
+        events: { listen: { onChanged: 'changed' } },
+        actions: { onLoad: { type: 'dialog', blocks }, onChanged: { type: 'noop' } },
+        blocks: [{ type: 'test', version: '1.2.3' }],
+      });
+
+      expect(result.errors).toStrictEqual([]);
+    });
+
+    it('should report a listener without an action', async () => {
+      const result = await validatePage({ blocks, events: { listen: { onChanged: 'changed' } } });
+
+      expect(result.errors).toStrictEqual([
+        new ValidationError('does not match any page action', 'changed', undefined, [
+          'pages',
+          5,
+          'events',
+          'listen',
+          'onChanged',
+        ]),
+      ]);
+    });
+
+    it('should report an action no event triggers', async () => {
+      const result = await validatePage({
+        blocks: [{ type: 'test', version: '1.2.3' }],
+        actions: { onChanged: { type: 'noop' } },
+      });
+
+      expect(result.errors).toStrictEqual([
+        new ValidationError('is an unknown action for this page', { type: 'noop' }, undefined, [
+          'pages',
+          5,
+          'actions',
+          'onChanged',
+        ]),
+      ]);
+    });
+
+    it('should report a listener for an event nothing emits', async () => {
+      const result = await validatePage({
+        blocks: [{ type: 'test', version: '1.2.3' }],
+        events: { listen: { onChanged: 'changed' } },
+        actions: { onChanged: { type: 'noop' } },
+      });
+
+      expect(result.errors).toStrictEqual([
+        new ValidationError('does not match any event emitters', 'changed', undefined, [
+          'pages',
+          5,
+          'events',
+          'listen',
+          'onChanged',
+        ]),
+      ]);
+    });
+
+    it.each([
+      ['onLoad', { blocks }],
+      ['onFlowFinish', { type: 'flow', steps: [{ name: 'Step', blocks }] }],
+      ['onFlowCancel', { type: 'loop', foreach: { name: 'Step', blocks } }],
+    ])('should report an event that triggers the lifecycle action %s', async (name, page) => {
+      const result = await validatePage({
+        ...page,
+        events: { listen: { [name]: 'changed' } },
+        actions: { [name]: { type: 'noop' } },
+      });
+
+      expect(result.errors).toStrictEqual([
+        new ValidationError('can not trigger a reserved page action', 'changed', undefined, [
+          'pages',
+          5,
+          'events',
+          'listen',
+          name,
+        ]),
+      ]);
+    });
   });
 
   it('should report unmatched event emitters when there is no controller present', async () => {

@@ -4,7 +4,10 @@ export const LoopPageActionsDefinition: OpenAPIV3.NonArraySchemaObject = {
   type: 'object',
   description: 'These actions are fired on a loop page.',
   required: ['onLoad'],
-  additionalProperties: false,
+  additionalProperties: {
+    $ref: '#/components/schemas/ActionDefinition',
+    description: 'An action that is triggered by an event in `events.listen` of the page.',
+  },
   properties: {
     onLoad: {
       $ref: '#/components/schemas/ActionDefinition',

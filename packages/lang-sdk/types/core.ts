@@ -317,6 +317,16 @@ export interface AppDefinition {
 export type PageParentDefinition = string | { page: string; roles?: string[] };
 
 /**
+ * The events a page listens to.
+ */
+export interface PageEventsDefinition {
+  /**
+   * A mapping of page action names to the names of the events that trigger them.
+   */
+  listen: Record<string, string>;
+}
+
+/**
  * This describes what a page will look like in the app.
  */
 export interface BasePageDefinition {
@@ -394,10 +404,11 @@ export interface BasePageDefinition {
 
   /**
    * A mapping of actions that can be fired by the page to action handlers.
+   *
+   * These are the lifecycle actions of the page, such as `onLoad`, and the actions triggered by the
+   * events the page listens to.
    */
-  actions?: {
-    onLoad?: ActionDefinition;
-  };
+  actions?: Record<string, ActionDefinition>;
 }
 
 /**
@@ -414,6 +425,7 @@ export interface BasicPageDefinition extends BasePageDefinition {
   type?: 'page';
   blocks: BlockDefinition[];
   layout?: PageLayoutDefinition;
+  events?: PageEventsDefinition;
 }
 
 export interface ContainerPageDefinition extends BasePageDefinition {
@@ -421,19 +433,11 @@ export interface ContainerPageDefinition extends BasePageDefinition {
   pages: PageDefinition[];
 }
 
-export interface FlowPageDefinition extends Omit<BasePageDefinition, 'actions'> {
+export interface FlowPageDefinition extends BasePageDefinition {
   type: 'flow';
 
   steps: SubPageDefinition[];
-
-  /**
-   * A mapping of actions that can be fired by the page to action handlers.
-   */
-  actions?: {
-    onLoad?: ActionDefinition;
-    onFlowCancel?: ActionDefinition;
-    onFlowFinish?: ActionDefinition;
-  };
+  events?: PageEventsDefinition;
 
   /**
    * The method used to display the progress of the flow page.
@@ -459,13 +463,12 @@ export interface LoopPageDefinition extends BasePageDefinition {
    * Template step that the loop will pass data onto
    */
   foreach: SubPageDefinition;
+  events?: PageEventsDefinition;
 
   /**
    * A mapping of actions that can be fired by the page to action handlers.
    */
-  actions?: {
-    onFlowCancel?: ActionDefinition;
-    onFlowFinish?: ActionDefinition;
+  actions?: Record<string, ActionDefinition> & {
     onLoad: ActionDefinition;
   };
 
@@ -508,13 +511,7 @@ export interface TabsPageDefinition extends BasePageDefinition {
   type: 'tabs';
   tabs?: SubPageDefinition[];
   definition?: AlternateTabsDefinition;
-
-  /**
-   * A mapping of actions that can be fired by the page to action handlers.
-   */
-  actions?: {
-    onLoad?: ActionDefinition;
-  };
+  events?: PageEventsDefinition;
 }
 
 export type PageDefinition =

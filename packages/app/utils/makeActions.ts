@@ -197,7 +197,8 @@ export function createAction<T extends ActionDefinition['type']>({
           history: [...(context?.history ?? []), data],
         };
 
-        result = await dispatch(data, updatedContext);
+        result =
+          params.shouldDispatch?.(type) === false ? data : await dispatch(data, updatedContext);
 
         if (has(definition, 'remapAfter')) {
           result = localRemap(definition.remapAfter ?? null, result, updatedContext);

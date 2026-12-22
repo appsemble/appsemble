@@ -13,6 +13,9 @@ export const LoopPageDefinition = extendJSONSchema(BasePageDefinition, {
     actions: {
       $ref: '#/components/schemas/LoopPageActionsDefinition',
     },
+    events: {
+      $ref: '#/components/schemas/PageEventsDefinition',
+    },
     foreach: {
       $ref: '#/components/schemas/SubPage',
     },

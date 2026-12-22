@@ -17,10 +17,15 @@ import { Loader } from '../Loader/index.js';
 import { useMessages } from '../MessagesProvider/index.js';
 import { useMeta } from '../Meta/index.js';
 
-import { type ShowDialogAction, type ShowShareDialog } from '../../types.js';
-import { isActionOwnerAbortError, makeActions } from '../../utils/makeActions.js';
+import { type PageRemap, type ShowDialogAction, type ShowShareDialog } from '../../types.js';
+import {
+  isActionOwnerAbortError,
+  makeActions,
+  type MakeActionsParams,
+} from '../../utils/makeActions.js';
 import { appId } from '../../utils/settings.js';
 import { type AppStorage } from '../../utils/storage.js';
+import { usePageListeners } from '../../utils/usePageListeners.js';
 import { useRouteParams } from '../../utils/useRouteParams.js';
 import { useAppMember } from '../AppMemberProvider/index.js';
 import { useAppMessages } from '../AppMessagesProvider/index.js';
@@ -40,7 +45,7 @@ interface FlowPageProps {
   readonly appStorage: AppStorage;
   readonly prefix: string;
   readonly prefixIndex: string;
-  readonly remap: (remapper: Remapper, data: any, context?: Record<string, any>) => any;
+  readonly remap: PageRemap;
   readonly setData: (data: unknown) => void;
   readonly showDialog: ShowDialogAction;
   readonly showShareDialog: ShowShareDialog;
@@ -290,59 +295,53 @@ export function FlowPage({
     [back, cancel, finish, next, to],
   );
 
-  actions = useMemo(
-    () =>
-      makeActions({
-        appStorage,
-        getAppMessage,
-        getAppVariable: getVariable,
-        actions: { onFlowFinish: {}, onFlowCancel: {}, onLoad: {} },
-        appDefinition,
-        context: pageDefinition,
-        navigate,
-        showDialog,
-        showShareDialog,
-        extraCreators: {},
-        flowActions,
-        prefix,
-        prefixIndex,
-        pushNotifications,
-        ee,
-        signal: abortController.current?.signal,
-        // @ts-expect-error 2322 null is not assignable to type (strictNullChecks)
-        pageReady: null,
-        remap,
-        params,
-        showMessage,
-        appMemberGroups,
-        // @ts-expect-error TODO: this shouldn't be an error
-        addAppMemberGroup,
-        getAppMemberInfo: () => appMemberInfoRef.current,
-        passwordLogin,
-        passwordLogout: logout,
-        setAppMemberInfo,
-        refetchDemoAppMembers,
-        setAppMemberSelectedGroup(groupId) {
-          const selectedGroup =
-            groupId == null
-              ? null
-              : (appMemberGroups.find((group) => group.id === groupId) ?? null);
-          // @ts-expect-error 2345 argument of type is not assignable to parameter of type (strictNullChecks)
-          setAppMemberSelectedGroup(selectedGroup);
-          sessionStorage.setItem(
-            `appsemble-group-${appId}-appMemberSelectedGroup`,
-            JSON.stringify(selectedGroup),
-          );
-          return selectedGroup;
-        },
-        getAppMemberSelectedGroup: () => appMemberSelectedGroup,
-      }),
+  const actionParams = useMemo(
+    (): Omit<MakeActionsParams, 'actions' | 'context'> => ({
+      appStorage,
+      getAppMessage,
+      getAppVariable: getVariable,
+      appDefinition,
+      navigate,
+      showDialog,
+      showShareDialog,
+      extraCreators: {},
+      flowActions,
+      prefix,
+      prefixIndex,
+      pushNotifications,
+      ee,
+      signal: abortController.current?.signal,
+      // @ts-expect-error 2322 null is not assignable to type (strictNullChecks)
+      pageReady: null,
+      remap,
+      params,
+      showMessage,
+      appMemberGroups,
+      // @ts-expect-error TODO: this shouldn't be an error
+      addAppMemberGroup,
+      getAppMemberInfo: () => appMemberInfoRef.current,
+      passwordLogin,
+      passwordLogout: logout,
+      setAppMemberInfo,
+      refetchDemoAppMembers,
+      setAppMemberSelectedGroup(groupId) {
+        const selectedGroup =
+          groupId == null ? null : (appMemberGroups.find((group) => group.id === groupId) ?? null);
+        // @ts-expect-error 2345 argument of type is not assignable to parameter of type (strictNullChecks)
+        setAppMemberSelectedGroup(selectedGroup);
+        sessionStorage.setItem(
+          `appsemble-group-${appId}-appMemberSelectedGroup`,
+          JSON.stringify(selectedGroup),
+        );
+        return selectedGroup;
+      },
+      getAppMemberSelectedGroup: () => appMemberSelectedGroup,
+    }),
     [
       appStorage,
       getAppMessage,
       getVariable,
       appDefinition,
-      pageDefinition,
       navigate,
       showDialog,
       showShareDialog,
@@ -365,6 +364,18 @@ export function FlowPage({
       appMemberSelectedGroup,
     ],
   );
+
+  actions = useMemo(
+    () =>
+      makeActions({
+        ...actionParams,
+        actions: { onFlowFinish: {}, onFlowCancel: {}, onLoad: {} },
+        context: pageDefinition,
+      }),
+    [actionParams, pageDefinition],
+  );
+
+  usePageListeners(ee, pageDefinition, { ...actionParams, step: currentStep, stepRef });
 
   // Generate loop steps and data
   useEffect(() => {

@@ -12,7 +12,6 @@ import {
   pageHasGridArea,
   remap,
   type PageDefinition,
-  type Remapper,
 } from '@appsemble/lang-sdk';
 import { Button, Content, Message } from '@appsemble/preact-components';
 import { createThemeURL, mergeThemes } from '@appsemble/utils';
@@ -25,16 +24,21 @@ import { useLocationProperty } from 'wouter-preact/use-browser-location';
 import { useMessages } from '../MessagesProvider/index.js';
 import { MetaSwitch } from '../Meta/index.js';
 import { useLocationString } from '../../utils/useLocationString.js';
+import { usePageListeners } from '../../utils/usePageListeners.js';
 import { useRouteParams } from '../../utils/useRouteParams.js';
 
 import styles from './index.module.css';
 import { messages } from './messages.js';
 import { ShareDialog, type ShareDialogState } from './ShareDialog/index.js';
 import { FormattedMessage } from '../IntlProvider/index.js';
-import { type ShowDialogParams, type ShowShareDialog } from '../../types.js';
+import { type PageRemap, type ShowDialogParams, type ShowShareDialog } from '../../types.js';
 import { checkPagePermissions } from '../../utils/authorization.js';
 import { getDefaultPageName } from '../../utils/getDefaultPageName.js';
-import { isActionOwnerAbortError, makeActions } from '../../utils/makeActions.js';
+import {
+  isActionOwnerAbortError,
+  makeActions,
+  type MakeActionsParams,
+} from '../../utils/makeActions.js';
 import { apiUrl, appId, bulmaVersion } from '../../utils/settings.js';
 import { AppStorage } from '../../utils/storage.js';
 import { useAppDefinition } from '../AppDefinitionProvider/index.js';
@@ -188,12 +192,8 @@ export function Page(): VNode {
   const abortController = useMemo(() => new AbortController(), [pageDefinition]);
   useLayoutEffect(() => () => abortController.abort(), [abortController]);
 
-  const remapWithContext = useCallback(
-    (
-      mappers: Remapper,
-      input: any,
-      { history = [], tabName, ...context }: Record<string, any> = {},
-    ) =>
+  const remapWithContext = useCallback<PageRemap>(
+    (mappers, input, { history = [], tabName, ...context } = {}, received = {}) =>
       remap(mappers, input, {
         appId,
         url: window.location.href,
@@ -211,9 +211,9 @@ export function Page(): VNode {
         group: appMemberSelectedGroup,
         root: input,
         locale: lang,
-        // @ts-expect-error 2322 null is not assignable to type (strictNullChecks)
         stepRef,
         tabName,
+        ...received,
       }),
     [
       getAppMessage,
@@ -234,65 +234,58 @@ export function Page(): VNode {
     };
   }, []);
 
-  const actions = useMemo(
-    () =>
-      makeActions({
-        // @ts-expect-error 2322 null is not assignable to type (strictNullChecks)
-        addAppMemberGroup,
-        // @ts-expect-error 2322 null is not assignable to type (strictNullChecks)
-        appStorage: appStorage.current,
-        appMemberGroups,
-        getAppMessage,
-        getAppVariable: getVariable,
-        actions: { onLoad: {} },
-        appDefinition,
-        // @ts-expect-error 2322 null is not assignable to type (strictNullChecks)
-        context: pageDefinition,
-        navigate,
-        extraCreators: {},
-        // @ts-expect-error 2322 null is not assignable to type (strictNullChecks)
-        prefix,
-        // @ts-expect-error 2322 null is not assignable to type (strictNullChecks)
-        prefixIndex,
-        pushNotifications,
-        showDialog,
-        showShareDialog,
-        // @ts-expect-error 2322 null is not assignable to type (strictNullChecks)
-        ee: ee.current,
-        signal: abortController.signal,
-        // @ts-expect-error 2322 null is not assignable to type (strictNullChecks)
-        pageReady: null,
-        // @ts-expect-error 2322 null is not assignable to type (strictNullChecks)
-        remap,
-        params,
-        showMessage,
-        setAppMemberSelectedGroup(groupId) {
-          const selectedGroup =
-            groupId == null
-              ? null
-              : (appMemberGroups.find((group) => group.id === groupId) ?? null);
-          // @ts-expect-error 2345 argument of type is not assignable to parameter of type (strictNullChecks)
-          setAppMemberSelectedGroup(selectedGroup);
-          sessionStorage.setItem(
-            `appsemble-group-${appId}-appMemberSelectedGroup`,
-            JSON.stringify(selectedGroup),
-          );
-          return selectedGroup;
-        },
-        getAppMemberSelectedGroup: () => appMemberSelectedGroup,
-        getAppMemberInfo: () => appMemberInfoRef.current,
-        passwordLogin,
-        passwordLogout: logout,
-        setAppMemberInfo,
-        refetchDemoAppMembers,
-      }),
+  const actionParams = useMemo(
+    (): Omit<MakeActionsParams, 'actions' | 'context'> => ({
+      // @ts-expect-error 2322 null is not assignable to type (strictNullChecks)
+      addAppMemberGroup,
+      // @ts-expect-error 2322 null is not assignable to type (strictNullChecks)
+      appStorage: appStorage.current,
+      appMemberGroups,
+      getAppMessage,
+      getAppVariable: getVariable,
+      appDefinition,
+      navigate,
+      extraCreators: {},
+      // @ts-expect-error 2322 null is not assignable to type (strictNullChecks)
+      prefix,
+      // @ts-expect-error 2322 null is not assignable to type (strictNullChecks)
+      prefixIndex,
+      pushNotifications,
+      showDialog,
+      showShareDialog,
+      // @ts-expect-error 2322 null is not assignable to type (strictNullChecks)
+      ee: ee.current,
+      signal: abortController.signal,
+      // @ts-expect-error 2322 null is not assignable to type (strictNullChecks)
+      pageReady: null,
+      // @ts-expect-error 2322 null is not assignable to type (strictNullChecks)
+      remap,
+      params,
+      showMessage,
+      setAppMemberSelectedGroup(groupId) {
+        const selectedGroup =
+          groupId == null ? null : (appMemberGroups.find((group) => group.id === groupId) ?? null);
+        // @ts-expect-error 2345 argument of type is not assignable to parameter of type (strictNullChecks)
+        setAppMemberSelectedGroup(selectedGroup);
+        sessionStorage.setItem(
+          `appsemble-group-${appId}-appMemberSelectedGroup`,
+          JSON.stringify(selectedGroup),
+        );
+        return selectedGroup;
+      },
+      getAppMemberSelectedGroup: () => appMemberSelectedGroup,
+      getAppMemberInfo: () => appMemberInfoRef.current,
+      passwordLogin,
+      passwordLogout: logout,
+      setAppMemberInfo,
+      refetchDemoAppMembers,
+    }),
     [
       abortController,
       appStorage,
       getAppMessage,
       getVariable,
       appDefinition,
-      pageDefinition,
       navigate,
       showDialog,
       showShareDialog,
@@ -312,6 +305,17 @@ export function Page(): VNode {
       addAppMemberGroup,
       setAppMemberSelectedGroup,
     ],
+  );
+
+  const actions = useMemo(
+    () =>
+      makeActions({
+        ...actionParams,
+        actions: { onLoad: {} },
+        // @ts-expect-error 2322 null is not assignable to type (strictNullChecks)
+        context: pageDefinition,
+      }),
+    [actionParams, pageDefinition],
   );
 
   // Blocks read the page data once, when they are initialized, so they wait until the onLoad
@@ -337,6 +341,13 @@ export function Page(): VNode {
       ee.current?.removeAllListeners();
     },
     [pageDefinition],
+  );
+
+  // A flow page adds its own listeners, because their actions can control the flow.
+  usePageListeners(
+    ee.current,
+    pageDefinition?.type === 'flow' || pageDefinition?.type === 'loop' ? undefined : pageDefinition,
+    { ...actionParams, remap: remapWithContext, stepRef },
   );
 
   useEffect(() => {
