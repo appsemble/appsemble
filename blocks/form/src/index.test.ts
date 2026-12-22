@@ -235,11 +235,11 @@ it('should emit an edit made right before the user leaves the page', async () =>
 });
 
 describe('refreshing an autosaving form', () => {
-  async function mountAutosaveForm(): Promise<{
+  async function mountAutosaveForm(initialLoad?: Promise<Values | null>): Promise<{
     amount: HTMLInputElement;
     container: HTMLElement;
     emitter: EventEmitter;
-    loads: PromiseWithResolvers<Values>[];
+    loads: PromiseWithResolvers<Values | null>[];
     name: HTMLInputElement;
     saves: PromiseWithResolvers<unknown>[];
   }> {
@@ -248,15 +248,15 @@ describe('refreshing an autosaving form', () => {
     containers.add(container);
     // eslint-disable-next-line unicorn/prefer-event-target
     const emitter = new EventEmitter();
-    const loads: PromiseWithResolvers<Values>[] = [];
+    const loads: PromiseWithResolvers<Values | null>[] = [];
     const saves: PromiseWithResolvers<unknown>[] = [];
     const onLoad = vi
       .fn(() => {
-        const load = Promise.withResolvers<Values>();
+        const load = Promise.withResolvers<Values | null>();
         loads.push(load);
         return load.promise;
       })
-      .mockResolvedValueOnce({ name: 'Milk', amount: '1' });
+      .mockImplementationOnce(() => initialLoad ?? Promise.resolve({ name: 'Milk', amount: '1' }));
     emitter.on('changed', (edit, error, completions: Promise<unknown>[] | undefined) => {
       if (edit.lastChanged && completions) {
         const save = Promise.withResolvers<unknown>();
@@ -271,6 +271,7 @@ describe('refreshing an autosaving form', () => {
     });
     await mount({
       ...getDefaultBootstrapParams(),
+      ...(initialLoad && { data: { name: 'Milk', amount: '1' } }),
       actions: { onLoad: Object.assign(onLoad, { type: 'resource.get' }) },
       events: createEvents(
         emitter,
@@ -298,6 +299,65 @@ describe('refreshing an autosaving form', () => {
     // Use the input event a user triggers when editing the field.
     fireEvent.input(input, { target: { value } });
   }
+
+  it.each(['fails', 'returns no result'])(
+    'should enable the form and keep initial values when its first load %s',
+    async (outcome) => {
+      const initialLoad = Promise.withResolvers<Values | null>();
+      const { amount, container, name } = await mountAutosaveForm(initialLoad.promise);
+      expect(name.disabled).toBe(true);
+
+      if (outcome === 'fails') {
+        initialLoad.reject(new Error('Read failed'));
+      } else {
+        initialLoad.resolve(null);
+      }
+
+      await waitFor(() => expect(name.disabled).toBe(false));
+      expect(name.value).toBe('Milk');
+      expect(amount.value).toBe('1');
+      expect(
+        Array.from(
+          container.querySelectorAll('[role="alert"]'),
+          (alert) => alert.textContent,
+        ).includes('submitError'),
+      ).toBe(outcome === 'fails');
+    },
+  );
+
+  it.each(['fails', 'returns no result'])(
+    'should keep current and pending values when a refresh %s',
+    async (outcome) => {
+      const { amount, container, emitter, loads, name, saves } = await mountAutosaveForm();
+      change(name, 'Oat milk');
+      await waitFor(() => expect(saves).toHaveLength(1));
+      emitter.emit('refresh');
+      await waitFor(() => expect(loads).toHaveLength(1));
+      if (outcome === 'fails') {
+        loads[0].reject(new Error('Read failed'));
+      } else {
+        loads[0].resolve(null);
+      }
+      await new Promise((resolve) => {
+        setTimeout(resolve, 0);
+      });
+
+      expect(name.value).toBe('Oat milk');
+      expect(amount.value).toBe('1');
+      expect(
+        Array.from(
+          container.querySelectorAll('[role="alert"]'),
+          (alert) => alert.textContent,
+        ).includes('submitError'),
+      ).toBe(outcome === 'fails');
+
+      emitter.emit('refresh');
+      await waitFor(() => expect(loads).toHaveLength(2));
+      loads[1].resolve({ name: 'Milk', amount: '2' });
+      await waitFor(() => expect(amount.value).toBe('2'));
+      expect(name.value).toBe('Oat milk');
+    },
+  );
 
   it('should show remote fields without discarding input that is still being saved', async () => {
     const { amount, emitter, loads, name, saves } = await mountAutosaveForm();
@@ -1621,6 +1681,47 @@ describe('existing file assets', () => {
       expect(within(preview).getByRole('img').getAttribute('src')).toBe('blob:replacement');
     },
   );
+
+  it('should leave a removed file thumbnail out of the submitted replacement', async () => {
+    vi.stubGlobal(
+      'URL',
+      class extends URL {
+        static createObjectURL(): string {
+          return 'blob:replacement';
+        }
+
+        static revokeObjectURL(): void {
+          return undefined;
+        }
+      },
+    );
+    const thumbnail = Promise.withResolvers<Response>();
+    let requested = false;
+    vi.stubGlobal('fetch', (url: string) => {
+      if (url === 'asset-photo-thumbnail') {
+        requested = true;
+        return thumbnail.promise;
+      }
+      return Promise.resolve(new Response(null, { headers }));
+    });
+    const onSubmit = vi.fn();
+    const container = await mountExistingFile(onSubmit);
+    const screen = within(container);
+    await waitFor(() => expect(requested).toBe(true));
+    await userEvent.click(screen.getByRole('button', { name: messages.removeFile }));
+    const replacement = new File(['image'], 'replacement.png', { type: 'image/png' });
+    await userEvent.upload(screen.getByLabelText(/^Photo/), replacement);
+    await screen.findByRole('button', { name: 'Photo' });
+
+    thumbnail.resolve(new Response(null, { headers }));
+    await new Promise((resolve) => {
+      setTimeout(resolve, 0);
+    });
+    await submitForm(container);
+    await waitFor(() =>
+      expect(onSubmit).toHaveBeenCalledWith({ $thumbnails: [], photo: replacement }),
+    );
+  });
 });
 
 it('should label the progress bar while the form data loads', async () => {
