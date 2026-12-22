@@ -304,6 +304,9 @@ will remain the same until it is manually updated.
               ],
               "type": "object",
             },
+            "events": {
+              "$ref": "#/components/schemas/PageEventsDefinition",
+            },
             "hideName": {
               "description": "Whether or not the page name should be displayed in the *app bar*.",
               "type": "boolean",
@@ -465,6 +468,9 @@ instructed to contact the app owner to get permissions.
             "badgeCount": {
               "$ref": "#/components/schemas/RemapperDefinition",
               "description": "A Remapper that resolves to a number to be visibile in the side-menu.",
+            },
+            "events": {
+              "$ref": "#/components/schemas/PageEventsDefinition",
             },
             "hideName": {
               "description": "Whether or not the page name should be displayed in the *app bar*.",
@@ -645,6 +651,9 @@ instructed to contact the app owner to get permissions.
               "$ref": "#/components/schemas/RemapperDefinition",
               "description": "A Remapper that resolves to a number to be visibile in the side-menu.",
             },
+            "events": {
+              "$ref": "#/components/schemas/PageEventsDefinition",
+            },
             "hideName": {
               "description": "Whether or not the page name should be displayed in the *app bar*.",
               "type": "boolean",
@@ -823,6 +832,9 @@ instructed to contact the app owner to get permissions.
             "badgeCount": {
               "$ref": "#/components/schemas/RemapperDefinition",
               "description": "A Remapper that resolves to a number to be visibile in the side-menu.",
+            },
+            "events": {
+              "$ref": "#/components/schemas/PageEventsDefinition",
             },
             "hideName": {
               "description": "Whether or not the page name should be displayed in the *app bar*.",
@@ -1007,6 +1019,9 @@ instructed to contact the app owner to get permissions.
               "$ref": "#/components/schemas/SubPage",
               "description": "A page to display after the generated loop pages.",
             },
+            "events": {
+              "$ref": "#/components/schemas/PageEventsDefinition",
+            },
             "foreach": {
               "$ref": "#/components/schemas/SubPage",
             },
@@ -1189,6 +1204,9 @@ instructed to contact the app owner to get permissions.
             "end": {
               "$ref": "#/components/schemas/SubPage",
               "description": "A page to display after the generated loop pages.",
+            },
+            "events": {
+              "$ref": "#/components/schemas/PageEventsDefinition",
             },
             "foreach": {
               "$ref": "#/components/schemas/SubPage",
@@ -1373,6 +1391,9 @@ instructed to contact the app owner to get permissions.
               "$ref": "#/components/schemas/SubPage",
               "description": "A page to display after the generated loop pages.",
             },
+            "events": {
+              "$ref": "#/components/schemas/PageEventsDefinition",
+            },
             "foreach": {
               "$ref": "#/components/schemas/SubPage",
             },
@@ -1555,6 +1576,9 @@ instructed to contact the app owner to get permissions.
             "end": {
               "$ref": "#/components/schemas/SubPage",
               "description": "A page to display after the generated loop pages.",
+            },
+            "events": {
+              "$ref": "#/components/schemas/PageEventsDefinition",
             },
             "foreach": {
               "$ref": "#/components/schemas/SubPage",
@@ -2687,6 +2711,9 @@ will remain the same until it is manually updated.
               ],
               "type": "object",
             },
+            "events": {
+              "$ref": "#/components/schemas/PageEventsDefinition",
+            },
             "hideName": {
               "description": "Whether or not the page name should be displayed in the *app bar*.",
               "type": "boolean",
@@ -2848,6 +2875,9 @@ instructed to contact the app owner to get permissions.
             "badgeCount": {
               "$ref": "#/components/schemas/RemapperDefinition",
               "description": "A Remapper that resolves to a number to be visibile in the side-menu.",
+            },
+            "events": {
+              "$ref": "#/components/schemas/PageEventsDefinition",
             },
             "hideName": {
               "description": "Whether or not the page name should be displayed in the *app bar*.",
@@ -3028,6 +3058,9 @@ instructed to contact the app owner to get permissions.
               "$ref": "#/components/schemas/RemapperDefinition",
               "description": "A Remapper that resolves to a number to be visibile in the side-menu.",
             },
+            "events": {
+              "$ref": "#/components/schemas/PageEventsDefinition",
+            },
             "hideName": {
               "description": "Whether or not the page name should be displayed in the *app bar*.",
               "type": "boolean",
@@ -3206,6 +3239,9 @@ instructed to contact the app owner to get permissions.
             "badgeCount": {
               "$ref": "#/components/schemas/RemapperDefinition",
               "description": "A Remapper that resolves to a number to be visibile in the side-menu.",
+            },
+            "events": {
+              "$ref": "#/components/schemas/PageEventsDefinition",
             },
             "hideName": {
               "description": "Whether or not the page name should be displayed in the *app bar*.",
@@ -3390,6 +3426,9 @@ instructed to contact the app owner to get permissions.
               "$ref": "#/components/schemas/SubPage",
               "description": "A page to display after the generated loop pages.",
             },
+            "events": {
+              "$ref": "#/components/schemas/PageEventsDefinition",
+            },
             "foreach": {
               "$ref": "#/components/schemas/SubPage",
             },
@@ -3572,6 +3611,9 @@ instructed to contact the app owner to get permissions.
             "end": {
               "$ref": "#/components/schemas/SubPage",
               "description": "A page to display after the generated loop pages.",
+            },
+            "events": {
+              "$ref": "#/components/schemas/PageEventsDefinition",
             },
             "foreach": {
               "$ref": "#/components/schemas/SubPage",
@@ -3756,6 +3798,9 @@ instructed to contact the app owner to get permissions.
               "$ref": "#/components/schemas/SubPage",
               "description": "A page to display after the generated loop pages.",
             },
+            "events": {
+              "$ref": "#/components/schemas/PageEventsDefinition",
+            },
             "foreach": {
               "$ref": "#/components/schemas/SubPage",
             },
@@ -3938,6 +3983,9 @@ instructed to contact the app owner to get permissions.
             "end": {
               "$ref": "#/components/schemas/SubPage",
               "description": "A page to display after the generated loop pages.",
+            },
+            "events": {
+              "$ref": "#/components/schemas/PageEventsDefinition",
             },
             "foreach": {
               "$ref": "#/components/schemas/SubPage",

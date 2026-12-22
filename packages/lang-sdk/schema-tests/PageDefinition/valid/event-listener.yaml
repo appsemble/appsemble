@@ -1,0 +1,13 @@
+# yaml-language-server: $schema=https://appsemble.app/api.json#/components/schemas/PageDefinition
+name: Lamp
+events:
+  listen:
+    onLampChanged: lampChanged
+actions:
+  onLoad:
+    type: noop
+  onLampChanged:
+    type: noop
+blocks:
+  - type: form
+    version: 1.2.3

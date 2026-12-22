@@ -3,7 +3,10 @@ import { type OpenAPIV3 } from 'openapi-types';
 export const PageActionsDefinition: OpenAPIV3.NonArraySchemaObject = {
   type: 'object',
   description: 'Action fired on page events',
-  additionalProperties: false,
+  additionalProperties: {
+    $ref: '#/components/schemas/ActionDefinition',
+    description: 'An action that is triggered by an event in `events.listen` of the page.',
+  },
   properties: {
     onLoad: {
       $ref: '#/components/schemas/ActionDefinition',

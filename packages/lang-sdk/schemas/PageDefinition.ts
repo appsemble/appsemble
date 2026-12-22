@@ -22,6 +22,9 @@ the list.
     actions: {
       $ref: '#/components/schemas/PageActionsDefinition',
     },
+    events: {
+      $ref: '#/components/schemas/PageEventsDefinition',
+    },
     layout: {
       $ref: '#/components/schemas/PageLayoutDefinition',
     },

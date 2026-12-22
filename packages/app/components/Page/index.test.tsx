@@ -4,6 +4,7 @@ import { noop } from '@appsemble/utils';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/preact';
 import axios from 'axios';
 import MockAdapter from 'axios-mock-adapter';
+import { IntlMessageFormat } from 'intl-messageformat';
 import { type ComponentChildren, type VNode } from 'preact';
 import { Link, Route, Switch } from 'wouter-preact';
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
@@ -21,6 +22,7 @@ import { MenuProvider } from '../MenuProvider/index.js';
 import * as serviceWorkerRegistrationProvider from '../ServiceWorkerRegistrationProvider/index.js';
 import { VerifyBanner } from '../VerifyBanner/index.js';
 import { IconTestWrapper } from '../../utils/test-utils.js';
+import { apiUrl, appId } from '../../utils/settings.js';
 import { useLocationString } from '../../utils/useLocationString.js';
 
 vi.mock('../TitleBar/index.js', () => ({
@@ -48,6 +50,8 @@ const blockManifests = [
     layout: 'hidden',
     files: ['test.js'],
     languages: [],
+    actions: { $any: {} },
+    events: { emit: { $any: {} }, listen: { $any: {} } },
   },
 ];
 
@@ -61,15 +65,13 @@ function mockApp(definition: AppDefinition): void {
   } as never);
 }
 
-function renderApp(path = '/en/home'): () => void {
+function renderApp(path = '/en/home', renderPage = () => <Page />): () => void {
   window.history.replaceState(null, '', path);
   const app = (): VNode => (
     <IntlProvider locale="en" messages={{}}>
       <MenuProvider>
         <VerifyBanner />
-        <Route path="/:lang/:pageId/*?">
-          <Page />
-        </Route>
+        <Route path="/:lang/:pageId/*?">{renderPage()}</Route>
       </MenuProvider>
     </IntlProvider>
   );
@@ -833,5 +835,562 @@ describe('page initial data', () => {
     await waitFor(() => expect(mock.history.get).toHaveLength(2));
 
     expect(removed).toBe(false);
+  });
+});
+
+// The app opens the page anew when the app member selects another group.
+function PageOfGroup(): VNode {
+  const { appMemberSelectedGroup } = appMemberProvider.useAppMember();
+  return <Page key={appMemberSelectedGroup?.id ?? 'no-group'} />;
+}
+
+describe('page listeners', () => {
+  const lampsUrl = `${apiUrl}/api/apps/${appId}/resources/lamp`;
+  const emitChange = { ...block, events: { emit: { change: 'lampChanged' } } };
+  const patchLamp = {
+    type: 'resource.patch',
+    resource: 'lamp',
+    id: { prop: ['values', 'id'] },
+    body: { 'object.from': { name: { prop: ['values', 'name'] } } },
+  };
+  const saveLamp = {
+    events: { listen: { onLampChanged: 'lampChanged' } },
+    actions: {
+      onLampChanged: { type: 'condition', if: { prop: 'lastChanged' }, then: patchLamp },
+    },
+  };
+
+  let mock: MockAdapter;
+  let blocks: BootstrapParams[];
+  let appMemberInfoRef: { current: { sub: string } | undefined };
+  let member: Record<string, unknown>;
+  let rerender: () => void;
+
+  function mockMember(values: Record<string, unknown>): void {
+    member = { ...member, ...values };
+    vi.spyOn(appMemberProvider, 'useAppMember').mockReturnValue(member as never);
+  }
+
+  async function renderHome(home: Record<string, unknown>, path?: string): Promise<void> {
+    mockApp({
+      name: 'Test App',
+      defaultPage: 'Home',
+      layout: { navigation: 'bottom' },
+      resources: { lamp: { schema: { type: 'object' } } },
+      pages: [
+        { name: 'Home', ...home },
+        { name: 'Other', blocks: [block] },
+        { name: 'Third', blocks: [block] },
+      ],
+    } as unknown as AppDefinition);
+    rerender = renderApp(path, () => <PageOfGroup />);
+    await waitFor(() => expect(blocks).toHaveLength(1));
+  }
+
+  async function openOther(): Promise<void> {
+    const count = blocks.length;
+    fireEvent.click(screen.getByRole('link', { name: 'Other' }));
+    await waitFor(() => expect(blocks).toHaveLength(count + 1));
+  }
+
+  function change(id: number, name: string): Record<string, unknown> {
+    return { lastChanged: 'name', values: { id, name } };
+  }
+
+  function getSaved(): [string | undefined, unknown][] {
+    return mock.history.patch.map(({ data, url }) => [url, JSON.parse(data)]);
+  }
+
+  /**
+   * Let the server answer each write when the test says so.
+   *
+   * @returns A function to answer the oldest write.
+   */
+  function holdWrites(): () => Promise<void> {
+    const pending: (() => void)[] = [];
+    mock.onPatch().reply(
+      () =>
+        new Promise((resolve) => {
+          pending.push(() => resolve([200, {}]));
+        }),
+    );
+    return async () => {
+      await waitFor(() => expect(pending).not.toHaveLength(0));
+      pending.shift()!();
+    };
+  }
+
+  beforeEach(() => {
+    blocks = [];
+    appMemberInfoRef = { current: { sub: 'member-a' } };
+    mock = new MockAdapter(axios as ConstructorParameters<typeof MockAdapter>[0]);
+    vi.spyOn(bootstrapper, 'callBootstrap').mockImplementation((manifest, params) => {
+      blocks.push(params);
+      return Promise.resolve();
+    });
+    member = {
+      appMemberGroups: [],
+      appMemberInfoRef,
+      appMemberRoles: [],
+      passwordLogin() {
+        appMemberInfoRef.current = { sub: 'member-b' };
+        return Promise.resolve();
+      },
+    };
+    mockMember({});
+    const getMessage = ({ defaultMessage }: { defaultMessage?: string }): IntlMessageFormat =>
+      new IntlMessageFormat(defaultMessage ?? '');
+    vi.spyOn(appMessagesProvider, 'useAppMessages').mockReturnValue({
+      getAppMessage: getMessage,
+      getMessage,
+    } as never);
+  });
+
+  afterEach(() => {
+    mock.restore();
+  });
+
+  it.each([
+    ['basic', { blocks: [emitChange] }],
+    ['tabs', { type: 'tabs', tabs: [{ name: 'Details', blocks: [emitChange] }] }],
+    ['flow', { type: 'flow', steps: [{ name: 'One', blocks: [emitChange] }] }],
+    ['loop', { type: 'loop', foreach: { name: 'Lamp', blocks: [emitChange] } }],
+  ])('should save what the user changes on a %s page', async (type, page) => {
+    mock.onPatch().reply(200, {});
+    await renderHome({
+      ...page,
+      ...saveLamp,
+      actions: { ...saveLamp.actions, onLoad: { type: 'static', value: [{ id: 3 }] } },
+    });
+
+    await blocks[0].events.emit.change({ ...change(3, 'Loaded'), lastChanged: null });
+    await blocks[0].events.emit.change(change(3, 'Bedroom'));
+
+    await waitFor(() => expect(getSaved()).toStrictEqual([[`${lampsUrl}/3`, { name: 'Bedroom' }]]));
+  });
+
+  it('should end with the last value when earlier writes take longer', async () => {
+    let stored: string | undefined;
+    const delays = [30, 10, 0];
+    mock.onPatch().reply(async ({ data }) => {
+      await new Promise((resolve) => {
+        setTimeout(resolve, delays.shift());
+      });
+      stored = JSON.parse(data).name;
+      return [200, {}];
+    });
+    await renderHome({ blocks: [emitChange], ...saveLamp });
+
+    for (const name of ['B', 'Be', 'Bed']) {
+      blocks[0].events.emit.change(change(3, name));
+    }
+
+    await waitFor(() => expect(delays).toHaveLength(0));
+    await waitFor(() => expect(stored).toBe('Bed'));
+  });
+
+  it('should save edits made before leaving the page with the context of that page', async () => {
+    const answer = holdWrites();
+    await renderHome({
+      ...saveLamp,
+      actions: {
+        onLampChanged: {
+          ...patchLamp,
+          body: {
+            'object.from': {
+              name: { prop: ['values', 'name'] },
+              page: { page: 'name' },
+              path: [{ page: 'url' }, { 'string.replace': { 'https?://[^/]+': '' } }],
+            },
+          },
+        },
+      },
+      blocks: [emitChange],
+    });
+
+    await blocks[0].events.emit.change(change(3, 'Be'));
+    await blocks[0].events.emit.change(change(3, 'Bed'));
+    await openOther();
+    await answer();
+
+    await waitFor(() =>
+      expect(getSaved()).toStrictEqual([
+        [`${lampsUrl}/3`, { name: 'Be', page: 'Home', path: '/en/home' }],
+        [`${lampsUrl}/3`, { name: 'Bed', page: 'Home', path: '/en/home' }],
+      ]),
+    );
+  });
+
+  it('should not navigate or open a dialog once the user left the page', async () => {
+    const answer = holdWrites();
+    const saveNext = { type: 'resource.patch', resource: 'lamp', body: { 'object.from': {} } };
+    await renderHome({
+      events: { listen: { onLink: 'lampChanged', onDialog: 'lampChanged' } },
+      actions: {
+        onLink: {
+          ...patchLamp,
+          onSuccess: { type: 'link', to: 'Third', onSuccess: { ...saveNext, id: 4 } },
+        },
+        onDialog: {
+          ...patchLamp,
+          onSuccess: {
+            type: 'dialog',
+            title: 'Saved',
+            blocks: [block],
+            onSuccess: { ...saveNext, id: 5 },
+          },
+        },
+      },
+      blocks: [emitChange],
+    });
+
+    await blocks[0].events.emit.change(change(3, 'Bedroom'));
+    await openOther();
+    await answer();
+    await answer();
+    await answer();
+
+    // The write after the skipped link still runs, unlike the one that waits for the dialog.
+    expect(getSaved().map(([url]) => url)).toStrictEqual([
+      `${lampsUrl}/3`,
+      `${lampsUrl}/3`,
+      `${lampsUrl}/4`,
+    ]);
+    expect(screen.queryByRole('main', { name: 'Other' })).not.toBeNull();
+    expect(screen.queryByText('Saved')).toBeNull();
+  });
+
+  it('should not save the edits of one member as another', async () => {
+    const answer = holdWrites();
+    await renderHome({ blocks: [emitChange], ...saveLamp });
+
+    await blocks[0].events.emit.change(change(3, 'Mine'));
+    await blocks[0].events.emit.change(change(3, 'Mine too'));
+    appMemberInfoRef.current = { sub: 'member-b' };
+    await answer();
+    await blocks[0].events.emit.change(change(4, 'Theirs'));
+
+    await waitFor(() =>
+      expect(getSaved()).toStrictEqual([
+        [`${lampsUrl}/3`, { name: 'Mine' }],
+        [`${lampsUrl}/4`, { name: 'Theirs' }],
+      ]),
+    );
+  });
+
+  it('should continue as the member it logs in, until another member is active', async () => {
+    const answer = holdWrites();
+    appMemberInfoRef.current = undefined;
+    await renderHome({
+      ...saveLamp,
+      actions: {
+        onLampChanged: {
+          type: 'app.member.login',
+          email: 'ada@example.com',
+          password: 'password',
+          onSuccess: {
+            ...patchLamp,
+            onSuccess: { ...patchLamp, id: 4, body: { 'object.from': {} } },
+          },
+        },
+      },
+      blocks: [emitChange],
+    });
+
+    await blocks[0].events.emit.change(change(3, 'Bedroom'));
+    await waitFor(() => expect(getSaved()).toStrictEqual([[`${lampsUrl}/3`, { name: 'Bedroom' }]]));
+    appMemberInfoRef.current = { sub: 'member-c' };
+    // This runs once the first run has ended.
+    await blocks[0].events.emit.change(change(5, 'Kitchen'));
+    await answer();
+
+    await waitFor(() => expect(getSaved()).toHaveLength(2));
+    expect(getSaved()[1]).toStrictEqual([`${lampsUrl}/5`, { name: 'Kitchen' }]);
+  });
+
+  it('should run the other listeners and the error handler when an action fails', async () => {
+    mock.onPatch().reply(200, {});
+    await renderHome({
+      events: { listen: { onFail: 'lampChanged', onSave: 'lampChanged' } },
+      actions: {
+        onFail: {
+          type: 'throw',
+          onError: { ...patchLamp, id: 9, body: { 'object.from': { failed: true } } },
+        },
+        onSave: patchLamp,
+      },
+      blocks: [emitChange],
+    });
+
+    await blocks[0].events.emit.change(change(3, 'Bedroom'));
+
+    await waitFor(() =>
+      expect(new Map(getSaved())).toStrictEqual(
+        new Map([
+          [`${lampsUrl}/3`, { name: 'Bedroom' }],
+          [`${lampsUrl}/9`, { failed: true }],
+        ]),
+      ),
+    );
+  });
+
+  it('should keep handling events after an action without an error handler fails', async () => {
+    mock.onPatch(`${lampsUrl}/3`).reply(500);
+    mock.onPatch(`${lampsUrl}/4`).reply(200, {});
+    await renderHome({ blocks: [emitChange], ...saveLamp });
+
+    await blocks[0].events.emit.change(change(3, 'Bedroom'));
+    await blocks[0].events.emit.change(change(4, 'Kitchen'));
+
+    await waitFor(() => expect(getSaved()).toHaveLength(2));
+  });
+
+  it('should not run for an event that carries an error', async () => {
+    mock.onPatch().reply(200, {});
+    await renderHome({ blocks: [emitChange], ...saveLamp });
+
+    await blocks[0].events.emit.change(change(3, 'Broken'), 'Failed to load');
+    await blocks[0].events.emit.change(change(3, 'Bedroom'));
+
+    await waitFor(() => expect(getSaved()).toStrictEqual([[`${lampsUrl}/3`, { name: 'Bedroom' }]]));
+  });
+
+  it('should handle events of a dialog on the page', async () => {
+    mock.onPatch().reply(200, {});
+    await renderHome({
+      ...saveLamp,
+      blocks: [{ ...block, actions: { onClick: { type: 'dialog', blocks: [emitChange] } } }],
+    });
+
+    blocks[0].actions.onClick();
+    await waitFor(() => expect(blocks).toHaveLength(2));
+    await blocks[1].events.emit.change(change(3, 'Bedroom'));
+
+    await waitFor(() => expect(getSaved()).toStrictEqual([[`${lampsUrl}/3`, { name: 'Bedroom' }]]));
+  });
+
+  it('should only navigate for events of the current page parameters', async () => {
+    const answer = holdWrites();
+    await renderHome(
+      {
+        ...saveLamp,
+        actions: { onLampChanged: { ...patchLamp, onSuccess: { type: 'link', to: 'Other' } } },
+        parameters: ['id'],
+        blocks: [{ ...emitChange, actions: { onClick: { type: 'link', to: 'Home' } } }],
+      },
+      '/en/home/3',
+    );
+
+    await blocks[0].events.emit.change(change(3, 'Bedroom'));
+    blocks[0].actions.onClick({ id: 4 });
+    await waitFor(() => expect(window.location.pathname).toBe('/en/home/4'));
+    await blocks[0].events.emit.change(change(4, 'Kitchen'));
+    await answer();
+    await waitFor(() => expect(getSaved()).toHaveLength(2));
+    expect(window.location.pathname).toBe('/en/home/4');
+    await answer();
+
+    await waitFor(() => expect(window.location.pathname).toBe('/en/other'));
+    expect(getSaved()).toStrictEqual([
+      [`${lampsUrl}/3`, { name: 'Bedroom' }],
+      [`${lampsUrl}/4`, { name: 'Kitchen' }],
+    ]);
+  });
+
+  it.each([
+    ['basic', { blocks: [emitChange] }],
+    ['flow', { type: 'flow', steps: [{ name: 'One', blocks: [emitChange] }] }],
+  ])('should handle an event once after coming back to a %s page', async (type, page) => {
+    mock.onPatch().reply(200, {});
+    await renderHome({ ...page, ...saveLamp });
+
+    await openOther();
+    fireEvent.click(screen.getByRole('link', { name: 'Home' }));
+    await waitFor(() => expect(blocks).toHaveLength(3));
+    await blocks[2].events.emit.change(change(3, 'Bedroom'));
+    await blocks[2].events.emit.change(change(4, 'Kitchen'));
+
+    await waitFor(() =>
+      expect(getSaved()).toStrictEqual([
+        [`${lampsUrl}/3`, { name: 'Bedroom' }],
+        [`${lampsUrl}/4`, { name: 'Kitchen' }],
+      ]),
+    );
+  });
+
+  it('should use the step of a loop page in which the event was emitted', async () => {
+    const answer = holdWrites();
+    await renderHome({
+      type: 'loop',
+      foreach: {
+        name: 'Lamp',
+        blocks: [{ ...emitChange, actions: { onClick: { type: 'flow.next' } } }],
+      },
+      events: saveLamp.events,
+      actions: {
+        onLoad: { type: 'static', value: [{ lamp: 3 }, { lamp: 4 }] },
+        onLampChanged: { ...patchLamp, id: { step: 'lamp' } },
+      },
+    });
+
+    await blocks[0].events.emit.change(change(0, 'Be'));
+    await blocks[0].events.emit.change(change(0, 'Bed'));
+    await blocks[0].actions.onClick({});
+    await waitFor(() => expect(blocks).toHaveLength(2));
+    await blocks[1].events.emit.change(change(0, 'Kitchen'));
+    await answer();
+    await answer();
+
+    await waitFor(() =>
+      expect(getSaved()).toStrictEqual([
+        [`${lampsUrl}/3`, { name: 'Be' }],
+        [`${lampsUrl}/3`, { name: 'Bed' }],
+        [`${lampsUrl}/4`, { name: 'Kitchen' }],
+      ]),
+    );
+  });
+
+  it('should control the flow of the page', async () => {
+    await renderHome({
+      type: 'flow',
+      steps: [
+        { name: 'One', blocks: [emitChange] },
+        { name: 'Two', blocks: [block] },
+      ],
+      events: saveLamp.events,
+      actions: { onLampChanged: { type: 'flow.next' } },
+    });
+
+    await blocks[0].events.emit.change({ name: 'Bedroom' });
+
+    await waitFor(() => expect(blocks).toHaveLength(2));
+    expect(blocks[1].data).toStrictEqual({ name: 'Bedroom' });
+  });
+
+  describe('flow steps', () => {
+    const step = {
+      ...emitChange,
+      actions: { onNext: { type: 'flow.next' }, onBack: { type: 'flow.back' } },
+    };
+    const flow = {
+      type: 'flow',
+      steps: [
+        { name: 'One', blocks: [step] },
+        { name: 'Two', blocks: [step] },
+        { name: 'Three', blocks: [step] },
+      ],
+    };
+
+    it.each([
+      ['to another step', 'onNext', 2],
+      ['to another step and back', 'onBack', 0],
+    ])('should not move the user after they went %s', async (description, action, current) => {
+      const answer = holdWrites();
+      await renderHome({
+        ...flow,
+        events: { listen: { onNext: 'lampChanged', onLink: 'lampChanged' } },
+        actions: {
+          onNext: { ...patchLamp, onSuccess: { type: 'flow.next' } },
+          onLink: { ...patchLamp, onSuccess: { type: 'link', to: 'Other' } },
+        },
+      });
+
+      await blocks[0].events.emit.change(change(3, 'Bedroom'));
+      await blocks[0].actions.onNext({});
+      await waitFor(() => expect(blocks).toHaveLength(2));
+      await blocks[1].actions[action]({});
+      await waitFor(() => expect(blocks).toHaveLength(3));
+      // These run once the first runs have ended.
+      await blocks[2].events.emit.change(change(4, 'Kitchen'));
+      await answer();
+      await answer();
+      await waitFor(() => expect(getSaved()).toHaveLength(4));
+      await act(() => Promise.resolve());
+
+      expect(window.location.pathname).toBe('/en/home');
+      expect(blocks.at(-1)?.path).toBe(`pages.home.steps.${current}.blocks.0`);
+    });
+
+    it('should continue a chain that moves the user to another step itself', async () => {
+      await renderHome({
+        ...flow,
+        events: saveLamp.events,
+        actions: {
+          onLampChanged: { type: 'flow.next', onSuccess: { type: 'link', to: 'Other' } },
+        },
+      });
+
+      await blocks[0].events.emit.change({ name: 'Bedroom' });
+
+      await waitFor(() => expect(window.location.pathname).toBe('/en/other'));
+    });
+  });
+
+  it('should not navigate once the user left the pages of the app', async () => {
+    const answer = holdWrites();
+    await renderHome({
+      ...saveLamp,
+      actions: { onLampChanged: { ...patchLamp, onSuccess: { type: 'link', to: 'Other' } } },
+      blocks: [emitChange],
+    });
+
+    await blocks[0].events.emit.change(change(3, 'Bedroom'));
+    await blocks[0].events.emit.change(change(4, 'Kitchen'));
+    window.history.pushState(null, '', '/settings');
+    await waitFor(() => expect(screen.queryByRole('main')).toBeNull());
+    await answer();
+    // This runs once the first run has ended.
+    await waitFor(() => expect(getSaved()).toHaveLength(2));
+
+    expect(window.location.pathname).toBe('/settings');
+  });
+
+  it.each([
+    ['basic', (blockList: unknown) => ({ blocks: blockList })],
+    [
+      'flow',
+      (blockList: unknown) => ({ type: 'flow', steps: [{ name: 'One', blocks: blockList }] }),
+    ],
+  ])('should select a group and continue on a %s page', async (type, createPage) => {
+    mock.onPatch().reply(200, {});
+    onTestFinished(() => sessionStorage.clear());
+    mockMember({
+      appMemberGroups: [
+        { id: 7, name: 'North' },
+        { id: 8, name: 'South' },
+      ],
+      setAppMemberSelectedGroup(appMemberSelectedGroup: unknown) {
+        mockMember({ appMemberSelectedGroup });
+        rerender();
+      },
+    });
+    await renderHome(
+      {
+        ...createPage([{ ...block, events: { emit: { select: 'groupSelected', save: 'saved' } } }]),
+        events: { listen: { onGroupSelected: 'groupSelected', onSaved: 'saved' } },
+        actions: {
+          onGroupSelected: {
+            type: 'group.selected.update',
+            groupId: { prop: 'groupId' },
+            onSuccess: { type: 'link', to: 'Home' },
+          },
+          onSaved: { ...patchLamp, id: 3, body: { 'object.from': { group: { group: 'name' } } } },
+        },
+        parameters: ['id'],
+      },
+      '/en/home/1',
+    );
+
+    await blocks[0].events.emit.select({ groupId: 8, id: 2 });
+    await waitFor(() => expect(window.location.pathname).toBe('/en/home/8'));
+    await waitFor(() => expect(blocks.length).toBeGreaterThan(1));
+    await blocks.at(-1)!.events.emit.save({});
+
+    await waitFor(() => expect(getSaved()).toHaveLength(1));
+    expect(getSaved()).toStrictEqual([[`${lampsUrl}/3`, { group: 'South' }]]);
+    expect(mock.history.patch[0].params).toStrictEqual({ selectedGroupId: 8 });
+    expect(
+      JSON.parse(sessionStorage.getItem(`appsemble-group-${appId}-appMemberSelectedGroup`)!),
+    ).toStrictEqual({ id: 8, name: 'South' });
   });
 });

@@ -42,5 +42,8 @@ export const TabsPageDefinition = extendJSONSchema(BasePageDefinition, {
     actions: {
       $ref: '#/components/schemas/PageActionsDefinition',
     },
+    events: {
+      $ref: '#/components/schemas/PageEventsDefinition',
+    },
   },
 });

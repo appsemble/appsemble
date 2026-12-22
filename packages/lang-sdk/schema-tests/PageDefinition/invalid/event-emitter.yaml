@@ -1,0 +1,7 @@
+name: Lamp
+events:
+  emit:
+    lampChanged: lampChanged
+blocks:
+  - type: form
+    version: 1.2.3

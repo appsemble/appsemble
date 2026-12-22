@@ -200,6 +200,40 @@ it('should load the markdown editor when a markdown field is rendered', async ()
   );
 });
 
+it('should emit an edit made right before the user leaves the page', async () => {
+  const container = document.createElement('div');
+  document.body.append(container);
+  // eslint-disable-next-line unicorn/prefer-event-target
+  const emitter = new EventEmitter();
+  const changes: { values: Values; lastChanged: string | null }[] = [];
+  emitter.on('changed', (change) => changes.push(change));
+  await mount({
+    ...getDefaultBootstrapParams(),
+    actions: { onLoad: Object.assign(() => Promise.resolve(), { type: 'noop' }) },
+    events: createEvents(
+      emitter,
+      Promise.resolve(),
+      { emit: { change: {} }, listen: { data: {}, fields: {}, submit: {} } },
+      { emit: { change: 'changed' } },
+    ),
+    shadowRoot: container,
+    parameters: {
+      fields: [{ label: 'Name', name: 'name', type: 'string' }],
+      skipInitialLoad: true,
+    },
+  } as unknown as BootstrapParams);
+
+  const input = getInputByLabel(container, 'Name');
+  input.value = 'Bedroom';
+  input.dispatchEvent(new InputEvent('input', { bubbles: true }));
+  // The app stops the events of a block once the user leaves its page, which can be the next task.
+  await new Promise((resolve) => {
+    setTimeout(resolve, 0);
+  });
+
+  expect(changes.at(-1)).toStrictEqual({ values: { name: 'Bedroom' }, lastChanged: 'name' });
+});
+
 it.each(['data', 'fields'] as const)(
   'should distinguish external %s updates from edits to a local time',
   async (eventName) => {

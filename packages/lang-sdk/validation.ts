@@ -2472,6 +2472,41 @@ function validateActions(definition: AppDefinition, report: Report): void {
   });
 }
 
+function validatePageActions(definition: AppDefinition, report: Report): void {
+  iterApp(definition, {
+    onPage(page, path) {
+      if (page.type === 'container') {
+        return;
+      }
+
+      const lifecycleActions = ['onLoad'];
+      if (page.type === 'flow' || page.type === 'loop') {
+        lifecycleActions.push('onFlowCancel', 'onFlowFinish');
+      }
+      const listen = page.events?.listen;
+
+      for (const [name, event] of Object.entries(listen ?? {})) {
+        if (lifecycleActions.includes(name)) {
+          report(event, 'can not trigger a reserved page action', [
+            ...path,
+            'events',
+            'listen',
+            name,
+          ]);
+        } else if (!has(page.actions, name)) {
+          report(event, 'does not match any page action', [...path, 'events', 'listen', name]);
+        }
+      }
+
+      for (const [name, action] of Object.entries(page.actions ?? {})) {
+        if (!lifecycleActions.includes(name) && !has(listen, name)) {
+          report(action, 'is an unknown action for this page', [...path, 'actions', name]);
+        }
+      }
+    },
+  });
+}
+
 function validateEvents(
   definition: AppDefinition,
   blockVersions: Map<string, Map<string, BlockManifest>>,
@@ -2587,6 +2622,12 @@ function validateEvents(
     },
 
     onPage(page, path) {
+      if (page.type !== 'container') {
+        for (const [action, name] of Object.entries(page.events?.listen ?? {})) {
+          collect([...path, 'events', 'listen', action], name, false);
+        }
+      }
+
       if (!(page.type === 'tabs') || page.tabs) {
         return;
       }
@@ -2752,6 +2793,7 @@ export async function validateAppDefinition(
     check(() => validateSecurity(clonedDefinition, report));
     check(() => validateBlocks(clonedDefinition, blockVersionMap, report));
     check(() => validateActions(clonedDefinition, report));
+    check(() => validatePageActions(clonedDefinition, report));
     check(() => validateEvents(clonedDefinition, blockVersionMap, report));
     check(() => validateUniquePageNames(clonedDefinition, report));
     check(() => validateUniqueBlockNames(clonedDefinition, report));

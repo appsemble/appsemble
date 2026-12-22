@@ -3,7 +3,10 @@ import { type OpenAPIV3 } from 'openapi-types';
 export const FlowPageActionsDefinition: OpenAPIV3.NonArraySchemaObject = {
   type: 'object',
   description: 'These actions are fired on a flow page.',
-  additionalProperties: false,
+  additionalProperties: {
+    $ref: '#/components/schemas/ActionDefinition',
+    description: 'An action that is triggered by an event in `events.listen` of the page.',
+  },
   properties: {
     onFlowCancel: {
       $ref: '#/components/schemas/ActionDefinition',

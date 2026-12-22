@@ -19,6 +19,7 @@ import {
   type ResourceSubscribableAction,
   type UserInfo,
 } from '@appsemble/types';
+import { type RefObject } from 'preact';
 import { type Dispatch } from 'preact/hooks';
 import { type navigate } from 'wouter-preact/use-browser-location';
 import { type JsonValue } from 'type-fest';
@@ -141,6 +142,19 @@ export interface FlowActions {
   to: (data: any, step: string) => Promise<any>;
 }
 
+/**
+ * Remap data in the context of a page.
+ *
+ * By default this uses the current location and loop step. Pass `received` to use those of the
+ * moment an event was received.
+ */
+export type PageRemap = (
+  remapper: Remapper,
+  data: any,
+  context?: Record<string, any>,
+  received?: { stepRef?: RefObject<unknown>; url?: string },
+) => any;
+
 export interface MakeActionParameters<D extends ActionDefinition> {
   appDefinition: AppDefinition;
   getAppMessage: MessageGetter;
@@ -166,6 +180,13 @@ export interface MakeActionParameters<D extends ActionDefinition> {
    * such as emitting events into blocks that are mounted afterwards.
    */
   signal?: AbortSignal;
+
+  /**
+   * Called before each action of a chain.
+   *
+   * Return false to skip the action and continue with its input, or throw to stop the chain.
+   */
+  shouldDispatch?: (type: ActionDefinition['type']) => boolean;
   remap: (remapper: Remapper, data: any, context?: Record<string, any>) => any;
   showMessage?: ShowMessage;
   getAppMemberInfo: () => AppMemberInfo;

@@ -12,7 +12,6 @@ import {
   pageHasGridArea,
   remap,
   type PageDefinition,
-  type Remapper,
 } from '@appsemble/lang-sdk';
 import { Button, Content, Message } from '@appsemble/preact-components';
 import { createThemeURL, mergeThemes } from '@appsemble/utils';
@@ -25,16 +24,21 @@ import { useLocationProperty } from 'wouter-preact/use-browser-location';
 import { useMessages } from '../MessagesProvider/index.js';
 import { MetaSwitch } from '../Meta/index.js';
 import { useLocationString } from '../../utils/useLocationString.js';
+import { usePageListeners } from '../../utils/usePageListeners.js';
 import { useRouteParams } from '../../utils/useRouteParams.js';
 
 import styles from './index.module.css';
 import { messages } from './messages.js';
 import { ShareDialog, type ShareDialogState } from './ShareDialog/index.js';
 import { FormattedMessage } from '../IntlProvider/index.js';
-import { type ShowDialogParams, type ShowShareDialog } from '../../types.js';
+import { type PageRemap, type ShowDialogParams, type ShowShareDialog } from '../../types.js';
 import { checkPagePermissions } from '../../utils/authorization.js';
 import { getDefaultPageName } from '../../utils/getDefaultPageName.js';
-import { isActionOwnerAbortError, makeActions } from '../../utils/makeActions.js';
+import {
+  isActionOwnerAbortError,
+  makeActions,
+  type MakeActionsParams,
+} from '../../utils/makeActions.js';
 import { apiUrl, appId, bulmaVersion } from '../../utils/settings.js';
 import { AppStorage } from '../../utils/storage.js';
 import { useAppDefinition } from '../AppDefinitionProvider/index.js';
@@ -188,12 +192,8 @@ export function Page(): VNode {
   const abortController = useMemo(() => new AbortController(), [pageDefinition]);
   useLayoutEffect(() => () => abortController.abort(), [abortController]);
 
-  const remapWithContext = useCallback(
-    (
-      mappers: Remapper,
-      input: any,
-      { history = [], tabName, ...context }: Record<string, any> = {},
-    ) =>
+  const remapWithContext = useCallback<PageRemap>(
+    (mappers, input, { history = [], tabName, ...context } = {}, received = {}) =>
       remap(mappers, input, {
         appId,
         url: window.location.href,
@@ -211,9 +211,9 @@ export function Page(): VNode {
         group: appMemberSelectedGroup,
         root: input,
         locale: lang,
-        // @ts-expect-error 2322 null is not assignable to type (strictNullChecks)
         stepRef,
         tabName,
+        ...received,
       }),
     [
       getAppMessage,
@@ -234,8 +234,8 @@ export function Page(): VNode {
     };
   }, []);
 
-  const actions = useMemo(
-    () =>
+  const createActions = useCallback(
+    (overrides?: Partial<MakeActionsParams>) =>
       makeActions({
         // @ts-expect-error 2322 null is not assignable to type (strictNullChecks)
         addAppMemberGroup,
@@ -285,6 +285,7 @@ export function Page(): VNode {
         passwordLogout: logout,
         setAppMemberInfo,
         refetchDemoAppMembers,
+        ...overrides,
       }),
     [
       abortController,
@@ -314,6 +315,8 @@ export function Page(): VNode {
     ],
   );
 
+  const actions = useMemo(() => createActions(), [createActions]);
+
   // Blocks read the page data once, when they are initialized, so they wait until the onLoad
   // action of the page has settled. Later runs of the action leave them mounted.
   const dataReady = actions.onLoad.type === 'noop' || loadedPage === pageDefinition;
@@ -338,6 +341,17 @@ export function Page(): VNode {
     },
     [pageDefinition],
   );
+
+  usePageListeners({
+    createActions,
+    ee: ee.current,
+    // A flow page adds its own listeners, because their actions can control the flow.
+    pageDefinition:
+      pageDefinition?.type === 'flow' || pageDefinition?.type === 'loop' ? null : pageDefinition,
+    params,
+    remap: remapWithContext,
+    stepRef,
+  });
 
   useEffect(() => {
     let active = true;

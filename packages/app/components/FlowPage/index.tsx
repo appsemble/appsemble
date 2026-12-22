@@ -17,10 +17,15 @@ import { Loader } from '../Loader/index.js';
 import { useMessages } from '../MessagesProvider/index.js';
 import { useMeta } from '../Meta/index.js';
 
-import { type ShowDialogAction, type ShowShareDialog } from '../../types.js';
-import { isActionOwnerAbortError, makeActions } from '../../utils/makeActions.js';
+import { type PageRemap, type ShowDialogAction, type ShowShareDialog } from '../../types.js';
+import {
+  isActionOwnerAbortError,
+  makeActions,
+  type MakeActionsParams,
+} from '../../utils/makeActions.js';
 import { appId } from '../../utils/settings.js';
 import { type AppStorage } from '../../utils/storage.js';
+import { usePageListeners } from '../../utils/usePageListeners.js';
 import { useRouteParams } from '../../utils/useRouteParams.js';
 import { useAppMember } from '../AppMemberProvider/index.js';
 import { useAppMessages } from '../AppMessagesProvider/index.js';
@@ -40,7 +45,7 @@ interface FlowPageProps {
   readonly appStorage: AppStorage;
   readonly prefix: string;
   readonly prefixIndex: string;
-  readonly remap: (remapper: Remapper, data: any, context?: Record<string, any>) => any;
+  readonly remap: PageRemap;
   readonly setData: (data: unknown) => void;
   readonly showDialog: ShowDialogAction;
   readonly showShareDialog: ShowShareDialog;
@@ -290,8 +295,8 @@ export function FlowPage({
     [back, cancel, finish, next, to],
   );
 
-  actions = useMemo(
-    () =>
+  const createActions = useCallback(
+    (overrides?: Partial<MakeActionsParams>) =>
       makeActions({
         appStorage,
         getAppMessage,
@@ -336,6 +341,7 @@ export function FlowPage({
           return selectedGroup;
         },
         getAppMemberSelectedGroup: () => appMemberSelectedGroup,
+        ...overrides,
       }),
     [
       appStorage,
@@ -365,6 +371,18 @@ export function FlowPage({
       appMemberSelectedGroup,
     ],
   );
+
+  actions = useMemo(() => createActions(), [createActions]);
+
+  usePageListeners({
+    createActions,
+    ee,
+    pageDefinition,
+    params,
+    remap,
+    step: currentStep,
+    stepRef,
+  });
 
   // Generate loop steps and data
   useEffect(() => {
