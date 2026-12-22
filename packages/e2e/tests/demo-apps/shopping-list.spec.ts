@@ -3,6 +3,7 @@ import { readFile } from 'node:fs/promises';
 import { type BrowserContext, type Page } from '@playwright/test';
 
 import { expect, authenticatedTest as test } from '../../index.js';
+import { trustCertificate } from '../../utils/trust-certificate.js';
 
 let appId: number;
 let organizationId: string;
@@ -40,6 +41,9 @@ async function openTab(context: BrowserContext, url: string): Promise<Page> {
   await expect(tab.getByLabel('Name')).toHaveValue('Milk');
   return tab;
 }
+
+// The app only works offline with its service worker.
+test.use({ launchOptions: trustCertificate });
 
 test.describe('Shopping list', () => {
   test.beforeAll(async ({ createApp, createOrganization, randomTestId, uploadAppMessages }) => {
