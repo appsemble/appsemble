@@ -1988,12 +1988,17 @@ function validateNoAssets(schema: unknown, path: Prefix, report: Report): void {
   if (typeof schema !== 'object' || schema == null) {
     return;
   }
-  for (const [key, value] of Object.entries(schema)) {
-    if (key === 'format' && value === 'binary') {
-      report(value, 'is not supported for an offline resource', [...path, key]);
-    } else {
-      validateNoAssets(value, [...path, key], report);
+  const node = schema as Schema;
+  if (node.format === 'binary') {
+    report(node.format, 'is not supported for an offline resource', [...path, 'format']);
+  }
+  for (const key of ['properties', 'definitions', 'anyOf', 'oneOf'] as const) {
+    for (const [name, child] of Object.entries(node[key] ?? {})) {
+      validateNoAssets(child, [...path, key, name], report);
     }
+  }
+  for (const key of ['items', 'additionalProperties', 'not'] as const) {
+    validateNoAssets(node[key], [...path, key], report);
   }
 }
 

@@ -5986,6 +5986,21 @@ describe('validateAppDefinition', () => {
       ]);
     });
 
+    it('should allow ordinary JSON data containing binary as a format value', async () => {
+      const errors = await offlineErrors((app, note) => {
+        Object.assign(note.schema.properties!, {
+          value: {
+            type: 'object',
+            additionalProperties: false,
+            properties: { format: { type: 'string' } },
+            default: { format: 'binary' },
+            examples: [{ format: 'binary' }],
+          },
+        });
+      });
+      expect(errors).toStrictEqual([]);
+    });
+
     it('should not allow references in either direction', async () => {
       const errors = await offlineErrors((app, note) => {
         const { person } = app.resources!;
