@@ -120,11 +120,11 @@ pages:
         onItemEdited: itemEdited
         onItemChanged: resource:item:changed
     actions:
-      # The form saves every edit. Only the edited field is stored, because the other fields in the
-      # form can be older than the item.
+      # The form saves every edit, as long as the item has a name. Only the edited field is stored,
+      # because the other fields in the form can be older than the item.
       onItemEdited:
         type: condition
-        if: { prop: lastChanged }
+        if: { and: [{ prop: lastChanged }, { prop: [values, name] }] }
         then:
           type: resource.patch
           resource: item
