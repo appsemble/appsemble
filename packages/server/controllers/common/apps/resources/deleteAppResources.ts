@@ -1,6 +1,11 @@
 import { type CustomAppPermission } from '@appsemble/lang-sdk';
-import { assertKoaCondition, getResourceDefinition } from '@appsemble/node-utils';
+import {
+  assertKoaCondition,
+  getResourceDefinition,
+  getResourceIdWhere,
+} from '@appsemble/node-utils';
 import { type Context } from 'koa';
+import { Op } from 'sequelize';
 
 import { App, getAppDB } from '../../../../models/index.js';
 import { options } from '../../../../options/options.js';
@@ -52,7 +57,7 @@ export async function deleteAppResources(ctx: Context): Promise<void> {
   while (deletedAmount < body.length) {
     for (const resource of await Resource.findAll({
       where: {
-        id: body.slice(deletedAmount, deletedAmount + 100),
+        [Op.or]: body.slice(deletedAmount, deletedAmount + 100).map(getResourceIdWhere),
         type: resourceType,
         GroupId: getGroupIdWhere(allowedGroups.length ? allowedGroups : selectedGroupId),
         ...(app.demoMode ? { seed: false, ephemeral: true } : {}),

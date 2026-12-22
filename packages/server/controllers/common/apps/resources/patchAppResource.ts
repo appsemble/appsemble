@@ -4,6 +4,7 @@ import {
   getCompressedFileMeta,
   getDereferencedAssetIds,
   getResourceDefinition,
+  getResourceIdWhere,
   getSingleGroupId,
   processResourceBody,
   setResourceEtagHeader,
@@ -33,7 +34,7 @@ export async function patchAppResource(ctx: Context): Promise<void> {
   const { Asset, Resource, ResourceVersion, sequelize } = await getAppDB(appId);
 
   const lockWhere = {
-    id: resourceId,
+    ...getResourceIdWhere(resourceId),
     type: resourceType,
     GroupId: groupId,
     expires: { [Op.or]: [{ [Op.gt]: new Date() }, null] },
@@ -72,7 +73,7 @@ export async function patchAppResource(ctx: Context): Promise<void> {
   const [updatedResource, preparedAssets, deletedAssetIds] = await processResourceBody(
     ctx,
     definition,
-    appAssets.filter((asset) => asset.ResourceId === resourceId).map((asset) => asset.id),
+    appAssets.filter((asset) => asset.ResourceId === resource.id).map((asset) => asset.id),
     resource.expires,
     appAssets.map((asset) => ({ id: asset.id, name: asset.name })),
   );
@@ -139,7 +140,7 @@ export async function patchAppResource(ctx: Context): Promise<void> {
         promises.push(
           ResourceVersion.create(
             {
-              ResourceId: resourceId,
+              ResourceId: resource.id,
               ResourceType: resourceType,
               AppMemberId: previousEditorId,
               created: previousUpdated,

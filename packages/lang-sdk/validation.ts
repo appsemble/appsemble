@@ -462,8 +462,8 @@ function validateResourceSchemas(definition: AppDefinition, report: Report): voi
               continue;
             }
             if (validatorKey === 'type') {
-              if (value !== 'integer' && value !== 'number') {
-                report(value, 'must be integer', [
+              if (value !== 'integer' && value !== 'number' && value !== 'string') {
+                report(value, 'must be integer, number or string', [
                   ...prefix,
                   'properties',
                   propertyName,

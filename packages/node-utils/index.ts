@@ -53,4 +53,9 @@ export * from './deleteUser.js';
 export * from './updateSubscription.js';
 export * from './server/utils/ssrf.js';
 export { requestActionTimeout } from './server/utils/actions.js';
-export { appWideGroupId, getSingleGroupId } from './server/utils/resources.js';
+export {
+  appWideGroupId,
+  getResourceIdWhere,
+  getSingleGroupId,
+  parseResourceId,
+} from './server/utils/resources.js';

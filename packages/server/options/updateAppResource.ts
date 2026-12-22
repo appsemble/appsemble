@@ -84,7 +84,7 @@ export async function updateAppResource({
             ...asset,
             ...getCompressedFileMeta(asset),
             GroupId: newResource.GroupId,
-            ResourceId: id,
+            ResourceId: newResource.id,
             ResourceType: type,
             AppMemberId: member?.sub,
             seed: newResource.seed,
@@ -98,7 +98,7 @@ export async function updateAppResource({
       if (resourceDefinition.history) {
         await ResourceVersion.create(
           {
-            ResourceId: id,
+            ResourceId: newResource.id,
             ResourceType: type,
             AppMemberId: previousEditorId,
             created: previousUpdated,

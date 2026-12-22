@@ -1,4 +1,8 @@
-import { assertKoaCondition, getResourceDefinition } from '@appsemble/node-utils';
+import {
+  assertKoaCondition,
+  getResourceDefinition,
+  getResourceIdWhere,
+} from '@appsemble/node-utils';
 import { type Context } from 'koa';
 
 import { App, getAppDB } from '../../../../../models/index.js';
@@ -12,14 +16,17 @@ export async function getAppResourceSubscription(ctx: Context): Promise<void> {
   const app = await App.findByPk(appId, { attributes: ['definition'] });
   assertKoaCondition(app != null, ctx, 404, 'App not found');
 
-  const appResource = await Resource.findByPk(resourceId, { attributes: ['id'] });
+  const appResource = await Resource.findOne({
+    attributes: ['id'],
+    where: { ...getResourceIdWhere(resourceId), type: resourceType },
+  });
 
   const appSubscriptions = await AppSubscription.findAll({
     attributes: ['id'],
     include: [
       {
         model: ResourceSubscription,
-        where: { type: resourceType, ResourceId: resourceId },
+        where: { type: resourceType, ResourceId: appResource?.id ?? null },
         required: false,
       },
     ],

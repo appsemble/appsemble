@@ -17,6 +17,7 @@ import {
   getDereferencedAssetIds,
   getRemapperContext,
   getResourceDefinition,
+  getResourceIdWhere,
   processResourceBody,
   type QueryParams,
   serializeServerResource,
@@ -81,7 +82,7 @@ export async function get({
       [Op.and]: [
         parseQuery({ resourceDefinition, tableName: 'Resource', view }).query,
         {
-          id: resourceId,
+          ...getResourceIdWhere(resourceId),
           type: action.resource,
           expires: { [Op.or]: [{ [Op.gt]: new Date() }, null] },
         },
@@ -254,7 +255,7 @@ export async function update({
 
   const resource = await Resource.findOne({
     where: {
-      id: resourceId,
+      ...getResourceIdWhere(resourceId),
       type: action.resource,
     },
     include: [{ association: 'Author', attributes: ['id', 'name'], required: false }],
@@ -270,7 +271,11 @@ export async function update({
   const [updatedResource, preparedAssets, deletedAssetIds] = await processResourceBody(
     context,
     definition,
-    appAssets.filter((asset) => asset.resourceId === resource.id).map((asset) => asset.id),
+    appAssets
+      .filter(
+        (asset) => asset.resourceId === resource.publicId && asset.resourceType === action.resource,
+      )
+      .map((asset) => asset.id),
     resource.expires,
     appAssets.map((asset) => ({ id: asset.id, name: asset.name })),
     false,
@@ -294,7 +299,7 @@ export async function update({
         context,
         transaction,
         Resource,
-        where: { id: resourceId, type: action.resource },
+        where: { ...getResourceIdWhere(resourceId), type: action.resource },
         ifMatch,
         resourceType: action.resource,
         resourceId,
@@ -406,7 +411,7 @@ export async function patch({
   const definition = getResourceDefinition(app.definition, action.resource, context);
 
   const resource = await Resource.findOne({
-    where: { id: resourceId, type: action.resource },
+    where: { ...getResourceIdWhere(resourceId), type: action.resource },
     include: [{ association: 'Author', attributes: ['id', 'name'], required: false }],
   });
 
@@ -421,7 +426,11 @@ export async function patch({
   const [patchedResource, preparedAssets, deletedAssetIds] = await processResourceBody(
     context,
     definition,
-    appAssets.filter((asset) => asset.resourceId === resource.id).map((asset) => asset.id),
+    appAssets
+      .filter(
+        (asset) => asset.resourceId === resource.publicId && asset.resourceType === action.resource,
+      )
+      .map((asset) => asset.id),
     resource.expires,
     appAssets.map((asset) => ({ id: asset.id, name: asset.name })),
     true,
@@ -445,7 +454,7 @@ export async function patch({
         context,
         transaction,
         Resource,
-        where: { id: resourceId, type: action.resource },
+        where: { ...getResourceIdWhere(resourceId), type: action.resource },
         ifMatch,
         resourceType: action.resource,
         resourceId,
@@ -547,7 +556,7 @@ export async function remove({
   body.id = resourceId;
 
   const resource = await Resource.findOne({
-    where: { id: resourceId, type: action.resource },
+    where: { ...getResourceIdWhere(resourceId), type: action.resource },
   });
 
   if (!resource) {
@@ -561,7 +570,7 @@ export async function remove({
       context,
       transaction,
       Resource,
-      where: { id: resourceId, type: action.resource },
+      where: { ...getResourceIdWhere(resourceId), type: action.resource },
       ifMatch,
       resourceType: action.resource,
       resourceId,
@@ -628,7 +637,7 @@ export async function removeBulk({
   options,
 }: ServerActionParameters<ResourceDeleteBulkActionDefinition>): Promise<unknown> {
   const { Asset, Resource } = await getAppDB(app.id);
-  const body = data as number[];
+  const body = data as (number | string)[];
 
   getResourceDefinition(app.definition, action.resource, context);
 
@@ -636,7 +645,7 @@ export async function removeBulk({
   while (deletedAmount < body.length) {
     for (const resource of await Resource.findAll({
       where: {
-        id: body.slice(deletedAmount, deletedAmount + 100),
+        [Op.or]: body.slice(deletedAmount, deletedAmount + 100).map(getResourceIdWhere),
         type: action.resource,
       },
       include: [

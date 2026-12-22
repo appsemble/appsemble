@@ -1,4 +1,9 @@
-import { assertKoaCondition, getResourceDefinition, getSingleGroupId } from '@appsemble/node-utils';
+import {
+  assertKoaCondition,
+  getResourceDefinition,
+  getResourceIdWhere,
+  getSingleGroupId,
+} from '@appsemble/node-utils';
 import { type Context } from 'koa';
 import { Op } from 'sequelize';
 
@@ -25,7 +30,7 @@ export async function updateAppResourcePosition(ctx: Context): Promise<void> {
 
   const oldResource = await Resource.findOne({
     where: {
-      id: resourceId,
+      ...getResourceIdWhere(resourceId),
       type: resourceType,
       GroupId: groupId,
       expires: { [Op.or]: [{ [Op.gt]: new Date() }, null] },

@@ -75,9 +75,7 @@ export const pathItems: OpenAPIV3.PathItemObject = {
               value: {
                 type: 'boolean',
               },
-              resourceId: {
-                type: 'number',
-              },
+              resourceId: { $ref: '#/components/schemas/Resource/properties/id' },
             },
           },
         },

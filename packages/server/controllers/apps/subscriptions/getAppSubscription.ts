@@ -14,10 +14,15 @@ export async function getAppSubscription(ctx: Context): Promise<void> {
   });
   assertKoaCondition(app != null, ctx, 404, 'App not found');
 
-  const { AppSubscription, ResourceSubscription } = await getAppDB(appId);
+  const { AppSubscription, Resource, ResourceSubscription } = await getAppDB(appId);
   const appSubscription = await AppSubscription.findOne({
     attributes: ['id'],
-    include: [ResourceSubscription],
+    include: [
+      {
+        model: ResourceSubscription,
+        include: [{ model: Resource, attributes: ['id', 'uuid'], paranoid: false }],
+      },
+    ],
     where: { endpoint },
   });
 
@@ -30,21 +35,22 @@ export async function getAppSubscription(ctx: Context): Promise<void> {
     }
   }
 
-  for (const { ResourceId, action, type } of appSubscription.ResourceSubscriptions) {
+  for (const { Resource: resource, action, type } of appSubscription.ResourceSubscriptions) {
     if (!action || !type || !resources[type]) {
       continue;
     }
 
-    if (ResourceId) {
+    if (resource) {
+      const { publicId } = resource;
       if (!resources[type].subscriptions) {
         resources[type].subscriptions = {};
       }
 
-      if (!resources[type].subscriptions[ResourceId]) {
-        resources[type].subscriptions[ResourceId] = { update: false, delete: false };
+      if (!resources[type].subscriptions[publicId]) {
+        resources[type].subscriptions[publicId] = { update: false, delete: false };
       }
 
-      resources[type].subscriptions[ResourceId][action] = true;
+      resources[type].subscriptions[publicId][action] = true;
     } else {
       resources[type][action] = true;
     }

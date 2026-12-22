@@ -43,7 +43,15 @@ interface ResourceToJsonOptions {
 }
 
 export class ResourceGlobal extends Model {
+  /**
+   * The database key, which is also the public ID of a resource without a UUID.
+   */
   declare id: number;
+
+  /**
+   * The public ID of a resource that was created using a client-generated ID.
+   */
+  declare uuid?: string;
 
   declare type: string;
 
@@ -95,6 +103,15 @@ export class ResourceGlobal extends Model {
   declare ResourceVersions: ResourceVersion[];
 
   /**
+   * The ID by which clients know this resource.
+   *
+   * @returns The UUID of the resource if it has one, or its database key.
+   */
+  get publicId(): number | string {
+    return this.uuid ?? this.id;
+  }
+
+  /**
    * Represent a resource as JSON output
    *
    * @param options Serialization options.
@@ -103,7 +120,7 @@ export class ResourceGlobal extends Model {
   toJSON({ exclude = ['$clonable', '$seed'], include }: ResourceToJsonOptions = {}): ResourceType {
     const result: ResourceType = {
       ...this.data,
-      id: this.id,
+      id: this.publicId,
       ...(this.Position == null ? {} : { Position: this.Position }),
       $created: this.created.toJSON(),
       $updated: this.updated.toJSON(),
@@ -315,8 +332,15 @@ export function createResourceModel(sequelize: Sequelize): typeof ResourceGlobal
     @PrimaryKey
     @AllowNull(false)
     @Index({ name: 'resourceTypeComposite' })
+    @Index({ name: 'resourceUuidIndex', unique: true, where: { uuid: { [Op.not]: null } } })
     @Column(DataType.STRING)
     declare type: string;
+
+    // Unique among soft-deleted resources too, so a deleted ID is not created again.
+    @AllowNull(true)
+    @Index({ name: 'resourceUuidIndex', unique: true, where: { uuid: { [Op.not]: null } } })
+    @Column(DataType.UUID)
+    declare uuid?: string;
 
     @AllowNull(false)
     @Column(DataType.JSONB)

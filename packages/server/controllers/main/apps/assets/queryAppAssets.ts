@@ -41,7 +41,7 @@ export async function queryAppAssets(ctx: Context): Promise<void> {
     include: [
       {
         model: Resource,
-        attributes: ['type'],
+        attributes: ['id', 'type', 'uuid'],
         required: false,
       },
     ],
@@ -55,7 +55,7 @@ export async function queryAppAssets(ctx: Context): Promise<void> {
 
   ctx.body = assets.map((asset) => ({
     id: asset.id,
-    resourceId: asset.ResourceId ?? undefined,
+    resourceId: asset.Resource?.publicId ?? asset.ResourceId ?? undefined,
     resourceType: asset.Resource?.type,
     mime: asset.mime,
     filename: asset.filename,

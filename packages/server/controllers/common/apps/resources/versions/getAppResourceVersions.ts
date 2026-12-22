@@ -1,4 +1,9 @@
-import { appWideGroupId, assertKoaCondition, getResourceDefinition } from '@appsemble/node-utils';
+import {
+  appWideGroupId,
+  assertKoaCondition,
+  getResourceDefinition,
+  getResourceIdWhere,
+} from '@appsemble/node-utils';
 import { type Context } from 'koa';
 
 import { App, getAppDB } from '../../../../../models/index.js';
@@ -16,7 +21,7 @@ export async function getAppResourceVersions(ctx: Context): Promise<void> {
   const { AppMember, Resource, ResourceVersion } = await getAppDB(appId);
   const resource = await Resource.findOne({
     where: {
-      id: resourceId,
+      ...getResourceIdWhere(resourceId),
       type: resourceType,
       GroupId: getGroupIdWhere(selectedGroupId),
     },

@@ -1,8 +1,10 @@
 export interface Resource {
   /**
    * The unique ID of the resource
+   *
+   * The server assigns a number, unless the client created the resource using its own UUID.
    */
-  id: number;
+  id: number | string;
 
   /**
    * A boolean indicating whether or not the resource will be cloned with the app.

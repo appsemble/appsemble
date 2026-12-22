@@ -51,7 +51,7 @@ export async function replaceAppSeedResources(ctx: Context): Promise<void> {
   }
 
   const { Asset, Resource, sequelize } = await getAppDB(app.id);
-  const published: Record<string, number[]> = {};
+  const published: Record<string, ResourceInterface['id'][]> = {};
   await sequelize.transaction(async (transaction) => {
     await sequelize.query('LOCK TABLE "Resource" IN EXCLUSIVE MODE', { transaction });
     const replacedResources = await Resource.findAll({

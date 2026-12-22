@@ -1,6 +1,6 @@
 import { type ResourceDefinition } from '@appsemble/lang-sdk';
 import { Edm, processLiteral } from '@appsemble/node-utils';
-import { has } from '@appsemble/utils';
+import { has, uuidPattern } from '@appsemble/utils';
 import { defaultParser, type Token, TokenType } from '@odata/parser';
 import { OpenAPIV3 } from 'openapi-types';
 import {
@@ -143,14 +143,32 @@ const functions: Record<string, MethodConverter> = {
   trim: [[Edm.String], fnFunction('trim')],
 };
 
-function processName(token: Token, tableName: string, rename: Rename): Col | Json {
+function processName(
+  token: Token,
+  tableName: string,
+  rename: Rename,
+  uuidColumn?: string,
+): Col | Fn | Json {
   // OData uses `/` as a path separator, but Sequelize uses `.`.
   // https://sequelize.org/master/manual/other-data-types.html#jsonb--postgresql-only-
   const name = rename(token.raw).replaceAll('/', '.');
+  if (uuidColumn && name === 'id') {
+    // Functions and properties hold text, so an ID is compared to them as the text of the public ID.
+    return fn(
+      'COALESCE',
+      cast(col(`${tableName}.${uuidColumn}`), 'text'),
+      cast(col(`${tableName}.id`), 'text'),
+    );
+  }
   return name.includes('.') ? json(name) : col(`${tableName}.${name}`);
 }
 
-function processMethod(token: Token, tableName: string, rename: Rename): Fn | Where {
+function processMethod(
+  token: Token,
+  tableName: string,
+  rename: Rename,
+  uuidColumn?: string,
+): Fn | Where {
   const { method, parameters } = token.value as { method: string; parameters: Token[] };
 
   if (!has(functions, method)) {
@@ -165,7 +183,7 @@ function processMethod(token: Token, tableName: string, rename: Rename): Fn | Wh
   }
   const parsedParameters = parameters.map((parameter, index) => {
     if (parameter.type === TokenType.FirstMemberExpression) {
-      return processName(parameter, tableName, rename);
+      return processName(parameter, tableName, rename, uuidColumn);
     }
     if (parameter.type === TokenType.Literal) {
       if (parameter.value !== parameterTypes[index]) {
@@ -176,7 +194,7 @@ function processMethod(token: Token, tableName: string, rename: Rename): Fn | Wh
       return processLiteral(parameter);
     }
     if (parameter.type === 'MethodCallExpression') {
-      return processMethod(parameter, tableName, rename);
+      return processMethod(parameter, tableName, rename, uuidColumn);
     }
     throw new TypeError(`${parameter.position}: Unhandled parameter type: ${parameter.type}`);
   });
@@ -206,6 +224,10 @@ interface JsonbComparison {
   propertyToken: Token;
 }
 
+function unwrapOperand(operand: Token): Token {
+  return operand.type === TokenType.ParenExpression ? unwrapOperand(operand.value) : operand;
+}
+
 /**
  * Get the operands of a comparison between a path into a JSONB column and a literal.
  *
@@ -222,7 +244,8 @@ function getJsonbComparison(
   if (!comparisonOperators.has(token.type)) {
     return;
   }
-  const { left, right } = token.value as { left: Token; right: Token };
+  const left = unwrapOperand(token.value.left);
+  const right = unwrapOperand(token.value.right);
   const [propertyToken, literalToken] =
     left.type === TokenType.Literal ? [right, left] : [left, right];
   if (
@@ -269,7 +292,7 @@ function processTypedComparison(
 
   const operator = comparisonOperators.get(token.type)!;
   const inOrder = <T>(left: T, right: T): [T, T] =>
-    token.value.left === propertyToken ? [left, right] : [right, left];
+    unwrapOperand(token.value.left) === propertyToken ? [left, right] : [right, left];
   const jsonb = col(`${tableName}.${column}`);
   const propertyPath = `$${path.map((name) => `.${JSON.stringify(name)}`).join('')}`;
 
@@ -362,23 +385,85 @@ function processContainment(
   };
 }
 
+/**
+ * Translate a comparison between `id` and a literal for a table whose records may have a UUID that
+ * replaces the number in the `id` column as their public ID.
+ *
+ * A literal is compared to records with the same kind of ID. The other records match only `ne`. The
+ * explicit check for a UUID makes the result true or false for every record, never null, so the
+ * comparison can be negated.
+ *
+ * @param token The comparison token to process.
+ * @param tableName The name of the table to do a query for.
+ * @param rename A rename function.
+ * @param uuidColumn The name of the column that holds the UUID.
+ * @returns The comparison, or undefined if the token does not compare `id` to a literal.
+ */
+function processIdComparison(
+  token: Token,
+  tableName: string,
+  rename: Rename,
+  uuidColumn: string,
+): WhereOptions | undefined {
+  if (!comparisonOperators.has(token.type)) {
+    return;
+  }
+  const left = unwrapOperand(token.value.left);
+  const right = unwrapOperand(token.value.right);
+  const reversed = left.type === TokenType.Literal;
+  const [property, operand] = reversed ? [right, left] : [left, right];
+  if (
+    property.type !== TokenType.FirstMemberExpression ||
+    operand.type !== TokenType.Literal ||
+    rename(property.raw) !== 'id'
+  ) {
+    return;
+  }
+
+  const value = processLiteral(operand);
+  const isUuid = typeof value === 'string' && uuidPattern.test(value);
+  if (
+    !isUuid &&
+    typeof value !== 'number' &&
+    !(typeof value === 'string' && /^[+-]?\d+$/.test(value.trim()))
+  ) {
+    return literal(token.type === TokenType.NotEqualsExpression ? 'TRUE' : 'FALSE');
+  }
+  const operator = comparisonOperators.get(token.type)!;
+  const reverseOperators: Record<string, string> = { '<': '>', '<=': '>=', '>': '<', '>=': '<=' };
+  const uuid = col(`${tableName}.${uuidColumn}`);
+  const comparison = where(
+    isUuid ? uuid : col(`${tableName}.id`),
+    reversed ? (reverseOperators[operator] ?? operator) : operator,
+    isUuid ? value : Number(value),
+  );
+  return token.type === TokenType.NotEqualsExpression
+    ? { [Op.or]: [comparison, where(uuid, isUuid ? null : { [Op.not]: null })] }
+    : { [Op.and]: [comparison, where(uuid, isUuid ? { [Op.not]: null } : null)] };
+}
+
 function processToken(
   token: Token,
   tableName: string,
   rename: Rename,
   jsonbColumns: string[],
   negated: boolean,
+  uuidColumn?: string,
 ): WhereOptions | WhereValue {
   if (token.type === 'FirstMemberExpression') {
-    return processName(token, tableName, rename) as WhereValue;
+    return processName(token, tableName, rename, uuidColumn) as WhereValue;
   }
   if (token.type === TokenType.MethodCallExpression) {
-    return processMethod(token, tableName, rename);
+    return processMethod(token, tableName, rename, uuidColumn);
   }
   if (token.type === TokenType.ParenExpression) {
-    return processToken(token.value, tableName, rename, jsonbColumns, negated);
+    return processToken(token.value, tableName, rename, jsonbColumns, negated, uuidColumn);
   }
   if (operators.has(token.type)) {
+    const idComparison = uuidColumn && processIdComparison(token, tableName, rename, uuidColumn);
+    if (idComparison) {
+      return idComparison;
+    }
     const comparison = getJsonbComparison(token, rename, jsonbColumns);
     if (comparison) {
       // A negated containment expression also matches rows where the path is absent, whereas a
@@ -394,9 +479,9 @@ function processToken(
       }
     }
     return where(
-      processToken(token.value.left, tableName, rename, jsonbColumns, negated),
+      processToken(token.value.left, tableName, rename, jsonbColumns, negated, uuidColumn),
       operators.get(token.type)!,
-      processToken(token.value.right, tableName, rename, jsonbColumns, negated),
+      processToken(token.value.right, tableName, rename, jsonbColumns, negated, uuidColumn),
     );
   }
 
@@ -418,6 +503,7 @@ function processToken(
  * @param rename A rename function.
  * @param jsonbColumns Names of JSONB columns for which containment may be used.
  * @param negated Whether the token is nested in an odd number of `not` expressions.
+ * @param uuidColumn The name of the column that holds the UUID of a record, if the table has one.
  * @returns The Sequelize query that matches the given token.
  */
 function processLogicalExpression(
@@ -426,9 +512,17 @@ function processLogicalExpression(
   rename: Rename,
   jsonbColumns: string[],
   negated: boolean,
+  uuidColumn?: string,
 ): WhereOptions {
   if (token.type === TokenType.BoolParenExpression || token.type === TokenType.CommonExpression) {
-    return processLogicalExpression(token.value, tableName, rename, jsonbColumns, negated);
+    return processLogicalExpression(
+      token.value,
+      tableName,
+      rename,
+      jsonbColumns,
+      negated,
+      uuidColumn,
+    );
   }
 
   if (token.type === TokenType.NotExpression) {
@@ -439,7 +533,14 @@ function processLogicalExpression(
     return {
       [Op.not]: {
         [Op.and]: [
-          processLogicalExpression(token.value, tableName, rename, jsonbColumns, !negated),
+          processLogicalExpression(
+            token.value,
+            tableName,
+            rename,
+            jsonbColumns,
+            !negated,
+            uuidColumn,
+          ),
         ],
       },
     };
@@ -452,14 +553,35 @@ function processLogicalExpression(
         ? Op.or
         : undefined;
   if (!op) {
-    return processToken(token, tableName, rename, jsonbColumns, negated) as WhereOptions;
+    return processToken(
+      token,
+      tableName,
+      rename,
+      jsonbColumns,
+      negated,
+      uuidColumn,
+    ) as WhereOptions;
   }
   const flatten = (expr: any): WhereOptions => (op in expr ? expr[op] : expr);
   const left = flatten(
-    processLogicalExpression(token.value.left, tableName, rename, jsonbColumns, negated),
+    processLogicalExpression(
+      token.value.left,
+      tableName,
+      rename,
+      jsonbColumns,
+      negated,
+      uuidColumn,
+    ),
   );
   const right = flatten(
-    processLogicalExpression(token.value.right, tableName, rename, jsonbColumns, negated),
+    processLogicalExpression(
+      token.value.right,
+      tableName,
+      rename,
+      jsonbColumns,
+      negated,
+      uuidColumn,
+    ),
   );
   return { [op]: ([] as WhereOptions[]).concat(left).concat(right) };
 }
@@ -473,6 +595,8 @@ function processLogicalExpression(
  * @param jsonbColumns Names of JSONB columns. A path into one of these columns is compared as the
  *   type of the literal, and equality with a scalar literal is translated to an expression a GIN
  *   index on the column can answer.
+ * @param uuidColumn Name of the column that holds the public ID of records that have a UUID instead
+ *   of the number in the `id` column.
  * @returns The OData filter converted to a Sequelize query.
  */
 export function odataFilterToSequelize(
@@ -480,12 +604,13 @@ export function odataFilterToSequelize(
   tableName: string,
   rename: Rename = defaultRename,
   jsonbColumns: string[] = [],
+  uuidColumn?: string,
 ): WhereOptions {
   if (!query) {
     return {};
   }
   const ast = typeof query === 'string' ? defaultParser.filter(query) : query;
-  return processLogicalExpression(ast, tableName, rename, jsonbColumns, false);
+  return processLogicalExpression(ast, tableName, rename, jsonbColumns, false, uuidColumn);
 }
 
 /**

@@ -9,7 +9,11 @@ import {
 } from '@appsemble/node-utils';
 import { type Context, type Middleware } from 'koa';
 
-import { appWideGroupId, getGroupIdWhere } from '../../../../utils/resources.js';
+import {
+  appWideGroupId,
+  getGroupIdWhere,
+  getResourceIdWhere,
+} from '../../../../utils/resources.js';
 
 export function createGetAppResourceByIdController(options: Options): Middleware {
   return async (ctx: Context) => {
@@ -33,7 +37,7 @@ export function createGetAppResourceByIdController(options: Options): Middleware
       : undefined;
 
     const where: FindOptions['where'] = {
-      id: resourceId,
+      ...getResourceIdWhere(resourceId),
       type: resourceType,
       GroupId: getGroupIdWhere(selectedGroupId),
       expires: { or: [{ gt: new Date() }, null] },

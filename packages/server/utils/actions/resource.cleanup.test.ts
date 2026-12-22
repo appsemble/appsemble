@@ -98,6 +98,7 @@ describe('resource cleanup', () => {
     await Asset.create({
       id: 'old-asset',
       ResourceId: resource.id,
+      ResourceType: 'testAssets',
       mime: 'application/octet-stream',
       filename: 'old.bin',
     });
@@ -134,7 +135,11 @@ describe('resource cleanup', () => {
     const app = await exampleApp('testorg', action);
     const { Asset, Resource } = await getAppDB(app.id);
     const resource = await Resource.create({ type: 'testAssets', data: { file: 'old-asset' } });
-    await Asset.create({ id: 'old-asset', ResourceId: resource.id });
+    await Asset.create({
+      id: 'old-asset',
+      ResourceId: resource.id,
+      ResourceType: 'testAssets',
+    });
 
     const result = await handleAction(resourceActions.patch as any, {
       app,

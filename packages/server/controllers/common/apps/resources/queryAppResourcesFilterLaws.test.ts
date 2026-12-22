@@ -18,6 +18,8 @@ let organization: Organization;
 let user: User;
 let app: App;
 
+const uuid = '0f8fad5b-d9cb-469f-a165-70867728950e';
+
 /**
  * Metamorphic tests for the OData `$filter` to Sequelize translation.
  *
@@ -72,6 +74,7 @@ describe('queryAppResources OData filter laws', () => {
         type: 'testResource',
         data: { foo: 'avocado', bar: 'x', number: '9', boolean: 'true', date: '2020-02-31' },
       },
+      { type: 'testResource', uuid, data: { foo: 'apple' } },
     ]);
     authorizeStudio();
   });
@@ -81,21 +84,36 @@ describe('queryAppResources OData filter laws', () => {
   });
 
   // The ids a filter matches, sorted so comparisons are order-insensitive.
-  async function ids(filter: string): Promise<number[]> {
+  async function ids(filter: string): Promise<string[]> {
     const response = await request.get(`/api/apps/${app.id}/resources/testResource`, {
       params: { $filter: filter },
     });
     expect(response.status, `filter "${filter}" returned ${JSON.stringify(response.data)}`).toBe(
       200,
     );
-    return (response.data as ResourceType[]).map((resource) => resource.id).sort((a, b) => a - b);
+    return (response.data as ResourceType[]).map(({ id }) => String(id)).sort();
   }
 
   // Every id, for the totality law below.
-  async function allIds(): Promise<number[]> {
+  async function allIds(): Promise<string[]> {
     const response = await request.get(`/api/apps/${app.id}/resources/testResource`);
-    return (response.data as ResourceType[]).map((resource) => resource.id).sort((a, b) => a - b);
+    return (response.data as ResourceType[]).map(({ id }) => String(id)).sort();
   }
+
+  // An ID is known for every row, as a number or as a UUID, so these are never null.
+  const idPredicates = [
+    'id eq 2',
+    '(id) eq 2',
+    'id eq (2)',
+    '2 eq id',
+    "id eq '2'",
+    "id eq 'not-a-uuid'",
+    'id eq null',
+    'id ne 2',
+    `id eq '${uuid}'`,
+    `id ne '${uuid}'`,
+    `id eq ${uuid}`,
+  ];
 
   // Leaf predicates covering the translator's paths: data-property equality and inequality, an
   // equality whose compared value is absent or null for some rows (so it is unknown there under
@@ -116,6 +134,7 @@ describe('queryAppResources OData filter laws', () => {
     'boolean eq true',
     'boolean ne true',
     'date ge 2020-01-02',
+    ...idPredicates,
   ];
 
   // Pairs used for the binary laws; chosen to mix property comparisons, string functions, a null
@@ -136,10 +155,40 @@ describe('queryAppResources OData filter laws', () => {
     expect(positive.filter((id) => negative.includes(id))).toStrictEqual([]);
   });
 
-  it('a total predicate and its negation cover every row', async () => {
-    const positive = await ids('id gt 2');
-    const negative = await ids('not (id gt 2)');
-    expect([...positive, ...negative].sort((a, b) => a - b)).toStrictEqual(await allIds());
+  it.each(['id gt 2', ...idPredicates])(
+    'a total predicate and its negation cover every row: %s',
+    async (p) => {
+      const positive = await ids(p);
+      const negative = await ids(`not (${p})`);
+      expect([...positive, ...negative].sort()).toStrictEqual(await allIds());
+    },
+  );
+
+  it('compares an id to the kind of ID a client knows', async () => {
+    const { Resource } = await getAppDB(app.id);
+    const { id: databaseKey } = (await Resource.findOne({ where: { uuid } }))!;
+    expect(await ids(`id eq '${uuid}'`)).toStrictEqual([uuid]);
+    expect(await ids('id eq 2')).toStrictEqual(['2']);
+    expect(await ids('(id) eq 2')).toStrictEqual(['2']);
+    expect(await ids('id eq (2)')).toStrictEqual(['2']);
+    expect(await ids('2 eq id')).toStrictEqual(['2']);
+    expect(await ids('2 lt id')).toStrictEqual(['3', '4', '5']);
+    expect(await ids("id eq '2'")).toStrictEqual(['2']);
+    expect(await ids("id eq 'not-a-uuid'")).toStrictEqual([]);
+    expect(await ids("id ne 'not-a-uuid'")).toStrictEqual(await allIds());
+    expect(await ids('id eq null')).toStrictEqual([]);
+    expect(await ids('id ne null')).toStrictEqual(await allIds());
+    expect(await ids("concat(id, '') eq '2'")).toStrictEqual(['2']);
+    expect(await ids(`concat(id, '') eq '${uuid}'`)).toStrictEqual([uuid]);
+    expect(await ids("startswith(id, '0f8f')")).toStrictEqual([uuid]);
+    const internal = [
+      `id eq ${databaseKey}`,
+      `(id) eq ${databaseKey}`,
+      `concat(id, '') eq '${databaseKey}'`,
+      `startswith(id, '${databaseKey}')`,
+    ];
+    expect(await Promise.all(internal.map(ids))).toStrictEqual([[], [], [], []]);
+    expect(await ids(`id gt 2 or id eq '${uuid}'`)).toStrictEqual([uuid, '3', '4', '5']);
   });
 
   it.each(pairs)('and is commutative: %s / %s', async (a, b) => {

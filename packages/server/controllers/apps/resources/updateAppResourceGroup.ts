@@ -1,4 +1,4 @@
-import { assertKoaCondition, getSingleGroupId } from '@appsemble/node-utils';
+import { assertKoaCondition, getResourceIdWhere, getSingleGroupId } from '@appsemble/node-utils';
 import { type Context } from 'koa';
 import { Op } from 'sequelize';
 
@@ -23,7 +23,7 @@ export async function updateAppResourceGroup(ctx: Context): Promise<void> {
   assertKoaCondition(app != null, ctx, 404, 'App not found');
   const { Asset, Resource, sequelize } = await getAppDB(appId);
   const where = {
-    id: resourceId,
+    ...getResourceIdWhere(resourceId),
     // The app-wide scope (getSingleGroupId returns null) matches ungrouped
     // resources via `IS NULL` rather than being omitted from the filter.
     GroupId: fromGroupId,

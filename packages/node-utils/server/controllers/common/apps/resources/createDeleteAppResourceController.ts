@@ -1,7 +1,11 @@
 import { assertKoaCondition, type FindOptions, type Options } from '@appsemble/node-utils';
 import { type Context, type Middleware } from 'koa';
 
-import { appWideGroupId, getGroupIdWhere } from '../../../../utils/resources.js';
+import {
+  appWideGroupId,
+  getGroupIdWhere,
+  getResourceIdWhere,
+} from '../../../../utils/resources.js';
 
 export function createDeleteAppResourceController(options: Options): Middleware {
   return async (ctx: Context) => {
@@ -22,7 +26,7 @@ export function createDeleteAppResourceController(options: Options): Middleware 
 
     const findOptions: FindOptions = {
       where: {
-        id: resourceId,
+        ...getResourceIdWhere(resourceId),
         type: resourceType,
         GroupId: getGroupIdWhere(selectedGroupId),
         expires: { or: [{ gt: new Date() }, { eq: null }] },
