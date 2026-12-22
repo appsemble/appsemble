@@ -112,6 +112,23 @@ describe('offline resources of an app without a security definition', () => {
     expect(response.status).toBe(403);
   });
 
+  it('should refuse subscriptions to them', async () => {
+    const endpoint = 'https://example.com';
+    const { AppSubscription, ResourceSubscription } = await getAppDB(app.id);
+    await AppSubscription.create({ endpoint, p256dh: 'a', auth: 'b' });
+
+    const write = await request.patch(`/api/apps/${app.id}/subscriptions`, {
+      endpoint,
+      resource: 'note',
+      action: 'create',
+      value: true,
+    });
+    const read = await request.get(`${url}/note/1/subscriptions`, { params: { endpoint } });
+
+    expect([write.status, read.status]).toStrictEqual([403, 403]);
+    expect(await ResourceSubscription.count()).toBe(0);
+  });
+
   it('should still serve the other resources of the app', async () => {
     const response = await request.post(`${url}/announcement`, { title: 'Hello' });
 
