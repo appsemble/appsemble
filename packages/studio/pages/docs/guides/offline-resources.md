@@ -14,9 +14,12 @@ or a shopping list.
 ## Usage
 
 Set `offline` on the resource definition. The app needs no `security` definition to use the
-resource.
+resource. For example, this app keeps a list of notes:
 
-```yaml validate resources-snippet
+```yaml copy validate
+name: Notes
+defaultPage: Notes
+
 resources:
   note:
     offline: true
@@ -27,9 +30,41 @@ resources:
       properties:
         title:
           type: string
-        done:
-          type: boolean
-          default: false
+
+pages:
+  - name: Notes
+    blocks:
+      - type: form
+        version: 0.42.8
+        parameters:
+          fields:
+            - name: title
+              type: string
+              label: Title
+        actions:
+          onSubmit:
+            type: resource.create
+            resource: note
+      - type: data-loader
+        version: 0.42.8
+        actions:
+          onLoad:
+            type: resource.query
+            resource: note
+        events:
+          listen:
+            refresh: resource:note:changed
+          emit:
+            data: notes
+      - type: table
+        version: 0.42.8
+        parameters:
+          fields:
+            - value: { prop: title }
+              label: Title
+        events:
+          listen:
+            data: notes
 ```
 
 The actions `resource.create`, `resource.get`, `resource.query`, `resource.count`, `resource.patch`,
@@ -57,21 +92,8 @@ After an action changes a resource, the app emits the event `resource:<name>:cha
 It does so for offline resources and for resources on the server. A change to an offline resource is
 also emitted in the other tabs that show the app.
 
-For example, this list always shows the latest notes:
-
-```yaml copy
-- type: data-loader
-  version: 0.42.8
-  actions:
-    onLoad:
-      type: resource.query
-      resource: note
-  events:
-    listen:
-      refresh: resource:note:changed
-    emit:
-      data: notes
-```
+In the example above, the `data-loader` block listens to this event, so the table always shows the
+latest notes.
 
 The event has the following data:
 
