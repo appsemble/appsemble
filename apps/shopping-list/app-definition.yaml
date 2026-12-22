@@ -166,6 +166,8 @@ pages:
             - name: name
               type: string
               label: { translate: name }
+              requirements:
+                - required: true
             - name: amount
               type: string
               label: { translate: amount }
