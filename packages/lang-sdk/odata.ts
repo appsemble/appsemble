@@ -30,12 +30,27 @@ export function processLiteral(token: Token): Date | boolean | number | string |
     case Edm.Int32:
     case Edm.Int64:
     case Edm.SByte:
-    case Edm.Single:
-      return Number(token.raw);
+    case Edm.Single: {
+      const value = Number(token.raw);
+      if (!Number.isFinite(value)) {
+        throw new TypeError(`${token.position}: Invalid numeric literal: ${token.raw}`);
+      }
+      return value;
+    }
     case Edm.Date:
-    case Edm.DateTimeOffset:
-      // The Date constructor will convert it to UTC.
-      return new Date(token.raw);
+    case Edm.DateTimeOffset: {
+      const value = new Date(token.raw);
+      const calendar = token.raw.slice(0, 10);
+      const date = new Date(calendar);
+      if (
+        Number.isNaN(value.getTime()) ||
+        Number.isNaN(date.getTime()) ||
+        date.toISOString().slice(0, 10) !== calendar
+      ) {
+        throw new TypeError(`${token.position}: Invalid date literal: ${token.raw}`);
+      }
+      return value;
+    }
     case Edm.Guid:
       return token.raw;
     case Edm.null:

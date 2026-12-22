@@ -17,3 +17,13 @@ describe('parseResourceFilter', () => {
     expect(processLiteral(right)).toBe(text.slice(1, -1).replace("''", "'"));
   });
 });
+
+describe('processLiteral', () => {
+  it.each(['NaN', 'INF', '2020-02-31', '2020-02-31T12:00:00+02:00'])(
+    'should reject the unsupported literal %s',
+    (literal) => {
+      const { right } = parseResourceFilter(`value eq ${literal}`).value;
+      expect(() => processLiteral(right)).toThrow(TypeError);
+    },
+  );
+});
