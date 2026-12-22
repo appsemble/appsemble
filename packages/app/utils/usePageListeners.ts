@@ -101,12 +101,12 @@ export function usePageListeners({
   const latest = useRef<{
     createActions: PageListenersParams['createActions'];
     remap: PageRemap;
-    visit?: AbortController;
-  }>(null);
+    visit: AbortController;
+  } | null>(null);
   latest.current = { createActions, remap, visit };
   useLayoutEffect(
     () => () => {
-      delete latest.current!.visit;
+      latest.current = null;
     },
     [],
   );
@@ -118,17 +118,17 @@ export function usePageListeners({
 
     const cleanups = Object.entries(pageDefinition.events.listen).map(([name, eventName]) => {
       const listener = (data: unknown, error: unknown): void => {
-        if (error) {
+        const received = latest.current;
+        if (error || !received) {
           return;
         }
 
-        const received = latest.current!;
         const receivedContext = {
           stepRef: { current: stepRef.current },
           url: window.location.href,
         };
         let memberId: string | undefined = appMemberInfoRef.current?.sub;
-        let expectedVisit = received.visit;
+        let expectedVisit: AbortController | undefined = received.visit;
         let previous: ActionDefinition['type'] | undefined;
 
         const { [name]: action } = received.createActions({
@@ -138,15 +138,13 @@ export function usePageListeners({
           async passwordLogin(credentials) {
             await passwordLogin(credentials);
             memberId = appMemberInfoRef.current?.sub;
-            expectedVisit = latest.current!.visit;
           },
           async passwordLogout() {
             await logout();
             memberId = undefined;
-            expectedVisit = latest.current!.visit;
           },
           shouldDispatch(type) {
-            const { visit: currentVisit } = latest.current!;
+            const currentVisit = latest.current?.visit;
             const currentMemberId = appMemberInfoRef.current?.sub;
             if (previous && movingActions.has(previous)) {
               expectedVisit = currentVisit;
@@ -162,7 +160,7 @@ export function usePageListeners({
             previous = type;
             return true;
           },
-          getSignal: () => expectedVisit?.signal,
+          getSignal: () => (expectedVisit ?? received.visit).signal,
         });
 
         const queue = queues.get(ee) ?? new Map<string, Promise<unknown>>();
