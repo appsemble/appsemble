@@ -11,7 +11,15 @@ import { identity } from '@appsemble/utils';
 import classNames from 'classnames';
 import { recursive } from 'merge';
 import { type RefObject, type VNode } from 'preact';
-import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'preact/hooks';
+import {
+  useCallback,
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'preact/hooks';
 
 import { FormInput } from './components/FormInput/index.js';
 import styles from './index.module.css';
@@ -189,7 +197,9 @@ bootstrap(
       setSubmitErrorResult(null);
     }, []);
 
-    useEffect(() => {
+    // A layout effect runs right after an edit, so the event is emitted even if the user leaves the
+    // page straight away.
+    useLayoutEffect(() => {
       events.emit.change({ values, lastChanged });
 
       if (!lastChanged) {
