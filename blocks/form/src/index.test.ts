@@ -1454,6 +1454,175 @@ it('should open a selected image from a button named after the field', async () 
   expect(within(screen.getByRole('dialog')).getByRole('img', { name: 'Photo' })).toBeDefined();
 });
 
+describe('existing file assets', () => {
+  const headers = {
+    'Content-Type': 'image/png',
+    'Content-Disposition': 'inline; filename="photo.png"',
+  };
+
+  function mountExistingFile(onSubmit = vi.fn()): Promise<HTMLElement> {
+    return mountForm(
+      { fields: [{ label: 'Photo', name: 'photo', type: 'file' }] },
+      {
+        onLoad: Object.assign(() => Promise.resolve({ photo: 'asset-photo' }), {
+          type: 'resource.get',
+        }),
+        onSubmit,
+      },
+    );
+  }
+
+  it('should show a stored image and retain its thumbnail without downloading metadata bodies', async () => {
+    let bodyRequests = 0;
+    vi.stubGlobal('fetch', (url: string, options?: RequestInit) => {
+      const head = options?.method === 'HEAD';
+      if (!head) {
+        bodyRequests += 1;
+      }
+      return Promise.resolve(new Response(head ? null : 'image', { headers }));
+    });
+    const onSubmit = vi.fn();
+    const container = await mountExistingFile(onSubmit);
+    const screen = within(container);
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Photo' }));
+    const image = within(screen.getByRole('dialog')).getByRole('img', { name: 'Photo' });
+    expect(image.getAttribute('src')).toBe('asset-photo');
+    await submitForm(container);
+    await waitFor(() =>
+      expect(onSubmit).toHaveBeenCalledWith({
+        $thumbnails: ['asset-photo-thumbnail'],
+        photo: 'asset-photo',
+      }),
+    );
+    expect(bodyRequests).toBe(0);
+  });
+
+  it.each(['a network failure', 'an unsupported method'])(
+    'should show stored images when HEAD encounters %s and cancel the GET bodies',
+    async (failure) => {
+      let cancelled = 0;
+      vi.stubGlobal('fetch', (url: string, options?: RequestInit) => {
+        if (options?.method === 'HEAD') {
+          return failure === 'a network failure'
+            ? Promise.reject(new TypeError('Network unavailable'))
+            : Promise.resolve(new Response(null, { status: 405 }));
+        }
+        const body = new ReadableStream({
+          cancel() {
+            cancelled += 1;
+          },
+        });
+        return Promise.resolve(new Response(body, { headers }));
+      });
+      const container = await mountExistingFile();
+      const screen = within(container);
+      const preview = await screen.findByRole('button', { name: 'Photo' });
+
+      expect(within(preview).getByRole('img').getAttribute('src')).toBe('asset-photo');
+      // The metadata and thumbnail existence responses have both been released.
+      expect(cancelled).toBeGreaterThanOrEqual(2);
+    },
+  );
+
+  it('should not download a file after its metadata request is refused', async () => {
+    let headRequests = 0;
+    let bodyRequests = 0;
+    vi.stubGlobal('fetch', (url: string, options?: RequestInit) => {
+      if (options?.method === 'HEAD') {
+        headRequests += 1;
+      } else {
+        bodyRequests += 1;
+      }
+      return Promise.resolve(new Response(null, { status: 403 }));
+    });
+    const container = await mountExistingFile();
+    await waitFor(() => expect(headRequests).toBeGreaterThan(0));
+    await new Promise((resolve) => {
+      setTimeout(resolve, 0);
+    });
+
+    expect(bodyRequests).toBe(0);
+    expect(within(container).queryByRole('button', { name: 'Photo' })).toBeNull();
+  });
+
+  it.each([
+    ['asset-photo', 'removes the file'],
+    ['asset-photo-thumbnail', 'leaves the form'],
+  ])('should cancel pending requests for %s when the user %s', async (asset, action) => {
+    const signals: (AbortSignal | null | undefined)[] = [];
+    vi.stubGlobal('fetch', (url: string, options?: RequestInit) => {
+      if (url !== asset) {
+        return Promise.resolve(new Response(null, { headers }));
+      }
+      signals.push(options?.signal);
+      return new Promise<Response>((resolve, reject) => {
+        options?.signal?.addEventListener(
+          'abort',
+          () => reject(new DOMException('Aborted', 'AbortError')),
+          { once: true },
+        );
+      });
+    });
+    const container = await mountExistingFile();
+    await waitFor(() => expect(signals.length).toBeGreaterThan(0));
+
+    if (action === 'removes the file') {
+      await userEvent.click(within(container).getByRole('button', { name: messages.removeFile }));
+    } else {
+      render(null, container);
+    }
+    await waitFor(() => expect(signals.every((signal) => signal?.aborted)).toBe(true));
+  });
+
+  it.each(['response', 'error'])(
+    'should keep a replacement image when the previous asset metadata returns a late %s',
+    async (outcome) => {
+      vi.stubGlobal(
+        'URL',
+        class extends URL {
+          static createObjectURL(): string {
+            return 'blob:replacement';
+          }
+
+          static revokeObjectURL(): void {
+            return undefined;
+          }
+        },
+      );
+      const metadata = Promise.withResolvers<Response>();
+      let requested = false;
+      vi.stubGlobal('fetch', (url: string) => {
+        if (url === 'asset-photo') {
+          requested = true;
+          return metadata.promise;
+        }
+        return Promise.resolve(new Response(null, { status: 404 }));
+      });
+      const container = await mountExistingFile();
+      const screen = within(container);
+      await waitFor(() => expect(requested).toBe(true));
+      await userEvent.click(screen.getByRole('button', { name: messages.removeFile }));
+      await userEvent.upload(
+        screen.getByLabelText(/^Photo/),
+        new File(['image'], 'replacement.png', { type: 'image/png' }),
+      );
+      await screen.findByRole('button', { name: 'Photo' });
+
+      if (outcome === 'response') {
+        metadata.resolve(new Response(null, { headers: { 'Content-Type': 'application/pdf' } }));
+      } else {
+        metadata.reject(new TypeError('Network unavailable'));
+      }
+      await new Promise((resolve) => {
+        setTimeout(resolve, 0);
+      });
+      const preview = screen.getByRole('button', { name: 'Photo' });
+      expect(within(preview).getByRole('img').getAttribute('src')).toBe('blob:replacement');
+    },
+  );
+});
+
 it('should label the progress bar while the form data loads', async () => {
   const container = await mountForm(
     { fields: [{ label: 'Name', name: 'name', type: 'string' }], skipInitialLoad: false },

@@ -14,6 +14,7 @@ import {
   getMimeTypeCategory,
   getMimeTypeIcon,
   MimeTypeCategory,
+  noop,
 } from '@appsemble/utils';
 import { findIconDefinition, icon, library } from '@fortawesome/fontawesome-svg-core';
 import { fas } from '@fortawesome/free-solid-svg-icons';
@@ -84,6 +85,24 @@ export function createCustomSvg(iconName: any, hasPlus?: boolean): string | unde
   const encodedSvg = encodeURIComponent(svgContent);
 
   return `url('data:image/svg+xml,${encodedSvg}')`;
+}
+
+async function fetchAssetHeaders(url: string, signal: AbortSignal): Promise<Response> {
+  try {
+    const response = await fetch(url, { method: 'HEAD', mode: 'cors', signal });
+    if (response.status !== 405 && response.status !== 501) {
+      return response;
+    }
+  } catch (error: unknown) {
+    if (signal.aborted) {
+      throw error;
+    }
+  }
+
+  // A GET can still read headers from the offline asset cache or a server without HEAD support.
+  const response = await fetch(url, { mode: 'cors', signal });
+  await response.body?.cancel().catch(noop);
+  return response;
 }
 
 interface FileEntryProps extends InputProps<Blob | string, FileField> {
@@ -180,17 +199,24 @@ export function FileEntry({
   }, [value, formDataLoading, handleFileEntryReady, name]);
 
   useEffect(() => {
+    const controller = new AbortController();
+    const { signal } = controller;
     (async () => {
-      const controller = new AbortController();
       if (valueString) {
         try {
           const assetUrl = utils.asset(valueString);
-          const response = await fetch(assetUrl, { mode: 'cors' });
+          const response = await fetchAssetHeaders(assetUrl, signal);
+          if (signal.aborted) {
+            return;
+          }
           if (response.ok) {
             if (!checkedThumbnailAsset && !thumbnailAddedToForm) {
               const thumbnailId = `${valueString}-thumbnail`;
               const thumbnailUrl = utils.asset(thumbnailId);
-              const thumbnailResponse = await fetch(thumbnailUrl, { signal: controller.signal });
+              const thumbnailResponse = await fetchAssetHeaders(thumbnailUrl, signal);
+              if (signal.aborted) {
+                return;
+              }
               if (thumbnailResponse.ok) {
                 setThumbnail(thumbnailId);
                 addThumbnailToFormPayload(thumbnailId);
@@ -216,7 +242,9 @@ export function FileEntry({
             setFileType(null);
           }
         } catch {
-          setFileType(null);
+          if (!signal.aborted) {
+            setFileType(null);
+          }
         }
       } else {
         if (!(value instanceof Blob)) {
@@ -230,9 +258,8 @@ export function FileEntry({
           setFileName(value.name);
         }
       }
-
-      return () => controller.abort();
     })();
+    return () => controller.abort();
   }, [
     addThumbnailToFormPayload,
     checkedThumbnailAsset,
