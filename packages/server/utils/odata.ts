@@ -4,16 +4,27 @@ import { has } from '@appsemble/utils';
 import { defaultParser, type Token, TokenType } from '@odata/parser';
 import { OpenAPIV3 } from 'openapi-types';
 import {
+  cast,
   col,
   fn,
   json,
+  literal,
   Op,
   type Order,
   where,
   type WhereOptions,
   type WhereValue,
 } from 'sequelize';
-import { type Col, type Fn, type Json, type Literal, type Where } from 'sequelize/types/utils';
+import {
+  type Cast,
+  type Col,
+  type Fn,
+  type Json,
+  type Literal,
+  type Where,
+} from 'sequelize/types/utils';
+
+import { getDB } from '../models/index.js';
 
 import SchemaObject = OpenAPIV3.SchemaObject;
 
@@ -40,13 +51,17 @@ const defaultRename: Rename = (name) => name;
 
 const defaultRenameWithCasting: RenameWithCasting = (name) => name;
 
-const operators = new Map([
+const comparisonOperators = new Map([
   [TokenType.EqualsExpression, '='],
   [TokenType.LesserOrEqualsExpression, '<='],
   [TokenType.LesserThanExpression, '<'],
   [TokenType.GreaterOrEqualsExpression, '>='],
   [TokenType.GreaterThanExpression, '>'],
   [TokenType.NotEqualsExpression, '!='],
+]);
+
+const operators = new Map([
+  ...comparisonOperators,
   [TokenType.AddExpression, '+'],
   [TokenType.SubExpression, '-'],
   [TokenType.DivExpression, '/'],
@@ -57,8 +72,9 @@ const operators = new Map([
 /**
  * OData literal types which may be used as the scalar value of a JSONB containment expression.
  *
- * `Edm.null` is excluded because containment cannot express a null/missing check. Dates and GUIDs
- * are excluded to keep their text-based comparison semantics.
+ * `Edm.null` is excluded because containment cannot express a null/missing check. Dates are
+ * excluded because one point in time has several text representations. GUIDs are excluded to keep
+ * their text-based comparison semantics.
  */
 const containmentLiteralTypes = new Set<unknown>([
   Edm.Boolean,
@@ -79,19 +95,27 @@ function whereFunction(op: symbol): (haystack: any, needle: any) => Where {
   return (haystack, needle) => where(haystack, { [op]: needle });
 }
 
+function likeFunction(op: symbol): (haystack: any, needle: any) => Where {
+  return (haystack, needle) =>
+    where(haystack, {
+      // Sequelize inserts the text into a `LIKE` pattern, in which these characters are special.
+      [op]: typeof needle === 'string' ? needle.replaceAll(/[%\\_]/g, String.raw`\$&`) : needle,
+    });
+}
+
 function fnFunction(name: string): (...args: any[]) => Fn {
   return (...args) => fn(name, ...args);
 }
 
 const functions: Record<string, MethodConverter> = {
   // https://docs.oasis-open.org/odata/odata/v4.01/odata-v4.01-part2-url-conventions.html#sec_concat
-  contains: [[Edm.String, Edm.String], whereFunction(Op.substring)],
+  contains: [[Edm.String, Edm.String], likeFunction(Op.substring)],
 
   // https://docs.oasis-open.org/odata/odata/v4.01/odata-v4.01-part2-url-conventions.html#sec_contains
   concat: [[Edm.String, Edm.String], fnFunction('concat')],
 
   // https://docs.oasis-open.org/odata/odata/v4.01/odata-v4.01-part2-url-conventions.html#sec_endswith
-  endswith: [[Edm.String, Edm.String], whereFunction(Op.endsWith)],
+  endswith: [[Edm.String, Edm.String], likeFunction(Op.endsWith)],
 
   indexof: [[Edm.String, Edm.String], fnFunction('strpos')],
 
@@ -99,7 +123,7 @@ const functions: Record<string, MethodConverter> = {
   length: [[Edm.String], fnFunction('length')],
 
   // https://docs.oasis-open.org/odata/odata/v4.01/odata-v4.01-part2-url-conventions.html#sec_startswith
-  startswith: [[Edm.String, Edm.String], whereFunction(Op.startsWith)],
+  startswith: [[Edm.String, Edm.String], likeFunction(Op.startsWith)],
 
   // https://docs.oasis-open.org/odata/odata/v4.01/odata-v4.01-part2-url-conventions.html#sec_substring
   substring: [[Edm.String, Edm.SByte, Edm.SByte], fnFunction('substring')],
@@ -160,6 +184,120 @@ function processMethod(token: Token, tableName: string, rename: Rename): Fn | Wh
   return implementation(...parsedParameters);
 }
 
+interface JsonbComparison {
+  /**
+   * The name of the JSONB column.
+   */
+  column: string;
+
+  /**
+   * The literal the property is compared with.
+   */
+  literalToken: Token;
+
+  /**
+   * The path of the property in the JSONB column.
+   */
+  path: string[];
+
+  /**
+   * The token of the property.
+   */
+  propertyToken: Token;
+}
+
+/**
+ * Get the operands of a comparison between a path into a JSONB column and a literal.
+ *
+ * @param token The expression token.
+ * @param rename A rename function.
+ * @param jsonbColumns The names of the JSONB columns.
+ * @returns The operands, or undefined if the token is another expression.
+ */
+function getJsonbComparison(
+  token: Token,
+  rename: Rename,
+  jsonbColumns: string[],
+): JsonbComparison | undefined {
+  if (!comparisonOperators.has(token.type)) {
+    return;
+  }
+  const { left, right } = token.value as { left: Token; right: Token };
+  const [propertyToken, literalToken] =
+    left.type === TokenType.Literal ? [right, left] : [left, right];
+  if (
+    propertyToken.type !== TokenType.FirstMemberExpression ||
+    literalToken.type !== TokenType.Literal
+  ) {
+    return;
+  }
+  const [column, ...path] = rename(propertyToken.raw).replaceAll('/', '.').split('.');
+  if (!path.length || !jsonbColumns.includes(column)) {
+    return;
+  }
+  return { column, literalToken, path, propertyToken };
+}
+
+function jsonPath(expression: string): Literal {
+  // Sequelize doubles every `$` in a string argument of a function.
+  return literal(getDB().escape(`strict ${expression}`));
+}
+
+/**
+ * Translate a comparison between a path into a JSONB column and a number, boolean or date literal.
+ *
+ * PostgreSQL extracts a JSONB property as text, which it does not compare with a number or boolean,
+ * and which orders dates by their notation. The property is compared as the type of the literal
+ * instead. If it has no value of that type, the result is unknown, so neither the comparison nor
+ * its negation matches the resource.
+ *
+ * @param token The comparison expression token to process.
+ * @param tableName The name of the table to do a query for.
+ * @param comparison The operands of the comparison.
+ * @returns The comparison, or undefined if the literal has another type.
+ */
+function processTypedComparison(
+  token: Token,
+  tableName: string,
+  { column, literalToken, path, propertyToken }: JsonbComparison,
+): Fn | Where | undefined {
+  const value = processLiteral(literalToken);
+  const isDate = value instanceof Date;
+  if (!isDate && typeof value !== 'number' && typeof value !== 'boolean') {
+    return;
+  }
+
+  const operator = comparisonOperators.get(token.type)!;
+  const inOrder = <T>(left: T, right: T): [T, T] =>
+    token.value.left === propertyToken ? [left, right] : [right, left];
+  const jsonb = col(`${tableName}.${column}`);
+  const propertyPath = `$${path.map((name) => `.${JSON.stringify(name)}`).join('')}`;
+
+  if (isDate) {
+    const [left, right] = inOrder(`${propertyPath}.datetime()`, '$value.datetime()');
+    return fn(
+      'jsonb_path_match_tz',
+      jsonb,
+      jsonPath(`${left} ${operator === '=' ? '==' : operator} ${right}`),
+      // PostgreSQL versions before 17 do not support `Z` as the offset.
+      JSON.stringify({ value: value.toISOString().replace('Z', '+00:00') }),
+      true,
+    );
+  }
+
+  const [left, right] = inOrder<Cast | Fn>(
+    fn(
+      'jsonb_path_query_first',
+      jsonb,
+      jsonPath(`${propertyPath} ? (@.type() == "${typeof value}")`),
+      '{}',
+      true,
+    ),
+    cast(JSON.stringify(value), 'jsonb'),
+  );
+  return where(left as Fn, operator, right);
+}
+
 /**
  * Translate an equality comparison between a path into a JSONB column and a scalar literal into a
  * query the GIN index on the column can answer.
@@ -168,45 +306,23 @@ function processMethod(token: Token, tableName: string, rename: Rename): Fn | Wh
  * PostgreSQL extracts and compares text for every row of the bitmap scan. A containment
  * expression such as `"Resource"."data" @> '{"foo":"bar"}'` is answered through the index.
  *
- * For a number or boolean literal the text extraction comparison is invalid SQL (`text = 12`
- * has no operator), so the type-exact containment expression is the only working translation.
- *
  * A string literal keeps the text extraction comparison for exact semantics: it also matches
  * rows where the stored value is a number or boolean whose text rendering equals the literal
  * (e.g. `'123'` matches the stored number `123`). That comparison is AND-ed with a containment
  * disjunction covering every JSON value the literal can render from, so the index prunes the
  * candidate rows without ever changing the result.
  *
- * @param token The equals expression token to process.
  * @param tableName The name of the table to do a query for.
  * @param rename A rename function.
- * @param jsonbColumns Names of JSONB columns for which containment may be used.
- * @returns The index enabled equality expression, or undefined if the comparison is not an
- *   equality between a path into one of `jsonbColumns` and a scalar literal.
+ * @param comparison The operands of the equality comparison.
+ * @returns The index enabled equality expression, or undefined if the literal is not a scalar.
  */
 function processContainment(
-  token: Token,
   tableName: string,
   rename: Rename,
-  jsonbColumns: string[],
+  { column, literalToken, path, propertyToken }: JsonbComparison,
 ): Where | WhereOptions | undefined {
-  const { left, right } = token.value as { left: Token; right: Token };
-  let propertyToken: Token;
-  let literalToken: Token;
-  if (left.type === TokenType.FirstMemberExpression && right.type === TokenType.Literal) {
-    propertyToken = left;
-    literalToken = right;
-  } else if (right.type === TokenType.FirstMemberExpression && left.type === TokenType.Literal) {
-    propertyToken = right;
-    literalToken = left;
-  } else {
-    return;
-  }
   if (!containmentLiteralTypes.has(literalToken.value)) {
-    return;
-  }
-  const [column, ...path] = rename(propertyToken.raw).replaceAll('/', '.').split('.');
-  if (!path.length || !jsonbColumns.includes(column)) {
     return;
   }
 
@@ -263,13 +379,18 @@ function processToken(
     return processToken(token.value, tableName, rename, jsonbColumns, negated);
   }
   if (operators.has(token.type)) {
-    // A negated containment expression also matches rows where the path is absent, whereas a
-    // negated text extraction comparison evaluates to null for those rows and matches nothing, so
-    // containment only applies outside negations.
-    if (token.type === TokenType.EqualsExpression && !negated) {
-      const containment = processContainment(token, tableName, rename, jsonbColumns);
-      if (containment) {
-        return containment;
+    const comparison = getJsonbComparison(token, rename, jsonbColumns);
+    if (comparison) {
+      // A negated containment expression also matches rows where the path is absent, whereas a
+      // negated typed or text extraction comparison evaluates to null for those rows and matches
+      // nothing, so containment only applies outside negations.
+      const containment =
+        token.type === TokenType.EqualsExpression && !negated
+          ? processContainment(tableName, rename, comparison)
+          : undefined;
+      const processed = containment ?? processTypedComparison(token, tableName, comparison);
+      if (processed) {
+        return processed;
       }
     }
     return where(
@@ -349,9 +470,9 @@ function processLogicalExpression(
  * @param query The OData query to convert to a Sequelize query.
  * @param tableName The name of the table to parse the query for.
  * @param rename A function for renaming incoming property names.
- * @param jsonbColumns Names of JSONB columns. Equality comparisons between a path into one of
- *   these columns and a scalar literal are translated to expressions a GIN index on the column
- *   can answer.
+ * @param jsonbColumns Names of JSONB columns. A path into one of these columns is compared as the
+ *   type of the literal, and equality with a scalar literal is translated to an expression a GIN
+ *   index on the column can answer.
  * @returns The OData filter converted to a Sequelize query.
  */
 export function odataFilterToSequelize(

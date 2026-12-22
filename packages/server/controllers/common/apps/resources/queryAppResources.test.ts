@@ -1435,6 +1435,105 @@ describe('queryAppResources', () => {
     expect(response.data.map((resource: ResourceType) => resource.id)).toStrictEqual([match.id]);
   });
 
+  it.each([
+    ['number ne 9', ['ten']],
+    ['number gt 9', ['ten']],
+    ['number ge 9', ['nine', 'ten']],
+    ['number lt 10', ['nine']],
+    ['number le 9.5', ['nine']],
+    ['10 gt number', ['nine']],
+    ['not (number eq 9)', ['ten']],
+    ['not (number gt 9)', ['nine']],
+    ['boolean ne true', ['ten']],
+    ['not (boolean eq true)', ['ten']],
+  ])(
+    'should compare number and boolean fields by value when filtering by %s',
+    async ($filter, expected) => {
+      const { Resource } = await getAppDB(app.id);
+      await Resource.bulkCreate([
+        { type: 'testResource', data: { foo: 'nine', number: 9, boolean: true } },
+        { type: 'testResource', data: { foo: 'ten', number: 10, boolean: false } },
+        { type: 'testResource', data: { foo: 'null', number: null, boolean: null } },
+        { type: 'testResource', data: { foo: 'missing' } },
+        { type: 'testResource', data: { foo: 'text', number: '9', boolean: 'false' } },
+      ]);
+      authorizeStudio();
+
+      const response = await request.get(`/api/apps/${app.id}/resources/testResource`, {
+        params: { $filter, $orderby: 'id' },
+      });
+
+      expect(response.data.map(({ foo }: ResourceType) => foo)).toStrictEqual(expected);
+    },
+  );
+
+  it.each([
+    ['date eq 2020-01-02', ['date', 'midnight']],
+    ['date ne 2020-01-02', ['noon', 'offset']],
+    ['date gt 2020-01-02', ['noon']],
+    ['date lt 2020-01-02', ['offset']],
+    ['date le 2020-01-02', ['date', 'midnight', 'offset']],
+    ['2020-01-02T12:00:00Z le date', ['noon']],
+    ['date eq 2020-01-02T14:00:00.000+02:00', ['noon']],
+    ['not (date gt 2020-01-02)', ['date', 'midnight', 'offset']],
+  ])(
+    'should compare date fields as points in time when filtering by %s',
+    async ($filter, expected) => {
+      const { Resource } = await getAppDB(app.id);
+      await Resource.bulkCreate([
+        { type: 'testResource', data: { foo: 'date', date: '2020-01-02' } },
+        { type: 'testResource', data: { foo: 'midnight', date: '2020-01-02T00:00:00.000Z' } },
+        { type: 'testResource', data: { foo: 'noon', date: '2020-01-02T12:00:00.000Z' } },
+        { type: 'testResource', data: { foo: 'offset', date: '2020-01-02T01:00:00+02:00' } },
+        { type: 'testResource', data: { foo: 'null', date: null } },
+        { type: 'testResource', data: { foo: 'missing' } },
+        { type: 'testResource', data: { foo: 'invalid', date: '2020-02-31' } },
+      ]);
+      authorizeStudio();
+
+      const response = await request.get(`/api/apps/${app.id}/resources/testResource`, {
+        params: { $filter, $orderby: 'id' },
+      });
+
+      expect(response.data.map(({ foo }: ResourceType) => foo)).toStrictEqual(expected);
+    },
+  );
+
+  it.each([
+    ["contains(foo, '%')", ['50% off']],
+    ["contains(foo, '0_')", ['10_000']],
+    ["startswith(foo, '__')", []],
+    ["endswith(foo, '%f')", []],
+    ["contains(foo, 'a\\\\b')", ['a\\b']],
+  ])('should search for the literal text when filtering by %s', async ($filter, expected) => {
+    const { Resource } = await getAppDB(app.id);
+    await Resource.bulkCreate(
+      ['50% off', '10_000', 'a\\b', 'ab'].map((foo) => ({ type: 'testResource', data: { foo } })),
+    );
+    authorizeStudio();
+
+    const response = await request.get(`/api/apps/${app.id}/resources/testResource`, {
+      params: { $filter, $orderby: 'id' },
+    });
+
+    expect(response.data.map(({ foo }: ResourceType) => foo)).toStrictEqual(expected);
+  });
+
+  it('should compare nested properties by value', async () => {
+    const { Resource } = await getAppDB(app.id);
+    await Resource.bulkCreate([
+      { type: 'testResource', data: { foo: 'low', object: { size: 9 } } },
+      { type: 'testResource', data: { foo: 'high', object: { size: 10 } } },
+    ]);
+    authorizeStudio();
+
+    const response = await request.get(`/api/apps/${app.id}/resources/testResource`, {
+      params: { $filter: 'object/size gt 9' },
+    });
+
+    expect(response.data.map(({ foo }: ResourceType) => foo)).toStrictEqual(['high']);
+  });
+
   it('should be able to combine equality filters with and and or', async () => {
     const { Resource } = await getAppDB(app.id);
     const first = await Resource.create({

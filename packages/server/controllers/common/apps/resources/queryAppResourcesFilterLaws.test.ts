@@ -55,11 +55,23 @@ describe('queryAppResources OData filter laws', () => {
     // A dataset where every predicate below evaluates to true for some rows, false for others and
     // null for rows whose compared value is absent or explicitly null.
     await Resource.bulkCreate([
-      { type: 'testResource', data: { foo: 'apple', bar: 'x' } },
-      { type: 'testResource', data: { foo: 'apricot', bar: 'y' } },
+      {
+        type: 'testResource',
+        data: { foo: 'apple', bar: 'x', number: 9, boolean: true, date: '2020-01-02' },
+      },
+      {
+        type: 'testResource',
+        data: { foo: 'apricot', bar: 'y', number: 10, boolean: false, date: '2020-01-10' },
+      },
       { type: 'testResource', data: { foo: 'banana' } },
-      { type: 'testResource', data: { foo: 'cherry', bar: null } },
-      { type: 'testResource', data: { foo: 'avocado', bar: 'x' } },
+      {
+        type: 'testResource',
+        data: { foo: 'cherry', bar: null, number: null, boolean: null, date: null },
+      },
+      {
+        type: 'testResource',
+        data: { foo: 'avocado', bar: 'x', number: '9', boolean: 'true', date: '2020-02-31' },
+      },
     ]);
     authorizeStudio();
   });
@@ -88,7 +100,7 @@ describe('queryAppResources OData filter laws', () => {
   // Leaf predicates covering the translator's paths: data-property equality and inequality, an
   // equality whose compared value is absent or null for some rows (so it is unknown there under
   // three-valued logic), the three string functions (each compiles to a different operator), a null
-  // check and a regular column comparison.
+  // check, a regular column comparison and comparisons with a number, boolean and date.
   const predicates = [
     "foo eq 'apple'",
     "foo ne 'apple'",
@@ -98,6 +110,12 @@ describe('queryAppResources OData filter laws', () => {
     "endswith(foo, 'a')",
     'bar eq null',
     'id gt 2',
+    'number eq 9',
+    'number ne 9',
+    'number gt 9',
+    'boolean eq true',
+    'boolean ne true',
+    'date ge 2020-01-02',
   ];
 
   // Pairs used for the binary laws; chosen to mix property comparisons, string functions, a null
