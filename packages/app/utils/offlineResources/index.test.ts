@@ -68,7 +68,9 @@ function query(params: Record<string, unknown> = {}): Promise<any[]> {
 
 describe('resource contract', () => {
   it('should answer every query', async () => {
-    for (const resource of contract.resources) {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    for (const [index, resource] of contract.resources.entries()) {
+      vi.setSystemTime(new Date(2026, 0, index + 1));
       await run('create', resource);
     }
     const getNames = async (params: Record<string, unknown>): Promise<string[]> => {
@@ -223,9 +225,30 @@ describe('offline resources', () => {
     });
   });
 
+  it('should refuse a write with the $etag of another resource', async () => {
+    const { $etag } = await run('create', { name: 'a' });
+    const { id } = await run('create', { name: 'b' });
+
+    expect(await getError(run('patch', { $etag, id, name: 'c' }))).toMatchObject({ status: 412 });
+  });
+
   it('should keep the $etag when a write changes nothing', async () => {
-    const created = await run('create', { name: 'a' });
+    const created = await run('create', { name: 'a', note: 'b' });
     expect(await run('patch', { id: created.id, name: 'a' })).toStrictEqual(created);
+    expect(
+      await run('update', { id: created.id, tags: [], status: 'open', note: 'b', name: 'a' }),
+    ).toStrictEqual(created);
+  });
+
+  it('should compare the ID with a number like the server', async () => {
+    const { id } = await run('create', { name: 'a' });
+    const count = (filter: string): Promise<number> =>
+      run('count', {}, { query: { static: { $filter: filter } } });
+
+    expect(await count(`id eq '${id}'`)).toBe(1);
+    expect(await count('id eq 2')).toBe(0);
+    expect(await count('id ne 2')).toBe(1);
+    expect(await count('not (id eq 2)')).toBe(1);
   });
 
   it('should leave the $etag out of a query, like the server', async () => {

@@ -4,15 +4,38 @@
     "type": "object",
     "required": ["name"],
     "properties": {
-      "name": { "type": "string" },
-      "note": { "type": "string" },
-      "amount": { "type": ["number", "null"] },
-      "rank": { "type": "integer" },
-      "done": { "type": ["boolean", "null"] },
-      "due": { "type": ["string", "null"] },
-      "status": { "type": "string", "default": "open" },
-      "tags": { "type": "array", "items": { "type": "string" }, "default": [] },
-      "size": { "type": "object" }
+      "name": {
+        "type": "string"
+      },
+      "note": {
+        "type": "string"
+      },
+      "amount": {
+        "type": ["number", "null"]
+      },
+      "rank": {
+        "type": "integer"
+      },
+      "done": {
+        "type": ["boolean", "null"]
+      },
+      "due": {
+        "type": ["string", "null"]
+      },
+      "status": {
+        "type": "string",
+        "default": "open"
+      },
+      "tags": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        },
+        "default": []
+      },
+      "size": {
+        "type": "object"
+      }
     }
   },
   "resources": [
@@ -32,7 +55,12 @@
       "done": false,
       "due": "2020-01-10T12:00:00.000Z"
     },
-    { "name": "cherry", "amount": null, "done": null, "due": null },
+    {
+      "name": "cherry",
+      "amount": null,
+      "done": null,
+      "due": null
+    },
     {
       "name": "date",
       "note": "yellow, sweet",
@@ -41,99 +69,355 @@
       "done": true,
       "due": "2020-01-02T01:00:00+02:00"
     },
-    { "name": "elderberry", "rank": 2, "due": "2020-02-31" }
+    {
+      "name": "elderberry",
+      "rank": 2,
+      "due": "2020-02-31"
+    }
   ],
   "filters": [
-    { "filter": "amount eq 5", "names": ["apple"] },
-    { "filter": "amount ne 5", "names": ["banana", "date"] },
-    { "filter": "amount gt 5", "names": ["banana"] },
-    { "filter": "amount ge 5", "names": ["apple", "banana"] },
-    { "filter": "amount lt 5", "names": ["date"] },
-    { "filter": "amount le -2.5", "names": ["date"] },
-    { "filter": "5 lt amount", "names": ["banana"] },
-    { "filter": "not (amount eq 5)", "names": ["banana", "date"] },
-    { "filter": "not (amount gt 5)", "names": ["apple", "date"] },
-    { "filter": "amount eq '5'", "names": ["apple"] },
-    { "filter": "done eq true", "names": ["apple", "date"] },
-    { "filter": "done eq false", "names": ["banana"] },
-    { "filter": "done ne true", "names": ["banana"] },
-    { "filter": "not (done eq true)", "names": ["banana"] },
-    { "filter": "done eq 'true'", "names": ["apple", "date"] },
-    { "filter": "due eq 2020-01-02", "names": ["apple"] },
-    { "filter": "due ne 2020-01-02", "names": ["banana", "date"] },
-    { "filter": "due gt 2020-01-02", "names": ["banana"] },
-    { "filter": "due ge 2020-01-02", "names": ["apple", "banana"] },
-    { "filter": "due lt 2020-01-02", "names": ["date"] },
-    { "filter": "due le 2020-01-02", "names": ["apple", "date"] },
-    { "filter": "due eq 2020-01-10T14:00:00+02:00", "names": ["banana"] },
-    { "filter": "not (due gt 2020-01-02)", "names": ["apple", "date"] },
-    { "filter": "name eq 'banana'", "names": ["banana"] },
-    { "filter": "name ne 'banana'", "names": ["apple", "cherry", "date", "elderberry"] },
-    { "filter": "name gt 'cherry'", "names": ["date", "elderberry"] },
-    { "filter": "name ge 'cherry'", "names": ["cherry", "date", "elderberry"] },
-    { "filter": "name lt 'cherry'", "names": ["apple", "banana"] },
-    { "filter": "name le 'cherry'", "names": ["apple", "banana", "cherry"] },
-    { "filter": "contains(name, 'err')", "names": ["cherry", "elderberry"] },
-    { "filter": "startswith(note, 'Ye')", "names": ["banana"] },
-    { "filter": "endswith(name, 'e')", "names": ["apple", "date"] },
-    { "filter": "contains(tolower(note), 'yellow')", "names": ["banana", "date"] },
-    { "filter": "not contains(note, 'Yellow')", "names": ["apple", "date"] },
-    { "filter": "note eq null", "names": ["cherry", "elderberry"] },
-    { "filter": "note ne null", "names": ["apple", "banana", "date"] },
-    { "filter": "amount eq null", "names": ["cherry", "elderberry"] },
-    { "filter": "not (amount eq null)", "names": ["apple", "banana", "date"] },
-    { "filter": "missing eq 'value'", "names": [] },
-    { "filter": "done eq true and amount gt 0", "names": ["apple"] },
-    { "filter": "amount gt 5 or done eq true", "names": ["apple", "banana", "date"] },
-    { "filter": "amount gt 5 or name eq 'cherry'", "names": ["banana", "cherry"] },
-    { "filter": "not (amount gt 5 and done eq false)", "names": ["apple", "date"] },
-    { "filter": "not (amount gt 5 or done eq true)", "names": [] },
+    {
+      "filter": "amount eq 5",
+      "names": ["apple"]
+    },
+    {
+      "filter": "amount ne 5",
+      "names": ["banana", "date"]
+    },
+    {
+      "filter": "amount gt 5",
+      "names": ["banana"]
+    },
+    {
+      "filter": "amount ge 5",
+      "names": ["apple", "banana"]
+    },
+    {
+      "filter": "amount lt 5",
+      "names": ["date"]
+    },
+    {
+      "filter": "amount le -2.5",
+      "names": ["date"]
+    },
+    {
+      "filter": "5 lt amount",
+      "names": ["banana"]
+    },
+    {
+      "filter": "not (amount eq 5)",
+      "names": ["banana", "date"]
+    },
+    {
+      "filter": "not (amount gt 5)",
+      "names": ["apple", "date"]
+    },
+    {
+      "filter": "amount eq '5'",
+      "names": ["apple"]
+    },
+    {
+      "filter": "done eq true",
+      "names": ["apple", "date"]
+    },
+    {
+      "filter": "done eq false",
+      "names": ["banana"]
+    },
+    {
+      "filter": "done ne true",
+      "names": ["banana"]
+    },
+    {
+      "filter": "not (done eq true)",
+      "names": ["banana"]
+    },
+    {
+      "filter": "done eq 'true'",
+      "names": ["apple", "date"]
+    },
+    {
+      "filter": "due eq 2020-01-02",
+      "names": ["apple"]
+    },
+    {
+      "filter": "due ne 2020-01-02",
+      "names": ["banana", "date"]
+    },
+    {
+      "filter": "due gt 2020-01-02",
+      "names": ["banana"]
+    },
+    {
+      "filter": "due ge 2020-01-02",
+      "names": ["apple", "banana"]
+    },
+    {
+      "filter": "due lt 2020-01-02",
+      "names": ["date"]
+    },
+    {
+      "filter": "due le 2020-01-02",
+      "names": ["apple", "date"]
+    },
+    {
+      "filter": "due eq 2020-01-10T14:00:00+02:00",
+      "names": ["banana"]
+    },
+    {
+      "filter": "not (due gt 2020-01-02)",
+      "names": ["apple", "date"]
+    },
+    {
+      "filter": "name eq 'banana'",
+      "names": ["banana"]
+    },
+    {
+      "filter": "name ne 'banana'",
+      "names": ["apple", "cherry", "date", "elderberry"]
+    },
+    {
+      "filter": "name gt 'cherry'",
+      "names": ["date", "elderberry"]
+    },
+    {
+      "filter": "name ge 'cherry'",
+      "names": ["cherry", "date", "elderberry"]
+    },
+    {
+      "filter": "name lt 'cherry'",
+      "names": ["apple", "banana"]
+    },
+    {
+      "filter": "name le 'cherry'",
+      "names": ["apple", "banana", "cherry"]
+    },
+    {
+      "filter": "contains(name, 'err')",
+      "names": ["cherry", "elderberry"]
+    },
+    {
+      "filter": "startswith(note, 'Ye')",
+      "names": ["banana"]
+    },
+    {
+      "filter": "endswith(name, 'e')",
+      "names": ["apple", "date"]
+    },
+    {
+      "filter": "contains(tolower(note), 'yellow')",
+      "names": ["banana", "date"]
+    },
+    {
+      "filter": "contains(name, '%')",
+      "names": []
+    },
+    {
+      "filter": "startswith(name, '_pple')",
+      "names": []
+    },
+    {
+      "filter": "not contains(note, 'Yellow')",
+      "names": ["apple", "date"]
+    },
+    {
+      "filter": "note eq null",
+      "names": ["cherry", "elderberry"]
+    },
+    {
+      "filter": "note ne null",
+      "names": ["apple", "banana", "date"]
+    },
+    {
+      "filter": "amount eq null",
+      "names": ["cherry", "elderberry"]
+    },
+    {
+      "filter": "not (amount eq null)",
+      "names": ["apple", "banana", "date"]
+    },
+    {
+      "filter": "missing eq 'value'",
+      "names": []
+    },
+    {
+      "filter": "done eq true and amount gt 0",
+      "names": ["apple"]
+    },
+    {
+      "filter": "amount gt 5 or done eq true",
+      "names": ["apple", "banana", "date"]
+    },
+    {
+      "filter": "amount gt 5 or name eq 'cherry'",
+      "names": ["banana", "cherry"]
+    },
+    {
+      "filter": "not (amount gt 5 and done eq false)",
+      "names": ["apple", "date"]
+    },
+    {
+      "filter": "not (amount gt 5 or done eq true)",
+      "names": []
+    },
     {
       "filter": "$created gt 2000-01-01",
       "names": ["apple", "banana", "cherry", "date", "elderberry"]
     },
-    { "filter": "$updated lt 2000-01-01", "names": [] }
+    {
+      "filter": "$updated lt 2000-01-01",
+      "names": []
+    }
   ],
   "queries": [
     {
-      "params": { "$orderby": "name desc" },
+      "params": {
+        "$orderby": "name desc"
+      },
       "names": ["elderberry", "date", "cherry", "banana", "apple"]
     },
     {
-      "params": { "$orderby": "rank,name desc" },
+      "params": {
+        "$orderby": "rank,name desc"
+      },
       "names": ["banana", "elderberry", "apple", "date", "cherry"]
     },
     {
-      "params": { "$orderby": "rank desc, name" },
+      "params": {
+        "$orderby": "amount,name"
+      },
+      "names": ["cherry", "date", "apple", "banana", "elderberry"]
+    },
+    {
+      "params": {
+        "$orderby": "amount desc,name"
+      },
+      "names": ["elderberry", "banana", "apple", "date", "cherry"]
+    },
+    {
+      "params": {
+        "$orderby": "note desc,name",
+        "$top": 2
+      },
+      "names": ["cherry", "elderberry"]
+    },
+    {
+      "params": {
+        "$orderby": "id"
+      },
+      "names": ["apple", "banana", "cherry", "date", "elderberry"]
+    },
+    {
+      "params": {
+        "$orderby": "id desc",
+        "$skip": 1,
+        "$top": 2
+      },
+      "names": ["date", "cherry"]
+    },
+    {
+      "params": {
+        "$orderby": "rank desc, name"
+      },
       "names": ["cherry", "date", "apple", "elderberry", "banana"]
     },
-    { "params": { "$orderby": "name", "$top": 2 }, "names": ["apple", "banana"] },
-    { "params": { "$orderby": "name", "$skip": 3 }, "names": ["date", "elderberry"] },
-    { "params": { "$orderby": "name", "$skip": 1, "$top": 2 }, "names": ["banana", "cherry"] },
-    { "params": { "$orderby": "name", "$top": 0 }, "names": [] },
-    { "params": { "$orderby": "name", "$filter": "done eq true", "$top": 1 }, "names": ["apple"] }
+    {
+      "params": {
+        "$orderby": "name",
+        "$top": 2
+      },
+      "names": ["apple", "banana"]
+    },
+    {
+      "params": {
+        "$orderby": "name",
+        "$skip": 3
+      },
+      "names": ["date", "elderberry"]
+    },
+    {
+      "params": {
+        "$orderby": "name",
+        "$skip": 1,
+        "$top": 2
+      },
+      "names": ["banana", "cherry"]
+    },
+    {
+      "params": {
+        "$orderby": "name",
+        "$top": 0
+      },
+      "names": []
+    },
+    {
+      "params": {
+        "$orderby": "name",
+        "$filter": "done eq true",
+        "$top": 1
+      },
+      "names": ["apple"]
+    }
   ],
   "selections": [
-    { "select": "name", "resource": { "name": "apple" } },
-    { "select": "amount, name", "resource": { "name": "apple", "amount": 5 } },
-    { "select": "name,unknown", "resource": { "name": "apple" } }
+    {
+      "select": "name",
+      "resource": {
+        "name": "apple"
+      }
+    },
+    {
+      "select": "amount, name",
+      "resource": {
+        "name": "apple",
+        "amount": 5
+      }
+    },
+    {
+      "select": "name,unknown",
+      "resource": {
+        "name": "apple"
+      }
+    }
   ],
   "invalidQueries": [
-    { "$filter": "amount gt" },
-    { "$orderby": "name'" },
-    { "$top": "many" },
-    { "$skip": -1 }
+    {
+      "$filter": "amount gt"
+    },
+    {
+      "$orderby": "name'"
+    },
+    {
+      "$top": "many"
+    },
+    {
+      "$skip": -1
+    }
   ],
   "writes": [
     {
       "title": "fills in the defaults of missing properties",
-      "create": { "name": "a" },
-      "result": { "name": "a", "status": "open", "tags": [] }
+      "create": {
+        "name": "a"
+      },
+      "result": {
+        "name": "a",
+        "status": "open",
+        "tags": []
+      }
     },
     {
       "title": "keeps values that differ from the default",
-      "create": { "name": "a", "status": "done", "tags": ["x"] },
-      "result": { "name": "a", "status": "done", "tags": ["x"] }
+      "create": {
+        "name": "a",
+        "status": "done",
+        "tags": ["x"]
+      },
+      "result": {
+        "name": "a",
+        "status": "done",
+        "tags": ["x"]
+      }
     },
     {
       "title": "ignores the ID and the metadata of a copied resource",
@@ -143,65 +427,151 @@
         "$created": "2000-01-01T00:00:00.000Z",
         "$updated": "2000-01-01T00:00:00.000Z",
         "$etag": "\"copied\"",
-        "$author": { "id": "x", "name": "y" },
+        "$author": {
+          "id": "x",
+          "name": "y"
+        },
         "$thumbnails": []
       },
-      "result": { "name": "a", "status": "open", "tags": [] }
+      "result": {
+        "name": "a",
+        "status": "open",
+        "tags": []
+      }
     },
     {
       "title": "rejects a create without a required property",
-      "create": { "note": "b" },
+      "create": {
+        "note": "b"
+      },
       "status": 400
     },
     {
       "title": "rejects a create with a value of another type",
-      "create": { "name": 1 },
+      "create": {
+        "name": 1
+      },
       "status": 400
     },
     {
       "title": "changes only the properties in a patch, and replaces nested objects",
-      "create": { "name": "a", "note": "b", "size": { "width": 1, "height": 2 } },
-      "patch": { "size": { "width": 3 } },
-      "result": { "name": "a", "note": "b", "size": { "width": 3 }, "status": "open", "tags": [] }
+      "create": {
+        "name": "a",
+        "note": "b",
+        "size": {
+          "width": 1,
+          "height": 2
+        }
+      },
+      "patch": {
+        "size": {
+          "width": 3
+        }
+      },
+      "result": {
+        "name": "a",
+        "note": "b",
+        "size": {
+          "width": 3
+        },
+        "status": "open",
+        "tags": []
+      }
     },
     {
       "title": "clears an optional property with null in a patch",
-      "create": { "name": "a", "note": "b", "status": "done" },
-      "patch": { "note": null, "status": null },
-      "result": { "name": "a", "tags": [] }
+      "create": {
+        "name": "a",
+        "note": "b",
+        "status": "done"
+      },
+      "patch": {
+        "note": null,
+        "status": null
+      },
+      "result": {
+        "name": "a",
+        "tags": []
+      }
     },
     {
       "title": "stores null in a patch if the schema allows it",
-      "create": { "name": "a", "amount": 1 },
-      "patch": { "amount": null },
-      "result": { "name": "a", "amount": null, "status": "open", "tags": [] }
+      "create": {
+        "name": "a",
+        "amount": 1
+      },
+      "patch": {
+        "amount": null
+      },
+      "result": {
+        "name": "a",
+        "amount": null,
+        "status": "open",
+        "tags": []
+      }
     },
     {
       "title": "rejects a patch that clears a required property",
-      "create": { "name": "a" },
-      "patch": { "name": null },
+      "create": {
+        "name": "a"
+      },
+      "patch": {
+        "name": null
+      },
       "status": 400,
-      "result": { "name": "a", "status": "open", "tags": [] }
+      "result": {
+        "name": "a",
+        "status": "open",
+        "tags": []
+      }
     },
     {
       "title": "rejects a patch with a value of another type",
-      "create": { "name": "a", "amount": 1 },
-      "patch": { "amount": "many" },
+      "create": {
+        "name": "a",
+        "amount": 1
+      },
+      "patch": {
+        "amount": "many"
+      },
       "status": 400,
-      "result": { "name": "a", "amount": 1, "status": "open", "tags": [] }
+      "result": {
+        "name": "a",
+        "amount": 1,
+        "status": "open",
+        "tags": []
+      }
     },
     {
       "title": "replaces the resource in an update, and fills in defaults",
-      "create": { "name": "a", "note": "b", "status": "done" },
-      "update": { "name": "c" },
-      "result": { "name": "c", "status": "open", "tags": [] }
+      "create": {
+        "name": "a",
+        "note": "b",
+        "status": "done"
+      },
+      "update": {
+        "name": "c"
+      },
+      "result": {
+        "name": "c",
+        "status": "open",
+        "tags": []
+      }
     },
     {
       "title": "rejects an update without a required property",
-      "create": { "name": "a" },
-      "update": { "note": "b" },
+      "create": {
+        "name": "a"
+      },
+      "update": {
+        "note": "b"
+      },
       "status": 400,
-      "result": { "name": "a", "status": "open", "tags": [] }
+      "result": {
+        "name": "a",
+        "status": "open",
+        "tags": []
+      }
     }
   ]
 }

@@ -39,8 +39,8 @@ class OfflineResourceError extends Error {
   }
 }
 
-function getEtag({ revision }: OfflineResource): string {
-  return `"${revision}"`;
+function getEtag({ id, revision }: OfflineResource): string {
+  return `"${id}-${revision}"`;
 }
 
 function toJSON({ created, data, id, updated }: OfflineResource): Record<string, unknown> {
@@ -121,7 +121,9 @@ async function handleRequest(
       .get('$select')
       ?.split(',')
       .map((name) => name.trim());
-    const data = parseQuery(() => queryResources(resources, searchParams, language)).map(toJSON);
+    const data = parseQuery(() =>
+      queryResources(resources, searchParams, language, definition),
+    ).map(toJSON);
     return {
       data: names
         ? data.map((resource) =>

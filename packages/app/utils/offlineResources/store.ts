@@ -1,3 +1,4 @@
+import equal from 'fast-deep-equal';
 import { type DBSchema, type IDBPDatabase, openDB } from 'idb';
 
 import { appId } from '../settings.js';
@@ -138,7 +139,7 @@ export async function changeResource(
     if (!data) {
       await transaction.store.delete(key);
       result = null;
-    } else if (JSON.stringify(data) !== JSON.stringify(stored.data)) {
+    } else if (!equal(data, stored.data)) {
       result = {
         ...stored,
         data,

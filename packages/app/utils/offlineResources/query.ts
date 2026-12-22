@@ -1,4 +1,10 @@
-import { Edm, parseOrderby, parseResourceFilter, processLiteral } from '@appsemble/lang-sdk';
+import {
+  Edm,
+  parseOrderby,
+  parseResourceFilter,
+  processLiteral,
+  type ResourceDefinition,
+} from '@appsemble/lang-sdk';
 import { type Token, TokenType } from '@odata/parser';
 
 import { type OfflineResource } from './store.js';
@@ -144,6 +150,10 @@ function compileComparison(token: Token, collator: Intl.Collator): Condition {
     }
     return () => null;
   }
+  if (operand.raw === 'id') {
+    // Another resource may have a number as its ID, which is known to differ from this UUID.
+    return () => token.type === TokenType.NotEqualsExpression;
+  }
   if (typeof literal === 'number' || typeof literal === 'boolean') {
     return compile(
       (resource) => {
@@ -221,7 +231,10 @@ function compileFilter(token: Token, collator: Intl.Collator): Condition {
  * @returns The place of the type.
  */
 function getRank(value: unknown): number {
-  return value == null ? 4 : ['string', 'number', 'boolean', 'object'].indexOf(typeof value);
+  if (typeof value === 'object' && !value) {
+    return -1;
+  }
+  return ['string', 'number', 'boolean', 'object', 'undefined'].indexOf(typeof value);
 }
 
 function compareValues(a: unknown, b: unknown, collator: Intl.Collator): number {
@@ -237,11 +250,18 @@ function compareValues(a: unknown, b: unknown, collator: Intl.Collator): number 
 function compileOrder(
   orderby: string | null,
   collator: Intl.Collator,
+  { schema }: ResourceDefinition,
 ): (a: OfflineResource, b: OfflineResource) => number {
-  const orders = parseOrderby(orderby).map(({ direction, name }) => ({
-    read: getProperty(name),
-    sign: direction === 'DESC' ? -1 : 1,
-  }));
+  const orders = parseOrderby(orderby).map(({ direction, name }) => {
+    // The server numbers resources in the order they are created.
+    const read = getProperty(name === 'id' ? '__created__' : name);
+    const { type } = (schema.properties?.[name] ?? {}) as { type?: string };
+    return {
+      // The server sorts text properties without a value last, but `null` in other properties first.
+      read: type === 'string' ? (resource: OfflineResource) => read(resource) ?? undefined : read,
+      sign: direction === 'DESC' ? -1 : 1,
+    };
+  });
   return (a, b) => {
     for (const { read, sign } of orders) {
       const order = compareValues(read(a), read(b), collator);
@@ -290,15 +310,17 @@ export function filterResources(
  * @param resources The resources to query.
  * @param params The query parameters. `$filter`, `$orderby`, `$skip` and `$top` are used.
  * @param language The language that determines the order of text.
+ * @param definition The definition of the resource type.
  * @returns The matching resources in the requested order.
  */
 export function queryResources(
   resources: OfflineResource[],
   params: URLSearchParams,
   language: string,
+  definition: ResourceDefinition,
 ): OfflineResource[] {
   const skip = parseCount(params.get('$skip'), '$skip') ?? 0;
   const top = parseCount(params.get('$top'), '$top') ?? Number.POSITIVE_INFINITY;
-  const order = compileOrder(params.get('$orderby'), new Intl.Collator(language));
+  const order = compileOrder(params.get('$orderby'), new Intl.Collator(language), definition);
   return [...filterResources(resources, params, language)].sort(order).slice(skip, skip + top);
 }
