@@ -19,6 +19,15 @@ import {
   throwResourceUniqueConstraintKoaErrorForResource,
 } from '../utils/resourceUniqueIndexes.js';
 
+interface ServerCreateAppResourcesWithAssetsParams extends CreateAppResourcesWithAssetsParams {
+  transaction?: Transaction;
+
+  /**
+   * The public ID to create a single resource under.
+   */
+  uuid?: string;
+}
+
 export async function createAppResourcesWithAssets({
   app,
   context,
@@ -28,9 +37,8 @@ export async function createAppResourcesWithAssets({
   resourceType,
   resources,
   transaction: publicationTransaction,
-}: CreateAppResourcesWithAssetsParams & { transaction?: Transaction }): Promise<
-  ResourceInterface[]
-> {
+  uuid,
+}: ServerCreateAppResourcesWithAssetsParams): Promise<ResourceInterface[]> {
   const { Asset, Resource, sequelize } = await getAppDB(app.id!);
   const appMember = await getCurrentAppMember({ context, app });
   const resourceDefinition = getResourceDefinition(app.definition, resourceType);
@@ -92,6 +100,7 @@ export async function createAppResourcesWithAssets({
               return {
                 GroupId: groupId ?? null,
                 type: resourceType,
+                uuid,
                 data,
                 AuthorId: appMember?.sub,
                 EditorId: appMember?.sub,
