@@ -1,13 +1,16 @@
+import { randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 
 import { type AppDefinition } from '@appsemble/lang-sdk';
-import { type Resource as ResourceType } from '@appsemble/types';
+import { PredefinedOrganizationRole, type Resource as ResourceType } from '@appsemble/types';
+import { type AxiosResponse } from 'axios';
 import { request, setTestApp } from 'axios-test-instance';
 import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
-import { App, Organization } from '../../../../models/index.js';
+import { App, Organization, OrganizationMember } from '../../../../models/index.js';
 import { setArgv } from '../../../../utils/argv.js';
 import { createServer } from '../../../../utils/createServer.js';
+import { authorizeStudio, createTestUser } from '../../../../utils/test/authorization.js';
 
 const contract = JSON.parse(
   readFileSync(
@@ -40,10 +43,31 @@ beforeEach(async () => {
   url = `/api/apps/${app.id}/resources/item`;
 });
 
-describe('resource contract', () => {
+describe.each([false, true])('resource contract (client-generated IDs: %s)', (uuid) => {
+  beforeEach(async () => {
+    if (uuid) {
+      const user = await createTestUser();
+      await OrganizationMember.create({
+        UserId: user.id,
+        OrganizationId: 'testorganization',
+        role: PredefinedOrganizationRole.Maintainer,
+      });
+      authorizeStudio();
+    }
+  });
+
+  function createResource(resource: Record<string, unknown>): Promise<AxiosResponse<ResourceType>> {
+    return uuid
+      ? request.put<ResourceType>(`${url}/${randomUUID()}`, resource, {
+          headers: { 'If-None-Match': '*' },
+        })
+      : request.post<ResourceType>(url, resource);
+  }
+
   it('should answer every query', async () => {
     for (const resource of contract.resources) {
-      await request.post(url, resource);
+      const response = await createResource(resource);
+      expect(response.status).toBe(201);
     }
     const query = async (params: Record<string, unknown>): Promise<unknown> => {
       const { data, status } = await request.get<ResourceType[]>(url, { params });
@@ -88,7 +112,7 @@ describe('resource contract', () => {
   it.each<[string, any]>(contract.writes.map((write: any) => [write.title, write]))(
     'should hold when a client %s',
     async (title, { create, patch, result, status, update }) => {
-      let response = await request.post(url, create);
+      let response = await createResource(create);
       if (patch) {
         response = await request.patch(`${url}/${response.data.id}`, patch);
       } else if (update) {
