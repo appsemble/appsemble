@@ -319,6 +319,7 @@ export function AppMemberProvider({ children }: AppMemberProviderProps): VNode {
   );
 
   const [exp, setExp] = useState(null);
+  const [refreshRetry, setRefreshRetry] = useState(0);
   const [authorization, setAuthorization] = useState<string | null>(null);
 
   const appMemberInfoRef = useRef(appMemberInfo);
@@ -327,6 +328,7 @@ export function AppMemberProvider({ children }: AppMemberProviderProps): VNode {
   const tokenMemberIdRef = useRef<string | undefined>(undefined);
   const loginPendingRef = useRef<AbortSignal | null>(null);
   const followSessionRef = useRef(false);
+  const refreshDeferredRef = useRef(false);
   const cacheReadyRef = useRef(Promise.resolve());
   appMemberInfoRef.current = appMemberInfo;
 
@@ -362,27 +364,30 @@ export function AppMemberProvider({ children }: AppMemberProviderProps): VNode {
   /**
    * Clear the current app member session from both client state and server cookies.
    */
-  const logout = useCallback(async () => {
-    const refreshToken = refreshTokenRef.current;
-    const shownMemberId = appMemberInfoRef.current?.sub;
-    const memberId = tokenMemberIdRef.current ?? shownMemberId;
-    const signal = replaceAuthRequest();
-    // This is queued first, so it can't revoke the session of a login that starts later.
-    const revoked = withSessionLock(() => revokeSession(refreshToken, memberId));
-    // The responses of the app member are gone before the app is shown to a guest. This doesn't wait
-    // for changes to the session, as those depend on the network.
-    await updateMemberCache(() =>
-      deleteMemberCache(...[memberId, shownMemberId].filter((id): id is string => id != null)),
-    );
-    if (!signal.aborted) {
-      resetSessionState();
-    }
-    await revoked;
-    if (memberId) {
-      // eslint-disable-next-line unicorn/require-post-message-target-origin
-      sessionChannel.postMessage(null);
-    }
-  }, [replaceAuthRequest, resetSessionState]);
+  const logout = useCallback(
+    async (notifyUnknown = true) => {
+      const refreshToken = refreshTokenRef.current;
+      const shownMemberId = appMemberInfoRef.current?.sub;
+      const memberId = tokenMemberIdRef.current ?? shownMemberId;
+      const signal = replaceAuthRequest();
+      // This is queued first, so it can't revoke the session of a login that starts later.
+      const revoked = withSessionLock(() => revokeSession(refreshToken, memberId));
+      // The responses of the app member are gone before the app is shown to a guest. This doesn't wait
+      // for changes to the session, as those depend on the network.
+      await updateMemberCache(() =>
+        deleteMemberCache(...[memberId, shownMemberId].filter((id): id is string => id != null)),
+      );
+      if (!signal.aborted) {
+        resetSessionState();
+      }
+      await revoked;
+      if (memberId || notifyUnknown) {
+        // eslint-disable-next-line unicorn/require-post-message-target-origin
+        sessionChannel.postMessage(null);
+      }
+    },
+    [replaceAuthRequest, resetSessionState],
+  );
 
   /**
    * Use tokens for the requests of this tab.
@@ -558,7 +563,7 @@ export function AppMemberProvider({ children }: AppMemberProviderProps): VNode {
           throw error;
         }
         if (isSessionRefused(error)) {
-          await logout();
+          await logout(false);
           throw error;
         }
         const refreshToken = refreshTokenRef.current;
@@ -573,12 +578,15 @@ export function AppMemberProvider({ children }: AppMemberProviderProps): VNode {
       } finally {
         if (loginPendingRef.current === signal) {
           loginPendingRef.current = null;
-          if (followSessionRef.current) {
-            followSessionRef.current = false;
-            if (!completed) {
+          if (!completed) {
+            if (followSessionRef.current) {
               setIsLoading(true);
+            } else if (refreshDeferredRef.current) {
+              setRefreshRetry((value) => value + 1);
             }
           }
+          followSessionRef.current = false;
+          refreshDeferredRef.current = false;
         }
       }
     },
@@ -752,6 +760,7 @@ export function AppMemberProvider({ children }: AppMemberProviderProps): VNode {
   const refresh = useCallback(
     async (allowMemoryToken = true) => {
       if (loginPendingRef.current && !loginPendingRef.current.aborted) {
+        refreshDeferredRef.current = true;
         return;
       }
       const signal = replaceAuthRequest();
@@ -805,7 +814,7 @@ export function AppMemberProvider({ children }: AppMemberProviderProps): VNode {
       // If a new timeout is registered, clear the old one.
       clearTimeout(timeoutId);
     };
-  }, [exp, refresh]);
+  }, [exp, refresh, refreshRetry]);
 
   // All tabs show the app to whoever signed in last.
   useEffect(() => {

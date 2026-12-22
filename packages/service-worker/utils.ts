@@ -314,7 +314,6 @@ export async function assetFirst(request: Request, clientId: string): Promise<Re
   // the same for everyone who may see it.
   const url = new URL(request.url);
   url.searchParams.delete('passwordToken');
-  let assetRequest = request;
   let cache: Cache | null = await caches.open(publicCacheName);
   const publicAsset = Boolean(await cache.match(`${url.origin}${url.pathname}`));
   const name = publicAsset ? undefined : await getHeldCacheName(clientId);
@@ -324,11 +323,13 @@ export async function assetFirst(request: Request, clientId: string): Promise<Re
       throw new TypeError('The app member session changed');
     }
     cache = await openPrivateCache(name);
-    // The HTTP cache of the browser is shared by everyone who uses the app, so it is bypassed. The
-    // CORS mode preserves the range a media element requests, which other modes drop when a request
-    // is changed.
-    assetRequest = new Request(request, { cache: 'no-store', mode: 'cors' });
   }
+  // Read the cache policy even when a cross-origin image is requested by an app whose formerly
+  // public asset name serves private content. CORS also preserves a media element's range request.
+  const assetRequest = new Request(request, {
+    mode: 'cors',
+    ...(publicAsset ? {} : { cache: 'no-store' }),
+  });
   let response: Response;
   try {
     response = await cacheFirstIfImmutable(assetRequest, new Request(url), cache, !publicAsset);

@@ -205,6 +205,31 @@ it('should not store a response to a name that points to a private asset in the 
   expect(await load(logoUrl, undefined, 'unregistered')).toBe('Network unavailable');
 });
 
+it('should read the cache policy before updating a public image requested without CORS', async () => {
+  respondWith('Public asset');
+  await precache([logoUrl]);
+  await finishCacheWrites();
+
+  vi.stubGlobal('fetch', (request: Request) => {
+    if (request.mode === 'cors') {
+      return Promise.resolve(
+        new Response('Private image', { headers: { 'Cache-Control': 'private,no-store' } }),
+      );
+    }
+    const opaque = new Response('Private image');
+    Object.defineProperty(opaque, 'type', { value: 'opaque' });
+    return Promise.resolve(opaque);
+  });
+  const request = new Request(logoUrl, { mode: 'no-cors' });
+  Object.defineProperty(request, 'destination', { value: 'image' });
+  // @ts-expect-error The mock accepts fetch event options as well as a Request.
+  await trigger('fetch', { request, clientId: tab.clientId });
+  await finishCacheWrites();
+  vi.stubGlobal('fetch', () => Promise.reject(new TypeError('Network unavailable')));
+
+  expect(await load(logoUrl, undefined, 'unregistered')).toBe('Network unavailable');
+});
+
 it('should keep the responses of an app member whose session was temporarily unavailable', async () => {
   await tab.startMemberCache('alice');
   respondWith('Private to Alice');

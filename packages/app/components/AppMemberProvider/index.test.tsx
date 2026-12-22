@@ -978,6 +978,20 @@ describe('AppMemberProvider', () => {
         expect(revoked).toStrictEqual([true]);
       });
 
+      it('should notify other tabs when signing out after a temporary refresh failure', async () => {
+        await openApp();
+        outage = { status: 503 };
+        await waitForTokenRefresh();
+        await waitFor(() => expect(appMember?.isLoggedIn).toBe(false));
+        outage = null;
+        notify.mockClear();
+
+        await act(() => appMember!.logout());
+
+        await waitFor(() => expect(notify).toHaveBeenLastCalledWith(null));
+        expect(cookie).toBeNull();
+      });
+
       it('should not refresh the session while the other tab revokes it', async () => {
         await openApp();
         const handle = axiosPost.getMockImplementation()!;
@@ -1099,6 +1113,27 @@ describe('AppMemberProvider', () => {
         expect(await login).toBe(refused);
 
         await waitFor(() => expect(appMember?.appMemberInfo?.sub).toBe('member'));
+        expect(refreshTokens.get(cookie!)).toBe('member');
+      });
+
+      it('should resume refreshing the existing session after a queued login is refused', async () => {
+        await openApp();
+        const previousCookie = cookie;
+        await startChangeInOtherTab();
+        const refused = new AxiosError('Invalid credentials', undefined, undefined, undefined, {
+          status: 400,
+        } as AxiosResponse);
+        axiosPost.mockRejectedValueOnce(refused);
+        const login = appMember!
+          .passwordLogin({ username: 'other', password: 'wrong' })
+          .catch((error: unknown) => error);
+        await waitForTokenRefresh();
+
+        finishChange();
+        expect(await login).toBe(refused);
+
+        await waitFor(() => expect(cookie).not.toBe(previousCookie));
+        expect(appMember?.appMemberInfo?.sub).toBe('member');
         expect(refreshTokens.get(cookie!)).toBe('member');
       });
 
