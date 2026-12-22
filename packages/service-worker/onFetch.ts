@@ -28,7 +28,7 @@ export function onFetch(event: FetchEvent): void {
     (request.method === 'PUT' &&
       /^\/api\/apps\/\d+\/resources\/[^/]+\/\d+\/positions$/.test(pathname))
   ) {
-    event.respondWith(handleModifyAndInvalidateCache(request));
+    event.respondWith(handleModifyAndInvalidateCache(request, event.clientId));
     return;
   }
 

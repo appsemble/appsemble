@@ -184,7 +184,7 @@ it('should store private no-store API responses in the member cache for offline 
   expect(await load(photoUrl)).toBe('Private to Alice');
 });
 
-it('should not store a private asset during public precaching', async () => {
+it('should not store a private asset when caching declared public assets', async () => {
   respond = () =>
     new Response('Private', { headers: { 'Cache-Control': 'private,no-store,immutable' } });
   await precache([photoUrl]);
@@ -270,6 +270,50 @@ it.each([
     expect(await load(url, memberId)).toBe('Network unavailable');
   },
 );
+
+it('should not return a late resource mutation response after the member switches', async () => {
+  await tab.startMemberCache('alice');
+  let finish: (response: Response) => void;
+  const started = new Promise<void>((resolve) => {
+    respond = () => {
+      resolve();
+      return new Promise((complete) => {
+        finish = complete;
+      });
+    };
+  });
+  const request = new Request(`${notesUrl}/1`, {
+    method: 'PATCH',
+    headers: { Authorization: createAuthorization('alice') },
+  });
+  // @ts-expect-error The mock accepts fetch event options as well as a Request.
+  const pending = trigger('fetch', { request, clientId: tab.clientId });
+  await started;
+  await tab.startMemberCache('bob');
+  finish!(new Response('Private mutation response'));
+  await expect(pending).rejects.toThrow('The app member session changed');
+});
+
+it('should not return a private response that replaces a public asset after the member switches', async () => {
+  await tab.startMemberCache('alice');
+  respondWith('Public logo');
+  await precache([logoUrl]);
+  await finishCacheWrites();
+  let finish: (response: Response) => void;
+  const started = new Promise<void>((resolve) => {
+    respond = () => {
+      resolve();
+      return new Promise((complete) => {
+        finish = complete;
+      });
+    };
+  });
+  const pending = load(logoUrl);
+  await started;
+  await tab.startMemberCache('bob');
+  finish!(new Response('Private logo', { headers: { 'Cache-Control': 'private,no-store' } }));
+  expect(await pending).toBe('The app member session changed');
+});
 
 it('should not recreate a cache deleted while an old request opens it', async () => {
   await tab.startMemberCache('alice');
@@ -360,11 +404,15 @@ it('should not serve an app member their own responses from before a change', as
   await load(notesUrl, 'alice');
   respondWith('Saved');
   await trigger(
+    // @ts-expect-error The mock accepts fetch event options as well as a Request.
     'fetch',
-    new Request(`${notesUrl}/1`, {
-      method: 'PATCH',
-      headers: { Authorization: createAuthorization('alice') },
-    }),
+    {
+      request: new Request(`${notesUrl}/1`, {
+        method: 'PATCH',
+        headers: { Authorization: createAuthorization('alice') },
+      }),
+      clientId: tab.clientId,
+    },
   );
   goOffline();
 

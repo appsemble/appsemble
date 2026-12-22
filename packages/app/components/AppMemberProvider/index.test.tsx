@@ -11,6 +11,7 @@ import {
   guestCacheName,
   identifyCacheClient,
 } from '@appsemble/service-worker/memberCache.js';
+import { noop } from '@appsemble/utils';
 import { type VNode } from 'preact';
 import makeServiceWorkerEnv from 'service-worker-mock';
 import { Route } from 'wouter-preact';
@@ -897,9 +898,18 @@ describe('AppMemberProvider', () => {
         });
       }
 
-      function sendFromOtherTab(memberId: string | null): void {
+      function sendFromOtherTab(memberId: string | null, explicit = true): void {
+        const message =
+          memberId == null
+            ? { action: 'logout', memberId }
+            : { action: 'login', memberId, explicit };
         // eslint-disable-next-line unicorn/require-post-message-target-origin
-        otherTab.postMessage(memberId);
+        otherTab.postMessage(message);
+      }
+
+      function signOutFromOtherTab(memberId: string): void {
+        // eslint-disable-next-line unicorn/require-post-message-target-origin
+        otherTab.postMessage({ action: 'logout', memberId });
       }
 
       it('should end the session when the app member signs out in the other tab', async () => {
@@ -908,6 +918,69 @@ describe('AppMemberProvider', () => {
         sendFromOtherTab(null);
 
         await waitFor(() => expect(appMember?.isLoggedIn).toBe(false));
+      });
+
+      it('should end the peer session immediately even when the server does not respond', async () => {
+        await openApp();
+        const handle = axiosPost.getMockImplementation()!;
+        axiosPost.mockImplementation(() => new Promise(noop));
+        try {
+          signOutFromOtherTab('member');
+          await waitFor(() => expect(appMember?.isLoggedIn).toBe(false));
+        } finally {
+          axiosPost.mockImplementation(handle);
+        }
+      });
+
+      it('should end the peer session even when the shared cookie remains valid and require a new explicit sign-in', async () => {
+        await openApp();
+        signOutFromOtherTab('member');
+        await waitFor(() => expect(appMember?.isLoggedIn).toBe(false));
+        expect(refreshTokens.get(cookie!)).toBe('member');
+
+        const endedCookie = cookie;
+        const observer = new BroadcastChannel('appsemble-session');
+        const announcement = new Promise<void>((resolve) => {
+          observer.addEventListener('message', () => resolve(), { once: true });
+        });
+        sendFromOtherTab('member', false);
+        await act(async () => {
+          await announcement;
+          await vi.advanceTimersByTimeAsync(100);
+        });
+        observer.close();
+        expect(cookie).toBe(endedCookie);
+        expect(appMember?.isLoggedIn).toBe(false);
+
+        createSession('member');
+        sendFromOtherTab('member');
+        await waitFor(() => expect(appMember?.isLoggedIn).toBe(true));
+      });
+
+      it('should preserve a newer member session when a stale member signs out', async () => {
+        await openApp();
+        createSession('other');
+        sendFromOtherTab('other');
+        await waitFor(() => expect(appMember?.appMemberInfo?.sub).toBe('other'));
+        signOutFromOtherTab('member');
+        await act(async () => {
+          await vi.advanceTimersByTimeAsync(100);
+        });
+        expect(appMember?.appMemberInfo?.sub).toBe('other');
+      });
+
+      it('should notify stale tabs of the newer member when a stale logout preserves its cookie', async () => {
+        await openApp();
+        createSession('other');
+        await act(() => appMember!.logout());
+        await waitFor(() =>
+          expect(notify).toHaveBeenLastCalledWith({
+            action: 'login',
+            memberId: 'other',
+            explicit: false,
+          }),
+        );
+        expect(refreshTokens.get(cookie!)).toBe('other');
       });
 
       it('should not revive an earlier session after another tab signs out', async () => {
@@ -968,13 +1041,21 @@ describe('AppMemberProvider', () => {
 
       it('should notify the other tab once the session is revoked', async () => {
         await openApp();
-        await waitFor(() => expect(notify).toHaveBeenCalledWith('member'));
+        await waitFor(() =>
+          expect(notify).toHaveBeenCalledWith({
+            action: 'login',
+            memberId: 'member',
+            explicit: false,
+          }),
+        );
         const revoked: boolean[] = [];
         notify.mockImplementation(() => revoked.push(!refreshTokens.size));
 
         await act(() => appMember!.logout());
 
-        await waitFor(() => expect(notify).toHaveBeenLastCalledWith(null));
+        await waitFor(() =>
+          expect(notify).toHaveBeenLastCalledWith({ action: 'logout', memberId: 'member' }),
+        );
         expect(revoked).toStrictEqual([true]);
       });
 
@@ -988,7 +1069,9 @@ describe('AppMemberProvider', () => {
 
         await act(() => appMember!.logout());
 
-        await waitFor(() => expect(notify).toHaveBeenLastCalledWith(null));
+        await waitFor(() =>
+          expect(notify).toHaveBeenLastCalledWith({ action: 'logout', memberId: null }),
+        );
         expect(cookie).toBeNull();
       });
 

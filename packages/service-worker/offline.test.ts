@@ -125,15 +125,15 @@ it.each([
   },
 );
 
-it('serves a previously loaded opaque app image offline', async () => {
-  const request = new Request('https://studio.example/api/apps/2/assets/lamp');
+it('serves a public cross-origin app image offline after loading its replacement', async () => {
+  const request = new Request('https://studio.example/api/apps/2/assets/lamp', { mode: 'no-cors' });
   Object.defineProperty(request, 'destination', { value: 'image' });
   await (await caches.open('appsemble')).put(request, new Response('Declared lamp'));
-  networkResponse = new Response(null, { status: 0 });
-  expect((await browserFetch(request)).type).toBe('opaque');
+  networkResponse = new Response('Replacement lamp');
+  expect(await (await browserFetch(request)).text()).toBe('Replacement lamp');
 
   online = false;
-  expect((await browserFetch(request)).type).toBe('opaque');
+  expect(await (await browserFetch(request)).text()).toBe('Replacement lamp');
 });
 
 it('loads the replacement of a named app asset', async () => {

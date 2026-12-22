@@ -51,24 +51,46 @@ describe('service worker install', () => {
     expect(addAll).toHaveBeenCalledWith(['/_/main.js', '/core.css']);
   });
 
-  it('should delete private responses stored for all visitors when it activates', async () => {
+  it('should remove legacy shared private responses on activation and preserve public assets on later activations', async () => {
     const cache = await caches.open('appsemble');
-    for (const path of ['resources/note', 'assets/photo', 'messages/en']) {
-      await cache.put(
-        new Request(`https://studio.example/api/apps/2/${path}`),
-        new Response('Stored'),
-      );
+    const note = 'https://studio.example/api/apps/2/resources/note';
+    const photo = 'https://studio.example/api/apps/2/assets/photo';
+    const messages = 'https://studio.example/api/apps/2/messages/en';
+    for (const url of [note, photo, messages]) {
+      await cache.put(new Request(url), new Response('Stored'));
     }
-
+    const { eventsDoneWaiting } = ExtendableEvent as typeof ExtendableEvent & {
+      eventsDoneWaiting: () => Promise<unknown[]>;
+    };
     await import('./index.js');
     await serviceWorkerGlobal.trigger('activate');
+    await eventsDoneWaiting();
 
-    await vi.waitFor(async () => {
-      const requests = await cache.keys();
-      expect(requests.map(({ url }) => url)).toStrictEqual([
-        'https://studio.example/api/apps/2/messages/en',
-      ]);
-    });
+    expect(await cache.match(note)).toBeFalsy();
+    expect(await cache.match(photo)).toBeFalsy();
+    expect(await cache.match(messages)).toBeTruthy();
+
+    const logo = 'https://studio.example/api/apps/2/assets/logo';
+    await cache.put(new Request(logo), new Response('Public logo'));
+    await serviceWorkerGlobal.trigger('activate');
+    await eventsDoneWaiting();
+
+    expect(await (await cache.match(logo))?.text()).toBe('Public logo');
+    expect(await cache.match(messages)).toBeTruthy();
+  });
+
+  it('should retry removing shared private responses if cleanup fails', async () => {
+    const cache = await caches.open('appsemble');
+    const url = 'https://studio.example/api/apps/2/assets/photo';
+    await cache.put(new Request(url), new Response('Private photo'));
+    vi.spyOn(cache, 'delete').mockRejectedValueOnce(new Error('Cache unavailable'));
+    const { deleteSharedPrivateResponses } = await import('./utils.js');
+
+    await expect(deleteSharedPrivateResponses()).rejects.toThrow('Cache unavailable');
+    expect(await cache.match(url)).toBeTruthy();
+    await deleteSharedPrivateResponses();
+
+    expect(await cache.match(url)).toBeFalsy();
   });
 
   it('should notify open clients when a push notification is received', async () => {

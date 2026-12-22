@@ -177,6 +177,31 @@ function getResourceCacheName(request: Request): string | undefined {
   return memberId && getMemberCacheName(memberId);
 }
 
+async function openResourceCache(
+  request: Request,
+  clientId: string,
+): Promise<{ name?: string; cache: Cache | null }> {
+  const name = getResourceCacheName(request);
+  const owner = name && isMemberCache(name) ? name : undefined;
+  const cache = await openPrivateCache(
+    owner && owner !== (await getHeldCacheName(clientId)) ? undefined : name,
+  );
+  return { name, cache };
+}
+
+async function checkResourceSession(
+  name: string | undefined,
+  clientId: string,
+  cache: Cache | null,
+): Promise<void> {
+  if (name && isMemberCache(name)) {
+    const currentName = await getHeldCacheName(clientId);
+    if (((cache || currentName) && currentName !== name) || (cache && !(await caches.has(name)))) {
+      throw new TypeError('The app member session changed');
+    }
+  }
+}
+
 /**
  * Request a resource first, falling back to a response cached for the same app member or guest.
  *
@@ -185,23 +210,14 @@ function getResourceCacheName(request: Request): string | undefined {
  * @returns The fetch response object.
  */
 export async function resourceFirst(request: Request, clientId: string): Promise<Response> {
-  const name = getResourceCacheName(request);
-  const heldName = await getHeldCacheName(clientId);
-  const cache = await openPrivateCache(
-    name && (!isMemberCache(name) || name === heldName) ? name : undefined,
-  );
+  const { name, cache } = await openResourceCache(request, clientId);
   const response = await requestFirst(
     new Request(request, { cache: 'no-store' }),
     request,
     cache,
     true,
   );
-  if (name && isMemberCache(name)) {
-    const currentName = await getHeldCacheName(clientId);
-    if ((currentName && currentName !== name) || (cache && !(await caches.has(name)))) {
-      throw new TypeError('The app member session changed');
-    }
-  }
+  await checkResourceSession(name, clientId, cache);
   return response;
 }
 
@@ -316,7 +332,7 @@ export async function assetFirst(request: Request, clientId: string): Promise<Re
   url.searchParams.delete('passwordToken');
   let cache: Cache | null = await caches.open(publicCacheName);
   const publicAsset = Boolean(await cache.match(`${url.origin}${url.pathname}`));
-  const name = publicAsset ? undefined : await getHeldCacheName(clientId);
+  const name = await getHeldCacheName(clientId);
   if (!publicAsset) {
     const memberId = getRequestMemberId(request);
     if (memberId && name && name !== getMemberCacheName(memberId)) {
@@ -347,7 +363,7 @@ export async function assetFirst(request: Request, clientId: string): Promise<Re
     }
   }
   if (
-    !publicAsset &&
+    (!publicAsset || response.headers.get('Cache-Control')?.includes('no-store')) &&
     name &&
     (name !== (await getHeldCacheName(clientId)) ||
       (isMemberCache(name) && cache && !(await caches.has(name))))
@@ -368,50 +384,53 @@ export async function assetFirst(request: Request, clientId: string): Promise<Re
  * 3. Ensures that future GET requests to this resource type will fetch fresh data.
  *
  * @param request The modifying request (POST, PUT, PATCH, DELETE) that affects resources.
+ * @param clientId The client that made the request.
  * @returns A promise that resolves with the original fetch response.
  */
-export async function handleModifyAndInvalidateCache(request: Request): Promise<Response> {
+export async function handleModifyAndInvalidateCache(
+  request: Request,
+  clientId: string,
+): Promise<Response> {
   const clonedRequest = request.clone();
-  const cache = await openPrivateCache(getResourceCacheName(request));
+  const { name, cache } = await openResourceCache(request, clientId);
   const response = await fetch(request);
 
-  if (!response.ok || !cache) {
-    return response;
-  }
+  if (response.ok && cache) {
+    const resourceUrl = new URL(clonedRequest.url);
+    const resourceListPrefix = resourceUrl.pathname.replace(/\/[^/]+$/, '');
+    const positionListPrefix = resourceUrl.pathname.replace(
+      /(\/api\/apps\/\d+\/resources\/[^/]+).*/,
+      '$1',
+    );
 
-  const resourceUrl = new URL(clonedRequest.url);
-
-  const resourceListPrefix = resourceUrl.pathname.replace(/\/[^/]+$/, '');
-  const positionListPrefix = resourceUrl.pathname.replace(
-    /(\/api\/apps\/\d+\/resources\/[^/]+).*/,
-    '$1',
-  );
-
-  const cacheKeys = await cache.keys();
-  for (const cacheRequest of cacheKeys) {
-    if (
-      cacheRequest.url.startsWith(resourceUrl.origin + resourceListPrefix) ||
-      cacheRequest.url.startsWith(resourceUrl.origin + positionListPrefix)
-    ) {
-      await cache.delete(cacheRequest);
+    const cacheKeys = await cache.keys();
+    for (const cacheRequest of cacheKeys) {
+      if (
+        cacheRequest.url.startsWith(resourceUrl.origin + resourceListPrefix) ||
+        cacheRequest.url.startsWith(resourceUrl.origin + positionListPrefix)
+      ) {
+        await cache.delete(cacheRequest);
+      }
     }
   }
-
+  await checkResourceSession(name, clientId, cache);
   return response;
 }
 
 /**
- * Delete the resource and asset responses from the public cache.
- *
- * Service workers up to version 0.42.8 store these there for all visitors. The page stores the files
- * the app declares again when it loads.
+ * Remove legacy shared resource and asset responses from each public cache once.
  */
 export async function deleteSharedPrivateResponses(): Promise<void> {
   const cache = await caches.open(publicCacheName);
+  const marker = new Request('https://appsemble.invalid/private-cache-migrated');
+  if (await cache.match(marker)) {
+    return;
+  }
   const requests = await cache.keys();
   await Promise.all(
     requests
       .filter(({ url }) => /^\/api\/apps\/\d+\/(assets|resources)\//.test(new URL(url).pathname))
       .map((request) => cache.delete(request)),
   );
+  await cache.put(marker, new Response(''));
 }
