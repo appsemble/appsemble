@@ -9,22 +9,30 @@ let appId: number;
 let organizationId: string;
 
 /**
- * Wait until the app works without a connection.
+ * Load the app, and wait until its service worker stored everything the app asks it to.
  *
  * @param page The page that shows the app.
  */
-async function waitUntilInstalled(page: Page): Promise<void> {
-  await page.evaluate(async () => {
-    await navigator.serviceWorker.ready;
-    const { pathname } = window.location;
-    // The worker caches the page and the blocks after the app started.
-    while (!(await caches.match(`/${pathname.split('/')[1]}`))) {
-      await new Promise((resolve) => {
-        setTimeout(resolve, 100);
-      });
-    }
+async function install(page: Page): Promise<void> {
+  await page.addInitScript(() => {
+    const { postMessage } = ServiceWorker.prototype;
+    ServiceWorker.prototype.postMessage = function send(message) {
+      sessionStorage.setItem('precache', JSON.stringify([message.documentUrl, ...message.urls]));
+      postMessage.call(this, message);
+    };
   });
-  await page.waitForLoadState('networkidle');
+  await page.reload();
+  await expect
+    .poll(() =>
+      page.evaluate(async () => {
+        const urls: string[] = JSON.parse(sessionStorage.getItem('precache') ?? '["nothing yet"]');
+        const stored = await Promise.all(
+          urls.map((url) => caches.match(url, { ignoreVary: true })),
+        );
+        return urls.filter((url, index) => !stored[index]);
+      }),
+    )
+    .toStrictEqual([]);
 }
 
 async function addItem(page: Page, name: string, amount = ''): Promise<void> {
@@ -77,7 +85,7 @@ test.describe('Shopping list', () => {
         resourceRequests.push(request.url());
       }
     });
-    await waitUntilInstalled(page);
+    await install(page);
     await context.setOffline(true);
 
     await addItem(page, 'Milk', '2 bottles');
