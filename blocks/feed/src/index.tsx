@@ -7,7 +7,7 @@ import styles from './index.module.css';
 import { getFeedErrorState, normalizeFeedData } from './utils/normalizeFeedData.js';
 
 interface Item {
-  id: number;
+  id: number | string;
   status: string;
   photos: string[];
 }

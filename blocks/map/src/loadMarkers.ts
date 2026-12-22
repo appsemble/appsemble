@@ -21,12 +21,12 @@ export function makeFilter(fields: [string, string], bounds: LatLngBounds): stri
 }
 
 interface BlockMarker {
-  id: number;
+  id: number | string;
 }
 
 export function loadMarkers(
   markers: BlockMarker[],
-  fetched: Set<number>,
+  fetched: Set<number | string>,
   data: any,
   params: BootstrapParams,
   target: LayerGroup | Map,

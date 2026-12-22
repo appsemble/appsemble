@@ -10,7 +10,7 @@ interface DropdownComponentProps {
    * The content for this specific card to render.
    */
   readonly content: {
-    id: number;
+    id: number | string;
     status: string;
     photos: string[];
   };
