@@ -399,6 +399,7 @@ describe('dialog blocks', () => {
     function DialogHost(): VNode {
       const [dialog, setDialog] = useState<ShowDialogParams>();
       useEffect(() => {
+        const controller = new AbortController();
         const [open] = dialogAction({
           definition: { type: 'dialog', blocks: [block] },
           prefix: 'pages.home.blocks.0.actions.onClick',
@@ -407,7 +408,7 @@ describe('dialog blocks', () => {
             setDialog(params);
             return () => setDialog(undefined);
           },
-          signal: new AbortController().signal,
+          getSignal: () => controller.signal,
         } as never);
         open({}, {});
       }, []);

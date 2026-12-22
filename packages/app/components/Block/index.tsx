@@ -201,7 +201,7 @@ export function Block({
       getAppMessage,
       getAppVariable: getVariable,
       appStorage,
-      signal: signal ?? abortController.current?.signal,
+      getSignal: () => signal ?? abortController.current?.signal,
       // @ts-expect-error 18048 variable is possibly undefined (strictNullChecks)
       actions: manifest.actions,
       appDefinition,

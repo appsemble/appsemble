@@ -313,7 +313,7 @@ export function FlowPage({
         prefixIndex,
         pushNotifications,
         ee,
-        signal: abortController.current?.signal,
+        getSignal: () => abortController.current?.signal,
         // @ts-expect-error 2322 null is not assignable to type (strictNullChecks)
         pageReady: null,
         remap,

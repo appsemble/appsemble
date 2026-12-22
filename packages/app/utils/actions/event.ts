@@ -3,9 +3,10 @@ import { type ActionCreator } from './index.js';
 export const event: ActionCreator<'event'> = ({
   definition: { event: eventName, waitFor },
   ee,
-  signal,
+  getSignal,
 }) => [
   (data) => {
+    const signal = getSignal?.();
     // Once the owner of the chain is unmounted, emitting would update blocks of the currently
     // shown view with data from a dead one. The rest of the chain (e.g. resource writes) still
     // runs; only waiting for a response is pointless without the emission.
