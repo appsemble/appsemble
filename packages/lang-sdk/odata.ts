@@ -46,6 +46,12 @@ export function processLiteral(token: Token): Date | boolean | number | string |
 }
 
 /**
+ * Text in a filter, which may hold anything, or the name of resource metadata.
+ */
+const metadataPattern =
+  /'(?:[^']|'')*'|\B\$(?:(created|updated|clonable|seed|ephemeral)|(author|group)\/id)\b/g;
+
+/**
  * Parse the `$filter` of a resource query.
  *
  * The parser does not support names that start with `$`, so the filter names the metadata of a
@@ -56,9 +62,9 @@ export function processLiteral(token: Token): Date | boolean | number | string |
  */
 export function parseResourceFilter(filter: string): Token {
   return defaultParser.filter(
-    filter
-      .replaceAll(/(^|\B)\$(created|updated|clonable|seed|ephemeral)(\b|$)/g, '__$2__')
-      .replaceAll(/(^|\B)\$(author|group)\/id(\b|$)/g, '__$2__'),
+    filter.replaceAll(metadataPattern, (match, property?: string, relation?: string) =>
+      property || relation ? `__${property ?? relation}__` : match,
+    ),
   );
 }
 
