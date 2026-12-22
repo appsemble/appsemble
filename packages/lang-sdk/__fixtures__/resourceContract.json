@@ -398,6 +398,18 @@
       "$filter": "amount gt"
     },
     {
+      "$filter": "amount ne NaN"
+    },
+    {
+      "$filter": "amount gt INF"
+    },
+    {
+      "$filter": "due eq 2020-02-31"
+    },
+    {
+      "$filter": "due eq 2020-02-31T12:00:00+02:00"
+    },
+    {
       "$orderby": "name'"
     },
     {
