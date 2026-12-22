@@ -1568,6 +1568,44 @@ describe('page listeners', () => {
       expect(getSaved().map(([url]) => url)).toStrictEqual([`${lampsUrl}/3`, `${lampsUrl}/4`]);
     });
 
+    it.each([false, true])(
+      'should emit from the flow lifecycle only on its own page (left page: %s)',
+      async (leavePage) => {
+        const answer = holdWrites();
+        const receivingBlock = { ...block, events: { listen: { saved: 'saved' } } };
+        await renderHome(
+          {
+            type: 'flow',
+            steps: [
+              {
+                name: 'One',
+                blocks: [{ ...receivingBlock, actions: { onNext: { type: 'flow.next' } } }],
+              },
+            ],
+            actions: {
+              onFlowFinish: { ...patchLamp, onSuccess: { type: 'event', event: 'saved' } },
+            },
+          },
+          undefined,
+          { blocks: [receivingBlock] },
+        );
+
+        const finished = blocks[0].actions.onNext(change(3, 'Bedroom'));
+        await waitFor(() => expect(getSaved()).toHaveLength(1));
+        if (leavePage) {
+          await openOther();
+        }
+        const received: unknown[] = [];
+        blocks.at(-1)!.events.on.saved((data) => {
+          received.push(data);
+        });
+        await answer();
+        await finished;
+
+        expect(received).toStrictEqual(leavePage ? [] : [{}]);
+      },
+    );
+
     it('should continue a chain that moves the user to another step itself', async () => {
       await renderHome({
         ...flow,
