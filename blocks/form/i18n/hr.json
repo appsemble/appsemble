@@ -6,7 +6,7 @@
   "downloadImage": "Preuzmi u HD-u",
   "enlargeImage": "Uvećaj sliku",
   "fieldErrorLabel": "Jedan od zahtjeva ovog područja je nevažeći.",
-  "fileType": "",
+  "fileType": "{type, select, pdf {PDF datoteka} wordprocessing {Word datoteka} spreadsheet {Excel datoteka} presentation {PowerPoint datoteka} archive {ZIP datoteka} other {datoteka}}",
   "fixErrors": "Molimo popravite sljedeće pogreške:",
   "formRequirementError": "Jedan od zahtjeva ovog obrasca je neispravan.",
   "hidePassword": "Sakrij lozinku",
