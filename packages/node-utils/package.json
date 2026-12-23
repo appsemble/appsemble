@@ -113,7 +113,7 @@
     "axios-test-instance": "8.0.0",
     "vitest": "5.1.2",
     "webpack": "5.105.0",
-    "webpack-dev-middleware": "8.8.0"
+    "webpack-dev-middleware": "8.9.1"
   },
   "peerDependencies": {
     "prettier": "^3"
