@@ -1661,6 +1661,14 @@ declare module '@appsemble/sdk' {
     data: never;
 
     /**
+     * Reload the form through its `onLoad` action while preserving edits that are being saved.
+     * The page action listening to `change` returns `{ savedField: fieldName }` after a successful
+     * save of the edited field. Until the save succeeds, refreshes preserve input for that field.
+     * The event payload is ignored.
+     */
+    refresh: never;
+
+    /**
      * An event that can be used to dynamically replace the form’s fields.
      *
      * Include an array of fields in `fields` to replace the current list of fields in the block.

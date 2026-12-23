@@ -117,7 +117,7 @@ export function usePageListeners({
     }
 
     const cleanups = Object.entries(pageDefinition.events.listen).map(([name, eventName]) => {
-      const listener = (data: unknown, error: unknown): void => {
+      const listener = (data: unknown, error: unknown, completions?: Promise<unknown>[]): void => {
         const received = latest.current;
         if (error || !received) {
           return;
@@ -127,7 +127,8 @@ export function usePageListeners({
           stepRef: { current: stepRef.current },
           url: window.location.href,
         };
-        let memberId: string | undefined = appMemberInfoRef.current?.sub;
+        const invokingMemberId = appMemberInfoRef.current?.sub;
+        let memberId: string | undefined = invokingMemberId;
         let expectedVisit: AbortController | undefined = received.visit;
         let previous: ActionDefinition['type'] | undefined;
 
@@ -167,12 +168,15 @@ export function usePageListeners({
         queues.set(ee, queue);
         const id = `${pageDefinition.name}.${name}`;
         // The action reports its own errors, so the next run only has to wait for it.
-        queue.set(
-          id,
-          Promise.resolve(queue.get(id))
-            .then(() => action(data))
-            .catch(noop),
-        );
+        const completion = Promise.resolve(queue.get(id)).then(async () => {
+          const result = await action(data);
+          if (completions && appMemberInfoRef.current?.sub !== invokingMemberId) {
+            throw new ActionOwnerAbortError();
+          }
+          return result;
+        });
+        queue.set(id, completion.catch(noop));
+        completions?.push(completion);
       };
 
       ee.on(eventName, listener);

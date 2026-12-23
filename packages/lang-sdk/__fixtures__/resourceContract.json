@@ -218,6 +218,10 @@
       "names": ["banana", "date"]
     },
     {
+      "filter": "contains(toupper(note), 'YELLOW')",
+      "names": ["banana", "date"]
+    },
+    {
       "filter": "contains(name, '%')",
       "names": []
     },

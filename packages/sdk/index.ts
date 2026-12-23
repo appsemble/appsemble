@@ -305,6 +305,14 @@ export interface BlockUtils extends Utils {
   isMobile: boolean;
 }
 
+export interface EventEmitOptions {
+  /**
+   * Called with the results of the page actions listening to the event, once they complete.
+   * If an action fails, the emit promise rejects instead.
+   */
+  onActionsComplete?: (results: unknown[]) => void;
+}
+
 export interface Events {
   /**
    * Emit an Appsemble event.
@@ -313,7 +321,13 @@ export interface Events {
    * @param data Data to emit with the event.
    * @returns Boolean indicating whether an emitter is implemented or not.
    */
-  emit: { [K in keyof EventEmitters]: (data: unknown, error?: string) => Promise<boolean> };
+  emit: {
+    [K in keyof EventEmitters]: (
+      data: unknown,
+      error?: string,
+      options?: EventEmitOptions,
+    ) => Promise<boolean>;
+  };
 
   /**
    * Remove an event listener for an Appsemble event.

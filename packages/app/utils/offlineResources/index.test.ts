@@ -257,6 +257,7 @@ describe('offline resources', () => {
     expect(await count(`id eq '${id.toUpperCase()}'`)).toBe(1);
     expect(await count(`id eq ${id}`)).toBe(1);
     expect(await count(`(id) eq ('${id}')`)).toBe(1);
+    expect(await count(`contains(id, '${id.slice(0, 8)}')`)).toBe(1);
     expect(await count("id gt '00000000-0000-0000-0000-000000000000'")).toBe(1);
     expect(await count("id lt 'ffffffff-ffff-ffff-ffff-ffffffffffff'")).toBe(1);
     expect(await count('id eq 2')).toBe(0);

@@ -93,6 +93,21 @@ bootstrap(
     const [thumbnails, setThumbnails] = useState<(File | string)[]>([]);
     const [fieldsReady, setFieldsReady] = useState<Record<Field['name'], boolean>>({});
 
+    const latestValues = useRef(values);
+    latestValues.current = values;
+    const editVersion = useRef(0);
+    const editVersions = useRef(new Map<string, number>());
+    const pendingEdits = useRef(new Set<string>());
+    const loadVersion = useRef(0);
+    const refreshAfterSave = useRef(false);
+    const refreshForm = useRef<() => void>(null);
+
+    useEffect(() => {
+      editVersions.current.clear();
+      pendingEdits.current.clear();
+      refreshAfterSave.current = false;
+    }, [pageParameters]);
+
     useEffect(() => {
       const newFieldsReady: Record<Field['name'], boolean> = {};
       for (const field of fields) {
@@ -191,16 +206,59 @@ bootstrap(
 
     const lock = useRef<symbol>(null);
 
-    const onChange = useCallback((name: string, value: Values) => {
-      setValues((oldValues) => ({ ...oldValues, [name]: value }));
-      setLastChanged(name);
-      setSubmitErrorResult(null);
-    }, []);
+    const onChange = useCallback(
+      (name: string, value: Values) => {
+        setValues((oldValues) => ({ ...oldValues, [name]: value }));
+        setLastChanged(name);
+        setSubmitErrorResult(null);
+
+        if (refreshForm.current) {
+          editVersion.current += 1;
+          const version = editVersion.current;
+          editVersions.current.set(name, version);
+          pendingEdits.current.add(name);
+          const changedValues = { ...latestValues.current, [name]: value };
+          latestValues.current = changedValues;
+
+          events.emit
+            .change({ values: changedValues, lastChanged: name }, undefined, {
+              onActionsComplete(results) {
+                const saved = results.some(
+                  (result) =>
+                    result != null &&
+                    typeof result === 'object' &&
+                    'savedField' in result &&
+                    result.savedField === name,
+                );
+                if (editVersions.current.get(name) !== version || !saved) {
+                  return;
+                }
+                pendingEdits.current.delete(name);
+                if (!pendingEdits.current.size && refreshAfterSave.current) {
+                  refreshForm.current?.();
+                }
+              },
+            })
+            .catch((error: unknown) => {
+              if (
+                refreshForm.current &&
+                editVersions.current.get(name) === version &&
+                !utils.isActionOwnerAbortError(error)
+              ) {
+                setSubmitErrorResult(utils.formatMessage('submitError'));
+              }
+            });
+        }
+      },
+      [events, utils],
+    );
 
     // A layout effect runs right after an edit, so the event is emitted even if the user leaves the
     // page straight away.
     useLayoutEffect(() => {
-      events.emit.change({ values, lastChanged });
+      if (!refreshForm.current || !lastChanged) {
+        events.emit.change({ values, lastChanged });
+      }
 
       if (!lastChanged) {
         return;
@@ -447,8 +505,16 @@ bootstrap(
     }, [events, initialFields]);
 
     const receiveData = useCallback(
-      (d: Values) => {
+      (d: Values, preserved?: Set<string>) => {
+        if (!preserved) {
+          editVersions.current.clear();
+          pendingEdits.current.clear();
+          refreshAfterSave.current = false;
+        }
+        const receivedVersion = editVersion.current;
+        const receivedLoad = loadVersion.current;
         const newValues = { ...defaultValues, ...d };
+        latestValues.current = newValues;
         setDataLoading(false);
         setValues(newValues);
         setLastChanged(null);
@@ -478,7 +544,19 @@ bootstrap(
             ),
           ) ?? [],
         ).then((patchedValues) => {
-          setValues((oldValues) => Object.assign({}, oldValues, ...patchedValues));
+          if (
+            preserved &&
+            (receivedVersion !== editVersion.current || receivedLoad !== loadVersion.current)
+          ) {
+            return;
+          }
+          setValues((oldValues) => {
+            const patched = Object.assign({}, oldValues, ...patchedValues);
+            for (const name of preserved ?? []) {
+              patched[name] = oldValues[name];
+            }
+            return patched;
+          });
           setFormErrors((oldErrors) =>
             oldErrors.map((old, index) =>
               requirementErrors.has(index) ? requirementErrors.get(index) : old,
@@ -488,6 +566,48 @@ bootstrap(
       },
       [actions, defaultValues, requirements, utils],
     );
+
+    const refreshData = useCallback(async () => {
+      loadVersion.current += 1;
+      const version = loadVersion.current;
+      const edits = new Map(editVersions.current);
+      const pending = new Set(pendingEdits.current);
+      if (!pending.size) {
+        refreshAfterSave.current = false;
+      }
+
+      try {
+        const result = (await actions.onLoad({ ...pageParameters })) as Values;
+        if (loadVersion.current !== version) {
+          return;
+        }
+        if (!result) {
+          setDataLoading(false);
+          return;
+        }
+
+        const merged = { ...result };
+        const preserved = new Set<string>();
+        for (const [name, edit] of editVersions.current) {
+          if (pending.has(name) || pendingEdits.current.has(name) || edits.get(name) !== edit) {
+            merged[name] = latestValues.current[name];
+            preserved.add(name);
+          }
+        }
+        receiveData(merged, preserved);
+        if (preserved.size) {
+          refreshAfterSave.current = true;
+          if (!pendingEdits.current.size) {
+            refreshForm.current?.();
+          }
+        }
+      } catch (error: unknown) {
+        if (loadVersion.current === version && !utils.isActionOwnerAbortError(error)) {
+          setSubmitErrorResult(utils.formatMessage('submitError'));
+          setDataLoading(false);
+        }
+      }
+    }, [actions, pageParameters, receiveData, utils]);
 
     const debouncedRequest = useMemo(
       () =>
@@ -521,9 +641,16 @@ bootstrap(
 
     useEffect(() => {
       // If a listener or an onLoad action is present, wait until data has been received
-      const hasListener = events.on.data(receiveData);
+      const receiveNewData = (d: Values): void => {
+        loadVersion.current += 1;
+        receiveData(d);
+      };
+      const hasListener = events.on.data(receiveNewData);
       const hasOnLoad = actions.onLoad?.type !== 'noop';
-      if (hasOnLoad) {
+      if (hasOnLoad && events.on.refresh?.(refreshData)) {
+        refreshForm.current = refreshData;
+        refreshData();
+      } else if (hasOnLoad) {
         (async () => {
           try {
             const result = (await actions?.onLoad?.({ ...pageParameters })) as Values;
@@ -543,7 +670,13 @@ bootstrap(
         initialLoad.current = false;
       }
       ready();
-    }, [actions, events, ready, receiveData, skipInitialLoad, pageParameters]);
+      return () => {
+        loadVersion.current += 1;
+        refreshForm.current = null;
+        events.off.data?.(receiveNewData);
+        events.off.refresh?.(refreshData);
+      };
+    }, [actions, events, ready, receiveData, refreshData, skipInitialLoad, pageParameters]);
 
     const disableSubmit = useMemo((): boolean => {
       if (loading || submitting || utils.remap(disabled, values)) {

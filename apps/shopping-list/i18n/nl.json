@@ -1,0 +1,17 @@
+{
+  "app": {
+    "description": "Houd een boodschappenlijst bij op je apparaat, zonder account",
+    "name": "Boodschappenlijst",
+    "pages.add-item": "Artikel toevoegen",
+    "pages.item": "Artikel",
+    "pages.shopping-list": "Boodschappenlijst"
+  },
+  "messageIds": {
+    "addItem": "Artikel toevoegen",
+    "amount": "Hoeveelheid",
+    "markAsDone": "Afvinken",
+    "name": "Naam",
+    "putBack": "Terugzetten",
+    "removeItem": "Verwijderen"
+  }
+}

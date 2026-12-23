@@ -7,10 +7,10 @@ import { join } from 'node:path';
 import { createEvents, getDefaultBootstrapParams } from '@appsemble/block-interaction-tests';
 import { type BootstrapParams } from '@appsemble/sdk';
 import { noop } from '@appsemble/utils';
-import { within } from '@testing-library/preact';
+import { fireEvent, within } from '@testing-library/preact';
 import { userEvent } from '@testing-library/user-event';
 import { render } from 'preact';
-import { afterEach, expect, it, onTestFinished, vi } from 'vitest';
+import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 
 import { type Field, type Values } from '../block.js';
 import messages from '../i18n/en.json' with { type: 'json' };
@@ -232,6 +232,231 @@ it('should emit an edit made right before the user leaves the page', async () =>
   });
 
   expect(changes.at(-1)).toStrictEqual({ values: { name: 'Bedroom' }, lastChanged: 'name' });
+});
+
+describe('refreshing an autosaving form', () => {
+  async function mountAutosaveForm(initialLoad?: Promise<Values | null>): Promise<{
+    amount: HTMLInputElement;
+    container: HTMLElement;
+    emitter: EventEmitter;
+    loads: PromiseWithResolvers<Values | null>[];
+    name: HTMLInputElement;
+    saves: PromiseWithResolvers<unknown>[];
+  }> {
+    const container = document.createElement('div');
+    document.body.append(container);
+    containers.add(container);
+    // eslint-disable-next-line unicorn/prefer-event-target
+    const emitter = new EventEmitter();
+    const loads: PromiseWithResolvers<Values | null>[] = [];
+    const saves: PromiseWithResolvers<unknown>[] = [];
+    const onLoad = vi
+      .fn(() => {
+        const load = Promise.withResolvers<Values | null>();
+        loads.push(load);
+        return load.promise;
+      })
+      .mockImplementationOnce(() => initialLoad ?? Promise.resolve({ name: 'Milk', amount: '1' }));
+    emitter.on('changed', (edit, error, completions: Promise<unknown>[] | undefined) => {
+      if (edit.lastChanged && completions) {
+        const save = Promise.withResolvers<unknown>();
+        saves.push(save);
+        completions.push(save.promise);
+      }
+    });
+    emitter.on('changed', (edit, error, completions: Promise<unknown>[] | undefined) => {
+      if (edit.lastChanged && completions) {
+        completions.push(Promise.resolve(true));
+      }
+    });
+    await mount({
+      ...getDefaultBootstrapParams(),
+      ...(initialLoad && { data: { name: 'Milk', amount: '1' } }),
+      actions: { onLoad: Object.assign(onLoad, { type: 'resource.get' }) },
+      events: createEvents(
+        emitter,
+        Promise.resolve(),
+        { emit: { change: {} }, listen: { data: {}, fields: {}, refresh: {}, submit: {} } },
+        { emit: { change: 'changed' }, listen: { refresh: 'refresh' } },
+      ),
+      parameters: {
+        fields: [
+          { label: 'Name', name: 'name', type: 'string' },
+          { label: 'Amount', name: 'amount', type: 'string' },
+        ],
+        hideSubmitButton: true,
+      },
+      shadowRoot: container,
+    } as unknown as BootstrapParams);
+
+    const name = getInputByLabel(container, 'Name');
+    const amount = getInputByLabel(container, 'Amount');
+    await waitFor(() => expect(name.value).toBe('Milk'));
+    return { amount, container, emitter, loads, name, saves };
+  }
+
+  function change(input: HTMLInputElement, value: string): void {
+    // Use the input event a user triggers when editing the field.
+    fireEvent.input(input, { target: { value } });
+  }
+
+  it.each(['fails', 'returns no result'])(
+    'should enable the form and keep initial values when its first load %s',
+    async (outcome) => {
+      const initialLoad = Promise.withResolvers<Values | null>();
+      const { amount, container, name } = await mountAutosaveForm(initialLoad.promise);
+      expect(name.disabled).toBe(true);
+
+      if (outcome === 'fails') {
+        initialLoad.reject(new Error('Read failed'));
+      } else {
+        initialLoad.resolve(null);
+      }
+
+      await waitFor(() => expect(name.disabled).toBe(false));
+      expect(name.value).toBe('Milk');
+      expect(amount.value).toBe('1');
+      expect(
+        Array.from(
+          container.querySelectorAll('[role="alert"]'),
+          (alert) => alert.textContent,
+        ).includes('submitError'),
+      ).toBe(outcome === 'fails');
+    },
+  );
+
+  it.each(['fails', 'returns no result'])(
+    'should keep current and pending values when a refresh %s',
+    async (outcome) => {
+      const { amount, container, emitter, loads, name, saves } = await mountAutosaveForm();
+      change(name, 'Oat milk');
+      await waitFor(() => expect(saves).toHaveLength(1));
+      emitter.emit('refresh');
+      await waitFor(() => expect(loads).toHaveLength(1));
+      if (outcome === 'fails') {
+        loads[0].reject(new Error('Read failed'));
+      } else {
+        loads[0].resolve(null);
+      }
+      await new Promise((resolve) => {
+        setTimeout(resolve, 0);
+      });
+
+      expect(name.value).toBe('Oat milk');
+      expect(amount.value).toBe('1');
+      expect(
+        Array.from(
+          container.querySelectorAll('[role="alert"]'),
+          (alert) => alert.textContent,
+        ).includes('submitError'),
+      ).toBe(outcome === 'fails');
+
+      emitter.emit('refresh');
+      await waitFor(() => expect(loads).toHaveLength(2));
+      loads[1].resolve({ name: 'Milk', amount: '2' });
+      await waitFor(() => expect(amount.value).toBe('2'));
+      expect(name.value).toBe('Oat milk');
+    },
+  );
+
+  it('should show remote fields without discarding input that is still being saved', async () => {
+    const { amount, emitter, loads, name, saves } = await mountAutosaveForm();
+    change(name, 'Oat');
+    change(name, 'Oat milk');
+    await waitFor(() => expect(saves).toHaveLength(2));
+    saves[0].resolve({ savedField: 'name' });
+    await new Promise((resolve) => {
+      setTimeout(resolve, 0);
+    });
+
+    emitter.emit('refresh');
+    await waitFor(() => expect(loads).toHaveLength(1));
+    loads[0].resolve({ name: 'Oat', amount: '5' });
+    await waitFor(() => expect(amount.value).toBe('5'));
+    expect(name.value).toBe('Oat milk');
+
+    saves[1].resolve({ savedField: 'name' });
+    await waitFor(() => expect(loads).toHaveLength(2));
+    loads[1].resolve({ name: 'Oat milk', amount: '6' });
+    await waitFor(() => expect(amount.value).toBe('6'));
+    expect(name.value).toBe('Oat milk');
+  });
+
+  it('should keep an edit that finishes while a read is pending, and ignore older reads', async () => {
+    const { amount, emitter, loads, name, saves } = await mountAutosaveForm();
+    emitter.emit('refresh');
+    await waitFor(() => expect(loads).toHaveLength(1));
+    change(name, 'Oat milk');
+    await waitFor(() => expect(saves).toHaveLength(1));
+    saves[0].resolve({ savedField: 'name' });
+    await new Promise((resolve) => {
+      setTimeout(resolve, 0);
+    });
+    loads[0].resolve({ name: 'Milk', amount: '2' });
+
+    await waitFor(() => expect(amount.value).toBe('2'));
+    expect(name.value).toBe('Oat milk');
+    await waitFor(() => expect(loads).toHaveLength(2));
+    emitter.emit('refresh');
+    await waitFor(() => expect(loads).toHaveLength(3));
+    loads[2].resolve({ name: 'Oat milk', amount: '4' });
+    await waitFor(() => expect(amount.value).toBe('4'));
+    loads[1].resolve({ name: 'Oat milk', amount: '3' });
+    await new Promise((resolve) => {
+      setTimeout(resolve, 0);
+    });
+    expect(amount.value).toBe('4');
+  });
+
+  it.each(['rejected', 'unacknowledged'])(
+    'should preserve input after a save that is %s',
+    async (failure) => {
+      const { amount, container, emitter, loads, name, saves } = await mountAutosaveForm();
+      change(name, 'Oat milk');
+      await waitFor(() => expect(saves).toHaveLength(1));
+      if (failure === 'rejected') {
+        saves[0].reject(new Error('Save failed'));
+      } else {
+        saves[0].resolve(null);
+      }
+      await new Promise((resolve) => {
+        setTimeout(resolve, 0);
+      });
+      await waitFor(() =>
+        expect(
+          Array.from(
+            container.querySelectorAll('[role="alert"]'),
+            (alert) => alert.textContent,
+          ).includes('submitError'),
+        ).toBe(failure === 'rejected'),
+      );
+
+      emitter.emit('refresh');
+      await waitFor(() => expect(loads).toHaveLength(1));
+      loads[0].resolve({ name: 'Milk', amount: '3' });
+      await waitFor(() => expect(amount.value).toBe('3'));
+      expect(name.value).toBe('Oat milk');
+
+      change(name, 'Oat milk and cream');
+      await waitFor(() => expect(saves).toHaveLength(2));
+      saves[1].resolve({ savedField: 'name' });
+      await waitFor(() => expect(loads).toHaveLength(2));
+      loads[1].resolve({ name: 'Oat milk and cream', amount: '4' });
+      await waitFor(() => expect(amount.value).toBe('4'));
+      expect(name.value).toBe('Oat milk and cream');
+    },
+  );
+
+  it('should preserve an edit without a saving action', async () => {
+    const { amount, emitter, loads, name } = await mountAutosaveForm();
+    emitter.removeAllListeners('changed');
+    change(name, 'Oat milk');
+    emitter.emit('refresh');
+    await waitFor(() => expect(loads).toHaveLength(1));
+    loads[0].resolve({ name: 'Milk', amount: '3' });
+    await waitFor(() => expect(amount.value).toBe('3'));
+    expect(name.value).toBe('Oat milk');
+  });
 });
 
 it.each(['data', 'fields'] as const)(
@@ -1287,6 +1512,216 @@ it('should open a selected image from a button named after the field', async () 
   await userEvent.click(await screen.findByRole('button', { name: 'Photo' }));
 
   expect(within(screen.getByRole('dialog')).getByRole('img', { name: 'Photo' })).toBeDefined();
+});
+
+describe('existing file assets', () => {
+  const headers = {
+    'Content-Type': 'image/png',
+    'Content-Disposition': 'inline; filename="photo.png"',
+  };
+
+  function mountExistingFile(onSubmit = vi.fn()): Promise<HTMLElement> {
+    return mountForm(
+      { fields: [{ label: 'Photo', name: 'photo', type: 'file' }] },
+      {
+        onLoad: Object.assign(() => Promise.resolve({ photo: 'asset-photo' }), {
+          type: 'resource.get',
+        }),
+        onSubmit,
+      },
+    );
+  }
+
+  it('should show a stored image and retain its thumbnail without downloading metadata bodies', async () => {
+    let bodyRequests = 0;
+    vi.stubGlobal('fetch', (url: string, options?: RequestInit) => {
+      const head = options?.method === 'HEAD';
+      if (!head) {
+        bodyRequests += 1;
+      }
+      return Promise.resolve(new Response(head ? null : 'image', { headers }));
+    });
+    const onSubmit = vi.fn();
+    const container = await mountExistingFile(onSubmit);
+    const screen = within(container);
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Photo' }));
+    const image = within(screen.getByRole('dialog')).getByRole('img', { name: 'Photo' });
+    expect(image.getAttribute('src')).toBe('asset-photo');
+    await submitForm(container);
+    await waitFor(() =>
+      expect(onSubmit).toHaveBeenCalledWith({
+        $thumbnails: ['asset-photo-thumbnail'],
+        photo: 'asset-photo',
+      }),
+    );
+    expect(bodyRequests).toBe(0);
+  });
+
+  it.each(['a network failure', 'an unsupported method'])(
+    'should show stored images when HEAD encounters %s and cancel the GET bodies',
+    async (failure) => {
+      let cancelled = 0;
+      vi.stubGlobal('fetch', (url: string, options?: RequestInit) => {
+        if (options?.method === 'HEAD') {
+          return failure === 'a network failure'
+            ? Promise.reject(new TypeError('Network unavailable'))
+            : Promise.resolve(new Response(null, { status: 405 }));
+        }
+        const body = new ReadableStream({
+          cancel() {
+            cancelled += 1;
+          },
+        });
+        return Promise.resolve(new Response(body, { headers }));
+      });
+      const container = await mountExistingFile();
+      const screen = within(container);
+      const preview = await screen.findByRole('button', { name: 'Photo' });
+
+      expect(within(preview).getByRole('img').getAttribute('src')).toBe('asset-photo');
+      // The metadata and thumbnail existence responses have both been released.
+      expect(cancelled).toBeGreaterThanOrEqual(2);
+    },
+  );
+
+  it('should not download a file after its metadata request is refused', async () => {
+    let headRequests = 0;
+    let bodyRequests = 0;
+    vi.stubGlobal('fetch', (url: string, options?: RequestInit) => {
+      if (options?.method === 'HEAD') {
+        headRequests += 1;
+      } else {
+        bodyRequests += 1;
+      }
+      return Promise.resolve(new Response(null, { status: 403 }));
+    });
+    const container = await mountExistingFile();
+    await waitFor(() => expect(headRequests).toBeGreaterThan(0));
+    await new Promise((resolve) => {
+      setTimeout(resolve, 0);
+    });
+
+    expect(bodyRequests).toBe(0);
+    expect(within(container).queryByRole('button', { name: 'Photo' })).toBeNull();
+  });
+
+  it.each([
+    ['asset-photo', 'removes the file'],
+    ['asset-photo-thumbnail', 'leaves the form'],
+  ])('should cancel pending requests for %s when the user %s', async (asset, action) => {
+    const signals: (AbortSignal | null | undefined)[] = [];
+    vi.stubGlobal('fetch', (url: string, options?: RequestInit) => {
+      if (url !== asset) {
+        return Promise.resolve(new Response(null, { headers }));
+      }
+      signals.push(options?.signal);
+      return new Promise<Response>((resolve, reject) => {
+        options?.signal?.addEventListener(
+          'abort',
+          () => reject(new DOMException('Aborted', 'AbortError')),
+          { once: true },
+        );
+      });
+    });
+    const container = await mountExistingFile();
+    await waitFor(() => expect(signals.length).toBeGreaterThan(0));
+
+    if (action === 'removes the file') {
+      await userEvent.click(within(container).getByRole('button', { name: messages.removeFile }));
+    } else {
+      render(null, container);
+    }
+    await waitFor(() => expect(signals.every((signal) => signal?.aborted)).toBe(true));
+  });
+
+  it.each(['response', 'error'])(
+    'should keep a replacement image when the previous asset metadata returns a late %s',
+    async (outcome) => {
+      vi.stubGlobal(
+        'URL',
+        class extends URL {
+          static createObjectURL(): string {
+            return 'blob:replacement';
+          }
+
+          static revokeObjectURL(): void {
+            return undefined;
+          }
+        },
+      );
+      const metadata = Promise.withResolvers<Response>();
+      let requested = false;
+      vi.stubGlobal('fetch', (url: string) => {
+        if (url === 'asset-photo') {
+          requested = true;
+          return metadata.promise;
+        }
+        return Promise.resolve(new Response(null, { status: 404 }));
+      });
+      const container = await mountExistingFile();
+      const screen = within(container);
+      await waitFor(() => expect(requested).toBe(true));
+      await userEvent.click(screen.getByRole('button', { name: messages.removeFile }));
+      await userEvent.upload(
+        screen.getByLabelText(/^Photo/),
+        new File(['image'], 'replacement.png', { type: 'image/png' }),
+      );
+      await screen.findByRole('button', { name: 'Photo' });
+
+      if (outcome === 'response') {
+        metadata.resolve(new Response(null, { headers: { 'Content-Type': 'application/pdf' } }));
+      } else {
+        metadata.reject(new TypeError('Network unavailable'));
+      }
+      await new Promise((resolve) => {
+        setTimeout(resolve, 0);
+      });
+      const preview = screen.getByRole('button', { name: 'Photo' });
+      expect(within(preview).getByRole('img').getAttribute('src')).toBe('blob:replacement');
+    },
+  );
+
+  it('should leave a removed file thumbnail out of the submitted replacement', async () => {
+    vi.stubGlobal(
+      'URL',
+      class extends URL {
+        static createObjectURL(): string {
+          return 'blob:replacement';
+        }
+
+        static revokeObjectURL(): void {
+          return undefined;
+        }
+      },
+    );
+    const thumbnail = Promise.withResolvers<Response>();
+    let requested = false;
+    vi.stubGlobal('fetch', (url: string) => {
+      if (url === 'asset-photo-thumbnail') {
+        requested = true;
+        return thumbnail.promise;
+      }
+      return Promise.resolve(new Response(null, { headers }));
+    });
+    const onSubmit = vi.fn();
+    const container = await mountExistingFile(onSubmit);
+    const screen = within(container);
+    await waitFor(() => expect(requested).toBe(true));
+    await userEvent.click(screen.getByRole('button', { name: messages.removeFile }));
+    const replacement = new File(['image'], 'replacement.png', { type: 'image/png' });
+    await userEvent.upload(screen.getByLabelText(/^Photo/), replacement);
+    await screen.findByRole('button', { name: 'Photo' });
+
+    thumbnail.resolve(new Response(null, { headers }));
+    await new Promise((resolve) => {
+      setTimeout(resolve, 0);
+    });
+    await submitForm(container);
+    await waitFor(() =>
+      expect(onSubmit).toHaveBeenCalledWith({ $thumbnails: [], photo: replacement }),
+    );
+  });
 });
 
 it('should label the progress bar while the form data loads', async () => {

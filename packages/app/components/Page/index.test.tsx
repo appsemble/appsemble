@@ -748,6 +748,68 @@ describe('page initial data', () => {
     await waitFor(() => expect(blocks.map(({ data }) => data)).toStrictEqual([{ name: 'Ada' }]));
   });
 
+  it('should initialize a new record after its own load when page parameters change', async () => {
+    let respondOldRecord!: () => void;
+    let respondNewRecord!: () => void;
+    mock.onGet('https://example.com/home').replyOnce(200, { name: 'First' });
+    mock.onGet('https://example.com/home').replyOnce(
+      () =>
+        new Promise((resolve) => {
+          respondOldRecord = () => resolve([200, { name: 'Second' }]);
+        }),
+    );
+    mock.onGet('https://example.com/home').replyOnce(
+      () =>
+        new Promise((resolve) => {
+          respondNewRecord = () => resolve([200, { name: 'Third' }]);
+        }),
+    );
+    mockPages({
+      parameters: ['id'],
+      blocks: [{ ...block, actions: { onClick: { type: 'link', to: 'Home' } } }],
+    });
+    renderApp('/en/home/1');
+    await waitFor(() => expect(blocks.map(({ data }) => data)).toStrictEqual([{ name: 'First' }]));
+
+    blocks[0].actions.onClick({ id: 2 });
+    await waitFor(() => expect(respondOldRecord).toBeDefined());
+    expect(blocks).toHaveLength(1);
+    act(() => window.history.pushState(null, '', '/en/home/3'));
+    await waitFor(() => expect(respondNewRecord).toBeDefined());
+    respondNewRecord();
+    await waitFor(() => expect(blocks).toHaveLength(2));
+    expect(blocks[1].pageParameters?.id).toBe('3');
+    expect(blocks[1].data).toStrictEqual({ name: 'Third' });
+    respondOldRecord();
+    await new Promise((resolve) => {
+      setTimeout(resolve, 0);
+    });
+    expect(blocks.map(({ data }) => data)).toStrictEqual([{ name: 'First' }, { name: 'Third' }]);
+  });
+
+  it('should initialize a page without onLoad without passing data from the previous visit', async () => {
+    mock.onGet('https://example.com/home').reply(200, { name: 'Ada' });
+    mockApp({
+      name: 'Test App',
+      defaultPage: 'Home',
+      pages: [
+        {
+          name: 'Home',
+          actions: { onLoad: { type: 'request', url: 'https://example.com/home', proxy: false } },
+          blocks: [{ ...block, actions: { onClick: { type: 'link', to: 'Other' } } }],
+        },
+        { name: 'Other', parameters: ['id'], blocks: [block] },
+      ],
+    } as AppDefinition);
+    renderApp();
+    await waitFor(() => expect(blocks.map(({ data }) => data)).toStrictEqual([{ name: 'Ada' }]));
+
+    blocks[0].actions.onClick({ id: 2 });
+    await waitFor(() => expect(blocks).toHaveLength(2));
+    expect(blocks[1].pageParameters?.id).toBe('2');
+    expect(blocks[1].data).toStrictEqual({});
+  });
+
   it('should pass the page onLoad result to a static tab', async () => {
     mock.onGet('https://example.com/home').reply(200, { name: 'Grace' });
     mockPages({ type: 'tabs', tabs: [{ name: 'Details', blocks: [block] }] });
@@ -991,6 +1053,42 @@ describe('page listeners', () => {
 
     await waitFor(() => expect(delays).toHaveLength(0));
     await waitFor(() => expect(stored).toBe('Bed'));
+  });
+
+  it('should return page action results to the emitter only after the actions complete', async () => {
+    const answer = holdWrites();
+    await renderHome({
+      events: { listen: { onSave: 'lampChanged', onNotice: 'lampChanged' } },
+      actions: {
+        onSave: { ...patchLamp, remapAfter: true },
+        onNotice: { type: 'static', value: 'notice' },
+      },
+      blocks: [emitChange],
+    });
+    const onActionsComplete = vi.fn();
+    const completion = blocks[0].events.emit.change(change(3, 'Bed'), undefined, {
+      onActionsComplete,
+    });
+    await waitFor(() => expect(getSaved()).toHaveLength(1));
+    expect(onActionsComplete).not.toHaveBeenCalled();
+    await answer();
+    expect(await completion).toBe(true);
+    expect(onActionsComplete).toHaveBeenCalledExactlyOnceWith([true, 'notice']);
+  });
+
+  it('should return no action results to an emitter after an app member changes', async () => {
+    const answer = holdWrites();
+    await renderHome({ blocks: [emitChange], ...saveLamp });
+    const onActionsComplete = vi.fn();
+    const completion = blocks[0].events.emit.change(change(3, 'Bed'), undefined, {
+      onActionsComplete,
+    });
+    const rejected = completion.catch((error) => error);
+    await waitFor(() => expect(getSaved()).toHaveLength(1));
+    appMemberInfoRef.current = { sub: 'member-b' };
+    await answer();
+    expect(await rejected).toMatchObject({ name: 'ActionOwnerAbortError' });
+    expect(onActionsComplete).not.toHaveBeenCalled();
   });
 
   it('should save edits made before leaving the page with the context of that page', async () => {
@@ -1252,11 +1350,20 @@ describe('page listeners', () => {
       '/en/home/3',
     );
 
-    await blocks[0].events.emit.change(change(3, 'Bedroom'));
+    const onActionsComplete = vi.fn();
+    const completion = blocks[0].events.emit.change(change(3, 'Bedroom'), undefined, {
+      onActionsComplete,
+    });
+    await waitFor(() => expect(getSaved()).toHaveLength(1));
     blocks[0].actions.onClick({ id: 4 });
     await waitFor(() => expect(window.location.pathname).toBe('/en/home/4'));
-    await blocks[0].events.emit.change(change(4, 'Kitchen'));
+    await waitFor(() => expect(blocks).toHaveLength(2));
+    expect(blocks[1].pageParameters?.id).toBe('4');
+    expect(await blocks[0].events.emit.change(change(3, 'Old'))).toBe(false);
+    await blocks[1].events.emit.change(change(4, 'Kitchen'));
     await answer();
+    await completion;
+    expect(onActionsComplete).not.toHaveBeenCalled();
     await waitFor(() => expect(getSaved()).toHaveLength(2));
     expect(window.location.pathname).toBe('/en/home/4');
     await answer();
@@ -1678,7 +1785,7 @@ describe('page listeners', () => {
 
     await blocks[0].events.emit.select({ groupId: 8, id: 2 });
     await waitFor(() => expect(window.location.pathname).toBe('/en/home/8'));
-    await waitFor(() => expect(blocks.length).toBeGreaterThan(1));
+    await waitFor(() => expect(blocks.at(-1)?.pageParameters?.id).toBe('8'));
     await blocks.at(-1)!.events.emit.save({});
 
     await waitFor(() => expect(getSaved()).toHaveLength(1));
