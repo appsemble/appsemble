@@ -6,13 +6,13 @@ import {
   getGroupIdWhere,
   getReachableResourceWhere,
   getResourceIdWhere,
+  getResourceSelection,
 } from '../../../../utils/resources.js';
 
 export function createDeleteAppResourceController(options: Options): Middleware {
   return async (ctx: Context) => {
     const {
       pathParams: { appId, resourceId, resourceType },
-      queryParams: { selectedGroupId },
       user: authSubject,
     } = ctx;
 
@@ -20,10 +20,12 @@ export function createDeleteAppResourceController(options: Options): Middleware 
 
     const app = await getApp({
       context: ctx,
-      query: { attributes: ['demoMode', 'id'], where: { id: appId } },
+      query: { attributes: ['definition', 'demoMode', 'id'], where: { id: appId } },
     });
 
     assertKoaCondition(app != null, ctx, 404, 'App not found');
+
+    const { selectedGroupId } = getResourceSelection(ctx, app.definition);
 
     const findOptions: FindOptions = {
       where: {

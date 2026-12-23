@@ -12,13 +12,14 @@ import {
   generateResourceQuery,
   getGroupIdWhere,
   getReachableResourceWhere,
+  getResourceSelection,
 } from '../../../../utils/resources.js';
 
 export function createQueryAppResourcesController(options: Options): Middleware {
   return async (ctx: Context) => {
     const {
       pathParams: { appId, resourceType },
-      queryParams: { $own, $select, $skip, $top, selectedGroupId, view },
+      queryParams: { $select, $skip, $top, view },
       user: authSubject,
     } = ctx;
 
@@ -34,9 +35,10 @@ export function createQueryAppResourcesController(options: Options): Middleware 
     const resourceDefinition = getResourceDefinition(app.definition, resourceType, ctx, view);
 
     const { order, where } = generateResourceQuery(ctx, options, resourceDefinition);
+    const { own, selectedGroupId } = getResourceSelection(ctx, app.definition);
 
     const permissions: CustomAppPermission[] = [
-      $own
+      own
         ? `$resource:${resourceType}:own:query`
         : view
           ? `$resource:${resourceType}:query:${view}`
@@ -71,7 +73,7 @@ export function createQueryAppResourcesController(options: Options): Middleware 
             type: resourceType,
             GroupId: getGroupIdWhere(allowedGroups.length ? allowedGroups : selectedGroupId),
             ...getReachableResourceWhere(app.demoMode && !isSameOrigin),
-            ...($own ? { AuthorId: authSubject?.id } : {}),
+            ...(own ? { AuthorId: authSubject?.id } : {}),
           },
         ],
       },
@@ -80,6 +82,7 @@ export function createQueryAppResourcesController(options: Options): Middleware 
 
     const resources = await getAppResources({
       app,
+      etag: resourceDefinition.offline,
       findOptions,
       type: resourceType,
       context: ctx,

@@ -4,6 +4,7 @@ import {
   getReachableResourceWhere,
   getResourceDefinition,
   getResourceIdWhere,
+  getResourceSelection,
   getSingleGroupId,
   type Options,
   processResourceBody,
@@ -16,11 +17,8 @@ export function createUpdateAppResourceController(options: Options): Middleware 
   return async (ctx: Context) => {
     const {
       pathParams: { appId, resourceId, resourceType },
-      queryParams: { selectedGroupId },
       user: authSubject,
     } = ctx;
-
-    const groupId = getSingleGroupId(selectedGroupId);
 
     const {
       checkAppPermissions,
@@ -37,6 +35,8 @@ export function createUpdateAppResourceController(options: Options): Middleware 
     });
 
     assertKoaCondition(app != null, ctx, 404, 'App not found');
+
+    const groupId = getSingleGroupId(getResourceSelection(ctx, app.definition).selectedGroupId);
 
     const findOptions: FindOptions = {
       where: {

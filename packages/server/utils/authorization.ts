@@ -113,6 +113,23 @@ async function getUserAppRoles(
 }
 
 /**
+ * Get the permissions that concern offline resources.
+ *
+ * @param definition The definition of the app.
+ * @param permissions The permissions of an operation, which name the resource type.
+ * @returns The permissions whose resource type is offline.
+ */
+function getOfflineResourcePermissions(
+  { resources }: AppDefinition,
+  permissions: CustomAppPermission[],
+): CustomAppPermission[] {
+  return permissions.filter((permission) => {
+    const [scope, name] = permission.split(':');
+    return scope === '$resource' && resources?.[name]?.offline;
+  });
+}
+
+/**
  * Refuse access to offline resources in an app without a security definition.
  *
  * Such an app has no permissions to check, so everything else is allowed.
@@ -122,18 +139,38 @@ async function getUserAppRoles(
  * @param context The request context.
  */
 function assertNoOfflineResources(
-  { resources }: AppDefinition,
+  definition: AppDefinition,
   requiredPermissions: CustomAppPermission[],
   context: Context,
 ): void {
   assertKoaCondition(
-    !requiredPermissions.some((permission) => {
-      const [scope, name] = permission.split(':');
-      return scope === '$resource' && resources?.[name]?.offline;
-    }),
+    !getOfflineResourcePermissions(definition, requiredPermissions).length,
     context,
     403,
     'Offline resources only exist on the device.',
+  );
+}
+
+/**
+ * Check whether app roles grant permissions.
+ *
+ * The offline resources of an app member are private, so for those a role can only grant creating
+ * them and access to a member's own.
+ *
+ * @param definition The definition of an app with a security definition.
+ * @param roles The app roles of the member.
+ * @param requiredPermissions The permissions to check.
+ * @returns Whether the roles grant every permission.
+ */
+function checkAppRolePermissions(
+  definition: AppDefinition,
+  roles: AppRole[],
+  requiredPermissions: CustomAppPermission[],
+): boolean {
+  return (
+    getOfflineResourcePermissions(definition, requiredPermissions).every((permission) =>
+      ['create', 'own'].includes(permission.split(':')[2]),
+    ) && checkAppRoleAppPermissions(definition.security!, roles, requiredPermissions)
   );
 }
 
@@ -150,6 +187,14 @@ export async function checkUnauthenticatedAppPermissions({
     assertNoOfflineResources(app.definition, requiredPermissions, context);
     return;
   }
+
+  // Offline resources belong to an app member. This status tells the app to refresh their session.
+  assertKoaCondition(
+    !getOfflineResourcePermissions(app.definition, requiredPermissions).length,
+    context,
+    401,
+    'User is not authenticated',
+  );
 
   assertKoaCondition(
     checkGuestAppPermissions(app.definition.security, requiredPermissions),
@@ -173,8 +218,7 @@ export async function checkAppMemberAppPermissions({
 
   assertKoaCondition(app != null, context, 404, 'App not found');
 
-  const { security } = app.definition;
-  if (!security) {
+  if (!app.definition.security) {
     assertNoOfflineResources(app.definition, requiredPermissions, context);
     return;
   }
@@ -187,7 +231,7 @@ export async function checkAppMemberAppPermissions({
 
   assertKoaCondition(
     appMemberAppRoles.every((roles) =>
-      checkAppRoleAppPermissions(security, roles, requiredPermissions),
+      checkAppRolePermissions(app.definition, roles, requiredPermissions),
     ),
     context,
     403,
@@ -239,8 +283,7 @@ export async function checkUserAppPermissions({
 
   assertKoaCondition(app != null, context, 404, 'App not found');
 
-  const { security } = app.definition;
-  if (!security) {
+  if (!app.definition.security) {
     assertNoOfflineResources(app.definition, requiredPermissions, context);
     return;
   }
@@ -256,7 +299,7 @@ export async function checkUserAppPermissions({
 
   assertKoaCondition(
     userAppRoles.every((roles) =>
-      checkAppRoleAppPermissions(security, roles, requiredPermissions),
+      checkAppRolePermissions(app.definition, roles, requiredPermissions),
     ) || checkOrganizationRoleAppPermissions(userOrganizationRoles, requiredPermissions),
     context,
     403,
@@ -368,8 +411,7 @@ async function getAppMemberPermittedGroups({
 
   assertKoaCondition(app != null, context, 404, 'App not found');
 
-  const { security } = app.definition;
-  if (!security) {
+  if (!app.definition.security) {
     assertNoOfflineResources(app.definition, requiredPermissions, context);
     return ids;
   }
@@ -384,7 +426,7 @@ async function getAppMemberPermittedGroups({
   const roleSets = await getAppMemberScopedRoles(appMember, appId, groupId);
 
   return ids.filter((id, index) =>
-    checkAppRoleAppPermissions(security, roleSets[index], requiredPermissions),
+    checkAppRolePermissions(app.definition, roleSets[index], requiredPermissions),
   );
 }
 

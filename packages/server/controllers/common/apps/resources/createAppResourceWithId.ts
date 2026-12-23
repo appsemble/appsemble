@@ -2,6 +2,7 @@ import { type AppDefinition, uuidPattern } from '@appsemble/lang-sdk';
 import {
   assertKoaCondition,
   getResourceDefinition,
+  getResourceSelection,
   getSingleGroupId,
   processResourceBody,
   setResourceEtagHeader,
@@ -43,14 +44,13 @@ function hasReferences({ members, resources }: AppDefinition, resourceType: stri
 export async function createAppResourceWithId(ctx: Context): Promise<void> {
   const {
     pathParams: { appId, resourceId, resourceType },
-    queryParams: { selectedGroupId },
   } = ctx;
-  const groupId = getSingleGroupId(selectedGroupId);
 
   const app = await App.findByPk(appId, { attributes: ['definition', 'demoMode', 'id'] });
   assertKoaCondition(app != null, ctx, 404, 'App not found');
   const definition = getResourceDefinition(app.definition, resourceType, ctx);
   assertKoaCondition(ctx.user != null, ctx, 401, 'User is not authenticated');
+  const groupId = getSingleGroupId(getResourceSelection(ctx, app.definition).selectedGroupId);
   await checkAppPermissions({
     context: ctx,
     appId,

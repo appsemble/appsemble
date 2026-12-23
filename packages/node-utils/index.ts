@@ -56,6 +56,7 @@ export {
   appWideGroupId,
   getReachableResourceWhere,
   getResourceIdWhere,
+  getResourceSelection,
   getSingleGroupId,
   parseResourceId,
 } from './server/utils/resources.js';

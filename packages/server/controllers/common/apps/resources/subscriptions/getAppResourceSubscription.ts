@@ -39,7 +39,8 @@ export async function getAppResourceSubscription(ctx: Context): Promise<void> {
     where: { endpoint },
   });
 
-  getResourceDefinition(app.definition, resourceType, ctx);
+  const { offline } = getResourceDefinition(app.definition, resourceType, ctx);
+  assertKoaCondition(!offline, ctx, 403, 'Offline resources do not support subscriptions');
 
   assertKoaCondition(appResource != null, ctx, 404, 'Resource not found.');
 

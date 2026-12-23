@@ -6,13 +6,13 @@ import {
   generateResourceQuery,
   getGroupIdWhere,
   getReachableResourceWhere,
+  getResourceSelection,
 } from '../../../../utils/resources.js';
 
 export function createCountAppResourcesController(options: Options): Middleware {
   return async (ctx: Context) => {
     const {
       pathParams: { appId, resourceType },
-      queryParams: { $own, selectedGroupId },
       user: authSubject,
     } = ctx;
 
@@ -20,13 +20,15 @@ export function createCountAppResourcesController(options: Options): Middleware 
 
     const app = await getApp({
       context: ctx,
-      query: { where: { id: appId }, attributes: ['demoMode', 'id'] },
+      query: { where: { id: appId }, attributes: ['definition', 'demoMode', 'id'] },
     });
 
     assertKoaCondition(app != null, ctx, 404, 'App not found');
 
+    const { own, selectedGroupId } = getResourceSelection(ctx, app.definition);
+
     const permissions: CustomAppPermission[] = [
-      $own ? `$resource:${resourceType}:own:query` : `$resource:${resourceType}:query`,
+      own ? `$resource:${resourceType}:own:query` : `$resource:${resourceType}:query`,
     ];
 
     // Across multiple selected groups the permission acts as a filter: only the
@@ -54,7 +56,7 @@ export function createCountAppResourcesController(options: Options): Middleware 
             type: resourceType,
             GroupId: getGroupIdWhere(allowedGroups.length ? allowedGroups : selectedGroupId),
             ...getReachableResourceWhere(app.demoMode),
-            ...($own ? { AuthorId: authSubject?.id } : {}),
+            ...(own ? { AuthorId: authSubject?.id } : {}),
           },
         ],
       },

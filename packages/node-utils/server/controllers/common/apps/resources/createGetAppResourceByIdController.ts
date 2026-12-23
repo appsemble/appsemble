@@ -14,13 +14,14 @@ import {
   getGroupIdWhere,
   getReachableResourceWhere,
   getResourceIdWhere,
+  getResourceSelection,
 } from '../../../../utils/resources.js';
 
 export function createGetAppResourceByIdController(options: Options): Middleware {
   return async (ctx: Context) => {
     const {
       pathParams: { appId, resourceId, resourceType },
-      queryParams: { selectedGroupId, view },
+      queryParams: { view },
       user: authSubject,
     } = ctx;
 
@@ -36,6 +37,8 @@ export function createGetAppResourceByIdController(options: Options): Middleware
     const resourceDefinition = view
       ? getResourceDefinition(app.definition, resourceType, ctx, view)
       : undefined;
+
+    const { selectedGroupId } = getResourceSelection(ctx, app.definition);
 
     const where: FindOptions['where'] = {
       ...getResourceIdWhere(resourceId),
