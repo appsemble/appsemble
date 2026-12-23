@@ -135,6 +135,11 @@
       "description": "openapi-types v13 widens OpenAPIV3.ServerVariableObject to permit numbers, which makes the OpenAPIV3.Document returned by api incompatible with koas-core. Cap below v13 until https://gitlab.com/remcohaszing/koas/-/blob/main/packages/koas-core/package.json declares support for it",
       "matchPackageNames": ["openapi-types"],
       "allowedVersions": "<13.0.0"
+    },
+    {
+      "description": "vsce refuses to package an extension whose @types/vscode is newer than its engines.vscode, because the types then describe an API that the oldest supported VS Code lacks (https://code.visualstudio.com/api/working-with-extensions/publishing-extension). Cap to the engines.vscode of packages/vscode-extension, and raise both together",
+      "matchPackageNames": ["@types/vscode"],
+      "allowedVersions": "<1.93.0"
     }
   ]
 }
