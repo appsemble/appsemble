@@ -52,7 +52,7 @@
     "flatpickr": "^4.0.0",
     "react": "^19.0.0",
     "react-dom": "^19.0.0",
-    "react-intl": "^12.0.0",
+    "react-intl": "^13.0.0",
     "react-router": "^8.0.0",
     "react-transition-group": "^4.0.0"
   },

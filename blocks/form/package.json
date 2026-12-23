@@ -50,7 +50,7 @@
     "@appsemble/block-interaction-tests": "0.42.9",
     "@testing-library/preact": "3.2.6",
     "@testing-library/user-event": "14.6.15",
-    "intl-messageformat": "12.2.2",
+    "intl-messageformat": "13.0.0",
     "vitest": "5.1.2"
   }
 }

@@ -59,7 +59,7 @@
     "events": "^3.0.0",
     "fast-deep-equal": "^3.0.0",
     "idb": "^8.0.0",
-    "intl-messageformat": "^12.0.0",
+    "intl-messageformat": "^13.0.0",
     "jwt-decode": "^4.0.0",
     "lean-qr": "^2.0.0",
     "openapi-types": "^12.0.0",
