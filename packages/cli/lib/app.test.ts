@@ -3894,6 +3894,16 @@ describe('app', () => {
       expect(await readMessages('nl')).toMatchObject({ app: { 'routes.Login': '' } });
     });
 
+    it('should throw if a route segment would be rejected on publish', async () => {
+      await writeFile(
+        join(appPath, 'i18n', 'nl.json'),
+        JSON.stringify({ app: { 'routes.Login': 'Log in' } }),
+      );
+      await expect(() => writeAppMessages(appPath, ['nl'], [], 'json')).rejects.toThrow(
+        'Language “nl”: the URL segment “Log in” of route “Login”',
+      );
+    });
+
     it('should throw if app definition does not exist in the app folder', async () => {
       await expect(() =>
         writeAppMessages(resolveFixture('apps/empty'), ['nl'], [], 'json'),
