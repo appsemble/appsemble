@@ -1815,6 +1815,34 @@ describe('createApp', () => {
     `);
   });
 
+  it('should give an app the path of its name when only another organization uses it', async () => {
+    await App.create({
+      path: 'test-app',
+      definition: { name: 'Test App', defaultPage: 'Test Page' },
+      vapidPublicKey: 'a',
+      vapidPrivateKey: 'b',
+      OrganizationId: 'appsemble',
+    });
+    authorizeStudio();
+    const response = await request.post(
+      '/api/apps',
+      createFormData({
+        OrganizationId: organization.id,
+        yaml: stripIndent(`
+          name: Test App
+          defaultPage: Test Page
+          pages:
+            - name: Test Page
+              blocks:
+                - type: test
+                  version: 0.0.0
+        `),
+      }),
+    );
+
+    expect(response).toMatchObject({ status: 201, data: { path: 'test-app' } });
+  });
+
   it('should fall back to append random bytes to the end of the app path after 10 attempts', async () => {
     await App.bulkCreate(
       Array.from({ length: 11 }, (unused, index) => ({
