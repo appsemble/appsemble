@@ -1,4 +1,4 @@
-# syntax=docker/dockerfile:1.28-labs
+# syntax=docker/dockerfile:1.29-labs
 # Build libvips with HEVC decoding support.
 FROM node:26-trixie-slim AS image-libraries
 
