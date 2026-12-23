@@ -35,7 +35,7 @@ pages:
   - name: Notes
     blocks:
       - type: form
-        version: 0.42.8
+        version: 0.42.9
         parameters:
           fields:
             - name: title
@@ -46,7 +46,7 @@ pages:
             type: resource.create
             resource: note
       - type: data-loader
-        version: 0.42.8
+        version: 0.42.9
         actions:
           onLoad:
             type: resource.query
@@ -57,7 +57,7 @@ pages:
           emit:
             data: notes
       - type: table
-        version: 0.42.8
+        version: 0.42.9
         parameters:
           fields:
             - value: { prop: title }
@@ -135,7 +135,7 @@ pages:
           event: refreshNote
     blocks:
       - type: form
-        version: 0.42.8
+        version: 0.42.9
         parameters:
           hideSubmitButton: true
           fields:

@@ -27,7 +27,7 @@ pages:
     icon: cart-shopping
     blocks:
       - type: data-loader
-        version: 0.42.8
+        version: 0.42.9
         actions:
           onLoad:
             type: resource.query
@@ -41,7 +41,7 @@ pages:
           emit:
             data: items
       - type: list
-        version: 0.42.8
+        version: 0.42.9
         parameters:
           item:
             header:
@@ -79,7 +79,7 @@ pages:
               object.from:
                 done: false
       - type: action-button
-        version: 0.42.8
+        version: 0.42.9
         parameters:
           icon: plus
           title: { translate: addItem }
@@ -92,7 +92,7 @@ pages:
     icon: plus
     blocks:
       - type: form
-        version: 0.42.8
+        version: 0.42.9
         parameters:
           fields:
             - name: name
@@ -150,7 +150,7 @@ pages:
           event: refreshItem
     blocks:
       - type: form
-        version: 0.42.8
+        version: 0.42.9
         parameters:
           hideSubmitButton: true
           fields:
@@ -174,7 +174,7 @@ pages:
           emit:
             change: itemEdited
       - type: button-list
-        version: 0.42.8
+        version: 0.42.9
         parameters:
           buttons:
             - label: { translate: removeItem }
