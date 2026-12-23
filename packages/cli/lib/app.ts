@@ -40,7 +40,7 @@ import {
   type ValueFromProcess,
   type WritableAppSamlSecret,
 } from '@appsemble/types';
-import { extractAppMessages, has, normalizeLocale } from '@appsemble/utils';
+import { extractAppMessages, has, normalizeLocale, validateMessageSlugs } from '@appsemble/utils';
 import axios from 'axios';
 import csv from 'csvtojson';
 import { type BuildResult } from 'esbuild';
@@ -1090,6 +1090,7 @@ This block version is not used in the app`,
       ...(Object.keys(coreMessages).length && { core: coreMessages }),
     };
 
+    validateMessageSlugs(app, normalizeLocale(parse(filepath).name), [result]);
     await writeData(filepath, result);
   }
 }
