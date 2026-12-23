@@ -58,7 +58,7 @@
     "typescript": "^6.0.0",
     "unified": "^11.0.0",
     "unist-util-visit": "^5.0.0",
-    "webpack": "^5.0.0",
+    "webpack": ">=5.0.0 <5.114.0",
     "yaml": "^2.0.0",
     "yargs": "^18.0.0"
   },
