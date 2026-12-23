@@ -1,15 +1,22 @@
 import { createHash } from 'node:crypto';
 
 import { type Context } from 'koa';
-import sortKeys from 'sort-keys';
 
 import { AppsembleError } from './AppsembleError.js';
 import { throwKoaError } from './koa.js';
 
-// Server-managed metadata keys that are echoed in resource responses but are not
-// part of the resource's identity for ETag purposes. Stripped only at the top
-// level; nested user data may legitimately contain keys with the same names.
-const ignoredEtagFields = new Set(['$author', '$editor', '$etag', '$group', '$seed', '$ephemeral']);
+// Metadata keys that not every response echoes. Changing `$clonable` also changes `$updated`, so the
+// ETag still changes with it. Stripped only at the top level; nested user data may legitimately
+// contain keys with the same names.
+const ignoredEtagFields = new Set([
+  '$author',
+  '$clonable',
+  '$editor',
+  '$ephemeral',
+  '$etag',
+  '$group',
+  '$seed',
+]);
 
 function canonicalize(value: unknown): unknown {
   if (value instanceof Date) {
@@ -21,14 +28,10 @@ function canonicalize(value: unknown): unknown {
   }
 
   if (value && typeof value === 'object') {
-    return sortKeys(
-      Object.fromEntries(
-        Object.entries(value as Record<string, unknown>).map(([key, entry]) => [
-          key,
-          canonicalize(entry),
-        ]),
-      ),
-      { deep: true },
+    return Object.fromEntries(
+      Object.keys(value)
+        .sort()
+        .map((key) => [key, canonicalize((value as Record<string, unknown>)[key])]),
     );
   }
 
