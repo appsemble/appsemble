@@ -51,7 +51,7 @@
       "eslint": "$eslint"
     },
     "katex": "0.19.1",
-    "koa": "^3.0.0",
+    "koa": "^3.3.1",
     "koas-core": {
       "@types/koa": "^3.0.0"
     },
