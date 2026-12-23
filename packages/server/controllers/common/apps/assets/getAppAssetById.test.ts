@@ -81,9 +81,73 @@ describe('getAppAssetById', () => {
       headers: expect.objectContaining({
         'content-type': 'application/octet-stream',
         'content-disposition': 'attachment; filename="test.bin"',
-        'cache-control': 'max-age=31536000,immutable',
+        'cache-control': 'private,no-store,immutable',
       }),
     });
+  });
+
+  it.each(['seed', 'icon'] as const)(
+    'should allow the browser to cache a public %s asset',
+    async (kind) => {
+      if (kind === 'icon') {
+        await app.update({
+          definition: { ...app.definition, icons: { logo: { asset: 'public-asset' } } },
+        });
+      }
+      const { Asset } = await getAppDB(app.id);
+      const asset = await Asset.create({
+        name: 'public-asset',
+        mime: 'application/octet-stream',
+        seed: kind === 'seed',
+      });
+      const { bucket, key } = getAppAssetLocation({ id: app.id }, asset.id);
+      await uploadS3File(bucket, key, Buffer.from('public'));
+      const url = `/api/apps/${app.id}/assets/${asset.id}`;
+      const namedUrl = `/api/apps/${app.id}/assets/public-asset`;
+      const responses = await Promise.all([
+        request.get(url),
+        request.head(url),
+        request.get(`${url}/download`),
+        request.get(namedUrl),
+        request.head(namedUrl),
+        request.get(`${namedUrl}/download`),
+      ]);
+      for (const [index, response] of responses.entries()) {
+        expect(response.status).toBe(200);
+        expect(response.headers['cache-control']).toBe(
+          index < 3 ? 'max-age=31536000,immutable' : 'max-age=3600',
+        );
+      }
+    },
+  );
+
+  it('should not allow HTTP caching of a member asset named as a shell icon', async () => {
+    await app.update({
+      definition: { ...app.definition, icons: { logo: { asset: 'member-icon' } } },
+    });
+    const { AppMember, Asset } = await getAppDB(app.id);
+    const owner = await AppMember.create({
+      email: 'member@example.com',
+      role: 'Reader',
+      timezone: 'Europe/Amsterdam',
+    });
+    const asset = await Asset.create({
+      name: 'member-icon',
+      mime: 'application/octet-stream',
+      AppMemberId: owner.id,
+    });
+    const { bucket, key } = getAppAssetLocation({ id: app.id }, asset.id);
+    await uploadS3File(bucket, key, Buffer.from('private'));
+    const url = `/api/apps/${app.id}/assets/${asset.id}`;
+    const responses = await Promise.all([
+      request.get(url),
+      request.head(url),
+      request.get(`${url}/download`),
+    ]);
+    for (const response of responses) {
+      expect(response.status).toBe(200);
+      expect(response.headers['cache-control']).toBe('private,no-store,immutable');
+    }
   });
 
   // The single-bucket test job only grants access to that one bucket.
@@ -122,7 +186,7 @@ describe('getAppAssetById', () => {
       headers: expect.objectContaining({
         'content-type': 'application/octet-stream',
         'content-disposition': 'attachment; filename="test.mp3"',
-        'cache-control': 'max-age=3600',
+        'cache-control': 'private,no-store',
       }),
     });
   });
@@ -180,11 +244,11 @@ describe('getAppAssetById', () => {
 
     expect(freshResponse).toMatchObject({
       status: 200,
-      headers: expect.objectContaining({ 'cache-control': 'max-age=3600' }),
+      headers: expect.objectContaining({ 'cache-control': 'private,no-store' }),
     });
     expect(cachedResponse).toMatchObject({
       status: 200,
-      headers: expect.objectContaining({ 'cache-control': 'max-age=3600' }),
+      headers: expect.objectContaining({ 'cache-control': 'private,no-store' }),
     });
   });
 
@@ -318,7 +382,7 @@ describe('getAppAssetById', () => {
       headers: expect.objectContaining({
         'content-type': 'image/jpeg',
         'content-disposition': `inline; filename="${asset.id}.jpg"`,
-        'cache-control': 'max-age=31536000,immutable',
+        'cache-control': 'private,no-store,immutable',
       }),
     });
 
@@ -356,7 +420,7 @@ describe('getAppAssetById', () => {
       headers: expect.objectContaining({
         'content-type': 'image/jpeg',
         'content-disposition': `inline; filename="${asset.id}.jpg"`,
-        'cache-control': 'max-age=31536000,immutable',
+        'cache-control': 'private,no-store,immutable',
       }),
     });
 
@@ -633,7 +697,7 @@ describe('getAppAssetById', () => {
       headers: expect.objectContaining({
         'content-type': 'image/jpeg',
         'content-disposition': `inline; filename="${asset.id}.jpg"`,
-        'cache-control': 'max-age=31536000,immutable',
+        'cache-control': 'private,no-store,immutable',
       }),
     });
 
@@ -690,7 +754,7 @@ describe('getAppAssetById', () => {
       headers: expect.objectContaining({
         'content-type': 'application/octet-stream',
         'content-disposition': 'attachment; filename="test.bin"',
-        'cache-control': 'max-age=31536000,immutable',
+        'cache-control': 'private,no-store,immutable',
       }),
     });
   });
@@ -719,7 +783,7 @@ describe('getAppAssetById', () => {
         'content-type': 'image/svg+xml',
         'content-disposition': 'inline; filename="logo.svg"',
         'content-security-policy': "default-src 'none'; style-src 'unsafe-inline'; sandbox",
-        'cache-control': 'max-age=31536000,immutable',
+        'cache-control': 'private,no-store,immutable',
       }),
     });
     // The bytes are streamed through untouched, including the resize params being ignored.
@@ -787,7 +851,7 @@ describe('getAppAssetById', () => {
       headers: expect.objectContaining({
         'content-type': 'image/jpeg',
         'content-disposition': `inline; filename="${asset.id}.jpg"`,
-        'cache-control': 'max-age=31536000,immutable',
+        'cache-control': 'private,no-store,immutable',
       }),
     });
 
@@ -955,7 +1019,7 @@ describe('getAppAssetById', () => {
       headers: expect.objectContaining({
         'content-type': 'image/jpeg',
         'content-disposition': `inline; filename="${asset.id}.jpg"`,
-        'cache-control': 'max-age=31536000,immutable',
+        'cache-control': 'private,no-store,immutable',
       }),
     });
 
@@ -1011,7 +1075,7 @@ describe('getAppAssetById', () => {
       headers: expect.objectContaining({
         'content-type': 'image/jpeg',
         'content-disposition': `inline; filename="${asset.id}.jpg"`,
-        'cache-control': 'max-age=31536000,immutable',
+        'cache-control': 'private,no-store,immutable',
       }),
     });
 

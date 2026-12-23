@@ -1,3 +1,4 @@
+import { isMemberCache } from '@appsemble/service-worker/memberCache.js';
 import { type ResourceSubscribableAction } from '@appsemble/types';
 import { urlB64ToUint8Array } from '@appsemble/web-utils';
 import { addBreadcrumb, captureException, captureMessage } from '@sentry/browser';
@@ -15,6 +16,7 @@ import {
   apiUrl,
   appId,
   appUpdated,
+  assetIds,
   bulmaVersion,
   e2e,
   languages,
@@ -132,8 +134,9 @@ export function ServiceWorkerRegistrationProvider({
               'link[rel="stylesheet"], link[rel="icon"], link[rel="apple-touch-icon"], link[rel="manifest"]',
             ),
           ].map(({ href }) => href),
-          ...(staticAssets ?? []).map(
-            (name) => `${apiUrl}/api/apps/${appId}/assets/${encodeURIComponent(name)}`,
+          // The app shell requests its icons and logo by id.
+          ...[...(staticAssets ?? []), ...Object.values(assetIds)].map(
+            (asset) => `${apiUrl}/api/apps/${appId}/assets/${encodeURIComponent(asset)}`,
           ),
           `${apiUrl}/api/apps/${appId}/variables`,
           `${apiUrl}/api/apps/${appId}/messages/${lang}`,
@@ -251,7 +254,9 @@ export function ServiceWorkerRegistrationProvider({
     }
 
     const cacheKeys = await caches.keys();
-    await Promise.all(cacheKeys.map((key) => caches.delete(key)));
+    await Promise.all(
+      cacheKeys.filter((key) => !isMemberCache(key)).map((key) => caches.delete(key)),
+    );
   }, []);
 
   const checkLatestAppsembleVersion = useCallback(

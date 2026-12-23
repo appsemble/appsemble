@@ -90,6 +90,7 @@ setResponseTransformer(
     headers: {
       'accept-ranges': acceptRanges,
       'access-control-allow-origin': accessControlAllowOrigin,
+      'cache-control': cacheControl,
       connection,
       'content-length': contentLength,
       date,

@@ -7,6 +7,7 @@ import { type AxiosResponse } from 'axios';
 import { request, setTestApp } from 'axios-test-instance';
 import { hash } from 'bcrypt';
 import jwt from 'jsonwebtoken';
+import { ConnectionError } from 'sequelize';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import {
@@ -1108,6 +1109,45 @@ describe('appsTokenHandler', () => {
           error: 'invalid_grant',
         },
       });
+    });
+
+    it('should refuse to refresh a session without a refresh token', async () => {
+      const response = await request.post(
+        `/apps/${appId}/auth/oauth2/token`,
+        new URLSearchParams({ grant_type: 'refresh_token' }),
+      );
+
+      expect(response).toMatchObject({ status: 400, data: { error: 'invalid_grant' } });
+    });
+
+    it('should accept a refresh token once if it is used twice at the same time', async () => {
+      const token = await createStoredRefreshToken(appId);
+      const refresh = (): Promise<AxiosResponse> =>
+        request.post(
+          `/apps/${appId}/auth/oauth2/token`,
+          new URLSearchParams({ grant_type: 'refresh_token', refresh_token: token }),
+        );
+
+      const responses = await Promise.all([refresh(), refresh()]);
+
+      expect(responses.map(({ status }) => status).sort()).toStrictEqual([200, 400]);
+    });
+
+    it('should not refuse a refresh token when the database is unavailable', async () => {
+      const token = await createStoredRefreshToken(appId);
+      const { AppMemberRefreshSession } = await getAppDB(appId);
+      vi.spyOn(AppMemberRefreshSession, 'findOne').mockRejectedValueOnce(
+        new ConnectionError(new Error('Connection terminated unexpectedly')),
+      );
+      const refresh = (): Promise<AxiosResponse> =>
+        request.post(
+          `/apps/${appId}/auth/oauth2/token`,
+          new URLSearchParams({ grant_type: 'refresh_token', refresh_token: token }),
+        );
+
+      const responses = [await refresh(), await refresh()];
+
+      expect(responses.map(({ status }) => status)).toStrictEqual([500, 200]);
     });
 
     it('should issue refresh tokens with a 7 day inactivity lifetime', async () => {

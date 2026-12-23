@@ -7,6 +7,7 @@ import {
   cacheFirstIfImmutable,
   handleModifyAndInvalidateCache,
   requestFirst,
+  resourceFirst,
   tryCached,
 } from './utils.js';
 
@@ -27,7 +28,7 @@ export function onFetch(event: FetchEvent): void {
     (request.method === 'PUT' &&
       /^\/api\/apps\/\d+\/resources\/[^/]+\/\d+\/positions$/.test(pathname))
   ) {
-    event.respondWith(handleModifyAndInvalidateCache(request));
+    event.respondWith(handleModifyAndInvalidateCache(request, event.clientId));
     return;
   }
 
@@ -39,14 +40,18 @@ export function onFetch(event: FetchEvent): void {
   // App assets addressed by id are immutable and can be served from the cache. Addressed by name
   // they can be replaced, so they are served from the cache only when the network is unreachable
   // or slow.
-  if (/^\/api\/apps\/\d+\/assets\//.test(pathname) && request.method !== 'HEAD') {
-    event.respondWith(assetFirst(request));
+  if (/^\/api\/apps\/\d+\/assets\//.test(pathname)) {
+    event.respondWith(
+      request.method === 'HEAD'
+        ? fetch(new Request(request, { cache: 'no-store', mode: 'cors' }))
+        : assetFirst(request, event.clientId),
+    );
     return;
   }
 
   // Resource data should prefer fresh responses and only fall back to cache offline.
   if (/^\/api\/apps\/\d+\/resources\/[^/?]+/.test(pathname)) {
-    event.respondWith(requestFirst(request));
+    event.respondWith(resourceFirst(request, event.clientId));
     return;
   }
 

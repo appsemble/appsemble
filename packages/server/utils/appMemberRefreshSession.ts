@@ -13,6 +13,7 @@ import {
   REFRESH_TOKEN_TTL_SECONDS,
   setAppRefreshTokenCookie,
 } from './appCookies.js';
+import { GrantError } from './oauth2.js';
 
 const ABSOLUTE_SESSION_TTL_SECONDS = 60 * 60 * 24 * 30;
 const REFRESH_TOKEN_REPLAY_GRACE_MS = 30_000;
@@ -107,7 +108,7 @@ function reuseStoredRefreshToken(
   tokenIssuedAt?: Date,
 ): SessionRecord & { refreshToken: string } {
   if (!tokenId || !tokenIssuedAt) {
-    throw new Error('Invalid refresh token');
+    throw new GrantError('invalid_grant');
   }
 
   const refreshToken = generateRefreshToken(record, {
@@ -158,7 +159,7 @@ export async function rotateAppMemberRefreshSession(
   const allowCookieReplayGrace = !providedToken;
   const token = providedToken || getRefreshTokenFromRequest(ctx);
   if (!token) {
-    throw new Error('Missing refresh token');
+    throw new GrantError('invalid_grant');
   }
 
   const currentTokenHash = hashToken(token);
@@ -189,11 +190,11 @@ export async function rotateAppMemberRefreshSession(
   });
 
   if (!session) {
-    throw new Error('Invalid refresh token');
+    throw new GrantError('invalid_grant');
   }
 
   if (nowMs - session.created.getTime() > ABSOLUTE_SESSION_TTL_SECONDS * 1000) {
-    throw new Error('Invalid refresh token');
+    throw new GrantError('invalid_grant');
   }
 
   const record = getSessionRecord(session);
@@ -239,7 +240,7 @@ export async function rotateAppMemberRefreshSession(
     });
 
     if (!replaySession) {
-      throw new Error('Invalid refresh token');
+      throw new GrantError('invalid_grant');
     }
 
     const replayRecord = getSessionRecord(replaySession);
@@ -253,7 +254,7 @@ export async function rotateAppMemberRefreshSession(
   }
 
   if (updatedRows !== 1) {
-    throw new Error('Invalid refresh token');
+    throw new GrantError('invalid_grant');
   }
 
   setAppRefreshTokenCookie(ctx, appId, nextToken);

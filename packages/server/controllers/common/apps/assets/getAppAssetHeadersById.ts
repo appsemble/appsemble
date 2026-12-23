@@ -4,13 +4,14 @@ import { extension } from 'mime-types';
 import { Op } from 'sequelize';
 
 import { App, getAppDB } from '../../../../models/index.js';
+import { isPublicAppAsset } from '../../../../utils/assets.js';
 
 export async function getAppAssetHeadersById(ctx: Context): Promise<void> {
   const {
     pathParams: { appId, assetId },
   } = ctx;
   const app = await App.findByPk(appId, {
-    attributes: ['OrganizationId', 'demoMode'],
+    attributes: ['OrganizationId', 'definition', 'demoMode'],
   });
   assertKoaCondition(app != null, ctx, 404, 'App not found');
 
@@ -20,7 +21,7 @@ export async function getAppAssetHeadersById(ctx: Context): Promise<void> {
       [Op.or]: [{ id: assetId }, { name: assetId }],
       ...(app.demoMode ? { seed: false, ephemeral: true } : {}),
     },
-    attributes: ['id', 'mime', 'filename', 'name'],
+    attributes: ['id', 'mime', 'filename', 'name', 'seed', 'AppMemberId', 'GroupId', 'ResourceId'],
   });
 
   assertKoaCondition(asset != null, ctx, 404, 'Asset not found');
@@ -47,5 +48,6 @@ export async function getAppAssetHeadersById(ctx: Context): Promise<void> {
     // Both the asset id and the asset name resolve here. Only the id keeps addressing these bytes
     // after the name is pointed at a different asset.
     immutable: assetId === asset.id,
+    cacheable: isPublicAppAsset(app.definition, asset),
   });
 }
