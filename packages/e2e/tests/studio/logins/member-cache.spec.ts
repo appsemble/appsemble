@@ -232,4 +232,42 @@ test.describe('App member cache', () => {
     await page.reload();
     await expect(page.getByTestId('login')).toBeVisible();
   });
+
+  test('should let the app member continue and sign out offline', async ({
+    loginAppAppsembleLogin,
+    page,
+    visitApp,
+  }) => {
+    const context = page.context();
+    const note = page.getByText(`Note of ${alice}`).first();
+    const url = await visitApp(appId);
+    await loginAppAppsembleLogin(alice, password);
+    await page.waitForFunction(() => navigator.serviceWorker.controller != null);
+    await page.getByRole('button', { name: 'Add note' }).click();
+    await expect(note).toBeVisible();
+    // The service worker stores the responses of requests it handles.
+    await page.reload();
+    await expect(note).toBeVisible();
+
+    await context.setOffline(true);
+    await page.reload();
+    await expect(note).toBeVisible();
+
+    await page.getByRole('link', { name: 'Start' }).click();
+    await page.getByRole('button', { name: 'Sign out' }).click();
+    await expect(page.getByTestId('login')).toBeVisible();
+    await page.reload();
+    await expect(page.getByTestId('login')).toBeVisible();
+
+    // The session is revoked as soon as the server can be reached.
+    const revoked = page.waitForResponse(
+      (response) =>
+        response.request().postData()?.includes('grant_type=revoke_token') === true &&
+        response.ok(),
+    );
+    await context.setOffline(false);
+    await revoked;
+    await page.goto(url);
+    await expect(page.getByTestId('login')).toBeVisible();
+  });
 });

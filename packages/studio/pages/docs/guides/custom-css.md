@@ -212,6 +212,7 @@ The following pages exist. A page is only mounted if its condition holds.
 | `openid-callback` | `/Callback`       | `error`                                                      | The OAuth2 login failed                                                          |
 | `page-error`      | any page route    | `not-found`                                                  | The app sets `notFoundPage: true`, and the URL matches no page or its parameters |
 | `page-error`      | any page route    | `permission`                                                 | Logged in, and no page of the app is allowed for the member                      |
+| `page-error`      | any page route    | `session-refused`                                            | The session of a member ended in an app with offline resources                   |
 
 ```css copy
 [data-appsemble-page='login'] [data-grid-area='title'] {

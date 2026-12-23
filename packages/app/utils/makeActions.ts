@@ -15,7 +15,7 @@ import { type SetRequired } from 'type-fest';
 
 import { actionCreators } from './actions/index.js';
 import { appId } from './settings.js';
-import { type MakeActionParameters } from '../types.js';
+import { type MakeActionParameters, type SessionOwner } from '../types.js';
 
 const maxContextProperties = 25;
 
@@ -24,6 +24,38 @@ export class ActionOwnerAbortError extends Error {
     super('Action owner was aborted');
     this.name = 'ActionOwnerAbortError';
   }
+}
+
+/**
+ * The key of the owner of an action chain in the context its actions share.
+ */
+const chainOwner = Symbol('chainOwner');
+
+export type ActionContext = Record<string, any> & {
+  [chainOwner]?: { current: SessionOwner };
+};
+
+/**
+ * Let an action chain continue as the app member it signs in, or as a guest after it signs out.
+ *
+ * @param context The context of the action which signs in or out.
+ * @param owner The new owner, or null if the session has been replaced meanwhile.
+ */
+export function continueAs(context: ActionContext, owner: SessionOwner | null): void {
+  const chain = context[chainOwner];
+  if (chain && owner) {
+    chain.current = owner;
+  }
+}
+
+/**
+ * Get who the actions of a chain act for.
+ *
+ * @param context The context of an action of the chain.
+ * @returns The owner of the chain, if the app has app members.
+ */
+export function getChainOwner(context: ActionContext): SessionOwner | undefined {
+  return context[chainOwner]?.current;
 }
 
 export function isActionOwnerAbortError(error: unknown): error is ActionOwnerAbortError {
@@ -175,10 +207,12 @@ export function createAction<T extends ActionDefinition['type']>({
       remap: localRemap,
     });
 
-  const action = (async (args?: any, context?: Record<string, any>) => {
+  const action = (async (args?: any, context?: ActionContext) => {
     await pageReady;
+    const chain = context?.[chainOwner] ?? (params.owner && { current: params.owner });
+    const isOwnerReplaced = (): boolean => chain != null && !chain.current.isActive;
     let result;
-    let updatedContext: Record<string, any> | undefined;
+    let updatedContext: ActionContext | undefined;
     let data: unknown;
 
     addBreadcrumb({
@@ -188,6 +222,10 @@ export function createAction<T extends ActionDefinition['type']>({
 
     try {
       try {
+        if (isOwnerReplaced()) {
+          throw new ActionOwnerAbortError();
+        }
+
         data = has(definition, 'remapBefore')
           ? localRemap(definition.remapBefore ?? null, args, context)
           : has(definition, 'remap')
@@ -196,11 +234,15 @@ export function createAction<T extends ActionDefinition['type']>({
 
         updatedContext = {
           ...context,
+          ...(chain && { [chainOwner]: chain }),
           history: [...(context?.history ?? []), data],
         };
 
         result =
           params.shouldDispatch?.(type) === false ? data : await dispatch(data, updatedContext);
+        if (isOwnerReplaced()) {
+          throw new ActionOwnerAbortError();
+        }
 
         if (has(definition, 'remapAfter')) {
           result = localRemap(definition.remapAfter ?? null, result, updatedContext);
@@ -210,9 +252,9 @@ export function createAction<T extends ActionDefinition['type']>({
           data: { ...getActionBreadcrumbData(type, prefix, prefixIndex), success: type },
         });
       } catch (error: unknown) {
-        // A chain that fails because its owner was unmounted, or because its login ended without a
-        // session, stops without running success or error handlers, because the work it was waiting
-        // for can no longer arrive.
+        // A chain that fails because its owner was unmounted, because someone else signed in or
+        // out, or because its login ended without a session, stops without running success or error
+        // handlers, because the work it was waiting for can no longer arrive.
         if (isOwnerAbortReason(error, params.getSignal?.()) || isActionOwnerAbortError(error)) {
           throw new ActionOwnerAbortError();
         }
@@ -222,7 +264,7 @@ export function createAction<T extends ActionDefinition['type']>({
           level: 'warning',
         });
         if (onError) {
-          return await onError(error, updatedContext);
+          return await onError(error, updatedContext ?? context);
         }
         throw error;
       }

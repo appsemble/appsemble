@@ -134,6 +134,7 @@ export function Block({
     appMemberInfoRef,
     appMemberSelectedGroup,
     logout,
+    owner,
     passwordLogin,
     setAppMemberSelectedGroup,
     setAppMemberInfo,
@@ -223,6 +224,7 @@ export function Block({
       // @ts-expect-error TODO: this shouldn't be an error
       addAppMemberGroup,
       getAppMemberInfo: () => appMemberInfoRef.current,
+      owner,
       passwordLogin,
       passwordLogout: logout,
       setAppMemberInfo,
@@ -344,6 +346,7 @@ export function Block({
     pageReady,
     pageParameters,
     params,
+    owner,
     passwordLogin,
     logout,
     prefix,
