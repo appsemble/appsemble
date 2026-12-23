@@ -25,6 +25,10 @@
     ".": {
       "ts-source": "./index.ts",
       "default": "./index.js"
+    },
+    "./memberCache.js": {
+      "ts-source": "./memberCache.ts",
+      "default": "./memberCache.js"
     }
   },
   "scripts": {
@@ -33,6 +37,7 @@
   "dependencies": {
     "@appsemble/utils": "0.42.9",
     "css-tree": "3.2.1",
+    "jwt-decode": "^4.0.0",
     "type-fest": "^5.0.0"
   },
   "devDependencies": {

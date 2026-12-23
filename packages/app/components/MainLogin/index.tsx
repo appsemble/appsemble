@@ -20,7 +20,7 @@ import { useAppMember } from '../AppMemberProvider/index.js';
 import { useAppMessages } from '../AppMessagesProvider/index.js';
 import { OpenIDLogin, type OpenIDLoginProps } from '../OpenIDLogin/index.js';
 import { TotpLogin } from '../TotpLogin/index.js';
-import { TotpSetup, type TotpSetupTokenResponse } from '../TotpSetup/index.js';
+import { TotpSetup } from '../TotpSetup/index.js';
 import { useQuery } from '../../utils/useQuery.js';
 
 export function MainLogin(): VNode {
@@ -30,8 +30,7 @@ export function MainLogin(): VNode {
   const push = useMessages();
   const qs = useQuery();
 
-  const { cancelTotpLogin, completeTotpLogin, logout, passwordLogin, totpLogin, totpPending } =
-    useAppMember();
+  const { cancelTotpLogin, logout, passwordLogin, totpLogin, totpPending } = useAppMember();
   const { getAppMessage } = useAppMessages();
   const linking = loadAccountLinkingState();
   const redirect = qs.get('redirect');
@@ -91,15 +90,10 @@ export function MainLogin(): VNode {
   }, [cancelTotpLogin]);
 
   const onTotpSetupComplete = useCallback(
-    async (tokens: TotpSetupTokenResponse | null): Promise<void> => {
-      // Enrollment completes the pending login itself, so the code is never submitted twice.
-      if (!tokens) {
-        cancelTotpLogin();
-        return;
-      }
+    async (token: string): Promise<void> => {
       busy.enable();
       try {
-        await completeTotpLogin(tokens);
+        await totpLogin(token, true);
       } catch (error: unknown) {
         busy.disable();
         push({ body: formatMessage(messages.totpError), color: 'danger' });
@@ -107,7 +101,7 @@ export function MainLogin(): VNode {
       }
       busy.disable();
     },
-    [busy, cancelTotpLogin, completeTotpLogin, formatMessage, push],
+    [busy, formatMessage, push, totpLogin],
   );
 
   // Show TOTP setup or verification screen if pending

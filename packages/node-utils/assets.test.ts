@@ -40,7 +40,7 @@ describe('setAssetHeaders', () => {
   });
 
   it('should let a response addressed by asset id be cached indefinitely', async () => {
-    options = { mime: 'image/png', immutable: true };
+    options = { cacheable: true, mime: 'image/png', immutable: true };
 
     const { headers } = await request.get('/');
 
@@ -48,15 +48,27 @@ describe('setAssetHeaders', () => {
   });
 
   it('should bound how long a response addressed by asset name may be cached', async () => {
-    options = { mime: 'image/png', immutable: false };
+    options = { cacheable: true, mime: 'image/png', immutable: false };
 
     const { headers } = await request.get('/');
 
     expect(headers['cache-control']).toBe('max-age=3600');
   });
 
+  it.each([
+    [true, 'private,no-store,immutable'],
+    [false, 'private,no-store'],
+  ] as const)(
+    'should forbid browser storage of a private asset (immutable: %s)',
+    async (immutable, cacheControl) => {
+      options = { cacheable: false, mime: 'image/png', immutable };
+      const { headers } = await request.get('/');
+      expect(headers['cache-control']).toBe(cacheControl);
+    },
+  );
+
   it('should keep headers exposed by earlier middleware exposed', async () => {
-    options = { mime: 'image/png', immutable: true };
+    options = { cacheable: true, mime: 'image/png', immutable: true };
 
     const { headers } = await request.get('/');
 

@@ -1,7 +1,49 @@
+import { type AppDefinition } from '@appsemble/lang-sdk';
 import { deleteAppAssetObjects, logger } from '@appsemble/node-utils';
 import { QueryTypes, type Sequelize, type Transaction } from 'sequelize';
 
 import { App, type AppDB } from '../models/index.js';
+import { type AssetGlobal } from '../models/apps/Asset.js';
+
+/**
+ * Get the names of assets declared in the app shell.
+ *
+ * @param definition The app definition.
+ * @returns The names of the assets.
+ */
+export function getAppShellAssetNames(definition: AppDefinition): string[] {
+  const names = Object.values(definition.icons ?? {}).map(({ asset }) => asset);
+  if (definition.layout?.logo?.position === 'navbar') {
+    names.push(definition.layout.logo.asset || 'logo');
+  }
+  return names;
+}
+
+/**
+ * Check whether an asset belongs to the public app shell.
+ *
+ * @param definition The app definition.
+ * @param asset The asset to check.
+ * @returns Whether the asset can be stored in a browser's HTTP cache.
+ */
+export function isPublicAppAsset(
+  definition: AppDefinition,
+  {
+    AppMemberId,
+    GroupId,
+    ResourceId,
+    name,
+    seed,
+  }: Pick<AssetGlobal, 'AppMemberId' | 'GroupId' | 'ResourceId' | 'name' | 'seed'>,
+): boolean {
+  return (
+    name != null &&
+    GroupId == null &&
+    AppMemberId == null &&
+    ResourceId == null &&
+    (seed || getAppShellAssetNames(definition).includes(name))
+  );
+}
 
 /**
  * Get the ids of app assets and of all image copies derived from them.

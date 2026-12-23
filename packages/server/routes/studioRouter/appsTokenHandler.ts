@@ -183,15 +183,11 @@ export async function appsTokenHandler(ctx: Context): Promise<void> {
           throw new GrantError('invalid_request');
         }
 
-        try {
-          const payload = await rotateAppMemberRefreshSession(ctx, Number(match[1]), {
-            token: providedToken,
-          });
-          ({ aud, scope, sub } = payload);
-          refreshToken = payload.refreshToken;
-        } catch {
-          throw new GrantError('invalid_grant');
-        }
+        const payload = await rotateAppMemberRefreshSession(ctx, Number(match[1]), {
+          token: providedToken,
+        });
+        ({ aud, scope, sub } = payload);
+        refreshToken = payload.refreshToken;
         break;
       }
       case 'revoke_token': {

@@ -1,3 +1,5 @@
+import { locks } from 'node:worker_threads';
+
 import { noop } from '@appsemble/utils';
 import makeServiceWorkerEnv from 'service-worker-mock';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
@@ -17,6 +19,7 @@ beforeEach(() => {
   for (const [name, value] of Object.entries(env)) {
     vi.stubGlobal(name, value);
   }
+  vi.stubGlobal('navigator', { locks });
   // @ts-expect-error The mock environment uses the service worker fetch event.
   env.addEventListener('fetch', onFetch);
   online = true;
@@ -122,14 +125,15 @@ it.each([
   },
 );
 
-it('serves a previously loaded opaque app image offline', async () => {
-  const request = new Request('https://studio.example/api/apps/2/assets/lamp');
+it('serves a public cross-origin app image offline after loading its replacement', async () => {
+  const request = new Request('https://studio.example/api/apps/2/assets/lamp', { mode: 'no-cors' });
   Object.defineProperty(request, 'destination', { value: 'image' });
-  networkResponse = new Response(null, { status: 0 });
-  expect((await browserFetch(request)).type).toBe('opaque');
+  await (await caches.open('appsemble')).put(request, new Response('Declared lamp'));
+  networkResponse = new Response('Replacement lamp');
+  expect(await (await browserFetch(request)).text()).toBe('Replacement lamp');
 
   online = false;
-  expect((await browserFetch(request)).type).toBe('opaque');
+  expect(await (await browserFetch(request)).text()).toBe('Replacement lamp');
 });
 
 it('loads the replacement of a named app asset', async () => {

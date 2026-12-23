@@ -691,6 +691,7 @@ describe('indexHandler', () => {
           lot: { asset: 'lot-icon' },
           parking: { asset: 'parking-icon' },
           missing: { asset: 'missing-icon' },
+          member: { asset: 'member-icon' },
         },
         pages: [{ name: 'Home', blocks: [] }],
       },
@@ -700,11 +701,17 @@ describe('indexHandler', () => {
       coreStyle: '',
       sharedStyle: '',
     });
-    const { Asset, Group } = await getAppDB(app.id);
+    const { AppMember, Asset, Group } = await getAppDB(app.id);
     const group = await Group.create({ name: 'Group' });
     const lot = await Asset.create({ mime: 'image/svg+xml', name: 'lot-icon' });
     const parking = await Asset.create({ mime: 'image/svg+xml', name: 'parking-icon' });
     await Asset.create({ mime: 'image/svg+xml', name: 'lot-icon', GroupId: group.id });
+    const owner = await AppMember.create({
+      email: 'member@example.com',
+      role: 'Reader',
+      timezone: 'Europe/Amsterdam',
+    });
+    await Asset.create({ mime: 'image/svg+xml', name: 'member-icon', AppMemberId: owner.id });
 
     const response = await request.get('/');
 
