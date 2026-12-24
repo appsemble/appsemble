@@ -8,5 +8,7 @@
   "moveDown": "Move down",
   "moveUp": "Move up",
   "noData": "There is no data available.",
+  "openItem": "Open item",
+  "openNamedItem": "Open item: {name}",
   "toggleList": "Show or hide items"
 }

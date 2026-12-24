@@ -522,6 +522,16 @@ declare module '@appsemble/sdk' {
      * The accessible name of the button that moves an item down.
      */
     moveDown: never;
+
+    /**
+     * The accessible name of the visually hidden control of an item without image alt text.
+     */
+    openItem: never;
+
+    /**
+     * The accessible name of the visually hidden control of an item, including its image alt text.
+     */
+    openNamedItem: { name: string };
   }
 
   interface Parameters {

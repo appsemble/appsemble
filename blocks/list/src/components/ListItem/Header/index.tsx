@@ -17,6 +17,7 @@ import { ButtonComponent } from '../../Button/index.js';
 import { DropdownComponent } from '../../Dropdown/index.js';
 import { ToggleButtonComponent } from '../../ToggleButton/index.js';
 import { Image } from '../Image/index.js';
+import { ItemControl } from '../ItemControl/index.js';
 
 interface HeaderComponentProps {
   readonly index: number;
@@ -36,7 +37,6 @@ export function HeaderComponent({
   onItemClick,
 }: HeaderComponentProps): VNode {
   const {
-    actions,
     parameters: {
       item: { header },
     },
@@ -122,20 +122,16 @@ export function HeaderComponent({
           >
             {headerHTML}
           </a>
-        ) : actions.onClick.type === 'noop' ? (
-          headerHTML
-        ) : actions.onClick.type === 'link' ? (
-          <a className={`${styles.item} has-text-left is-block`} href={itemHref}>
-            {headerHTML}
-          </a>
-        ) : (
-          <button
+        ) : header && 'title' in header ? (
+          <ItemControl
             className={`${styles.item} has-text-left is-block`}
+            href={itemHref}
             onClick={onItemClick}
-            type="button"
           >
             {headerHTML}
-          </button>
+          </ItemControl>
+        ) : (
+          headerHTML
         )}
       </div>
       {header && 'button' in header ? (

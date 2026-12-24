@@ -8,5 +8,7 @@
   "moveDown": "Omlaag verplaatsen",
   "moveUp": "Omhoog verplaatsen",
   "noData": "Er zijn geen gegevens beschikbaar.",
+  "openItem": "Item openen",
+  "openNamedItem": "Item openen: {name}",
   "toggleList": "Items tonen of verbergen"
 }

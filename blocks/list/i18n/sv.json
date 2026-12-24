@@ -8,5 +8,7 @@
   "moveDown": "Flytta ned",
   "moveUp": "Flytta upp",
   "noData": "Det finns inga tillgängliga data.",
+  "openItem": "",
+  "openNamedItem": "",
   "toggleList": "Visa eller dölj objekt"
 }
