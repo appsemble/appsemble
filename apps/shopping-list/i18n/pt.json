@@ -1,0 +1,17 @@
+{
+  "app": {
+    "description": "",
+    "name": "",
+    "pages.add-item": "",
+    "pages.item": "",
+    "pages.shopping-list": ""
+  },
+  "messageIds": {
+    "addItem": "",
+    "amount": "",
+    "markAsDone": "",
+    "name": "",
+    "putBack": "",
+    "removeItem": ""
+  }
+}
