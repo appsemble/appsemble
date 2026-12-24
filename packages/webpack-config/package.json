@@ -50,7 +50,7 @@
     "postcss-loader": "^8.0.0",
     "svgo-loader": "^5.0.0",
     "ts-loader": "^9.0.0",
-    "webpack": "^5.0.0"
+    "webpack": ">=5.0.0 <5.114.0"
   },
   "devDependencies": {
     "@types/case-sensitive-paths-webpack-plugin": "2.1.9",
