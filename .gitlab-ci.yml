@@ -880,7 +880,7 @@ validate snippets:
         SMTP_FROM: localdev@appsemble.com
     # Some installations sit behind a proxy that refuses request bodies above 20 MB, so every test
     # that reaches the server through this one proves that it sends large files in chunks.
-    - name: nginx:1.30.6-alpine
+    - name: nginx:1.31.11-alpine
       alias: appsemble
       entrypoint: ['sh', '-c']
       command:
