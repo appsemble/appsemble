@@ -1,6 +1,7 @@
 import { type CustomAppPermission } from '@appsemble/lang-sdk';
 import {
   assertKoaCondition,
+  getReachableResourceWhere,
   getResourceDefinition,
   getResourceIdWhere,
 } from '@appsemble/node-utils';
@@ -16,6 +17,7 @@ import {
   processReferenceHooks,
   processReferenceTriggers,
 } from '../../../../utils/resource.js';
+import { mapKeysRecursively } from '../../../../utils/sequelize.js';
 
 export async function deleteAppResources(ctx: Context): Promise<void> {
   const {
@@ -60,7 +62,7 @@ export async function deleteAppResources(ctx: Context): Promise<void> {
         [Op.or]: body.slice(deletedAmount, deletedAmount + 100).map(getResourceIdWhere),
         type: resourceType,
         GroupId: getGroupIdWhere(allowedGroups.length ? allowedGroups : selectedGroupId),
-        ...(app.demoMode ? { seed: false, ephemeral: true } : {}),
+        ...mapKeysRecursively(getReachableResourceWhere(app.demoMode)),
       },
       limit: 100,
     })) {

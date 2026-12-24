@@ -2,7 +2,8 @@ import { type ActionDefinition } from '@appsemble/lang-sdk';
 import { uuid4Pattern } from '@appsemble/utils';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { create, get, patch, query, remove, removeBulk, update } from './resource.js';
+import { type ServerActionParameters } from './index.js';
+import { create, get, patch, query, remove, removeAll, removeBulk, update } from './resource.js';
 import { App, getAppDB, Organization } from '../../models/index.js';
 import { options } from '../../options/options.js';
 import { handleAction } from '../action.js';
@@ -3095,6 +3096,112 @@ describe('resource', () => {
           lastName: 'Squarepants',
         },
       ]);
+    });
+  });
+
+  describe.each([
+    {
+      name: 'an expired resource',
+      demoMode: false,
+      unreachable: { expires: new Date(-1000) },
+      reachable: {},
+    },
+    {
+      name: 'a seed resource of a demo app',
+      demoMode: true,
+      unreachable: { seed: true },
+      reachable: { ephemeral: true },
+    },
+  ])('$name', ({ demoMode, reachable, unreachable }) => {
+    const data = { firstName: 'Spongebob', lastName: 'Squarepants' };
+    let app: App;
+    let unreachableId: number;
+    let reachableId: number;
+
+    beforeEach(async () => {
+      app = await exampleApp('testorg', { type: 'noop' });
+      await app.update({ demoMode });
+      const { Resource } = await getAppDB(app.id);
+      ({ id: unreachableId } = await Resource.create({ type: 'person', data, ...unreachable }));
+      ({ id: reachableId } = await Resource.create({ type: 'person', data, ...reachable }));
+    });
+
+    function run(
+      implementation: (params: ServerActionParameters<any>) => Promise<unknown>,
+      type: ActionDefinition['type'],
+      actionData: unknown,
+    ): Promise<unknown> {
+      return handleAction(implementation, {
+        app,
+        action: { type, resource: 'person' } as ActionDefinition,
+        mailer,
+        data: actionData,
+        options,
+        context: {} as any,
+      });
+    }
+
+    async function getRemainingResources(): Promise<unknown[]> {
+      const { Resource } = await getAppDB(app.id);
+      return Resource.findAll({ attributes: ['id', 'data'], order: [['id', 'ASC']], raw: true });
+    }
+
+    it('should not get it', async () => {
+      await expect(run(get, 'resource.get', { id: unreachableId })).rejects.toThrow(
+        'Resource not found',
+      );
+    });
+
+    it('should leave it out of a query', async () => {
+      const result = await run(query, 'resource.query', {});
+
+      expect(result).toStrictEqual([expect.objectContaining({ id: reachableId })]);
+    });
+
+    it('should not update it', async () => {
+      await expect(
+        run(update, 'resource.update', {
+          id: unreachableId,
+          firstName: 'Patrick',
+          lastName: 'Star',
+        }),
+      ).rejects.toThrow('Resource not found');
+      expect(await getRemainingResources()).toStrictEqual([
+        { id: unreachableId, data },
+        { id: reachableId, data },
+      ]);
+    });
+
+    it('should not patch it', async () => {
+      await expect(
+        run(patch, 'resource.patch', { id: unreachableId, firstName: 'Patrick' }),
+      ).rejects.toThrow('Resource not found');
+      expect(await getRemainingResources()).toStrictEqual([
+        { id: unreachableId, data },
+        { id: reachableId, data },
+      ]);
+    });
+
+    it('should not delete it', async () => {
+      await expect(run(remove, 'resource.delete', { id: unreachableId })).rejects.toThrow(
+        'Resource not found',
+      );
+      expect(await getRemainingResources()).toStrictEqual([
+        { id: unreachableId, data },
+        { id: reachableId, data },
+      ]);
+    });
+
+    it('should not delete it with all resources', async () => {
+      await run(removeAll, 'resource.delete.all', {});
+
+      expect(await getRemainingResources()).toStrictEqual([{ id: unreachableId, data }]);
+    });
+
+    it('should not delete it in bulk', async () => {
+      await run(removeBulk, 'resource.delete.bulk', [unreachableId, reachableId]);
+
+      expect(await getRemainingResources()).toStrictEqual([{ id: unreachableId, data }]);
     });
   });
 });

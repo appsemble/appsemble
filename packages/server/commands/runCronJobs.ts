@@ -70,7 +70,7 @@ export async function handler(): Promise<void> {
   const startDate = Date.now() - argv.interval * 60 * 1e3;
 
   for await (const app of iterTable(App, {
-    attributes: ['definition', 'id', 'OrganizationId', 'path', 's3Bucket'],
+    attributes: ['definition', 'demoMode', 'id', 'OrganizationId', 'path', 's3Bucket'],
     where: { definition: { cron: { [Op.not]: null } } },
   })) {
     logger.info(

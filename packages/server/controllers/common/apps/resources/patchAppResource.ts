@@ -3,6 +3,7 @@ import {
   deleteAppAssetObjects,
   getCompressedFileMeta,
   getDereferencedAssetIds,
+  getReachableResourceWhere,
   getResourceDefinition,
   getResourceIdWhere,
   getSingleGroupId,
@@ -12,12 +13,12 @@ import {
   validateResourceReferences,
 } from '@appsemble/node-utils';
 import { type Context } from 'koa';
-import { Op } from 'sequelize';
 
 import { App, getAppDB } from '../../../../models/index.js';
 import { getAppResources, getCurrentAppMember } from '../../../../options/index.js';
 import { checkAppPermissions } from '../../../../utils/authorization.js';
 import { lockResourceWithIfMatch } from '../../../../utils/optimisticResourceLock.js';
+import { mapKeysRecursively } from '../../../../utils/sequelize.js';
 
 export async function patchAppResource(ctx: Context): Promise<void> {
   const {
@@ -37,8 +38,7 @@ export async function patchAppResource(ctx: Context): Promise<void> {
     ...getResourceIdWhere(resourceId),
     type: resourceType,
     GroupId: groupId,
-    expires: { [Op.or]: [{ [Op.gt]: new Date() }, null] },
-    ...(app.demoMode ? { seed: false, ephemeral: true } : {}),
+    ...mapKeysRecursively(getReachableResourceWhere(app.demoMode)),
   };
 
   const resource = await Resource.findOne({

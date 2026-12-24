@@ -1,10 +1,15 @@
-import { assertKoaCondition, getResourceIdWhere, getSingleGroupId } from '@appsemble/node-utils';
+import {
+  assertKoaCondition,
+  getReachableResourceWhere,
+  getResourceIdWhere,
+  getSingleGroupId,
+} from '@appsemble/node-utils';
 import { type Context } from 'koa';
-import { Op } from 'sequelize';
 
 import { App, getAppDB } from '../../../models/index.js';
 import { checkAppPermissions } from '../../../utils/authorization.js';
 import { lockResourceWithIfMatch } from '../../../utils/optimisticResourceLock.js';
+import { mapKeysRecursively } from '../../../utils/sequelize.js';
 
 export async function updateAppResourceGroup(ctx: Context): Promise<void> {
   const {
@@ -28,8 +33,7 @@ export async function updateAppResourceGroup(ctx: Context): Promise<void> {
     // resources via `IS NULL` rather than being omitted from the filter.
     GroupId: fromGroupId,
     type: resourceType,
-    expires: { [Op.or]: [{ [Op.gt]: new Date() }, null] },
-    ...(app.demoMode ? { seed: false, ephemeral: true } : {}),
+    ...mapKeysRecursively(getReachableResourceWhere(app.demoMode)),
   };
   const resource = await Resource.findOne({ where });
   assertKoaCondition(resource != null, ctx, 404, 'Resource not found');

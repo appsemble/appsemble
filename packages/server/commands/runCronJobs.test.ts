@@ -280,6 +280,37 @@ describe('run-cronjobs', () => {
     expect(smtp.messages).toHaveLength(2);
   }, 60_000);
 
+  it('should leave the seed resources of demo apps to cron jobs', async () => {
+    const app = await App.create({
+      OrganizationId: 'testorg',
+      path: 'cron-app',
+      vapidPrivateKey: '',
+      vapidPublicKey: '',
+      demoMode: true,
+      definition: {
+        name: 'Cron App',
+        defaultPage: '',
+        pages: [],
+        resources: { note: { schema: { type: 'object' } } },
+        cron: {
+          cleanup: {
+            schedule: '* * * * *',
+            action: { type: 'resource.delete.all', resource: 'note' },
+          },
+        },
+      },
+    } as Partial<App>);
+    const { Resource } = await getAppDB(app.id);
+    const seedResource = await Resource.create({ type: 'note', data: {}, seed: true });
+    await Resource.create({ type: 'note', data: {}, ephemeral: true });
+
+    await runCronJobs(smtp.port);
+
+    expect(await Resource.findAll({ attributes: ['id'], raw: true })).toStrictEqual([
+      { id: seedResource.id },
+    ]);
+  }, 60_000);
+
   describe('with an IMAP server', () => {
     let imap: ImapStub;
 

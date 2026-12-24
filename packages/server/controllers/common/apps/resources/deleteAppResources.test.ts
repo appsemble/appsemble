@@ -318,6 +318,26 @@ describe('deleteAppResources', () => {
     ]);
   });
 
+  it('should not delete expired resources', async () => {
+    const { Resource } = await getAppDB(app.id);
+    const expiredResource = await Resource.create({
+      type: 'testResource',
+      data: { foo: 'expired' },
+      expires: new Date(Date.now() - 1000),
+    });
+    const resource = await Resource.create({ type: 'testResource', data: { foo: 'current' } });
+    authorizeStudio();
+
+    const response = await request.delete(`/api/apps/${app.id}/resources/testResource`, {
+      data: [expiredResource.id, resource.id],
+    });
+
+    expect(response.status).toBe(204);
+    expect(await Resource.findAll({ attributes: ['id'], raw: true })).toStrictEqual([
+      { id: expiredResource.id },
+    ]);
+  });
+
   it('should return 404 if the app does not exist', async () => {
     authorizeStudio();
     const response = await request.delete('/api/apps/404/resources/testResource', { data: [1] });

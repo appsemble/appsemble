@@ -15,6 +15,7 @@ import {
   deleteAppAssetObjects,
   getCompressedFileMeta,
   getDereferencedAssetIds,
+  getReachableResourceWhere,
   getRemapperContext,
   getResourceDefinition,
   getResourceIdWhere,
@@ -35,6 +36,7 @@ import {
   processReferenceHooks,
   processReferenceTriggers,
 } from '../resource.js';
+import { mapKeysRecursively } from '../sequelize.js';
 
 function resolveImplicitIfMatch(actionData: unknown): string | undefined {
   if (actionData && typeof actionData === 'object' && !Array.isArray(actionData)) {
@@ -84,7 +86,7 @@ export async function get({
         {
           ...getResourceIdWhere(resourceId),
           type: action.resource,
-          expires: { [Op.or]: [{ [Op.gt]: new Date() }, null] },
+          ...mapKeysRecursively(getReachableResourceWhere(app.demoMode)),
         },
       ],
     },
@@ -149,7 +151,7 @@ export async function query({
         parsed.query,
         {
           type: action.resource,
-          expires: { [Op.or]: [{ [Op.gt]: new Date() }, null] },
+          ...mapKeysRecursively(getReachableResourceWhere(app.demoMode)),
         },
       ],
     },
@@ -253,11 +255,13 @@ export async function update({
 
   const definition = getResourceDefinition(app.definition, action.resource, context);
 
+  const where = {
+    ...getResourceIdWhere(resourceId),
+    type: action.resource,
+    ...mapKeysRecursively(getReachableResourceWhere(app.demoMode)),
+  };
   const resource = await Resource.findOne({
-    where: {
-      ...getResourceIdWhere(resourceId),
-      type: action.resource,
-    },
+    where,
     include: [{ association: 'Author', attributes: ['id', 'name'], required: false }],
   });
 
@@ -299,7 +303,7 @@ export async function update({
         context,
         transaction,
         Resource,
-        where: { ...getResourceIdWhere(resourceId), type: action.resource },
+        where,
         ifMatch,
         resourceType: action.resource,
         resourceId,
@@ -410,8 +414,13 @@ export async function patch({
 
   const definition = getResourceDefinition(app.definition, action.resource, context);
 
+  const where = {
+    ...getResourceIdWhere(resourceId),
+    type: action.resource,
+    ...mapKeysRecursively(getReachableResourceWhere(app.demoMode)),
+  };
   const resource = await Resource.findOne({
-    where: { ...getResourceIdWhere(resourceId), type: action.resource },
+    where,
     include: [{ association: 'Author', attributes: ['id', 'name'], required: false }],
   });
 
@@ -454,7 +463,7 @@ export async function patch({
         context,
         transaction,
         Resource,
-        where: { ...getResourceIdWhere(resourceId), type: action.resource },
+        where,
         ifMatch,
         resourceType: action.resource,
         resourceId,
@@ -555,9 +564,12 @@ export async function remove({
   }
   body.id = resourceId;
 
-  const resource = await Resource.findOne({
-    where: { ...getResourceIdWhere(resourceId), type: action.resource },
-  });
+  const where = {
+    ...getResourceIdWhere(resourceId),
+    type: action.resource,
+    ...mapKeysRecursively(getReachableResourceWhere(app.demoMode)),
+  };
+  const resource = await Resource.findOne({ where });
 
   if (!resource) {
     throw new Error('Resource not found');
@@ -570,7 +582,7 @@ export async function remove({
       context,
       transaction,
       Resource,
-      where: { ...getResourceIdWhere(resourceId), type: action.resource },
+      where,
       ifMatch,
       resourceType: action.resource,
       resourceId,
@@ -597,7 +609,10 @@ export async function removeAll({
 
   const resources = await Resource.findAll({
     attributes: ['id'],
-    where: { type: action.resource },
+    where: {
+      type: action.resource,
+      ...mapKeysRecursively(getReachableResourceWhere(app.demoMode)),
+    },
   });
 
   let deletedAmount = 0;
@@ -647,6 +662,7 @@ export async function removeBulk({
       where: {
         [Op.or]: body.slice(deletedAmount, deletedAmount + 100).map(getResourceIdWhere),
         type: action.resource,
+        ...mapKeysRecursively(getReachableResourceWhere(app.demoMode)),
       },
       include: [
         {
