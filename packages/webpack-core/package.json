@@ -48,6 +48,7 @@
     "html-webpack-plugin": "^5.0.0",
     "mdast-util-mdx": "^3.0.0",
     "mini-css-extract-plugin": "^2.0.0",
+    "minimizer-webpack-plugin": "^5.14.0",
     "postcss-loader": "^8.0.0",
     "rehype-autolink-headings": "^7.0.0",
     "rehype-mdx-code-props": "^3.0.0",
@@ -64,7 +65,7 @@
     "unified": "^11.0.0",
     "unist-util-visit": "^5.0.0",
     "unused-webpack-plugin": "^2.0.0",
-    "webpack": ">=5.0.0 <5.114.0",
+    "webpack": "^5.0.0",
     "workbox-webpack-plugin": "^7.0.0"
   },
   "devDependencies": {

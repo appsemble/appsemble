@@ -140,11 +140,6 @@
       "description": "vsce refuses to package an extension whose @types/vscode is newer than its engines.vscode, because the types then describe an API that the oldest supported VS Code lacks (https://code.visualstudio.com/api/working-with-extensions/publishing-extension). Cap to the engines.vscode of packages/vscode-extension, and raise both together",
       "matchPackageNames": ["@types/vscode"],
       "allowedVersions": "<1.93.0"
-    },
-    {
-      "description": "webpack v5.114 minifies with its own minifier, which drops an assignment that is read in the same expression, such as `(a = b.c) == null ? void 0 : a.d`. The production build of the studio then fails to start; cap below v5.114 until a release minifies that correctly",
-      "matchPackageNames": ["webpack"],
-      "allowedVersions": "<5.114.0"
     }
   ]
 }

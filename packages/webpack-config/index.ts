@@ -5,6 +5,7 @@ import { type ProjectBuildConfig } from '@appsemble/types';
 import CaseSensitivePathsPlugin from 'case-sensitive-paths-webpack-plugin';
 import CssMinimizerPlugin from 'css-minimizer-webpack-plugin';
 import MiniCssExtractPlugin from 'mini-css-extract-plugin';
+import MinimizerPlugin from 'minimizer-webpack-plugin';
 import { type Configuration } from 'webpack';
 
 const require = createRequire(import.meta.url);
@@ -104,7 +105,9 @@ export default function createWebpackConfig(
       new MiniCssExtractPlugin({ filename: `${blockName}.css` }),
     ],
     optimization: {
-      minimizer: ['...', new CssMinimizerPlugin()],
+      // MinimizerPlugin minifies with terser. webpack's own minifier, its default since 5.114, drops
+      // an assignment that is read in the same expression.
+      minimizer: [new MinimizerPlugin(), new CssMinimizerPlugin()],
     },
   };
 }

@@ -7,6 +7,7 @@ import CaseSensitivePathsPlugin from 'case-sensitive-paths-webpack-plugin';
 import CssMinimizerPlugin from 'css-minimizer-webpack-plugin';
 import HtmlWebpackPlugin, { type MinifyOptions } from 'html-webpack-plugin';
 import MiniCssExtractPlugin from 'mini-css-extract-plugin';
+import MinimizerPlugin from 'minimizer-webpack-plugin';
 import rehypeAutolinkHeadings from 'rehype-autolink-headings';
 import rehypeMdxCodeProps from 'rehype-mdx-code-props';
 import rehypeMdxImportMedia from 'rehype-mdx-import-media';
@@ -131,9 +132,9 @@ function shared(env: string, { mode }: CliConfigOptions): Configuration {
       }),
     ],
     optimization: {
-      // https://webpack.js.org/configuration/optimization/#optimizationminimizer
-      // '...' means it extends the Webpack defaults.
-      minimizer: ['...', new CssMinimizerPlugin()],
+      // MinimizerPlugin minifies with terser. webpack's own minifier, its default since 5.114, drops
+      // an assignment that is read in the same expression, which breaks the studio.
+      minimizer: [new MinimizerPlugin(), new CssMinimizerPlugin()],
     },
     module: {
       rules: [
