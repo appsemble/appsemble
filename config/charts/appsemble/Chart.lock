@@ -4,9 +4,9 @@ dependencies:
   version: 0.39.2
 - name: seaweedfs
   repository: https://seaweedfs.github.io/seaweedfs/helm
-  version: 4.48.0
+  version: 4.58.0
 - name: valkey
   repository: https://valkey.io/valkey-helm
   version: 1.1.1
-digest: sha256:8b0de6bb39a4e2941dff9afac43ce62cb58bf3919f59231010cf11489b875d41
-generated: "2026-12-24T05:17:11.203068179Z"
+digest: sha256:132d6ccf1fdb482c43b113d1a62d77f9f7147f55499514dcb325c570d5dabbb1
+generated: "2026-12-24T07:41:34.56239763Z"
