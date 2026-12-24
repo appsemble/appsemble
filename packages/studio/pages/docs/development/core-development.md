@@ -28,7 +28,7 @@ websites of these tools.
 - [Git](https://git-scm.com/)
 - [Docker](https://www.docker.com/)
 - [Docker Compose](https://docs.docker.com/compose/)
-- [NodeJS 24](https://nodejs.org/docs/latest-v24.x/api/index.html)
+- [NodeJS 26](https://nodejs.org/docs/latest-v26.x/api/index.html)
 - [Gitleaks](https://github.com/gitleaks/gitleaks#installing) (for commit hooks)
 
 You can start local development by cloning the git repository and installing the dependencies. Run

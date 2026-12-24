@@ -74,7 +74,7 @@
     "ts-json-schema-generator": "^2.10.0",
     "type-fest": "^5.0.0",
     "url": "0.11.4",
-    "webpack": "^5.0.0",
+    "webpack": ">=5.0.0 <5.114.0",
     "yaml": "^2.0.0",
     "yargs": "^18.0.0"
   },

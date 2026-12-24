@@ -64,7 +64,7 @@
     "unified": "^11.0.0",
     "unist-util-visit": "^5.0.0",
     "unused-webpack-plugin": "^2.0.0",
-    "webpack": "^5.0.0",
+    "webpack": ">=5.0.0 <5.114.0",
     "workbox-webpack-plugin": "^7.0.0"
   },
   "devDependencies": {
