@@ -80,7 +80,7 @@
     "husky": "9.1.7",
     "identity-obj-proxy": "3.0.0",
     "jsdom": "31.3.0",
-    "lint-staged": "17.7.0",
+    "lint-staged": "17.7.1",
     "postcss": "8.5.35",
     "postcss-preset-env": "11.6.3",
     "prettier": "3.10.3",
