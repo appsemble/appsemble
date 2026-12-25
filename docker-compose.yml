@@ -46,7 +46,7 @@ services:
 
   # Object storage for assets, matching the store the Helm chart bundles.
   s3:
-    image: chrislusf/seaweedfs:4.58
+    image: chrislusf/seaweedfs:4.59
     restart: always
     entrypoint: ['sh', '-ec']
     command:
@@ -70,7 +70,7 @@ services:
 
   # Object storage for faster test runs.
   s3-test:
-    image: chrislusf/seaweedfs:4.58
+    image: chrislusf/seaweedfs:4.59
     restart: always
     entrypoint: ['sh', '-ec']
     command:
