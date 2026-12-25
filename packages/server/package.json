@@ -151,7 +151,7 @@
     "strip-indent": "4.1.1",
     "validate-vat": "0.9.0",
     "vitest": "5.1.2",
-    "webpack": "5.113.0"
+    "webpack": "5.114.2"
   },
   "engines": {
     "node": ">=24"
