@@ -7,7 +7,7 @@
   },
   "overrides": {
     "@puppeteer/browsers": "3.3.3",
-    "basic-ftp": "6.2.6",
+    "basic-ftp": "6.2.8",
     "tmp": "0.2.7"
   }
 }
