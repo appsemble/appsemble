@@ -11,8 +11,9 @@ ID="$1"
 DESEC_TOKEN=$(kubectl get secret --namespace default appsemble-review-dns --output jsonpath='{.data.dns-token}' | base64 -d)
 
 if [ "${2:-}" = delete ]; then
-  RRSETS=$(curl -fsS --header "Authorization: Token $DESEC_TOKEN" \
-    https://desec.io/api/v1/domains/appsemble.review/rrsets/ |
+  ZONE_RRSETS=$(curl -fsS --header "Authorization: Token $DESEC_TOKEN" \
+    https://desec.io/api/v1/domains/appsemble.review/rrsets/)
+  RRSETS=$(printf '%s' "$ZONE_RRSETS" |
     jq -c --arg id "$ID" '[.[]
       | select(.subname == $id or (.subname | endswith("." + $id)))
       | select(.type == "A" or .type == "AAAA")

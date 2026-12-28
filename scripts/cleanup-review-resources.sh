@@ -43,7 +43,7 @@ purge_release() {
   if [ "$3" != redeploy ]; then
     delete_cert_manager_tls_secrets "$id"
   fi
-  "$(dirname "$0")/review-dns-records.sh" "$id" delete || true
+  "$(dirname "$0")/review-dns-records.sh" "$id" delete
 }
 
 if [ -n "${REDEPLOY_REVIEW_IID:-}" ]; then
