@@ -46,7 +46,7 @@
     "@tus/server": {
       "ioredis": "^6.0.0"
     },
-    "axios": "~1.22.0",
+    "axios": "~1.23.0",
     "eslint-plugin-react": {
       "eslint": "$eslint"
     },
