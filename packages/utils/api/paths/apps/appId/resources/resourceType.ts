@@ -22,7 +22,8 @@ export const pathItems: OpenAPIV3.PathItemObject = {
     ],
     responses: {
       200: {
-        description: 'The list of all this app’s resources of this type.',
+        description:
+          'The list of all this app’s resources of this type. If the resource type is offline, each resource has its ETag in `$etag`.',
         content: {
           'application/json': {
             schema: {

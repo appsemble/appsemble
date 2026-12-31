@@ -9,6 +9,7 @@ import { type Context, type Middleware } from 'koa';
 import {
   assertKoaCondition,
   getResourceDefinition,
+  getResourceSelection,
   getSingleGroupId,
   type Options,
   processResourceBody,
@@ -44,9 +45,7 @@ export function createCreateAppResourceController(options: Options): Middleware 
     const {
       pathParams: { appId, resourceType },
       query,
-      queryParams: { selectedGroupId },
     } = ctx;
-    const groupId = getSingleGroupId(selectedGroupId);
     const {
       checkAppPermissions,
       createAppResourcesWithAssets,
@@ -61,6 +60,8 @@ export function createCreateAppResourceController(options: Options): Middleware 
     });
 
     assertKoaCondition(app != null, ctx, 404, 'App not found');
+
+    const groupId = getSingleGroupId(getResourceSelection(ctx, app.definition).selectedGroupId);
 
     await checkAppPermissions({
       context: ctx,

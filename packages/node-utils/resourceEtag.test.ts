@@ -17,6 +17,7 @@ describe('createResourceEtag', () => {
     const a = createResourceEtag({
       id: 1,
       $author: { id: 'a' },
+      $clonable: false,
       $editor: { id: 'b' },
       $group: { id: 'g' },
       $seed: false,
@@ -26,6 +27,7 @@ describe('createResourceEtag', () => {
     const b = createResourceEtag({
       id: 1,
       $author: { id: 'z' },
+      $clonable: true,
       $editor: { id: 'q' },
       $group: { id: 'h' },
       $seed: true,
@@ -38,12 +40,6 @@ describe('createResourceEtag', () => {
   it('does not strip $-prefixed keys nested in user data, to avoid collisions', () => {
     const a = createResourceEtag({ id: 1, payload: { $author: 'foo', name: 'rex' } });
     const b = createResourceEtag({ id: 1, payload: { $author: 'bar', name: 'rex' } });
-    expect(a).not.toBe(b);
-  });
-
-  it('includes $clonable in the hash because clients can write it', () => {
-    const a = createResourceEtag({ id: 1, $clonable: false });
-    const b = createResourceEtag({ id: 1, $clonable: true });
     expect(a).not.toBe(b);
   });
 

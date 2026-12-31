@@ -360,6 +360,13 @@ export interface GetAppAssetParams extends GetAppSubEntityParams {
 export interface GetAppResourcesParams extends GetAppSubEntityParams {
   findOptions: FindOptions;
   type: string;
+
+  /**
+   * Whether to add the ETag of each resource as `$etag`.
+   *
+   * @default false
+   */
+  etag?: boolean;
 }
 
 export interface PreparedAsset extends Pick<Asset, 'filename' | 'id' | 'mime' | 'sha256'> {

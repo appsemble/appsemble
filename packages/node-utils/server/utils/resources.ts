@@ -1,4 +1,4 @@
-import { type ResourceDefinition, uuidPattern } from '@appsemble/lang-sdk';
+import { type AppDefinition, type ResourceDefinition, uuidPattern } from '@appsemble/lang-sdk';
 import { type App } from '@appsemble/types';
 import { type Context } from 'koa';
 
@@ -11,6 +11,25 @@ import { type FindOptions, type Options, type OrderItem, type WhereOptions } fro
  * opposed to a concrete group id.
  */
 export const appWideGroupId = -1;
+
+/**
+ * Get which resources of its type a request selects.
+ *
+ * Offline resources don't belong to a group, so a selected group has no effect on them, and an app
+ * member only reaches their own.
+ *
+ * @param ctx The Koa context of the request.
+ * @param definition The app definition.
+ * @returns Whether to select only the resources of the user, and the IDs of the selected groups.
+ */
+export function getResourceSelection(
+  { client, pathParams: { resourceType }, queryParams: { $own, selectedGroupId } }: Context,
+  { resources }: AppDefinition,
+): { own?: boolean; selectedGroupId?: number[] } {
+  return resources?.[resourceType]?.offline
+    ? { own: $own || Boolean(client && 'app' in client) }
+    : { own: $own, selectedGroupId };
+}
 
 /**
  * Collapse a `selectedGroupId` selection to a single group for operations that

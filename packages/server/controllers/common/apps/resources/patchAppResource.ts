@@ -6,6 +6,7 @@ import {
   getReachableResourceWhere,
   getResourceDefinition,
   getResourceIdWhere,
+  getResourceSelection,
   getSingleGroupId,
   processResourceBody,
   setResourceEtagHeader,
@@ -23,15 +24,14 @@ import { mapKeysRecursively } from '../../../../utils/sequelize.js';
 export async function patchAppResource(ctx: Context): Promise<void> {
   const {
     pathParams: { appId, resourceId, resourceType },
-    queryParams: { selectedGroupId },
     user: authSubject,
   } = ctx;
-  const groupId = getSingleGroupId(selectedGroupId);
   const app = await App.findByPk(appId, {
     attributes: ['definition', 'demoMode', 'id', 's3Bucket'],
   });
   assertKoaCondition(app != null, ctx, 404, 'App not found');
 
+  const groupId = getSingleGroupId(getResourceSelection(ctx, app.definition).selectedGroupId);
   const { Asset, Resource, ResourceVersion, sequelize } = await getAppDB(appId);
 
   const lockWhere = {

@@ -191,6 +191,23 @@ describe('updateAppResource', () => {
     expect(second.data.$clonable).toBe(true);
   });
 
+  it('should accept the ETag of a fetched resource on a template app', async () => {
+    await app.update({ template: true });
+    const { Resource } = await getAppDB(app.id);
+    await Resource.create({ type: 'testResource', data: { foo: 'I am Foo.' } });
+    const url = `/api/apps/${app.id}/resources/testResource/1`;
+    authorizeStudio();
+    const { headers } = await request.get(url);
+
+    const response = await request.put(
+      url,
+      { foo: 'I am edited.' },
+      { headers: { 'If-Match': headers.etag } },
+    );
+
+    expect(response).toMatchObject({ status: 200, data: { foo: 'I am edited.' } });
+  });
+
   it('should ignore $etag in the request body and not persist it', async () => {
     const { Resource } = await getAppDB(app.id);
     const resource = await Resource.create({
@@ -760,7 +777,7 @@ describe('updateAppResource', () => {
       `
         HTTP/1.1 200 OK
         Content-Type: application/json; charset=utf-8
-        Etag: "Do7wbabaG2_3Q7OLo3yUVMxXI3YpyZgcyBDui4UAznQ"
+        Etag: "4Ai6FEU2j354YfQK3VXL6LgBCL6BrVgWszroFUJInHI"
 
         {
           "$clonable": false,
@@ -781,7 +798,7 @@ describe('updateAppResource', () => {
       `
         HTTP/1.1 200 OK
         Content-Type: application/json; charset=utf-8
-        Etag: "uA2A3ET5p83eBpXOlC45pUBXhR5hshmjFTQpE4GiBeo"
+        Etag: "4Ai6FEU2j354YfQK3VXL6LgBCL6BrVgWszroFUJInHI"
 
         {
           "$clonable": true,

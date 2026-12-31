@@ -18,7 +18,8 @@ export async function updateAppSubscription(ctx: Context): Promise<void> {
 
   const app = await App.findByPk(appId, { attributes: ['definition', 'id'] });
   assertKoaCondition(app != null, ctx, 404, 'App not found');
-  getResourceDefinition(app.definition, resource, ctx);
+  const { offline } = getResourceDefinition(app.definition, resource, ctx);
+  assertKoaCondition(!offline, ctx, 403, 'Offline resources do not support subscriptions');
 
   const { AppSubscription, Resource, ResourceSubscription } = await getAppDB(appId);
   const target =
