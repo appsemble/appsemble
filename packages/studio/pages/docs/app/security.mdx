@@ -15,6 +15,7 @@ import {
   - [Permissions](#permissions)
   - [Roles](#roles)
     - [Predefined App Roles](#predefined-app-roles)
+- [Sessions](#sessions)
 - [Restricting Pages](#restricting-pages)
 - [Restricting Blocks](#restricting-blocks)
 
@@ -274,6 +275,23 @@ security:
       inherits:
         - Reader
 ```
+
+## Sessions
+
+All open tabs show the app to the same app member. Logging in or out in one tab does so in the other
+tabs as well.
+
+- **Switching accounts**: The open page starts again when an app member logs out or another one logs
+  in, so nothing they entered stays on the screen. A guest who logs in using an action keeps the
+  open page, unless the app has offline resources.
+- **Actions**: The actions that follow each other act for the app member or guest who started them.
+  They stop if someone else logs in or out in the meantime. The actions after `app.member.login`,
+  `app.member.register`, and `app.member.logout` continue, but if the page starts again, they can't
+  open a `dialog` or change the step of a flow.
+- **Without a connection**: The app member keeps using the app with the profile, roles, and groups
+  they had last, also after opening the app again. The server checks the permissions of every
+  request itself. Logging out works too: the app ends the session on the server once it can reach
+  it.
 
 ## Restricting Pages
 

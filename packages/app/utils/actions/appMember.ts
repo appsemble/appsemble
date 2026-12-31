@@ -4,6 +4,7 @@ import { timezone } from '@appsemble/web-utils';
 import axios from 'axios';
 
 import { type ActionCreator } from './index.js';
+import { ActionOwnerAbortError, continueAs, getChainOwner } from '../makeActions.js';
 import { apiUrl, appId } from '../settings.js';
 import { getTotpChallenge } from '../totp.js';
 
@@ -15,7 +16,7 @@ export const appMemberRegister: ActionCreator<'app.member.register'> = ({
   refetchDemoAppMembers,
   remap,
 }) => [
-  async (data) => {
+  async (data, context) => {
     const appMemberInfo = getAppMemberInfo();
 
     if (appMemberInfo?.sub) {
@@ -52,7 +53,11 @@ export const appMemberRegister: ActionCreator<'app.member.register'> = ({
     assignAppMemberProperties(properties, formData);
 
     try {
-      await axios.post(`${apiUrl}/api/apps/${appId}/auth/email/register`, formData);
+      // The response creates a session too. Without credentials, its cookie doesn't replace that of
+      // someone else who signs in in another tab. The login below creates the session of this app.
+      await axios.post(`${apiUrl}/api/apps/${appId}/auth/email/register`, formData, {
+        withCredentials: false,
+      });
     } catch (error: unknown) {
       // On apps which require TOTP the account is created without a session. Logging in below
       // raises the same challenge, which is where it’s handled.
@@ -62,7 +67,11 @@ export const appMemberRegister: ActionCreator<'app.member.register'> = ({
     }
 
     if (login) {
-      await passwordLogin({ username: email, password });
+      // Someone else may have signed in in another tab while the account was created.
+      if (getChainOwner(context)?.isActive === false) {
+        throw new ActionOwnerAbortError();
+      }
+      continueAs(context, await passwordLogin({ username: email, password }));
     }
 
     await refetchDemoAppMembers();
@@ -100,7 +109,7 @@ export const appMemberLogin: ActionCreator<'app.member.login'> = ({
   refetchDemoAppMembers,
   remap,
 }) => [
-  async (data) => {
+  async (data, context) => {
     const appMemberInfo = getAppMemberInfo();
 
     if (appMemberInfo?.sub) {
@@ -111,15 +120,15 @@ export const appMemberLogin: ActionCreator<'app.member.login'> = ({
     const email = remap(definition.email, data);
     const password = remap(definition.password, data);
 
-    await passwordLogin({ username: email, password });
+    continueAs(context, await passwordLogin({ username: email, password }));
     await refetchDemoAppMembers();
     return data;
   },
 ];
 
 export const appMemberLogout: ActionCreator<'app.member.logout'> = ({ passwordLogout }) => [
-  async () => {
-    await passwordLogout();
+  async (data, context) => {
+    continueAs(context, await passwordLogout());
   },
 ];
 

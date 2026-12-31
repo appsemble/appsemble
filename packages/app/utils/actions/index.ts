@@ -44,6 +44,7 @@ import * as storage from './storage.js';
 import { throwAction } from './throw.js';
 import { webhook } from './webhook.js';
 import { type MakeActionParameters } from '../../types.js';
+import { type ActionContext } from '../makeActions.js';
 
 type ActionProperties<T extends ActionDefinition['type']> = Omit<
   Extract<Action, { type: T }>,
@@ -59,7 +60,7 @@ type ActionProperties<T extends ActionDefinition['type']> = Omit<
 export type ActionCreator<T extends ActionDefinition['type']> = (
   params: MakeActionParameters<ActionDefinition & { type: T }>,
 ) => [
-  (data: unknown, context: Record<string, any>) => unknown,
+  (data: unknown, context: ActionContext) => unknown,
   ...(keyof ActionProperties<T> extends never ? [] : [ActionProperties<T>]),
 ];
 

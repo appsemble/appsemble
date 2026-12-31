@@ -49,6 +49,7 @@ vi.mock('../Page/index.js', async () => {
     Page: () => (
       <main tabIndex={-1}>
         <p>Page route</p>
+        <input aria-label="Note" />
         <Link to="/en/about">About</Link>
         <Link to="/en/home/details">Details tab</Link>
         <MockRoute path="/:lang/:pageId/details">
@@ -72,6 +73,10 @@ vi.mock('../SentryFeedback/index.js', () => ({
   // eslint-disable-next-line @typescript-eslint/naming-convention
   SentryFeedback: () => <p>Feedback route</p>,
 }));
+vi.mock('../TitleBar/index.js', () => ({
+  // eslint-disable-next-line @typescript-eslint/naming-convention
+  AppBar: () => null,
+}));
 vi.mock('../Verify/index.js', () => ({
   // eslint-disable-next-line @typescript-eslint/naming-convention
   Verify: () => <p>Verify route</p>,
@@ -79,6 +84,16 @@ vi.mock('../Verify/index.js', () => ({
 
 function LocationProbe(): VNode {
   return <p>{useLocationString()}</p>;
+}
+
+function mockAppMember(values: object): void {
+  vi.spyOn(appMemberProvider, 'useAppMember').mockReturnValue({
+    appMemberRoles: [],
+    isLoggedIn: false,
+    owner: { id: 0, isActive: true },
+    session: { status: 'signed-out', memberId: null },
+    ...values,
+  } as never);
 }
 
 interface RenderOptions {
@@ -89,7 +104,7 @@ interface RenderOptions {
 function renderRoutes(
   path: string,
   { appMessages = {}, messagesReady = true }: RenderOptions = {},
-): void {
+): () => void {
   vi.spyOn(appMessagesProvider, 'useAppMessages').mockReturnValue({
     getAppMessage: ({ defaultMessage, id }: { defaultMessage?: string; id: string }) => ({
       format: () => appMessages[id] ?? defaultMessage ?? '',
@@ -99,7 +114,7 @@ function renderRoutes(
   } as never);
 
   window.history.replaceState(null, '', path);
-  render(
+  const app = (): VNode => (
     <IntlProvider locale="en" messages={{}}>
       <Router hook={useRawLocation}>
         <Route path="/:lang/*?">
@@ -107,29 +122,29 @@ function renderRoutes(
           <AppRoutes />
         </Route>
       </Router>
-    </IntlProvider>,
+    </IntlProvider>
   );
+  const { rerender } = render(app());
+  return () => rerender(app());
 }
 
-beforeEach(() => {
+function mockPages(...names: string[]): void {
   vi.spyOn(appDefinitionProvider, 'useAppDefinition').mockReturnValue({
     definition: {
       name: 'Test App',
       defaultPage: 'Home',
-      pages: [
-        { name: 'Home', blocks: [] },
-        { name: 'About', blocks: [] },
-      ],
+      pages: names.map((name) => ({ name, blocks: [] })),
       security: { default: { policy: 'everyone', role: 'User' }, roles: { User: {} } },
     } as unknown as AppDefinition,
     demoMode: false,
     revision: 1,
     blockManifests: [],
   });
-  vi.spyOn(appMemberProvider, 'useAppMember').mockReturnValue({
-    appMemberRoles: [],
-    isLoggedIn: false,
-  } as never);
+}
+
+beforeEach(() => {
+  mockPages('Home', 'About');
+  mockAppMember({});
 });
 
 describe('AppRoutes', () => {
@@ -182,10 +197,7 @@ describe('AppRoutes', () => {
   it.each(['Login', 'Register'])(
     'should send a logged in member from the %s route to the default page',
     async (route) => {
-      vi.spyOn(appMemberProvider, 'useAppMember').mockReturnValue({
-        appMemberRoles: [],
-        isLoggedIn: true,
-      } as never);
+      mockAppMember({ isLoggedIn: true });
       renderRoutes(`/nl/${route}`, { appMessages: { 'pages.home': 'Start' } });
       await waitFor(() => expect(screen.getByText('/nl/start')).not.toBeNull());
       expect(screen.getByText('Page route')).not.toBeNull();
@@ -205,11 +217,7 @@ describe('AppRoutes', () => {
           security: { default: { policy: 'everyone', role: 'User' }, roles: { User: {} } },
         },
       } as never);
-      vi.spyOn(appMemberProvider, 'useAppMember').mockReturnValue({
-        appMemberRoles: [],
-        isLoggedIn: false,
-        totpPending: {},
-      } as never);
+      mockAppMember({ totpPending: {} });
     });
 
     it.each(['/en/login', '/en/Login', '/en/home', '/en/Register'])(
@@ -224,6 +232,58 @@ describe('AppRoutes', () => {
     it('should let the callback route finish its own login', () => {
       renderRoutes('/en/Callback');
       expect(screen.getByText('Callback route')).not.toBeNull();
+    });
+  });
+
+  it('should start the open page again for another app member or guest', async () => {
+    const member = { isLoggedIn: true, owner: { id: 1, isActive: true } };
+    mockAppMember(member);
+    const rerender = renderRoutes('/en/home');
+    await userEvent.type(screen.getByLabelText('Note'), 'Mine');
+
+    mockAppMember({ ...member, session: { status: 'unreachable', memberId: 'member' } });
+    rerender();
+    expect(screen.getByLabelText<HTMLInputElement>('Note').value).toBe('Mine');
+
+    mockAppMember({ owner: { id: 2, isActive: true } });
+    rerender();
+    expect(screen.getByLabelText<HTMLInputElement>('Note').value).toBe('');
+  });
+
+  describe('after the server refused the session', () => {
+    const logout = vi.fn();
+
+    beforeEach(() => {
+      mockAppMember({ logout, session: { status: 'refused', memberId: 'member' } });
+    });
+
+    it('should ask to log in again in place of the page', async () => {
+      renderRoutes('/en/about?tab=1');
+      expect(screen.queryByText('Page route')).toBeNull();
+      expect(logout).not.toHaveBeenCalled();
+
+      await userEvent.click(screen.getByRole('link', { name: 'Log in again' }));
+
+      expect(screen.getByText('Login route')).not.toBeNull();
+      expect(
+        screen.getByText(`/en/Login?${new URLSearchParams({ redirect: '/en/about?tab=1' })}`),
+      ).not.toBeNull();
+    });
+
+    it('should let the user continue as a guest', async () => {
+      renderRoutes('/en/about');
+
+      await userEvent.click(screen.getByRole('button', { name: 'Continue as a guest' }));
+
+      expect(logout).toHaveBeenCalledTimes(1);
+    });
+
+    it.each(['Login', 'Register'])('should show the custom %s page of the app', (name) => {
+      mockPages('Home', name);
+
+      renderRoutes(`/en/${name}`);
+
+      expect(screen.getByText('Page route')).not.toBeNull();
     });
   });
 

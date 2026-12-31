@@ -77,6 +77,8 @@ function AppHarness(): VNode {
     appMemberRoles: [],
     appMemberSelectedGroup: selectedGroup,
     isLoggedIn: true,
+    owner: { id: 0, isActive: true },
+    session: { status: 'active', memberId: 'member' },
     setAppMemberSelectedGroup: setSelectedGroup,
   } as never;
 

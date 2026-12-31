@@ -23,11 +23,11 @@ Responses are stored in separate caches, so an app member never gets the respons
 | `appsemble-member-{id}` | Resources and assets requested by an app member                | The session ends or another one is started |
 
 The app creates and deletes the cache of an app member using the functions in
-[`memberCache.ts`](memberCache.ts). If the server is temporarily unavailable, the responses stay
-stored until the same app member signs in again.
+[`memberCache.ts`](memberCache.ts). If the server is temporarily unavailable, the app member keeps
+using the app with the stored responses, also after a restart.
 
-A resource request holds the access token of an app member, but the request of an image does not.
-Every tab therefore holds a shared
+A resource request holds the access token of an app member, or an unsigned token that only names
+them if the app has none, but the request of an image does not. Every tab therefore holds a shared
 [web lock](https://developer.mozilla.org/docs/Web/API/Web_Locks_API) with its cache name and service
 worker client id. Assets use the cache of the requesting tab.
 

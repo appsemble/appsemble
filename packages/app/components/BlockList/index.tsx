@@ -100,6 +100,7 @@ export function BlockList({
     appMemberSelectedGroup,
     isLoggedIn,
     logout,
+    owner,
     passwordLogin,
     setAppMemberSelectedGroup,
     setAppMemberInfo,
@@ -193,6 +194,7 @@ export function BlockList({
           // @ts-expect-error 2322 null is not assignable to type (strictNullChecks)
           addAppMemberGroup,
           getAppMemberInfo: () => appMemberInfoRef.current,
+          owner,
           passwordLogin,
           passwordLogout: logout,
           setAppMemberInfo,
@@ -243,6 +245,7 @@ export function BlockList({
     logout,
     pageReady,
     params,
+    owner,
     passwordLogin,
     navigate,
     prefix,

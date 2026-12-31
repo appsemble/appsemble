@@ -1,4 +1,4 @@
-import { act, render, screen, waitFor } from '@testing-library/preact';
+import { act, cleanup, render, screen, waitFor } from '@testing-library/preact';
 import {
   AxiosError,
   AxiosHeaders,
@@ -12,6 +12,8 @@ import {
   identifyCacheClient,
 } from '@appsemble/service-worker/memberCache.js';
 import { noop } from '@appsemble/utils';
+import { type ActionDefinition } from '@appsemble/lang-sdk';
+import { type AppMemberInfo } from '@appsemble/types';
 import { type VNode } from 'preact';
 import makeServiceWorkerEnv from 'service-worker-mock';
 import { Route } from 'wouter-preact';
@@ -20,21 +22,31 @@ import { afterEach, beforeEach, describe, expect, it, type Mock, onTestFinished,
 import { AppMemberProvider, useAppMember } from './index.js';
 import { startAccountLinking } from '../../utils/accountLinking.js';
 import { ActionOwnerAbortError, createTestAction } from '../../utils/makeActions.js';
+import { readStoredSession, type StoredSession, storeSession } from '../../utils/storedSession.js';
 import { IconTestWrapper } from '../../utils/test-utils.js';
 import * as appMessagesProvider from '../AppMessagesProvider/index.js';
 import { IntlProvider } from '../IntlProvider/index.js';
 import { MessagesProvider } from '../MessagesProvider/index.js';
 
-const { axiosGet, axiosPost, definitionSecurity, getUri, requestEject, requestUse, setSentryUser } =
-  vi.hoisted(() => ({
-    axiosGet: vi.fn(),
-    axiosPost: vi.fn(),
-    definitionSecurity: { value: undefined as Record<string, unknown> | undefined },
-    getUri: vi.fn((config: { url?: string }) => config.url ?? ''),
-    requestEject: vi.fn(),
-    requestUse: vi.fn(),
-    setSentryUser: vi.fn(),
-  }));
+const {
+  axiosGet,
+  axiosPost,
+  definitionResources,
+  definitionSecurity,
+  getUri,
+  requestEject,
+  requestUse,
+  setSentryUser,
+} = vi.hoisted(() => ({
+  axiosGet: vi.fn(),
+  axiosPost: vi.fn(),
+  definitionResources: { value: undefined as Record<string, unknown> | undefined },
+  definitionSecurity: { value: undefined as Record<string, unknown> | undefined },
+  getUri: vi.fn((config: { url?: string }) => config.url ?? ''),
+  requestEject: vi.fn(),
+  requestUse: vi.fn(),
+  setSentryUser: vi.fn(),
+}));
 
 vi.mock('axios', async (importOriginal) => {
   const actual = await importOriginal<typeof import('axios')>();
@@ -67,6 +79,9 @@ vi.mock('../AppDefinitionProvider/index.js', () => {
     name: 'Test App',
     defaultPage: 'Test Page',
     pages: [],
+    get resources() {
+      return definitionResources.value;
+    },
     get security() {
       return definitionSecurity.value;
     },
@@ -110,6 +125,14 @@ function currentCacheName(): Promise<string | undefined> {
   return getHeldCacheName('app-provider');
 }
 
+async function signOut(): Promise<void> {
+  await appMember!.logout();
+}
+
+async function signIn(username: string): Promise<void> {
+  await appMember!.passwordLogin({ username, password: 'password' });
+}
+
 function createToken(payload: object): string {
   const encodedPayload = btoa(JSON.stringify(payload))
     .replaceAll('+', '-')
@@ -119,8 +142,10 @@ function createToken(payload: object): string {
 }
 
 function createAccessToken(): string {
+  const iat = Math.floor(Date.now() / 1000);
   return createToken({
-    exp: Math.floor(Date.now() / 1000) + 3600,
+    iat,
+    exp: iat + 3600,
     scopes: '',
     sub: 'member',
     iss: 'issuer',
@@ -183,6 +208,8 @@ async function startActionLogin(): Promise<Mock> {
 
 beforeEach(() => {
   vi.clearAllMocks();
+  localStorage.clear();
+  sessionStorage.clear();
   vi.spyOn(appMessagesProvider, 'useAppMessages').mockReturnValue({
     getAppMessage: ({ defaultMessage }: { defaultMessage: string }) => ({
       format: () => defaultMessage,
@@ -191,6 +218,7 @@ beforeEach(() => {
   } as never);
   appMember = undefined;
   requestInterceptor = undefined;
+  definitionResources.value = undefined;
   definitionSecurity.value = undefined;
   accessToken = createAccessToken();
   requestUse.mockImplementation((interceptor) => {
@@ -260,7 +288,7 @@ describe('AppMemberProvider', () => {
     renderProvider();
     await waitFor(() => expect(appMember?.isLoggedIn).toBe(true));
 
-    let logoutPromise: Promise<void> | undefined;
+    let logoutPromise: Promise<unknown> | undefined;
     await act(async () => {
       logoutPromise = appMember?.logout();
       await Promise.resolve();
@@ -285,7 +313,7 @@ describe('AppMemberProvider', () => {
 
   it.each([
     ['cancelled', () => appMember!.cancelTotpLogin()],
-    ['ended by logging out', () => appMember!.logout()],
+    ['ended by logging out', signOut],
     [
       'replaced by a newer login',
       () => {
@@ -352,7 +380,7 @@ describe('AppMemberProvider', () => {
       .catch((error: unknown) => error);
     await waitFor(() => expect(respond).toHaveLength(1));
 
-    await act(() => appMember!.passwordLogin({ username: 'second', password: 'password' }));
+    await act(() => signIn('second'));
     respond[0]();
 
     expect(await replaced).toBeInstanceOf(ActionOwnerAbortError);
@@ -525,8 +553,9 @@ describe('AppMemberProvider', () => {
       const refreshToken = `${sub}-${refreshTokens.size}-${Math.random()}`;
       refreshTokens.set(refreshToken, sub);
       cookie = acceptsCookies ? refreshToken : null;
+      const iat = Math.floor(Date.now() / 1000);
       return {
-        access_token: createToken({ exp: Math.floor(Date.now() / 1000) + 3600, sub }),
+        access_token: createToken({ iat, exp: iat + 3600, sub }),
         refresh_token: refreshToken,
       };
     }
@@ -539,9 +568,6 @@ describe('AppMemberProvider', () => {
      * @returns The response body.
      */
     function handleTokenRequest(params: URLSearchParams, credentials = true): object {
-      if (params.get('grant_type') === 'password') {
-        return createSession(params.get('username')!);
-      }
       const token = params.get('refresh_token') ?? (credentials ? cookie : null);
       const sub = token && refreshTokens.get(token);
       if (outage || (params.get('grant_type') === 'refresh_token' && !sub)) {
@@ -553,6 +579,9 @@ describe('AppMemberProvider', () => {
           undefined,
           status ? ({ status, data: {} } as AxiosResponse) : undefined,
         );
+      }
+      if (params.get('grant_type') === 'password') {
+        return createSession(params.get('username')!);
       }
       refreshTokens.delete(token!);
       if (params.get('grant_type') === 'refresh_token') {
@@ -661,22 +690,16 @@ describe('AppMemberProvider', () => {
       },
     );
 
-    it.each([
-      ['delete', 'refuses', 400, false],
-      ['keep', 'fails to handle', 500, true],
-      ['keep', 'cannot be reached for', undefined, true],
-    ])(
-      'should %s the stored responses if the server %s a token refresh',
-      async (verb, reason, status, kept) => {
-        await openApp();
-        outage = { status };
+    it('should sign out and delete the stored responses if the server refuses a token refresh', async () => {
+      await openApp();
+      outage = { status: 400 };
 
-        await waitForTokenRefresh();
+      await waitForTokenRefresh();
 
-        expect(appMember?.isLoggedIn).toBe(false);
-        expect(await caches.has(memberCache)).toBe(kept);
-      },
-    );
+      await waitFor(() => expect(appMember?.isLoggedIn).toBe(false));
+      expect(appMember?.session.status).toBe('signed-out');
+      expect(await caches.has(memberCache)).toBe(false);
+    });
 
     it('should continue the session after another tab refreshed it', async () => {
       await openApp();
@@ -711,7 +734,7 @@ describe('AppMemberProvider', () => {
       renderProvider();
       await waitFor(() => expect(appMember?.isLoggedIn).toBe(false));
 
-      await act(() => appMember!.passwordLogin({ username: 'member', password: 'password' }));
+      await act(() => signIn('member'));
       await waitForTokenRefresh();
 
       expect(appMember?.isLoggedIn).toBe(true);
@@ -727,17 +750,28 @@ describe('AppMemberProvider', () => {
       expect(await caches.has(memberCache)).toBe(false);
     });
 
+    it('should not keep the selected group for someone else who signs in', async () => {
+      const key = 'appsemble-group-42-appMemberSelectedGroup';
+      sessionStorage.setItem(key, JSON.stringify({ id: 3, name: 'Night shift', role: 'Lead' }));
+      await openApp();
+      expect(appMember?.appMemberSelectedGroup.id).toBe(3);
+
+      await act(() => signIn('other'));
+
+      expect(appMember?.appMemberInfo?.sub).toBe('other');
+      expect(appMember?.appMemberSelectedGroup).toBeNull();
+      expect(sessionStorage.getItem(key)).toBeNull();
+    });
+
     it.each([
-      ['a token refresh', axiosPost, openApp, waitForTokenRefresh],
-      ['opening the session', axiosPost, () => Promise.resolve(), () => renderProvider()],
-      ['loading the app member', axiosGet, () => Promise.resolve(), () => renderProvider()],
+      ['opening the session', axiosPost],
+      ['loading the app member', axiosGet],
     ])(
-      'should keep the session on the server if %s fails temporarily',
-      async (name, request, open, start) => {
-        await open();
+      'should keep the session of an unknown app member on the server if %s fails temporarily',
+      async (name, request) => {
         request.mockRejectedValueOnce(new AxiosError('Network Error'));
 
-        await start();
+        renderProvider();
 
         await waitFor(() => expect(appMember?.isLoggedIn).toBe(false));
         await act(async () => {
@@ -870,6 +904,546 @@ describe('AppMemberProvider', () => {
       expect(await currentCacheName()).toBe(guestCacheName);
     });
 
+    /**
+     * Close the app, and open it again on the same device.
+     */
+    async function restartApp(): Promise<void> {
+      cleanup();
+      appMember = undefined;
+      renderProvider();
+      await waitFor(() => expect(appMember).toBeDefined());
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(100);
+      });
+    }
+
+    async function goOnline(): Promise<void> {
+      outage = null;
+      await act(async () => {
+        window.dispatchEvent(new Event('online'));
+        await vi.advanceTimersByTimeAsync(100);
+      });
+    }
+
+    async function getRequestAuthorization(method = 'get'): Promise<string> {
+      const config = await requestInterceptor!({
+        headers: new AxiosHeaders(),
+        method,
+        url: 'https://appsemble.app/api/apps/42/resources/note',
+      } as InternalAxiosRequestConfig);
+      return config.headers.get('authorization') as string;
+    }
+
+    describe('while the server cannot be reached', () => {
+      const member = { sub: 'member', name: 'Ada', roles: ['Staff'] };
+      const group = { id: 3, name: 'Night shift', role: 'Lead' };
+
+      beforeEach(() => {
+        axiosGet.mockImplementation((url: string) => {
+          if (outage) {
+            throw new AxiosError('Network Error');
+          }
+          return Promise.resolve({ data: url.endsWith('/groups') ? [group] : member });
+        });
+      });
+
+      it('should let the last known app member continue after a restart', async () => {
+        await openApp();
+        outage = {};
+
+        await restartApp();
+
+        expect(appMember).toMatchObject({
+          appMemberGroups: [group],
+          appMemberInfo: member,
+          appMemberRoles: ['Staff'],
+          isLoggedIn: true,
+          session: { status: 'unreachable', memberId: 'member' },
+        });
+        expect(await currentCacheName()).toBe(memberCache);
+      });
+
+      it.each<[string, object | null, StoredSession]>([
+        ['signs out', null, { status: 'signed-out', memberId: 'member' }],
+        ['is refused', {}, { status: 'refused', memberId: 'member' }],
+        [
+          'is replaced',
+          {},
+          { status: 'active', member: { sub: 'other' } as AppMemberInfo, groups: [] },
+        ],
+      ])('should not open the session of an app member who %s', async (name, server, session) => {
+        await openApp();
+        outage = server;
+        // Another tab changes the session while this one opens it.
+        const { open } = caches;
+        vi.spyOn(caches, 'open').mockImplementationOnce((cacheName) => {
+          storeSession(session);
+          return open.call(caches, cacheName);
+        });
+
+        await restartApp();
+
+        expect(appMember).toMatchObject({
+          isLoggedIn: false,
+          session: { status: session.status === 'refused' ? 'refused' : 'signed-out' },
+        });
+        expect(await getRequestAuthorization()).toBeUndefined();
+        expect(readStoredSession()).toStrictEqual(session);
+      });
+
+      it('should keep the known groups if they cannot be loaded on reconnecting', async () => {
+        await openApp();
+        outage = {};
+        await restartApp();
+        outage = null;
+        axiosGet.mockImplementation((url: string) =>
+          url.endsWith('/groups')
+            ? Promise.reject(new AxiosError('Network Error'))
+            : Promise.resolve({ data: member }),
+        );
+
+        await getRequestAuthorization();
+        await waitFor(() => expect(appMember?.session.status).toBe('active'));
+        expect(appMember?.appMemberGroups).toStrictEqual([group]);
+
+        outage = {};
+        await restartApp();
+        expect(appMember?.appMemberGroups).toStrictEqual([group]);
+      });
+
+      it('should store no token, and only read stored responses of the app member', async () => {
+        await openApp();
+        const [, serverPayload] = (await getRequestAuthorization()).split('.');
+        outage = {};
+
+        await restartApp();
+
+        const [, payload, signature] = (await getRequestAuthorization()).split('.');
+        expect(JSON.parse(atob(payload))).toStrictEqual({ sub: 'member' });
+        expect(signature).toBe('');
+        await expect(getRequestAuthorization('post')).rejects.toThrow(
+          'The session cannot be continued',
+        );
+        expect(JSON.stringify({ ...localStorage })).not.toContain(serverPayload);
+        expect(JSON.stringify({ ...localStorage })).not.toContain(cookie);
+      });
+
+      it('should continue the session before the first request the server can handle', async () => {
+        await openApp();
+        outage = {};
+        await restartApp();
+        outage = null;
+
+        expect(await getRequestAuthorization('post')).toMatch(/\.signature$/);
+        await waitFor(() => expect(appMember?.session.status).toBe('active'));
+      });
+
+      it('should refresh the tokens before the first request after the device was asleep', async () => {
+        await openApp();
+        const authorization = await getRequestAuthorization();
+        vi.setSystemTime(Date.now() + 7200 * 1000);
+        axiosPost.mockClear();
+
+        const [first, second] = await Promise.all([
+          getRequestAuthorization(),
+          getRequestAuthorization(),
+        ]);
+
+        expect(first).not.toBe(authorization);
+        expect(second).toBe(first);
+        expect(axiosPost).toHaveBeenCalledTimes(1);
+      });
+
+      it.each(['https://appsemble.app/api', 'https://appsemble.app/apps/42/auth/oauth2/token'])(
+        'should not let a request to %s wait for a session',
+        async (url) => {
+          await openApp();
+          vi.setSystemTime(Date.now() + 7200 * 1000);
+          axiosPost.mockClear();
+          const config = { headers: new AxiosHeaders(), method: 'post', url };
+
+          await requestInterceptor!(config as InternalAxiosRequestConfig);
+
+          expect(axiosPost).not.toHaveBeenCalled();
+        },
+      );
+
+      it('should not send a request once the server refuses to continue the session', async () => {
+        await openApp();
+        vi.setSystemTime(Date.now() + 7200 * 1000);
+        refreshTokens.clear();
+
+        await expect(getRequestAuthorization()).rejects.toThrow('The session cannot be continued');
+      });
+
+      it('should continue the session if the response to a token refresh is lost', async () => {
+        await openApp();
+        const handle = axiosPost.getMockImplementation()!;
+        axiosPost.mockImplementationOnce(async (...args) => {
+          const refreshToken = cookie!;
+          await handle(...args);
+          // The server accepts the refresh token again for a short time.
+          cookie = refreshToken;
+          refreshTokens.set(refreshToken, 'member');
+          setTimeout(() => refreshTokens.delete(refreshToken), 30_000);
+          // Without a timeout, it takes the browser a minute to notice.
+          const { timeout = 60_000 } = args[2] as { timeout?: number };
+          await new Promise((resolve) => {
+            setTimeout(resolve, timeout);
+          });
+          throw new AxiosError('Network Error');
+        });
+        await waitForTokenRefresh();
+
+        for (let elapsed = 0; elapsed < 90; elapsed += 1) {
+          await act(async () => {
+            await vi.advanceTimersByTimeAsync(1000);
+          });
+        }
+
+        expect(appMember?.session.status).toBe('active');
+      });
+
+      it('should answer requests for offline resources without the server', async () => {
+        await openApp();
+        outage = {};
+        await restartApp();
+        axiosPost.mockClear();
+        const config = {
+          adapter: () => Promise.reject(new Error('Not used')),
+          headers: new AxiosHeaders(),
+          method: 'post',
+          url: 'https://appsemble.app/api/apps/42/resources/note',
+        } as unknown as InternalAxiosRequestConfig;
+
+        expect(await requestInterceptor!(config)).toBe(config);
+        expect(axiosPost).not.toHaveBeenCalled();
+      });
+
+      it.each([
+        ['the device is online again', goOnline],
+        [
+          'the server responds again',
+          async () => {
+            outage = null;
+            await act(async () => {
+              await vi.advanceTimersByTimeAsync(30_000);
+            });
+          },
+        ],
+      ])('should continue the session with the current roles once %s', async (name, reconnect) => {
+        await openApp();
+        outage = {};
+        await restartApp();
+        const { owner } = appMember!;
+        axiosGet.mockImplementation((url: string) =>
+          Promise.resolve({ data: url.endsWith('/groups') ? [] : { ...member, roles: ['Guard'] } }),
+        );
+
+        await reconnect();
+
+        await waitFor(() => expect(appMember?.session.status).toBe('active'));
+        expect(appMember).toMatchObject({ appMemberGroups: [], appMemberRoles: ['Guard'] });
+        expect(await getRequestAuthorization()).toMatch(/\.signature$/);
+        // The open page doesn't start again.
+        expect(appMember?.owner).toBe(owner);
+      });
+
+      it.each([
+        ['cannot handle', 500],
+        ['cannot be reached for', undefined],
+      ])('should keep the app member if the server %s a token refresh', async (reason, status) => {
+        await openApp();
+        const { appMemberGroups, owner } = appMember!;
+        outage = { status };
+
+        await waitForTokenRefresh();
+
+        await waitFor(() => expect(appMember?.session.status).toBe('unreachable'));
+        expect(appMember).toMatchObject({ appMemberInfo: member, isLoggedIn: true, owner });
+        expect(await caches.has(memberCache)).toBe(true);
+
+        await goOnline();
+
+        await waitFor(() => expect(appMember?.session.status).toBe('active'));
+        // Other groups make the open page load its data again.
+        expect(appMember?.appMemberGroups).toBe(appMemberGroups);
+      });
+
+      it('should only keep the selected group for the app member who selected it', async () => {
+        await openApp();
+        sessionStorage.setItem('appsemble-group-42-appMemberSelectedGroup', JSON.stringify(group));
+        outage = {};
+
+        await restartApp();
+        expect(appMember?.appMemberSelectedGroup).toStrictEqual(group);
+
+        outage = null;
+        await act(signOut);
+        cleanup();
+        renderProvider('/en/Callback');
+        await act(() => signIn('other'));
+        expect(appMember?.appMemberSelectedGroup).toBeNull();
+      });
+
+      it('should remember changes to the app member', async () => {
+        await openApp();
+        const added = { id: 4, name: 'Day shift', role: 'Member' };
+        await act(() => {
+          appMember!.setAppMemberInfo({ ...appMember!.appMemberInfo, name: 'Ada Lovelace' });
+          appMember!.addAppMemberGroup(added);
+        });
+        outage = {};
+
+        await restartApp();
+
+        expect(appMember?.appMemberInfo.name).toBe('Ada Lovelace');
+        expect(appMember?.appMemberGroups).toStrictEqual([group, added]);
+      });
+
+      it('should end the session if the app member no longer exists', async () => {
+        await openApp();
+        outage = {};
+        await restartApp();
+        axiosGet.mockRejectedValue(
+          new AxiosError('Not found', undefined, undefined, undefined, {
+            status: 404,
+          } as AxiosResponse),
+        );
+
+        await goOnline();
+
+        await waitFor(() => expect(appMember?.isLoggedIn).toBe(false));
+        await restartApp();
+        expect(appMember?.isLoggedIn).toBe(false);
+      });
+    });
+
+    describe('after signing out while the server cannot be reached', () => {
+      async function signOutOffline(): Promise<void> {
+        await openApp();
+        outage = {};
+        await act(signOut);
+        expect(appMember?.isLoggedIn).toBe(false);
+        // The browser still holds the cookie of the session.
+        expect(refreshTokens.get(cookie!)).toBe('member');
+      }
+
+      it('should not restore the session after a restart, and revoke it', async () => {
+        await signOutOffline();
+        outage = null;
+
+        await restartApp();
+
+        expect(appMember?.isLoggedIn).toBe(false);
+        await waitFor(() => expect([...refreshTokens]).toStrictEqual([]));
+        expect(appMember?.isLoggedIn).toBe(false);
+      });
+
+      it('should revoke the session once the server can be reached after a restart', async () => {
+        await signOutOffline();
+        await restartApp();
+        expect(appMember?.session).toStrictEqual({ status: 'signed-out', memberId: 'member' });
+
+        await goOnline();
+
+        expect([...refreshTokens]).toStrictEqual([]);
+        expect(appMember?.isLoggedIn).toBe(false);
+      });
+
+      it('should revoke the session if the browser rejects the cookie', async () => {
+        await openApp();
+        acceptsCookies = false;
+        cookie = null;
+        outage = {};
+        await act(signOut);
+
+        await goOnline();
+
+        expect([...refreshTokens]).toStrictEqual([]);
+      });
+
+      it('should only keep the session of a sign-in that follows', async () => {
+        await signOutOffline();
+        outage = null;
+
+        await act(() => signIn('member'));
+        await goOnline();
+
+        expect([...refreshTokens]).toStrictEqual([[cookie, 'member']]);
+        await restartApp();
+        expect(appMember?.isLoggedIn).toBe(true);
+      });
+
+      it('should remember to revoke the session if a sign-in that follows fails', async () => {
+        await signOutOffline();
+        await act(() => expect(signIn('member')).rejects.toThrow('Request failed'));
+
+        await goOnline();
+
+        expect([...refreshTokens]).toStrictEqual([]);
+      });
+
+      it('should remember to revoke the session of a sign-in that fails halfway', async () => {
+        await openApp();
+        axiosGet.mockImplementationOnce(() => {
+          outage = {};
+          throw new AxiosError('Network Error');
+        });
+        await act(() => expect(signIn('other')).rejects.toThrow('Network Error'));
+
+        await restartApp();
+        expect(appMember?.isLoggedIn).toBe(false);
+        await goOnline();
+
+        expect(appMember?.isLoggedIn).toBe(false);
+        expect([...refreshTokens.values()]).not.toContain('other');
+      });
+
+      it.each([
+        ['finding out whose cookie it is', 0],
+        ['revoking it', 1],
+      ])('should revoke the session later if %s fails', async (name, succeeded) => {
+        await openApp();
+        refreshInOtherTab();
+        const handle = axiosPost.getMockImplementation()!;
+        for (let index = 0; index < succeeded; index += 1) {
+          axiosPost.mockImplementationOnce(handle);
+        }
+        axiosPost.mockRejectedValueOnce(new AxiosError('Network Error'));
+        await act(signOut);
+
+        await goOnline();
+
+        expect([...refreshTokens]).toStrictEqual([]);
+      });
+
+      it('should sign out without Web Locks', async () => {
+        const locks = Object.getOwnPropertyDescriptor(navigator, 'locks')!;
+        Reflect.deleteProperty(navigator, 'locks');
+        onTestFinished(() => {
+          Object.defineProperty(navigator, 'locks', locks);
+        });
+        await signOutOffline();
+
+        await restartApp();
+        await goOnline();
+
+        expect(appMember?.isLoggedIn).toBe(false);
+        expect([...refreshTokens]).toStrictEqual([]);
+      });
+    });
+
+    describe('refused by the server in an app with offline resources', () => {
+      const refused = { status: 'refused', memberId: 'member' };
+
+      async function openRefused(): Promise<void> {
+        await openApp();
+        refreshTokens.clear();
+        await waitForTokenRefresh();
+        await waitFor(() => expect(appMember?.session).toStrictEqual(refused));
+      }
+
+      beforeEach(() => {
+        definitionResources.value = { note: { offline: true } };
+      });
+
+      it('should ask the app member to sign in again, also after a restart', async () => {
+        await openRefused();
+        expect(appMember).toMatchObject({ appMemberInfo: null, isLoggedIn: false });
+        expect(await caches.has(memberCache)).toBe(false);
+        outage = {};
+
+        await restartApp();
+
+        expect(appMember?.session).toStrictEqual(refused);
+        expect(appMember?.isLoggedIn).toBe(false);
+      });
+
+      it('should ask the app member to sign in again if the session ended before a restart', async () => {
+        await openApp();
+        refreshTokens.clear();
+
+        await restartApp();
+
+        expect(appMember?.session).toStrictEqual(refused);
+      });
+
+      it('should ask the app member to sign in again if another tab was refused first', async () => {
+        await openApp();
+        refreshTokens.clear();
+        axiosPost.mockImplementationOnce(() => {
+          storeSession({ status: 'refused', memberId: 'member' });
+          return Promise.reject(
+            new AxiosError('Request failed', undefined, undefined, undefined, {
+              status: 400,
+              data: {},
+            } as AxiosResponse),
+          );
+        });
+
+        await restartApp();
+
+        expect(appMember?.session).toStrictEqual(refused);
+        expect(readStoredSession()).toStrictEqual(refused);
+      });
+
+      it('should not ask a guest to sign in', async () => {
+        refreshTokens.clear();
+
+        await restartApp();
+
+        expect(appMember?.session).toStrictEqual({ status: 'signed-out', memberId: null });
+      });
+
+      it('should continue as a guest once the user chooses to', async () => {
+        await openRefused();
+
+        await act(signOut);
+
+        expect(appMember?.session.status).toBe('signed-out');
+        await restartApp();
+        expect(appMember?.session.status).toBe('signed-out');
+      });
+
+      it('should continue as the app member who signs in again', async () => {
+        await openRefused();
+
+        await act(() => signIn('member'));
+
+        expect(appMember?.session).toStrictEqual({ status: 'active', memberId: 'member' });
+      });
+
+      it.each([
+        ['is refused', axiosPost],
+        ['cannot be completed', axiosGet],
+      ])('should keep asking if a login %s', async (name, request) => {
+        await openRefused();
+        request.mockRejectedValueOnce(
+          new AxiosError('Failed', undefined, undefined, undefined, {
+            status: 400,
+          } as AxiosResponse),
+        );
+
+        await act(() => expect(signIn('member')).rejects.toThrow('Failed'));
+
+        expect(appMember?.session).toStrictEqual(refused);
+        await restartApp();
+        expect(appMember?.session).toStrictEqual(refused);
+      });
+
+      it('should not ask the next app member about the refused session', async () => {
+        await openRefused();
+        await act(() => signIn('other'));
+
+        await act(signOut);
+
+        expect(appMember?.session.status).toBe('signed-out');
+        await restartApp();
+        expect(appMember?.session.status).toBe('signed-out');
+      });
+    });
+
     describe('with another tab', () => {
       let otherTab: BroadcastChannel;
       let notify: Mock;
@@ -930,6 +1504,33 @@ describe('AppMemberProvider', () => {
         } finally {
           axiosPost.mockImplementation(handle);
         }
+      });
+
+      it('should sign out all tabs before the server responds', async () => {
+        await openApp();
+        let respond!: () => void;
+        axiosPost.mockImplementationOnce(
+          () =>
+            new Promise((resolve, reject) => {
+              respond = () => reject(new AxiosError('Network Error'));
+            }),
+        );
+        act(() => {
+          signOut();
+        });
+        await waitFor(() => expect(respond).toBeDefined());
+        onTestFinished(() => respond());
+
+        await waitFor(() =>
+          expect(notify).toHaveBeenLastCalledWith({ action: 'logout', memberId: 'member' }),
+        );
+        // No tab continues the session with the cookie the browser still holds.
+        expect(refreshTokens.get(cookie!)).toBe('member');
+        await restartApp();
+        expect(appMember?.isLoggedIn).toBe(false);
+
+        respond();
+        await waitFor(() => expect([...refreshTokens]).toStrictEqual([]));
       });
 
       it('should end the peer session even when the shared cookie remains valid and require a new explicit sign-in', async () => {
@@ -1027,7 +1628,7 @@ describe('AppMemberProvider', () => {
       it('should notify stale tabs of the newer member when a stale logout preserves its cookie', async () => {
         await openApp();
         createSession('other');
-        await act(() => appMember!.logout());
+        await act(signOut);
         await waitFor(() =>
           expect(notify).toHaveBeenLastCalledWith({
             action: 'login',
@@ -1046,6 +1647,88 @@ describe('AppMemberProvider', () => {
         sendFromOtherTab(null);
 
         await waitFor(() => expect(appMember?.isLoggedIn).toBe(false));
+      });
+
+      it('should not revoke the session of the same app member who signed in again in the other tab', async () => {
+        await openApp();
+        outage = {};
+        await act(signOut);
+        outage = null;
+        refreshTokens.delete(cookie!);
+        createSession('member');
+        storeSession({ status: 'active', member: { sub: 'member' } as AppMemberInfo, groups: [] });
+
+        await goOnline();
+
+        expect([...refreshTokens]).toStrictEqual([[cookie, 'member']]);
+      });
+
+      it('should end the session if the app member signed out in a tab that was closed', async () => {
+        await openApp();
+        storeSession({ status: 'signed-out', memberId: 'member' });
+
+        await waitForTokenRefresh();
+        await waitFor(() => expect(appMember?.isLoggedIn).toBe(false));
+
+        await act(async () => {
+          await vi.advanceTimersByTimeAsync(30_000);
+        });
+        expect([...refreshTokens]).toStrictEqual([]);
+      });
+
+      it('should revoke the session of a sign-out the other tab could not finish', async () => {
+        await openApp();
+        signOutFromOtherTab('member');
+        await waitFor(() => expect(appMember?.isLoggedIn).toBe(false));
+        // What the other tab stored may arrive after its message.
+        storeSession({ status: 'signed-out', memberId: 'member' });
+
+        await goOnline();
+
+        expect([...refreshTokens]).toStrictEqual([]);
+      });
+
+      describe('in an app with offline resources', () => {
+        const refused = { action: 'logout', memberId: 'member', refused: true };
+
+        beforeEach(async () => {
+          definitionResources.value = { note: { offline: true } };
+          await openApp();
+        });
+
+        it('should tell the other tab that the server refused the session', async () => {
+          refreshTokens.clear();
+
+          await waitForTokenRefresh();
+
+          await waitFor(() => expect(notify).toHaveBeenLastCalledWith(refused));
+        });
+
+        it('should follow the choices the user makes in the other tab after a refused session', async () => {
+          // eslint-disable-next-line unicorn/require-post-message-target-origin
+          otherTab.postMessage(refused);
+          await waitFor(() => expect(appMember?.session.status).toBe('refused'));
+          expect(appMember?.isLoggedIn).toBe(false);
+
+          signOutFromOtherTab('member');
+          await waitFor(() => expect(appMember?.session.status).toBe('signed-out'));
+
+          createSession('other');
+          sendFromOtherTab('other');
+          await waitFor(() => expect(appMember?.appMemberInfo?.sub).toBe('other'));
+        });
+
+        it('should not ask who already signed out about the refused session', async () => {
+          await act(signOut);
+
+          // eslint-disable-next-line unicorn/require-post-message-target-origin
+          otherTab.postMessage(refused);
+          await act(async () => {
+            await vi.advanceTimersByTimeAsync(100);
+          });
+
+          expect(appMember?.session.status).toBe('signed-out');
+        });
       });
 
       it.each([
@@ -1081,6 +1764,8 @@ describe('AppMemberProvider', () => {
         });
 
         expect(await caches.has('appsemble-member-other')).toBe(true);
+        // The other tab isn't told to sign out.
+        expect(notify).not.toHaveBeenCalled();
       });
 
       it('should leave the session as is when the same app member opens the other tab', async () => {
@@ -1106,7 +1791,7 @@ describe('AppMemberProvider', () => {
         const revoked: boolean[] = [];
         notify.mockImplementation(() => revoked.push(!refreshTokens.size));
 
-        await act(() => appMember!.logout());
+        await act(signOut);
 
         await waitFor(() =>
           expect(notify).toHaveBeenLastCalledWith({ action: 'logout', memberId: 'member' }),
@@ -1118,14 +1803,14 @@ describe('AppMemberProvider', () => {
         await openApp();
         outage = { status: 503 };
         await waitForTokenRefresh();
-        await waitFor(() => expect(appMember?.isLoggedIn).toBe(false));
+        await waitFor(() => expect(appMember?.session.status).toBe('unreachable'));
         outage = null;
         notify.mockClear();
 
-        await act(() => appMember!.logout());
+        await act(signOut);
 
         await waitFor(() =>
-          expect(notify).toHaveBeenLastCalledWith({ action: 'logout', memberId: null }),
+          expect(notify).toHaveBeenLastCalledWith({ action: 'logout', memberId: 'member' }),
         );
         expect(cookie).toBeNull();
       });
@@ -1145,7 +1830,7 @@ describe('AppMemberProvider', () => {
           return handle(url, params, config);
         });
 
-        await act(() => appMember!.logout());
+        await act(signOut);
 
         expect([...refreshTokens.values()]).toStrictEqual([]);
       });
@@ -1254,6 +1939,35 @@ describe('AppMemberProvider', () => {
         expect(refreshTokens.get(cookie!)).toBe('member');
       });
 
+      it('should follow a sign-out in the other tab when the queued credentials are refused', async () => {
+        await openApp();
+        await startChangeInOtherTab();
+        const refused = new AxiosError('Invalid credentials', undefined, undefined, undefined, {
+          status: 400,
+        } as AxiosResponse);
+        const login = appMember!
+          .passwordLogin({ username: 'other', password: 'wrong' })
+          .catch((error: unknown) => error);
+        signOutFromOtherTab('member');
+        storeSession({ status: 'signed-out', memberId: 'member' });
+        await waitFor(() => expect(appMember?.isLoggedIn).toBe(false));
+        const handle = axiosPost.getMockImplementation()!;
+        axiosPost.mockImplementation((url: string, params: URLSearchParams, config?: object) =>
+          params.get('grant_type') === 'password'
+            ? Promise.reject(refused)
+            : handle(url, params, config),
+        );
+
+        finishChange();
+        expect(await login).toBe(refused);
+
+        await waitFor(() =>
+          expect(appMember?.session).toStrictEqual({ status: 'signed-out', memberId: 'member' }),
+        );
+        expect(await getRequestAuthorization()).toBeUndefined();
+        await waitFor(() => expect([...refreshTokens]).toStrictEqual([]));
+      });
+
       it('should resume refreshing the existing session after a queued login is refused', async () => {
         await openApp();
         const previousCookie = cookie;
@@ -1289,11 +2003,157 @@ describe('AppMemberProvider', () => {
       });
     });
 
+    describe('owner', () => {
+      let requests: Record<string, () => void>;
+
+      /**
+       * Start an action chain that makes a request, and then another one.
+       *
+       * @param first The action to start with.
+       * @returns The result of the chain.
+       */
+      function startChain(first: Partial<ActionDefinition>): Promise<unknown> {
+        const { appMemberInfoRef, owner, ...context } = appMember!;
+        return createTestAction({
+          definition: {
+            ...first,
+            onSuccess: { type: 'dialog.ok' },
+            onError: { type: 'static', value: 'handled' },
+          } as ActionDefinition,
+          extraCreators: {
+            'dialog.ok': () => [
+              () =>
+                new Promise((resolve) => {
+                  requests.ok = () => resolve('done');
+                }),
+            ],
+            'dialog.error': () => [
+              () =>
+                new Promise((resolve) => {
+                  requests.error = () => resolve('first');
+                }),
+            ],
+          },
+          getAppMemberInfo: () => appMemberInfoRef.current,
+          owner,
+          passwordLogin: context.passwordLogin,
+          passwordLogout: context.logout,
+          refetchDemoAppMembers: () => Promise.resolve(),
+        })();
+      }
+
+      const loginAction = {
+        type: 'app.member.login',
+        email: 'member',
+        password: 'password',
+      } as const;
+
+      async function openAsGuest(): Promise<void> {
+        refreshTokens.clear();
+        renderProvider();
+        await waitFor(() => expect(appMember?.isLoggedIn).toBe(false));
+      }
+
+      beforeEach(() => {
+        requests = {};
+        definitionResources.value = { note: { offline: true } };
+      });
+
+      it.each([
+        ['signs out', signOut],
+        ['is replaced', () => signIn('other')],
+      ])('should stop an action chain once its app member %s', async (name, change) => {
+        await openApp();
+        const { owner } = appMember!;
+        const chain = startChain({ type: 'dialog.error' }).catch((error: unknown) => error);
+        await waitFor(() => expect(requests.error).toBeDefined());
+
+        await act(change);
+        requests.error();
+
+        expect(await chain).toBeInstanceOf(ActionOwnerAbortError);
+        expect(requests.ok).toBeUndefined();
+        expect(appMember?.owner.id).not.toBe(owner.id);
+      });
+
+      it.each([
+        ['signs in', openAsGuest, loginAction],
+        ['signs out', openApp, { type: 'app.member.logout' }],
+      ] as const)('should continue an action chain that %s itself', async (name, open, action) => {
+        await open();
+        const { owner } = appMember!;
+        const chain = startChain(action);
+        await waitFor(() => expect(requests.ok).toBeDefined());
+        requests.ok();
+
+        expect(await chain).toBe('done');
+        expect(appMember?.owner.id).not.toBe(owner.id);
+      });
+
+      it('should stop an action chain that signed in once another app member signs in', async () => {
+        await openAsGuest();
+        const chain = startChain(loginAction).catch((error: unknown) => error);
+        await waitFor(() => expect(requests.ok).toBeDefined());
+
+        await act(() => signIn('other'));
+        requests.ok();
+
+        expect(await chain).toBeInstanceOf(ActionOwnerAbortError);
+      });
+
+      it('should not replace an app member who signs in in another tab during a registration', async () => {
+        await openAsGuest();
+        let finishRegistration!: () => void;
+        axiosPost.mockImplementationOnce(
+          (url: string, data: FormData, config?: { withCredentials?: boolean }) =>
+            new Promise((resolve) => {
+              finishRegistration = () => {
+                const previousCookie = cookie;
+                const session = createSession('member');
+                // The browser only stores the cookie of a request with credentials.
+                if (!addCredentials({ url, ...config }).withCredentials) {
+                  cookie = previousCookie;
+                }
+                resolve({ data: session });
+              };
+            }),
+        );
+        const ended = vi.fn();
+        startChain({ ...loginAction, type: 'app.member.register' }).then(ended, ended);
+        await waitFor(() => expect(finishRegistration).toBeDefined());
+        createSession('other');
+        const otherTab = new BroadcastChannel('appsemble-session');
+        onTestFinished(() => otherTab.close());
+        // eslint-disable-next-line unicorn/require-post-message-target-origin
+        otherTab.postMessage({ action: 'login', memberId: 'other', explicit: true });
+        await waitFor(() => expect(appMember?.appMemberInfo?.sub).toBe('other'));
+
+        finishRegistration();
+
+        await waitFor(() => expect(ended).toHaveBeenCalledWith(expect.any(ActionOwnerAbortError)));
+        expect(appMember?.appMemberInfo?.sub).toBe('other');
+        await restartApp();
+        expect(appMember?.appMemberInfo?.sub).toBe('other');
+      });
+
+      it('should keep the page of a guest who signs in to an app without offline resources', async () => {
+        definitionResources.value = { note: {} };
+        await openAsGuest();
+        const { owner } = appMember!;
+
+        await act(() => signIn('member'));
+        expect(appMember?.owner).toBe(owner);
+
+        await act(signOut);
+        expect(appMember?.owner.id).not.toBe(owner.id);
+      });
+    });
+
     it('should revoke the session on logout after another tab refreshed it', async () => {
       await openApp();
       refreshInOtherTab();
 
-      await act(() => appMember!.logout());
+      await act(signOut);
 
       expect([...refreshTokens.values()]).toStrictEqual([]);
     });
@@ -1303,7 +2163,7 @@ describe('AppMemberProvider', () => {
       acceptsCookies = false;
       cookie = null;
 
-      await act(() => appMember!.logout());
+      await act(signOut);
 
       expect([...refreshTokens.values()]).toStrictEqual([]);
     });
@@ -1313,7 +2173,7 @@ describe('AppMemberProvider', () => {
       createSession('other');
       axiosPost.mockRejectedValueOnce(new AxiosError('Network Error'));
 
-      await act(() => appMember!.logout());
+      await act(signOut);
 
       expect(refreshTokens.get(cookie!)).toBe('other');
     });
@@ -1321,11 +2181,18 @@ describe('AppMemberProvider', () => {
     it('should leave the session of another app member who signed in in another tab on logout', async () => {
       await openApp();
       createSession('other');
+      const session: StoredSession = {
+        status: 'active',
+        member: { sub: 'other' } as AppMemberInfo,
+        groups: [],
+      };
+      storeSession(session);
 
-      await act(() => appMember!.logout());
+      await act(signOut);
 
       expect([...refreshTokens.values()]).toStrictEqual(['other']);
       expect(refreshTokens.get(cookie!)).toBe('other');
+      expect(readStoredSession()).toStrictEqual(session);
     });
   });
 

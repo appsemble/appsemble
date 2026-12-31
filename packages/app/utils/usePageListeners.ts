@@ -6,7 +6,6 @@ import { type RefObject } from 'preact';
 import { useEffect, useLayoutEffect, useMemo, useRef } from 'preact/hooks';
 
 import { ActionOwnerAbortError, type MakeActionsParams } from './makeActions.js';
-import { useAppMember } from '../components/AppMemberProvider/index.js';
 import { type PageRemap } from '../types.js';
 
 interface PageListenersParams {
@@ -90,8 +89,6 @@ export function usePageListeners({
   step,
   stepRef,
 }: PageListenersParams): void {
-  const { appMemberInfoRef, logout, passwordLogin } = useAppMember();
-
   // Aborted when the user leaves the page or step, or opens the page for other parameters.
   // Coming back to a step is a new visit.
   // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -127,8 +124,6 @@ export function usePageListeners({
           stepRef: { current: stepRef.current },
           url: window.location.href,
         };
-        const invokingMemberId = appMemberInfoRef.current?.sub;
-        let memberId: string | undefined = invokingMemberId;
         let expectedVisit: AbortController | undefined = received.visit;
         let previous: ActionDefinition['type'] | undefined;
 
@@ -136,23 +131,14 @@ export function usePageListeners({
           actions: { [name]: {} },
           remap: (remapper, input, context) =>
             received.remap(remapper, input, context, receivedContext),
-          async passwordLogin(credentials) {
-            await passwordLogin(credentials);
-            memberId = appMemberInfoRef.current?.sub;
-          },
-          async passwordLogout() {
-            await logout();
-            memberId = undefined;
-          },
           shouldDispatch(type) {
             const currentVisit = latest.current?.visit;
-            const currentMemberId = appMemberInfoRef.current?.sub;
             if (previous && movingActions.has(previous)) {
               expectedVisit = currentVisit;
             }
 
             const isStale = currentVisit !== expectedVisit;
-            if (currentMemberId !== memberId || (isStale && interactiveActions.has(type))) {
+            if (isStale && interactiveActions.has(type)) {
               throw new ActionOwnerAbortError();
             }
             if (isStale && navigationActions.has(type)) {
@@ -168,13 +154,7 @@ export function usePageListeners({
         queues.set(ee, queue);
         const id = `${pageDefinition.name}.${name}`;
         // The action reports its own errors, so the next run only has to wait for it.
-        const completion = Promise.resolve(queue.get(id)).then(async () => {
-          const result = await action(data);
-          if (completions && appMemberInfoRef.current?.sub !== invokingMemberId) {
-            throw new ActionOwnerAbortError();
-          }
-          return result;
-        });
+        const completion = Promise.resolve(queue.get(id)).then(() => action(data));
         queue.set(id, completion.catch(noop));
         completions?.push(completion);
       };
@@ -188,5 +168,5 @@ export function usePageListeners({
         cleanup();
       }
     };
-  }, [appMemberInfoRef, ee, logout, pageDefinition, passwordLogin, stepRef]);
+  }, [ee, pageDefinition, stepRef]);
 }

@@ -1,7 +1,9 @@
 import {
+  findPageById,
   getPagePathSegment,
   getRouteSegment,
   type MessageGetter,
+  normalize,
   translatableRoutes,
   type TranslatableRoute,
 } from '@appsemble/lang-sdk';
@@ -28,6 +30,7 @@ import { Redirect } from '../Redirect/index.js';
 import { Register } from '../Register/index.js';
 import { ResetPassword } from '../ResetPassword/index.js';
 import { SentryFeedback } from '../SentryFeedback/index.js';
+import { SessionRefused } from '../SessionRefused/index.js';
 import { Verify } from '../Verify/index.js';
 
 interface RouteRedirectProps {
@@ -105,7 +108,8 @@ function translatedRoute({ element, getAppMessage, name }: TranslatedRouteProps)
 export function AppRoutes(): VNode | null {
   const { getAppMessage, messagesReady } = useAppMessages();
   const { definition } = useAppDefinition();
-  const { appMemberRoles, appMemberSelectedGroup, isLoggedIn, totpPending } = useAppMember();
+  const { appMemberRoles, appMemberSelectedGroup, isLoggedIn, owner, session, totpPending } =
+    useAppMember();
   const focusedPage = useRef<string | undefined>(null);
   const { lang } = useParams<{ lang: string }>();
 
@@ -175,9 +179,17 @@ export function AppRoutes(): VNode | null {
     elements.Feedback = <SentryFeedback />;
   }
 
+  // The app definition may replace the built-in pages that end a refused session.
+  const pageName =
+    isPage && findPageById(definition.pages, normalize(pageParams.pageId), getAppMessage)?.name;
+  const isRefused = session.status === 'refused' && pageName !== 'Login' && pageName !== 'Register';
+
   return (
+    // The open page starts again for another app member or guest, so it keeps nothing of the
+    // previous one.
     <MetaProvider
       description={getAppMessage({ id: 'description' }).format() as string}
+      key={owner.id}
       title={getAppMessage({ id: 'name' }).format() as string}
     >
       <Switch>
@@ -198,7 +210,7 @@ export function AppRoutes(): VNode | null {
         )}
 
         <Route path="/:lang/:pageId/*?">
-          <Page key={appMemberSelectedGroup?.id ?? 'no-group'} />
+          {isRefused ? <SessionRefused /> : <Page key={appMemberSelectedGroup?.id ?? 'no-group'} />}
         </Route>
         <Route>
           <Redirect to={`/${lang}/${defaultPageSegment}`} />

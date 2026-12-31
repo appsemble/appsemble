@@ -24,6 +24,7 @@ import { VerifyBanner } from '../VerifyBanner/index.js';
 import { IconTestWrapper } from '../../utils/test-utils.js';
 import { apiUrl, appId } from '../../utils/settings.js';
 import { useLocationString } from '../../utils/useLocationString.js';
+import { type SessionOwner } from '../../types.js';
 
 vi.mock('../TitleBar/index.js', () => ({
   // eslint-disable-next-line @typescript-eslint/naming-convention -- This mocks a component export.
@@ -933,6 +934,22 @@ describe('page listeners', () => {
     vi.spyOn(appMemberProvider, 'useAppMember').mockReturnValue(member as never);
   }
 
+  /**
+   * Show the app to another member or guest.
+   *
+   * @param sub The id of the member, if any.
+   * @returns The new owner of the app.
+   */
+  function changeOwner(sub?: string): SessionOwner {
+    const previous = member.owner as SessionOwner;
+    previous.isActive = false;
+    const owner = { id: previous.id + 1, isActive: true };
+    appMemberInfoRef.current = sub ? { sub } : undefined;
+    mockMember({ owner });
+    rerender();
+    return owner;
+  }
+
   async function renderHome(
     home: Record<string, unknown>,
     path?: string,
@@ -970,14 +987,15 @@ describe('page listeners', () => {
   /**
    * Let the server answer each write when the test says so.
    *
+   * @param status The status of the answers.
    * @returns A function to answer the oldest write.
    */
-  function holdWrites(): () => Promise<void> {
+  function holdWrites(status = 200): () => Promise<void> {
     const pending: (() => void)[] = [];
     mock.onPatch().reply(
       () =>
         new Promise((resolve) => {
-          pending.push(() => resolve([200, {}]));
+          pending.push(() => resolve([status, {}]));
         }),
     );
     return async () => {
@@ -998,10 +1016,8 @@ describe('page listeners', () => {
       appMemberGroups: [],
       appMemberInfoRef,
       appMemberRoles: [],
-      passwordLogin() {
-        appMemberInfoRef.current = { sub: 'member-b' };
-        return Promise.resolve();
-      },
+      owner: { id: 0, isActive: true },
+      passwordLogin: () => Promise.resolve(changeOwner('member-b')),
     };
     mockMember({});
     const getMessage = ({ defaultMessage }: { defaultMessage?: string }): IntlMessageFormat =>
@@ -1085,7 +1101,7 @@ describe('page listeners', () => {
     });
     const rejected = completion.catch((error) => error);
     await waitFor(() => expect(getSaved()).toHaveLength(1));
-    appMemberInfoRef.current = { sub: 'member-b' };
+    changeOwner('member-b');
     await answer();
     expect(await rejected).toMatchObject({ name: 'ActionOwnerAbortError' });
     expect(onActionsComplete).not.toHaveBeenCalled();
@@ -1168,7 +1184,7 @@ describe('page listeners', () => {
 
     await blocks[0].events.emit.change(change(3, 'Mine'));
     await blocks[0].events.emit.change(change(3, 'Mine too'));
-    appMemberInfoRef.current = { sub: 'member-b' };
+    changeOwner('member-b');
     await answer();
     await blocks[0].events.emit.change(change(4, 'Theirs'));
 
@@ -1180,14 +1196,77 @@ describe('page listeners', () => {
     );
   });
 
-  it('should continue as the member it logs in, until another member is active', async () => {
-    const answer = holdWrites();
+  it.each([
+    ['a block action succeeds', 200, 'onSave'],
+    ['a block action fails', 500, 'onSave'],
+    ['the action of a finished flow succeeds', 200, 'onFinish'],
+  ])('should not continue as another member once %s', async (description, status, action) => {
+    const answer = holdWrites(status);
+    const next = { ...patchLamp, id: 4, body: { 'object.from': {} } };
+    const save = {
+      ...patchLamp,
+      id: 3,
+      body: { 'object.from': {} },
+      onSuccess: next,
+      onError: next,
+    };
+    await renderHome({
+      type: 'flow',
+      actions: { onFlowFinish: save },
+      steps: [
+        {
+          name: 'One',
+          blocks: [{ ...block, actions: { onSave: save, onFinish: { type: 'flow.finish' } } }],
+        },
+      ],
+    });
+
+    const result = blocks[0].actions[action]({}).catch(noop);
+    await waitFor(() => expect(getSaved()).toHaveLength(1));
+    changeOwner('member-b');
+    await answer();
+    await result;
+
+    expect(getSaved()).toStrictEqual([[`${lampsUrl}/3`, {}]]);
+  });
+
+  it('should handle an error as the member it logs in', async () => {
+    mock.onPatch().reply(200, {});
     appMemberInfoRef.current = undefined;
     await renderHome({
       ...saveLamp,
       actions: {
         onLampChanged: {
           type: 'app.member.login',
+          email: 'ada@example.com',
+          password: 'password',
+          onSuccess: {
+            type: 'noop',
+            remapBefore: { 'no.such.remapper': null },
+            onError: { ...patchLamp, id: 4, body: { 'object.from': {} } },
+          },
+        },
+      },
+      blocks: [emitChange],
+    });
+
+    await blocks[0].events.emit.change(change(3, 'Bedroom'));
+
+    await waitFor(() => expect(getSaved()).toStrictEqual([[`${lampsUrl}/4`, {}]]));
+  });
+
+  it.each([
+    ['logs in', 'app.member.login'],
+    ['registers', 'app.member.register'],
+  ])('should continue as the member it %s, until another is active', async (description, type) => {
+    const answer = holdWrites();
+    mock.onPost().reply(201);
+    appMemberInfoRef.current = undefined;
+    await renderHome({
+      ...saveLamp,
+      actions: {
+        onLampChanged: {
+          type,
           email: 'ada@example.com',
           password: 'password',
           onSuccess: {
@@ -1201,7 +1280,7 @@ describe('page listeners', () => {
 
     await blocks[0].events.emit.change(change(3, 'Bedroom'));
     await waitFor(() => expect(getSaved()).toStrictEqual([[`${lampsUrl}/3`, { name: 'Bedroom' }]]));
-    appMemberInfoRef.current = { sub: 'member-c' };
+    changeOwner('member-c');
     // This runs once the first run has ended.
     await blocks[0].events.emit.change(change(5, 'Kitchen'));
     await answer();
@@ -1235,7 +1314,7 @@ describe('page listeners', () => {
 
     await blocks[0].events.emit.change(change(3, 'Mine'));
     await waitFor(() => expect(finishRefetch).toBeDefined());
-    appMemberInfoRef.current = { sub: 'member-c' };
+    changeOwner('member-c');
     finishRefetch!();
     await blocks[0].events.emit.change(change(4, 'Theirs'));
 
@@ -1248,9 +1327,9 @@ describe('page listeners', () => {
     let finishLogout: (() => void) | undefined;
     mockMember({
       logout() {
-        appMemberInfoRef.current = undefined;
-        return new Promise<void>((resolve) => {
-          finishLogout = resolve;
+        const guest = changeOwner();
+        return new Promise((resolve) => {
+          finishLogout = () => resolve(guest);
         });
       },
     });
@@ -1269,7 +1348,7 @@ describe('page listeners', () => {
 
     await blocks[0].events.emit.change({ logout: true });
     await waitFor(() => expect(finishLogout).toBeDefined());
-    appMemberInfoRef.current = { sub: 'member-c' };
+    changeOwner('member-c');
     finishLogout!();
     await blocks[0].events.emit.change(change(4, 'Theirs'));
 
@@ -1581,20 +1660,14 @@ describe('page listeners', () => {
         appMemberInfoRef.current = sessionAction === 'login' ? undefined : { sub: 'member-a' };
         let finishAuth: (() => void) | undefined;
         mockMember({
-          passwordLogin() {
-            return new Promise<void>((resolve) => {
-              finishAuth = () => {
-                appMemberInfoRef.current = { sub: 'member-b' };
-                resolve();
-              };
-            });
-          },
-          logout() {
-            appMemberInfoRef.current = undefined;
-            return new Promise<void>((resolve) => {
-              finishAuth = resolve;
-            });
-          },
+          passwordLogin: () =>
+            new Promise((resolve) => {
+              finishAuth = () => resolve(changeOwner('member-b'));
+            }),
+          logout: () =>
+            new Promise((resolve) => {
+              finishAuth = () => resolve(changeOwner());
+            }),
         });
         await renderHome({
           ...flow,

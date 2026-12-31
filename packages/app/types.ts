@@ -155,6 +155,15 @@ export type PageRemap = (
   received?: { stepRef?: RefObject<unknown>; url?: string },
 ) => any;
 
+/**
+ * The app member or guest the app is shown to, from the moment they sign in or out until someone
+ * else does.
+ */
+export interface SessionOwner {
+  readonly id: number;
+  isActive: boolean;
+}
+
 export interface MakeActionParameters<D extends ActionDefinition> {
   appDefinition: AppDefinition;
   getAppMessage: MessageGetter;
@@ -182,6 +191,11 @@ export interface MakeActionParameters<D extends ActionDefinition> {
   getSignal?: () => AbortSignal | undefined;
 
   /**
+   * The owner whose action chains these are.
+   */
+  owner?: SessionOwner;
+
+  /**
    * Called before each action of a chain.
    *
    * Return false to skip the action and continue with its input, or throw to stop the chain.
@@ -190,8 +204,8 @@ export interface MakeActionParameters<D extends ActionDefinition> {
   remap: (remapper: Remapper, data: any, context?: Record<string, any>) => any;
   showMessage?: ShowMessage;
   getAppMemberInfo: () => AppMemberInfo;
-  passwordLogin: (params: { username: string; password: string }) => Promise<void>;
-  passwordLogout: () => Promise<void>;
+  passwordLogin: (params: { username: string; password: string }) => Promise<SessionOwner>;
+  passwordLogout: () => Promise<SessionOwner | null>;
   setAppMemberInfo: Dispatch<AppMemberInfo>;
   appMemberGroups: AppMemberGroup[];
   addAppMemberGroup: (group: Group) => void;
