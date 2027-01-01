@@ -91,7 +91,7 @@
     "raw-body": "^4.0.0",
     "request-filtering-agent": "^3.2.0",
     "sass": "^1.45.0",
-    "serialize-javascript": "7.1.6",
+    "serialize-javascript": "7.1.7",
     "sharp": "0.35.6",
     "sort-keys": "^6.0.0",
     "strip-bom": "^5.0.0",
